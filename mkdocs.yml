@@ -51,9 +51,11 @@ theme:
 plugins:
   - search
 
-# Release channel filter for the changelog (see the hook's docstring + docs.yml).
+# Release channel filter for the changelog (see the hook's docstring + docs.yml), and the download
+# links of the installation page.
 hooks:
   - docs/hooks/changelog_redirect.py
+  - docs/hooks/downloads.py
 
 extra_css:
   - assets/branding/extra.css

@@ -29,7 +29,8 @@ inside the box of the feature release they belong to, so the notes for one relea
         **iPhone and iPad** get a native app as well, contributed by Sebastian Kumor: the phone
         interface on the iPhone, the tablet interface on the iPad, connected over Bluetooth LE or
         the network (TCP / UDP) — these devices have no serial port. The iPad plays RTSP video
-        with hardware decoding. The app comes through the App Store only, which follows later.
+        with hardware decoding. The app is a public beta on
+        [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App Store version follows later.
         [#16] · [#221]
 
         On every mobile device, features the device cannot provide are hidden.
@@ -218,7 +219,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       Wi-Fi links, a touch layout and shared storage folders (APK download; the Play Store
       follows later). [#79]
     - **iPhone & iPad support** — native iOS/iPadOS build with phone and tablet layouts, Bluetooth
-      LE and Wi-Fi MAVLink (App Store only, follows later). Contributed by Sebastian Kumor. [#16]
+      LE and Wi-Fi MAVLink (public beta on TestFlight, the App Store follows later). Contributed by
+      Sebastian Kumor. [#16]
     - **Android on 32-bit ARM** — beside the arm64 APK there is one for 32-bit ARM devices
       (`armv7`), and the Play Store version carries both. It has not run on such a device yet.
       [#340]

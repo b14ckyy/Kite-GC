@@ -120,7 +120,8 @@ Everything you'd expect from a ground station:
   re-broadcasts to other ground stations.
 - **Platforms:** Windows, macOS (universal, signed and notarized) and Linux (x86-64 / ARM64).
   2.0 adds **Android** (tablets and phones; in the beta as an APK download) and **iPhone / iPad**
-  (through the App Store, which follows later).
+  (public beta on [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App Store version
+  follows later).
 
 ## Download
 
