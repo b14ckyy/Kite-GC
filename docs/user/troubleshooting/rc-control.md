@@ -21,9 +21,10 @@ through the checks below. For how RC control works in the first place, see the
 ## Windows: the gamepad is listed, but its inputs never move
 
 Some Xbox-class pads show up in the **Device** list while Windows never delivers a reading for them
-through its game-controller interface. Kite detects that: if such a pad stays silent for 1.5 seconds,
-it reads the same pad through Windows' classic **XInput** interface instead — automatically, nothing to
-set. Pads that already work are not affected.
+through its game-controller interface. Kite detects that and reads the same pad through Windows'
+classic **XInput** interface instead — automatically, nothing to set. Depending on the pad this happens
+1.5 seconds after it appears or with the first stick movement or button press after that, for example
+with an Xbox controller connected over Bluetooth. Pads that already work are not affected.
 
 - **Is Kite the active window?** On Windows a game controller only reports input while the Kite
   window is in the foreground.
