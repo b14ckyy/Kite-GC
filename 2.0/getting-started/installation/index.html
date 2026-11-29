@@ -453,8 +453,52 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Downloads">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#platform-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Platform notes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Platform notes">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linux
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        macOS
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#android" class="md-nav__link">
@@ -468,10 +512,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#linux-quick-install" class="md-nav__link">
+  <a href="#iphone-and-ipad" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Linux quick install
+        iPhone and iPad
       
     </span>
   </a>
@@ -1847,8 +1891,52 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Downloads">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#platform-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Platform notes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Platform notes">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Linux
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        macOS
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#android" class="md-nav__link">
@@ -1862,10 +1950,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#linux-quick-install" class="md-nav__link">
+  <a href="#iphone-and-ipad" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Linux quick install
+        iPhone and iPad
       
     </span>
   </a>
@@ -1969,79 +2057,23 @@
 
 
 <h1 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h1>
-<p>Kite Ground Control is a small, self-contained desktop app (a few tens of MB — it uses your system's
-web view rather than bundling a whole browser). Grab the build for your platform from the
-<a href="https://github.com/b14ckyy/Kite-GC/releases"><strong>Releases</strong></a> page and you're ready to connect.</p>
+<p>Kite Ground Control is a small, self-contained app (a few tens of MB — it uses your system's web view
+rather than bundling a whole browser). Pick your platform, install it, and you're ready to connect.</p>
 <h2 id="downloads">Downloads<a class="headerlink" href="#downloads" title="Permanent link">&para;</a></h2>
-<p>Every asset follows one naming scheme — <code>KiteGC_&lt;OS&gt;_&lt;arch&gt;_&lt;version&gt;_&lt;type&gt;</code> — so it's clear what you're
-grabbing:</p>
-<table>
-<thead>
-<tr>
-<th>Platform</th>
-<th>Installer</th>
-<th>Standalone</th>
-<th>Portable</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Windows</strong> (x64)</td>
-<td><code>..._installer.exe</code> (NSIS — install for you or all users)</td>
-<td>—</td>
-<td><code>..._portable.zip</code></td>
-</tr>
-<tr>
-<td><strong>Linux</strong> (x64 / arm64)</td>
-<td><code>..._installer.deb</code> (Debian/Ubuntu) or <code>..._installer.rpm</code> (Fedora/openSUSE)</td>
-<td>—</td>
-<td><code>..._portable.zip</code></td>
-</tr>
-<tr>
-<td><strong>macOS</strong> (universal)</td>
-<td><code>..._installer.dmg</code></td>
-<td><code>..._standalone.zip</code> (the <code>.app</code>)</td>
-<td>—</td>
-</tr>
-<tr>
-<td><strong>Android</strong></td>
-<td><code>KiteGC_Android_arm64_&lt;version&gt;_installer.apk</code>, or <code>..._armv7_...</code> if the arm64 one does not install (32-bit Android)</td>
-<td>—</td>
-<td>—</td>
-</tr>
-</tbody>
-</table>
-<ul>
-<li><strong>Installer</strong> — integrates with your system (Start menu / app launcher, uninstaller).</li>
-<li><strong>Standalone</strong> — the macOS <code>.app</code>, zipped; runs without an install.</li>
-<li><strong>Portable</strong> — the bare executable, zipped <strong>with an empty <code>.portable</code> marker</strong> already inside, so all
-  data stays in a <code>data/</code> folder next to it (see <a href="#installed-vs-portable-mode">Installed vs portable mode</a>).</li>
-</ul>
-<p>The macOS release also carries a <code>..._update.tar.gz</code> — the app bundle packed for Kite's in-app updater
-(<strong>Update and Restart</strong>, see <a href="../../reference/settings/#updates">Settings → Updates</a>). You don't need to
-download it yourself.</p>
-<div class="admonition note">
-<p class="admonition-title">macOS: signed and notarized</p>
-<p>The macOS build is <strong>universal</strong> (Apple Silicon + Intel), <strong>signed and notarized</strong> since 1.0.0, so it
-opens like any other app — no Gatekeeper warning, no right-click → Open. If you are still running a
-beta or release candidate, replace it with the release build.</p>
+<div class="admonition info">
+<p class="admonition-title">Kite 2.0.0-b2 is a pre-release</p>
+<p>This is the documentation of a version that is not released yet, so it has no direct downloads.
+Betas, release candidates and their files are on the <a href="https://github.com/b14ckyy/Kite-GC/releases">GitHub releases page</a>;
+the iPhone and iPad beta is on <a href="https://testflight.apple.com/join/nHHaavXa">TestFlight</a>.</p>
 </div>
-<div class="admonition warning">
-<p class="admonition-title">macOS 13 (Ventura) or newer</p>
-<p>The macOS build targets <strong>macOS 13</strong>. Older systems are not supported — on macOS 11 or 12 the app
-installs but does not start.</p>
-</div>
-<h3 id="android">Android<a class="headerlink" href="#android" title="Permanent link">&para;</a></h3>
-<p>Download the <code>.apk</code> on the device and open it; Android asks once to allow installs from that browser
-or file manager. Phones get a dedicated landscape layout, tablets the desktop one. Links: <strong>USB serial</strong>
-over an OTG cable (Android asks per device — pick Kite in the dialog when you plug the cable in),
-<strong>Bluetooth LE</strong> (the first scan asks for the <em>Nearby devices</em> permission) and <strong>Wi-Fi</strong> (UDP / TCP).
-Data lives in the app's private storage; <strong>Settings → Data</strong> exports the flight database as a file
-and can move the raw logs to a shared folder. See <a href="../../guides/connecting/">Connecting</a> for what happens while
-Kite is in the background.</p>
-<p><strong>iPhone / iPad</strong>: no public download yet — the app builds from source (see
-<a href="../../for-developers/building/">Building from source</a>).</p>
-<h3 id="linux-quick-install">Linux quick install<a class="headerlink" href="#linux-quick-install" title="Permanent link">&para;</a></h3>
+<p>Release files are named <code>KiteGC_&lt;OS&gt;_&lt;arch&gt;_&lt;version&gt;_&lt;type&gt;</code>. The type is <code>installer</code>, <code>portable</code>
+(Windows and Linux, see <a href="#installed-vs-portable-mode">Installed vs portable mode</a>) or <code>standalone</code>
+(the macOS <code>.app</code>, zipped — it runs without an install). The macOS <code>..._update.tar.gz</code> belongs to the
+in-app updater (<a href="../../reference/settings/#updates">Settings → Updates</a>); you don't need to download it.</p>
+<h2 id="platform-notes">Platform notes<a class="headerlink" href="#platform-notes" title="Permanent link">&para;</a></h2>
+<h3 id="windows">Windows<a class="headerlink" href="#windows" title="Permanent link">&para;</a></h3>
+<p>Run the installer — it installs for you or for all users — or unzip the portable ZIP anywhere.</p>
+<h3 id="linux">Linux<a class="headerlink" href="#linux" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Debian / Ubuntu</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span>KiteGC_Linux_*_installer.deb
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -2052,44 +2084,46 @@ Kite is in the background.</p>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>unzip<span class="w"> </span>KiteGC_Linux_*_portable.zip<span class="w"> </span>-d<span class="w"> </span>kite-gc
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>./kite-gc/kite-gc
 </code></pre></div>
-<p>There is no AppImage from Kite 2.0 on. The portable ZIP is the download that runs without an install;
-it uses your system's WebKitGTK 4.1 and GStreamer, which the <code>.deb</code> and <code>.rpm</code> ask your package
-manager for.</p>
+<p>The portable ZIP uses your system's WebKitGTK 4.1 and GStreamer, which the <code>.deb</code> and <code>.rpm</code> ask your
+package manager for. There is no AppImage from Kite 2.0 on.</p>
 <div class="admonition warning">
-<p class="admonition-title">Linux: your distribution needs to be reasonably current</p>
-<p>The Linux downloads are compiled on Ubuntu 24.04 and need <strong>glibc 2.39 or newer</strong> — Ubuntu 24.04+,
-Debian 13 (Trixie), Raspberry Pi OS Trixie, Fedora 40+ or a current rolling release. On an older
-system they refuse to start with a message like <code>version 'GLIBC_2.39' not found</code>. <strong>Debian 12,
-Raspberry Pi OS Bookworm and Ubuntu 22.04 are below that line.</strong> It applies to every Linux
-download, the portable ZIP included.</p>
-<p><strong>On those same older systems, video has a problem we cannot package around.</strong> They ship
-WebKitGTK 2.50, and Kite runs inside that engine. In the 2.50 series a stopped video stream can
-leave the engine spinning — we measured a permanently busy CPU core that only quits when the app
-does. Debian 13 and Ubuntu 24.04 carry 2.52, where this does not happen. So an older distribution
-is not merely unsupported by these downloads; it is a system on which Kite's video would misbehave
-however you installed it.</p>
-<p>You can still <strong><a href="../../for-developers/building/">build Kite yourself</a></strong> on an older distribution and
-everything else will work — but the video issue comes from your system's browser engine, so a
-self-built copy has it too. The only real fix is a newer distribution.</p>
+<p class="admonition-title">Linux: needs a current distribution (glibc 2.39 or newer)</p>
+<p>Every Linux download, the portable ZIP included, is compiled on Ubuntu 24.04. They run on Ubuntu
+24.04+, Debian 13 (Trixie), Raspberry Pi OS Trixie, Fedora 40+ or a current rolling release. On
+<strong>Debian 12, Raspberry Pi OS Bookworm and Ubuntu 22.04</strong> they refuse to start with a message like
+<code>version 'GLIBC_2.39' not found</code>.</p>
+<p>You can <strong><a href="../../for-developers/building/">build Kite yourself</a></strong> on such a system, but video
+misbehaves there however you installed it: those systems ship WebKitGTK 2.50, in which a stopped
+video stream can leave a CPU core permanently busy until Kite is closed. WebKitGTK 2.52 (Debian 13,
+Ubuntu 24.04) does not do this. The only real fix is a newer distribution.</p>
 </div>
+<h3 id="macos">macOS<a class="headerlink" href="#macos" title="Permanent link">&para;</a></h3>
+<p>One <strong>universal</strong> build for Apple Silicon and Intel, <strong>signed and notarized</strong>: it opens like any other
+app, without a Gatekeeper warning. If you are still running a beta or release candidate, replace it
+with the release build.</p>
+<p>It needs <strong>macOS 13 (Ventura) or newer</strong> — on macOS 11 or 12 the app installs but does not start.</p>
+<h3 id="android">Android<a class="headerlink" href="#android" title="Permanent link">&para;</a></h3>
+<p>To install an <code>.apk</code> by hand, download it on the device and open it; Android asks once to allow
+installs from that browser or file manager. Data lives in the app's private storage; <strong>Settings →
+Data</strong> exports the flight database as a file and can move the raw logs to a shared folder.</p>
+<p>Layouts, connections and what differs from the desktop:
+<a href="../mobile/">Kite on Android, iPhone and iPad</a>.</p>
+<h3 id="iphone-and-ipad">iPhone and iPad<a class="headerlink" href="#iphone-and-ipad" title="Permanent link">&para;</a></h3>
+<p>The app is a public beta on <strong>TestFlight</strong>: install Apple's TestFlight app, then open the
+<a href="https://testflight.apple.com/join/nHHaavXa">invitation link</a> on the device. The App Store version
+follows later. See <a href="../mobile/">Kite on Android, iPhone and iPad</a>.</p>
 <h2 id="installed-vs-portable-mode">Installed vs portable mode<a class="headerlink" href="#installed-vs-portable-mode" title="Permanent link">&para;</a></h2>
-<p>You can run Kite two ways:</p>
 <ul>
-<li><strong>Installed</strong> (the <code>.exe</code> / <code>.deb</code> / <code>.rpm</code> / <code>.dmg</code>) — integrates with your system (Start menu / app
-  launcher / Applications, uninstaller) and stores its data in your user profile (see
-  <a href="#where-your-data-is-stored">below</a>).</li>
-<li><strong>Portable</strong> — unzip the <code>..._portable.zip</code>: it already contains the executable <strong>and</strong> an empty file
-  named <strong><code>.portable</code></strong>, so Kite keeps <strong>everything</strong> — the flight database, raw logs, and any downloaded
-  helper tools — in a single <code>data/</code> folder <strong>next to the executable</strong>, writing nothing to your user
-  profile. (You can also add a <code>.portable</code> file next to the executable yourself.)</li>
+<li><strong>Installed</strong> (<code>.exe</code> / <code>.deb</code> / <code>.rpm</code> / <code>.dmg</code>) — integrates with your system (Start menu / app
+  launcher / Applications, uninstaller) and keeps its data in your user profile.</li>
+<li><strong>Portable</strong> (Windows and Linux) — the ZIP holds the executable <strong>and</strong> an empty file named
+  <strong><code>.portable</code></strong>. With that file next to the executable Kite keeps <strong>everything</strong> — flight database,
+  raw logs, downloaded helper tools — in a <code>data/</code> folder beside it and writes nothing to your user
+  profile. Good for a USB stick or a folder you move between PCs.</li>
 </ul>
-<div class="admonition tip">
-<p class="admonition-title">When to go portable</p>
-<p>Portable mode is ideal for a USB stick or a self-contained folder you can move between PCs, or when
-you want zero footprint outside the app's own directory. To switch a portable copy back to a normal
-install, just delete the <code>.portable</code> file (your data stays in <code>data/</code>). Portable mode applies to the
-<strong>Windows</strong> and <strong>Linux</strong> builds; on macOS the app runs from <code>/Applications</code> as a normal install.</p>
-</div>
+<p>Delete the <code>.portable</code> file to turn a portable copy into a normal install (your data stays in
+<code>data/</code>); add one next to the executable to do the opposite. On macOS the app always runs as a normal
+install.</p>
 <h2 id="where-your-data-is-stored">Where your data is stored<a class="headerlink" href="#where-your-data-is-stored" title="Permanent link">&para;</a></h2>
 <p>In a normal install Kite follows each OS's conventions; in portable mode everything lives under
 <code>data/</code> next to the executable.</p>
@@ -2148,11 +2182,10 @@ install, just delete the <code>.portable</code> file (your data stays in <code>d
 </tr>
 </tbody>
 </table>
-<p>Your <strong>preferences and layout</strong> are kept in the web view's local storage — Microsoft <strong>WebView2</strong> on
-Windows, <strong>WebKitGTK</strong> on Linux, <strong>WKWebView</strong> on macOS — <strong>not inside the program file</strong>. In <strong>portable
-mode</strong> Kite redirects that storage into the <code>data/</code> folder next to the executable, so a portable copy
-carries its settings with it. (One exception: on Windows, portable mode doesn't restore the <strong>window
-size/position</strong>, because that path can't be redirected.)</p>
+<p><strong>Preferences and layout</strong> live in the web view's local storage (WebView2 on Windows, WebKitGTK on
+Linux, WKWebView on macOS). Portable mode redirects that storage into <code>data/</code>, so a portable copy
+carries its settings with it. One exception: on Windows, portable mode does not restore the window
+size and position, because that path cannot be redirected.</p>
 <div class="admonition note">
 <p class="admonition-title">Custom locations</p>
 <p>The <strong>database folder</strong> and the <strong>raw-log folder</strong> are independent and can each be pointed
@@ -2188,22 +2221,17 @@ values also cover 4K and ultrawide screens with headroom.</p>
 <h2 id="storage-requirements">Storage requirements<a class="headerlink" href="#storage-requirements" title="Permanent link">&para;</a></h2>
 <p>The app itself is small. What grows over time is your flight data:</p>
 <ul>
-<li><strong>Flight database</strong> — grows with recorded telemetry (a time-series per flight). Typical flights are
-  modest; a large library built over many flights can reach tens to a few hundred MB.</li>
-<li><strong>Imported onboard logs</strong> (INAV Blackbox, ArduPilot Dataflash, PX4 ULog) keep the <strong>original log file
-  inside the database</strong> — these are the biggest single contributor. You can <strong>delete the stored
-  original</strong> for a flight at any time (from its logbook entry) to reclaim that space while keeping the
-  decoded data.</li>
-<li><strong>Raw logs</strong> (<code>.tlog</code> / raw-MSP) are written separately under <code>Documents/KiteGC</code> and grow with use —
-  housekeep them as you like; they're independent of the database.</li>
+<li><strong>Flight database</strong> — a time series per flight. A large library built over many flights can reach
+  tens to a few hundred MB.</li>
+<li><strong>Imported onboard logs</strong> (INAV Blackbox, ArduPilot Dataflash, PX4 ULog) keep the <strong>original log
+  file inside the database</strong> and are the biggest single contributor. You can delete the stored
+  original of a flight from its logbook entry and keep the decoded data.</li>
+<li><strong>Raw logs</strong> (<code>.tlog</code> / raw-MSP) are written separately under <code>Documents/KiteGC</code>, independent of the
+  database.</li>
 </ul>
-<p>Keeping it tidy:</p>
-<ul>
-<li>Deleting flights reclaims space incrementally (the database auto-shrinks over time).</li>
-<li><strong>Settings → Data → Compact Database</strong> (desktop) rebuilds the whole file for maximum reclaim.
-  Kite is blocked while it runs (minutes on a slow drive), so do it between flights.</li>
-<li>Move the database to another drive via <strong>Settings</strong> if space is tight.</li>
-</ul>
+<p>To get space back: deleting flights shrinks the database over time, <strong>Settings → Data → Compact
+Database</strong> (desktop) rebuilds the whole file at once — Kite is blocked while it runs (minutes on a
+slow drive), so do it between flights — and <strong>Settings</strong> can move the database to another drive.</p>
 <h2 id="external-dependencies-automatic-downloads">External dependencies &amp; automatic downloads<a class="headerlink" href="#external-dependencies-automatic-downloads" title="Permanent link">&para;</a></h2>
 <p>Kite needs <strong>nothing extra to connect and fly</strong>. A few <strong>optional</strong> features rely on a small helper
 program, which Kite offers to <strong>download automatically the first time you use that feature</strong>:</p>
