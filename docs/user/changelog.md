@@ -681,7 +681,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       such as Mission Planner's MAVLink mirror. Contributed by dldnjsxo95. [#195] · [#205]
     - **Windows: an Xbox-class gamepad that was listed but delivered no input** is now read
       through XInput. If the sticks feel inverted after this, re-learn the mapping in the RC
-      panel. [#196]
+      panel. This includes an Xbox controller connected over Bluetooth, which shows its axes and
+      buttons after the first stick movement or button press. [#196] · [#376]
     - **macOS 13 / 14: panels, widgets and map buttons had no background blur**; they were only
       semi-transparent. macOS 15 was not affected. [#274]
     - **Chinese and Bulgarian** — the connection-status and toolbar strings that fell back to
@@ -1012,3 +1013,39 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#204]: https://github.com/b14ckyy/Kite-GC/pull/204
 [#195]: https://github.com/b14ckyy/Kite-GC/pull/195
 [#205]: https://github.com/b14ckyy/Kite-GC/pull/205
+[#376]: https://github.com/b14ckyy/Kite-GC/pull/376
+[#297]: https://github.com/b14ckyy/Kite-GC/pull/297
+[#298]: https://github.com/b14ckyy/Kite-GC/pull/298
+[#299]: https://github.com/b14ckyy/Kite-GC/pull/299
+[#300]: https://github.com/b14ckyy/Kite-GC/pull/300
+[#301]: https://github.com/b14ckyy/Kite-GC/pull/301
+[#305]: https://github.com/b14ckyy/Kite-GC/pull/305
+[#308]: https://github.com/b14ckyy/Kite-GC/pull/308
+[#309]: https://github.com/b14ckyy/Kite-GC/pull/309
+[#313]: https://github.com/b14ckyy/Kite-GC/pull/313
+[#314]: https://github.com/b14ckyy/Kite-GC/pull/314
+[#315]: https://github.com/b14ckyy/Kite-GC/pull/315
+[#316]: https://github.com/b14ckyy/Kite-GC/pull/316
+[#317]: https://github.com/b14ckyy/Kite-GC/pull/317
+[#318]: https://github.com/b14ckyy/Kite-GC/pull/318
+[#319]: https://github.com/b14ckyy/Kite-GC/pull/319
+[#320]: https://github.com/b14ckyy/Kite-GC/pull/320
+[#322]: https://github.com/b14ckyy/Kite-GC/pull/322
+[#325]: https://github.com/b14ckyy/Kite-GC/pull/325
+[#326]: https://github.com/b14ckyy/Kite-GC/pull/326
+[#330]: https://github.com/b14ckyy/Kite-GC/pull/330
+[#331]: https://github.com/b14ckyy/Kite-GC/pull/331
+[#332]: https://github.com/b14ckyy/Kite-GC/pull/332
+[#333]: https://github.com/b14ckyy/Kite-GC/pull/333
+[#337]: https://github.com/b14ckyy/Kite-GC/pull/337
+[#338]: https://github.com/b14ckyy/Kite-GC/pull/338
+[#339]: https://github.com/b14ckyy/Kite-GC/pull/339
+[#340]: https://github.com/b14ckyy/Kite-GC/pull/340
+[#343]: https://github.com/b14ckyy/Kite-GC/pull/343
+[#344]: https://github.com/b14ckyy/Kite-GC/pull/344
+[#346]: https://github.com/b14ckyy/Kite-GC/pull/346
+[#348]: https://github.com/b14ckyy/Kite-GC/pull/348
+[#355]: https://github.com/b14ckyy/Kite-GC/pull/355
+[#357]: https://github.com/b14ckyy/Kite-GC/pull/357
+[#358]: https://github.com/b14ckyy/Kite-GC/pull/358
+[#359]: https://github.com/b14ckyy/Kite-GC/pull/359
