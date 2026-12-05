@@ -46,6 +46,10 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **INAV missions: wrong waypoint count after an upload.** The message after an upload or an EEPROM
       save named the count of the open tab although all missions are uploaded, and "Total" below the
       list did not update.
+    - **INAV missions: the RTH line on the map ended at waypoint 1.** The dashed line of an RTH entry
+      now runs to the home reference (the "L" marker, or the home position of the connected flight
+      controller) on the 2D and the 3D map; without a home reference no line is drawn. The map label
+      of an RTH without landing reads "RTH" instead of "RTH Hover".
     - **Mission Manager: every QGroundControl plan was imported as ArduPilot.** With a PX4 vehicle
       connected such a plan could not be loaded to the map, and the library stored the wrong system. The
       plan's own firmware type decides now.
