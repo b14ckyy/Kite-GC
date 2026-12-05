@@ -3977,7 +3977,6 @@
     for (let i = 0; i < wps.length; i++) {
       const wp = wps[i];
       if (!hasLocation(wp.action) || (wp.lat === 0 && wp.lon === 0)) {
-        // Jump / RTH connector lines (origin = the previous geo waypoint).
         if (wp.action === WpAction.Jump && wp.p1 > 0) {
           const src = findPreviousGeoWp(wps, i);
           const tgtIdx = wp.p1 - 1;
@@ -3989,9 +3988,8 @@
         if (wp.action === WpAction.Rth) {
           const src = findPreviousGeoWp(wps, i);
           const srcIdx = src ? wps.indexOf(src) : -1;
-          const firstFp = wps.findIndex((w) => isFlightPathWp(w.action) && !(w.lat === 0 && w.lon === 0));
           const a = srcIdx >= 0 ? wpMsl(srcIdx) : null;
-          const b = firstFp >= 0 ? wpMsl(firstFp) : null;
+          const b: P3 | null = curLaunch ? { lat: curLaunch.lat, lon: curLaunch.lng, altMsl: launchGround ?? 0 } : null;
           if (a && b) model.lines.push({ positions: [a, b], color: '#e67e22', alpha: 0.7, width: 2, dashed: true });
         }
         continue;
