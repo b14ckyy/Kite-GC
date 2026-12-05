@@ -772,9 +772,9 @@
 
       if (wp.action === WpAction.Rth) {
         const sourceWp = findPreviousGeoWp(m.waypoints, i);
-        if (sourceWp && fpPositions.length > 0) {
+        if (sourceWp && currentLaunch) {
           const line = L.polyline([
-            L.latLng(toDeg(sourceWp.lat), toDeg(sourceWp.lon)), fpPositions[0],
+            L.latLng(toDeg(sourceWp.lat), toDeg(sourceWp.lon)), L.latLng(currentLaunch.lat, currentLaunch.lng),
           ], { color: '#e67e22', weight: 2, dashArray: '8 4', opacity: 0.7 }).addTo(missionGroup);
           line.bindTooltip($t('missionLayer.rthLineTooltip'), { sticky: true });
           modifierLines.push(line);
