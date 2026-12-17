@@ -30,6 +30,7 @@
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { aglTerrainGapsActive } from '$lib/stores/missionTerrain';
+  import { jumpErrorsActive } from '$lib/stores/missionJumps';
   import { get } from 'svelte/store';
   import { settings } from '$lib/stores/settings';
   import type { InterfaceSettings } from '$lib/stores/settings';
@@ -162,6 +163,18 @@
     }
   }
   const unsubNoTerrain = aglTerrainGapsActive.subscribe(v => { noTerrainWps = v; markNoTerrain(); });
+
+  // The waypoint a jump without a valid target hangs on gets a ring too.
+  let jumpErrorWps = new Set<number>();
+  function markJumpErrors() {
+    for (const [number, markers] of markersByWpNumber) {
+      for (const marker of markers) marker.getElement()?.classList.toggle('mission-wp-jumperror', jumpErrorWps.has(number));
+    }
+  }
+  const unsubJumpErrors = jumpErrorsActive.subscribe(v => {
+    jumpErrorWps = new Set([...v.values()].map((e) => e.markerNumber));
+    markJumpErrors();
+  });
 
   /** The toggle says why AGL is missing from its cycle, and shows an AGL altitude that cannot be converted. */
   function flagAltToggle(btn: HTMLButtonElement | null, w: Waypoint) {
@@ -979,6 +992,8 @@
   function onMapZoomRerender() {
     if (currentMission.waypoints.some(isFlyByHome)) {
       renderMission(currentMission, currentSelIdx, currentEditing);
+      markNoTerrain();
+      markJumpErrors();
     }
   }
 
@@ -993,12 +1008,12 @@
     void currentLaunch; void currentSelSet; void currentShowMission; void currentReplayActive; void activeSurveyPattern.isActive;
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentMission; void currentSelIdx; void currentEditing; void $tempEditWp; void $missionCount;
-    const render = () => { renderMission(currentMission, currentSelIdx, currentEditing); markNoTerrain(); syncBatchPopup(); };
+    const render = () => { renderMission(currentMission, currentSelIdx, currentEditing); markNoTerrain(); markJumpErrors(); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubShowMission(); unsubReplayActive(); unsubLaunch(); unsubHomeLocked(); unsubActiveWp(); unsubNoTerrain();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubShowMission(); unsubReplayActive(); unsubLaunch(); unsubHomeLocked(); unsubActiveWp(); unsubNoTerrain(); unsubJumpErrors();
     if (launchMarker) { try { map.removeLayer(launchMarker); } catch {} launchMarker = undefined; }
     map.off('click', onMapClick);
     map.off('zoomend', onMapZoomRerender);
@@ -1093,6 +1108,7 @@
   :global(.wpe-toggle:hover) { background: #3a3a3a; }
   /* A ring, not a fill: red and the accent already mean selected and active. */
   :global(.mission-wp-noterrain) { outline: 3px solid #f39c12; outline-offset: 2px; border-radius: 50%; }
+  :global(.mission-wp-jumperror) { outline: 3px dashed #d40000; outline-offset: 2px; border-radius: 50%; }
   :global(.wpe-unit) { color: #888; font-size: 12px; white-space: nowrap; }
   :global(.wpe-ua-row) { gap: 4px; }
   :global(.wpe-ua-btn) { padding: 2px 5px; border: 1px solid #555; border-radius: 3px; background: #2a2a2a; color: #777; cursor: pointer; font-size: 10px; font-weight: 600; transition: all 0.15s; }

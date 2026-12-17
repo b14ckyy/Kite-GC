@@ -465,6 +465,40 @@ export function allMissionWaypoints(): Waypoint[][] {
   return out;
 }
 
+/** A JUMP the flight controller would refuse to arm with. `wpNumber` and `markerNumber` are 1-based list positions. */
+export interface JumpError {
+  mission: number;
+  wpNumber: number;
+  /** List position of the waypoint the jump hangs on; 0 when no waypoint precedes it. */
+  markerNumber: number;
+  /** The number the planner shows for that waypoint. */
+  shown: number;
+  kind: 'target' | 'self';
+}
+
+/** INAV's arming check for jumps: the target must exist and be a WAYPOINT, HOLD_TIME or LAND, it may not
+ *  be the list entry right before or after the jump (`self`), and a jump cannot open the mission. */
+function jumpErrorsIn(wps: Waypoint[], missionNumber: number): JumpError[] {
+  const out: JumpError[] = [];
+  let shown = 0;
+  let parent = -1;
+  let parentShown = 0;
+  wps.forEach((w, j) => {
+    if (!isModifier(w.action)) { shown++; parent = j; parentShown = shown; }
+    if (w.action !== WpAction.Jump) return;
+    const t = w.p1 - 1;
+    const target = wps[t];
+    const valid = !!target && [WpAction.Waypoint, WpAction.PosholdTime, WpAction.Land].includes(target.action);
+    const kind = j === 0 || !valid ? 'target' : Math.abs(t - j) <= 1 ? 'self' : null;
+    if (kind) out.push({ mission: missionNumber, wpNumber: j + 1, markerNumber: parent + 1, shown: parentShown || 1, kind });
+  });
+  return out;
+}
+
+export function allJumpErrors(): JumpError[] {
+  return allMissionWaypoints().flatMap((wps, m) => jumpErrorsIn(wps, m + 1));
+}
+
 export function filledMissionCount(): number {
   let n = 0;
   for (let i = 1; i <= get(missionCount); i++) if (slotWaypoints(i).length > 0) n++;
@@ -922,6 +956,7 @@ export function onMissionUploadProgress(cb: (p: MissionTransferProgress) => void
 /** All slots go to the FC as one INAV multi-mission (flagged and renumbered backend-side); the FC's
  *  active mission index is not changed. */
 export async function missionUpload(saveEeprom = false): Promise<Mission> {
+  if (allJumpErrors().length > 0) throw new Error('a JUMP has no valid target');
   saveCurrentToSlot();
   const count = get(missionCount);
   const activeIdx = get(activeMissionIndex);
