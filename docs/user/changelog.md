@@ -50,6 +50,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       now runs to the home reference (the "L" marker, or the home position of the connected flight
       controller) on the 2D and the 3D map; without a home reference no line is drawn. The map label
       of an RTH without landing reads "RTH" instead of "RTH Hover".
+    - **Replay: the legend of the altitude and speed track colours ignored the unit settings.** It
+      always showed metres and m/s; it now uses the altitude and speed units set under Settings →
+      Interface, like the rest of the display.
     - **Mission Manager: every QGroundControl plan was imported as ArduPilot.** With a PX4 vehicle
       connected such a plan could not be loaded to the map, and the library stored the wrong system. The
       plan's own firmware type decides now.
