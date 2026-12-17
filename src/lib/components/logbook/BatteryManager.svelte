@@ -431,6 +431,7 @@
         chemistry: b.chemistry, cell_count: b.cell_count, capacity_mah: b.capacity_mah,
         c_rating_discharge: b.c_rating_discharge, c_rating_charge: b.c_rating_charge,
         connector: b.connector, in_service_date: b.in_service_date, status: b.status, notes: b.notes,
+        extra_json: b.extra_json,
       },
       base_flight_seconds: b.base_flight_seconds + (consolidate ? agg.sum_duration_sec : 0),
       base_mah: b.base_mah + (consolidate ? agg.sum_mah : 0),

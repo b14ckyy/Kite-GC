@@ -258,6 +258,8 @@ pub struct BatteryPack {
     pub base_mah: i64,
     pub base_cycles: f64,
     pub base_charges: i64,
+    /// Free JSON object for fields without a column; opaque to the backend.
+    pub extra_json: Option<String>,
 }
 
 /// Payload for creating/updating a pack's identity/spec fields (no `id` / `created_at` and no
@@ -277,6 +279,9 @@ pub struct BatteryPackInput {
     pub in_service_date: Option<String>,
     pub status: String,
     pub notes: Option<String>,
+    /// `None` on an update keeps the stored value.
+    #[serde(default)]
+    pub extra_json: Option<String>,
 }
 
 /// A single battery pack exported to a `.kbatt` file (one pack per file). Carries the identity/spec
@@ -360,6 +365,8 @@ pub struct Vehicle {
     /// FC hardware id (see `Flight::fc_uid`) — prefilled from the connected FC, freely editable (an FC swap
     /// = a new UID). The first key when a flight is resolved to its vehicle.
     pub fc_uid: Option<String>,
+    /// Free JSON object for fields without a column (`custom_sensors`, …); opaque to the backend.
+    pub extra_json: Option<String>,
     // Persistent lifetime baseline (adopted on request from the INAV FC `stats` feature). Additive to
     // the logged flights — the displayed lifetime = baseline + Σ(linked flights). Never auto-updated.
     pub base_flight_count: i64,
@@ -408,6 +415,8 @@ pub struct VehicleInput {
     pub blackbox_available: bool,
     #[serde(default)]
     pub fc_uid: Option<String>,
+    #[serde(default)]
+    pub extra_json: Option<String>,
 }
 
 /// A single vehicle exported to a `.kvehicle` file (one vehicle per file). Self-contained

@@ -17,7 +17,7 @@ use super::types::{
 use crate::msp::hardware_uid;
 use crate::msp::types::INAV_SITL_UID;
 
-pub(crate) const CURRENT_SCHEMA_VERSION: u32 = 22;
+pub(crate) const CURRENT_SCHEMA_VERSION: u32 = 23;
 
 /// Column list (excluding the autoincrement `id`) for `telemetry_records`, shared by the temp-session
 /// copy so the SELECT and INSERT column orders can never drift apart. `flight_id` is first so the
@@ -735,7 +735,7 @@ type MigrationStep = fn(&Connection) -> SqlResult<()>;
 
 /// The migration chain, one `(target version, step)` per schema version. Module-level so the tests
 /// can build a DB at an older version from the real steps.
-const MIGRATION_STEPS: [(u32, MigrationStep); 22] = [
+const MIGRATION_STEPS: [(u32, MigrationStep); 23] = [
     (1, migrate_v0_to_v1),
     (2, migrate_v1_to_v2),
     (3, migrate_v2_to_v3),
@@ -758,6 +758,7 @@ const MIGRATION_STEPS: [(u32, MigrationStep); 22] = [
     (20, migrate_v19_to_v20),
     (21, migrate_v20_to_v21),
     (22, migrate_v21_to_v22),
+    (23, migrate_v22_to_v23),
 ];
 
 fn migrate(conn: &Connection) -> SqlResult<()> {
@@ -799,6 +800,7 @@ fn migrate(conn: &Connection) -> SqlResult<()> {
     ensure_v20_schema(conn)?;
     ensure_v21_schema(conn)?;
     ensure_v22_schema(conn)?;
+    ensure_v23_schema(conn)?;
 
     Ok(())
 }
@@ -1370,6 +1372,28 @@ fn ensure_v22_schema(conn: &Connection) -> SqlResult<()> {
 fn migrate_v21_to_v22(conn: &Connection) -> SqlResult<()> {
     ensure_v22_schema(conn)?;
     set_user_version(conn, 22)?;
+    Ok(())
+}
+
+/// v23 (2.0): a free `extra_json` on vehicles, battery packs and flights — room for later fields without a
+/// schema step. Kept opaque here; a writer preserves keys it does not know.
+fn ensure_v23_schema(conn: &Connection) -> SqlResult<()> {
+    for table in ["vehicles", "battery_packs", "flights"] {
+        if !column_exists(conn, table, "extra_json")? {
+            // The self-heal pass runs unlocked: a second open racing this ALTER finds the column.
+            if let Err(e) = conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN extra_json TEXT;")) {
+                if !column_exists(conn, table, "extra_json")? {
+                    return Err(e);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn migrate_v22_to_v23(conn: &Connection) -> SqlResult<()> {
+    ensure_v23_schema(conn)?;
+    set_user_version(conn, 23)?;
     Ok(())
 }
 
@@ -2700,7 +2724,7 @@ pub fn list_flights_for_mission(conn: &Connection, mission_id: i64) -> SqlResult
 
 const BATTERY_COLS: &str = "id, serial, label, manufacturer, model, chemistry, cell_count, \
     capacity_mah, c_rating_discharge, c_rating_charge, connector, in_service_date, status, \
-    notes, created_at, base_flight_seconds, base_mah, base_cycles, base_charges";
+    notes, created_at, base_flight_seconds, base_mah, base_cycles, base_charges, extra_json";
 
 fn row_to_battery(row: &rusqlite::Row) -> SqlResult<BatteryPack> {
     Ok(BatteryPack {
@@ -2723,6 +2747,7 @@ fn row_to_battery(row: &rusqlite::Row) -> SqlResult<BatteryPack> {
         base_mah: row.get(16)?,
         base_cycles: row.get(17)?,
         base_charges: row.get(18)?,
+        extra_json: row.get(19)?,
     })
 }
 
@@ -2755,11 +2780,12 @@ pub fn create_battery(conn: &Connection, b: &BatteryPackInput) -> SqlResult<i64>
     conn.execute(
         "INSERT INTO battery_packs (
             serial, label, manufacturer, model, chemistry, cell_count, capacity_mah,
-            c_rating_discharge, c_rating_charge, connector, in_service_date, status, notes
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            c_rating_discharge, c_rating_charge, connector, in_service_date, status, notes, extra_json
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         params![
             serial, b.label, b.manufacturer, b.model, b.chemistry, b.cell_count, b.capacity_mah,
             b.c_rating_discharge, b.c_rating_charge, b.connector, b.in_service_date, b.status, b.notes,
+            b.extra_json,
         ],
     )?;
     Ok(conn.last_insert_rowid())
@@ -2767,17 +2793,18 @@ pub fn create_battery(conn: &Connection, b: &BatteryPackInput) -> SqlResult<i64>
 
 /// Update a pack's identity/spec fields. **Does not touch `serial`** (the soft-link key — kept
 /// stable so existing flight links don't break) **nor the `base_*` baseline** (additive only).
+/// An input without `extra_json` keeps the stored one.
 pub fn update_battery(conn: &Connection, id: i64, b: &BatteryPackInput) -> SqlResult<()> {
     conn.execute(
         "UPDATE battery_packs SET
             label = ?1, manufacturer = ?2, model = ?3, chemistry = ?4, cell_count = ?5,
             capacity_mah = ?6, c_rating_discharge = ?7, c_rating_charge = ?8, connector = ?9,
-            in_service_date = ?10, status = ?11, notes = ?12
+            in_service_date = ?10, status = ?11, notes = ?12, extra_json = COALESCE(?14, extra_json)
          WHERE id = ?13",
         params![
             b.label, b.manufacturer, b.model, b.chemistry, b.cell_count, b.capacity_mah,
             b.c_rating_discharge, b.c_rating_charge, b.connector, b.in_service_date, b.status,
-            b.notes, id,
+            b.notes, id, b.extra_json,
         ],
     )?;
     Ok(())
@@ -2940,7 +2967,7 @@ const VEHICLE_COLS: &str = "id, name, craft_name, vehicle_type, status, image, n
     sensor_airspeed, sensor_rangefinder, sensor_optical_flow, sensor_gps, sensor_rtk, sensor_compass, \
     fc_model, fc_manufacturer, fc_firmware, fc_firmware_version, blackbox_available, \
     base_flight_count, base_total_time_s, base_total_dist_m, base_total_energy, \
-    created_at, updated_at, fc_uid";
+    created_at, updated_at, fc_uid, extra_json";
 
 fn row_to_vehicle(row: &rusqlite::Row) -> SqlResult<Vehicle> {
     Ok(Vehicle {
@@ -2984,6 +3011,7 @@ fn row_to_vehicle(row: &rusqlite::Row) -> SqlResult<Vehicle> {
         created_at: row.get(37)?,
         updated_at: row.get(38)?,
         fc_uid: row.get(39)?,
+        extra_json: row.get(40)?,
     })
 }
 
@@ -2998,7 +3026,6 @@ pub fn normalize_craft_name(s: &str) -> Option<String> {
     }
 }
 
-/// Create a vehicle. Returns the new row id.
 pub fn create_vehicle(conn: &Connection, v: &VehicleInput) -> SqlResult<i64> {
     let craft = v.craft_name.as_deref().and_then(normalize_craft_name);
     let fc_uid = v.fc_uid.as_deref().map(str::trim).filter(|s| !s.is_empty());
@@ -3009,10 +3036,11 @@ pub fn create_vehicle(conn: &Connection, v: &VehicleInput) -> SqlResult<i64> {
             motors, props, esc, recommended_cells, recommended_capacity_mah,
             rx, vtx, camera, gimbal_camera, datalink,
             sensor_airspeed, sensor_rangefinder, sensor_optical_flow, sensor_gps, sensor_rtk, sensor_compass,
-            fc_model, fc_manufacturer, fc_firmware, fc_firmware_version, blackbox_available, fc_uid
+            fc_model, fc_manufacturer, fc_firmware, fc_firmware_version, blackbox_available, fc_uid,
+            extra_json
         ) VALUES (
             ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-            ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33
+            ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34
         )",
         params![
             v.name, craft, v.vehicle_type, v.status, v.image, v.notes,
@@ -3021,13 +3049,14 @@ pub fn create_vehicle(conn: &Connection, v: &VehicleInput) -> SqlResult<i64> {
             v.rx, v.vtx, v.camera, v.gimbal_camera, v.datalink,
             v.sensor_airspeed, v.sensor_rangefinder, v.sensor_optical_flow, v.sensor_gps, v.sensor_rtk, v.sensor_compass,
             v.fc_model, v.fc_manufacturer, v.fc_firmware, v.fc_firmware_version, v.blackbox_available,
-            fc_uid,
+            fc_uid, v.extra_json,
         ],
     )?;
     Ok(conn.last_insert_rowid())
 }
 
-/// Update a vehicle's fields (bumps `updated_at`).
+/// Update a vehicle's fields (bumps `updated_at`). `extra_json` is written as given: the caller owns
+/// the whole object and keeps the keys it does not know.
 pub fn update_vehicle(conn: &Connection, id: i64, v: &VehicleInput) -> SqlResult<()> {
     let craft = v.craft_name.as_deref().and_then(normalize_craft_name);
     let fc_uid = v.fc_uid.as_deref().map(str::trim).filter(|s| !s.is_empty());
@@ -3040,7 +3069,7 @@ pub fn update_vehicle(conn: &Connection, id: i64, v: &VehicleInput) -> SqlResult
             sensor_airspeed = ?22, sensor_rangefinder = ?23, sensor_optical_flow = ?24,
             sensor_gps = ?25, sensor_rtk = ?26, sensor_compass = ?27,
             fc_model = ?28, fc_manufacturer = ?29, fc_firmware = ?30, fc_firmware_version = ?31,
-            blackbox_available = ?32, fc_uid = ?34, updated_at = datetime('now')
+            blackbox_available = ?32, fc_uid = ?34, extra_json = ?35, updated_at = datetime('now')
          WHERE id = ?33",
         params![
             v.name, craft, v.vehicle_type, v.status, v.image, v.notes,
@@ -3049,7 +3078,7 @@ pub fn update_vehicle(conn: &Connection, id: i64, v: &VehicleInput) -> SqlResult
             v.rx, v.vtx, v.camera, v.gimbal_camera, v.datalink,
             v.sensor_airspeed, v.sensor_rangefinder, v.sensor_optical_flow, v.sensor_gps, v.sensor_rtk, v.sensor_compass,
             v.fc_model, v.fc_manufacturer, v.fc_firmware, v.fc_firmware_version, v.blackbox_available, id,
-            fc_uid,
+            fc_uid, v.extra_json,
         ],
     )?;
     Ok(())
@@ -5673,7 +5702,7 @@ mod tests {
         .unwrap();
 
         migrate(&conn).unwrap();
-        assert_eq!(get_user_version(&conn).unwrap(), 22);
+        assert_eq!(get_user_version(&conn).unwrap(), CURRENT_SCHEMA_VERSION);
         for table in ["gps_records", "weather_records", "flight_videos"] {
             assert!(table_exists(&conn, table).unwrap(), "{table}");
         }
@@ -5756,6 +5785,159 @@ mod tests {
         plain.created_at = None;
         let id3 = upsert_mission(&conn, &plain).unwrap();
         assert!(!get_mission(&conn, id3).unwrap().unwrap().created_at.is_empty());
+    }
+
+
+    /// A v22 database with a vehicle, a pack and a flight: the v23 step adds `extra_json` to all three
+    /// tables, keeps the rows (NULL extra), and a second pass is a no-op.
+    #[test]
+    fn v22_database_migrates_to_v23() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        migrate_to(&conn, 22);
+        conn.execute_batch(
+            "INSERT INTO vehicles (name) VALUES ('Wing');
+             INSERT INTO battery_packs (serial) VALUES ('P1');
+             INSERT INTO flights (start_time, craft_name) VALUES ('2026-09-01T10:00:00+00:00', 'Wing');",
+        )
+        .unwrap();
+        let columns = [("vehicles", "extra_json"), ("battery_packs", "extra_json"), ("flights", "extra_json")];
+        for (table, column) in columns {
+            assert!(!column_exists(&conn, table, column).unwrap(), "{table}.{column}");
+        }
+
+        migrate(&conn).unwrap();
+        assert_eq!(get_user_version(&conn).unwrap(), 23);
+        for (table, column) in columns {
+            assert!(column_exists(&conn, table, column).unwrap(), "{table}.{column}");
+        }
+        let extra = |table: &str| -> Option<String> {
+            conn.query_row(&format!("SELECT extra_json FROM {table}"), [], |r| r.get(0)).unwrap()
+        };
+        for table in ["vehicles", "battery_packs", "flights"] {
+            assert_eq!(extra(table), None, "{table}");
+        }
+        assert_eq!(list_vehicles(&conn).unwrap()[0].name, "Wing");
+        assert_eq!(list_batteries(&conn).unwrap()[0].serial, "P1");
+
+        // Re-entrant: a value set after the migration survives the self-heal pass and the step itself.
+        conn.execute_batch("UPDATE vehicles SET extra_json = '{\"a\":1}';").unwrap();
+        migrate(&conn).unwrap();
+        let tx = conn.unchecked_transaction().unwrap();
+        migrate_v22_to_v23(&tx).unwrap();
+        tx.commit().unwrap();
+        assert_eq!(extra("vehicles").as_deref(), Some("{\"a\":1}"));
+        assert_eq!(get_user_version(&conn).unwrap(), 23);
+    }
+
+    fn vehicle_input(name: &str, extra: Option<&str>) -> VehicleInput {
+        VehicleInput {
+            name: name.into(),
+            craft_name: None,
+            vehicle_type: "fixed_wing".into(),
+            status: "active".into(),
+            image: None,
+            notes: None,
+            model: None,
+            wingspan_mm: None,
+            length_mm: None,
+            weight_auw_g: None,
+            weight_dry_g: None,
+            motors: None,
+            props: None,
+            esc: None,
+            recommended_cells: None,
+            recommended_capacity_mah: None,
+            rx: None,
+            vtx: None,
+            camera: None,
+            gimbal_camera: None,
+            datalink: None,
+            sensor_airspeed: false,
+            sensor_rangefinder: false,
+            sensor_optical_flow: false,
+            sensor_gps: true,
+            sensor_rtk: false,
+            sensor_compass: false,
+            fc_model: None,
+            fc_manufacturer: None,
+            fc_firmware: None,
+            fc_firmware_version: None,
+            blackbox_available: false,
+            fc_uid: None,
+            extra_json: extra.map(Into::into),
+        }
+    }
+
+    /// A vehicle stores `extra_json` on create and update as given — `None` clears it (the frontend sends
+    /// the whole object) — and an older `.kvehicle` without the field still reads.
+    #[test]
+    fn vehicle_extra_round_trips() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        let extra = r#"{"custom_sensors":["ESC temp L"],"later":true}"#;
+        let id = create_vehicle(&conn, &vehicle_input("Wing", Some(extra))).unwrap();
+        assert_eq!(get_vehicle(&conn, id).unwrap().unwrap().extra_json.as_deref(), Some(extra));
+        assert_eq!(list_vehicles(&conn).unwrap()[0].extra_json.as_deref(), Some(extra));
+
+        update_vehicle(&conn, id, &vehicle_input("Wing 2", Some("{}"))).unwrap();
+        assert_eq!(get_vehicle(&conn, id).unwrap().unwrap().extra_json.as_deref(), Some("{}"));
+        update_vehicle(&conn, id, &vehicle_input("Wing 2", None)).unwrap();
+        assert_eq!(get_vehicle(&conn, id).unwrap().unwrap().extra_json, None);
+
+        let mut file = serde_json::to_value(crate::flightlog::types::VehicleFile {
+            format: "kvehicle".into(),
+            version: 1,
+            exported_at: "2026-11-01T10:00:00Z".into(),
+            vehicle: vehicle_input("Old", Some(extra)),
+            base_flight_count: 0,
+            base_total_time_s: 0,
+            base_total_dist_m: 0,
+            base_total_energy: 0,
+        })
+        .unwrap();
+        let parsed: crate::flightlog::types::VehicleFile = serde_json::from_value(file.clone()).unwrap();
+        assert_eq!(parsed.vehicle.extra_json.as_deref(), Some(extra));
+        file["vehicle"].as_object_mut().unwrap().remove("extra_json");
+        let old: crate::flightlog::types::VehicleFile = serde_json::from_value(file).unwrap();
+        assert_eq!(old.vehicle.extra_json, None);
+    }
+
+    /// A pack update without `extra_json` keeps the stored one (the battery form sends none); one that
+    /// brings a value replaces it. An older `.kbatt` pack without the field still reads.
+    #[test]
+    fn battery_update_without_extra_keeps_it() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        let input = |label: &str, extra: Option<&str>| BatteryPackInput {
+            serial: "p-1".into(),
+            label: Some(label.into()),
+            manufacturer: None,
+            model: None,
+            chemistry: Some("lipo".into()),
+            cell_count: Some(4),
+            capacity_mah: Some(5000),
+            c_rating_discharge: None,
+            c_rating_charge: None,
+            connector: None,
+            in_service_date: None,
+            status: "active".into(),
+            notes: None,
+            extra_json: extra.map(Into::into),
+        };
+        let id = create_battery(&conn, &input("A", Some(r#"{"k":1}"#))).unwrap();
+        assert_eq!(get_battery(&conn, id).unwrap().unwrap().extra_json.as_deref(), Some(r#"{"k":1}"#));
+
+        update_battery(&conn, id, &input("B", None)).unwrap();
+        let b = get_battery(&conn, id).unwrap().unwrap();
+        assert_eq!((b.label.as_deref(), b.extra_json.as_deref()), (Some("B"), Some(r#"{"k":1}"#)));
+        update_battery(&conn, id, &input("C", Some("{}"))).unwrap();
+        assert_eq!(get_battery(&conn, id).unwrap().unwrap().extra_json.as_deref(), Some("{}"));
+
+        let mut pack = serde_json::to_value(input("D", None)).unwrap();
+        pack.as_object_mut().unwrap().remove("extra_json");
+        let old: BatteryPackInput = serde_json::from_value(pack).unwrap();
+        assert_eq!(old.extra_json, None);
     }
 
     /// A value the recorder knows is stored as given; without one the protocol label decides.

@@ -361,6 +361,10 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Duplicate a battery or a vehicle** — **Duplicate** in the detail of a pack or a vehicle opens
       the form for a new one with the values copied; the battery serial, and the vehicle's craft name
       and FC hardware ID, are left empty. [#389]
+    - **Custom sensors on a vehicle** — next to the built-in sensor switches, a vehicle's build sheet
+      takes sensors of your own: **+** adds one by name, with the names your other vehicles use offered
+      as you type, and a click on its chip in the form removes it. They show with the other sensors and
+      are found by the vehicle search. See [Vehicles](guides/vehicles.md#the-build-sheet). [#390]
 
     *Vehicles and control*
 
@@ -1115,3 +1119,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#387]: https://github.com/b14ckyy/Kite-GC/pull/387
 [#388]: https://github.com/b14ckyy/Kite-GC/pull/388
 [#389]: https://github.com/b14ckyy/Kite-GC/pull/389
+[#390]: https://github.com/b14ckyy/Kite-GC/pull/390
