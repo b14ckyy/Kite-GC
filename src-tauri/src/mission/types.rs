@@ -220,6 +220,7 @@ impl Mission {
 
     pub fn remove(&mut self, index: usize) {
         if index < self.waypoints.len() {
+            self.retarget_jumps_from(index);
             self.waypoints.remove(index);
             self.shift_jump_targets(index, -1);
             self.renumber();
@@ -236,8 +237,21 @@ impl Mission {
         self.dirty = true;
     }
 
-    /// A jump's `p1` is the target's 1-based list position and follows an insert or remove before the
-    /// target. A removed target passes the jump to the entry before it, as in INAV Configurator.
+    /// A jump to the entry about to be removed moves to the nearest waypoint INAV takes as a jump target
+    /// (WAYPOINT, HOLD_TIME, LAND): the one before it, else the one after.
+    fn retarget_jumps_from(&mut self, index: usize) {
+        let valid = |wp: &Waypoint| matches!(wp.action, WpAction::Waypoint | WpAction::PosholdTime | WpAction::Land);
+        let fallback = (0..index).rev().chain(index + 1..self.waypoints.len()).find(|&i| valid(&self.waypoints[i]));
+        let Some(fallback) = fallback else { return };
+        for wp in self.waypoints.iter_mut().filter(|wp| wp.action == WpAction::Jump) {
+            if wp.p1 as i64 == index as i64 + 1 {
+                wp.p1 = (fallback + 1) as i16;
+            }
+        }
+    }
+
+    /// A jump's `p1` is the target's 1-based list position and follows an insert or remove at or before
+    /// the target.
     fn shift_jump_targets(&mut self, index: usize, delta: i16) {
         for wp in self.waypoints.iter_mut().filter(|wp| wp.action == WpAction::Jump) {
             if wp.p1 >= 1 && (wp.p1 as usize - 1) >= index {
@@ -359,6 +373,24 @@ mod tests {
         m.waypoints[3].p1 = 1;
         m.remove(0);
         assert_eq!(m.waypoints[2].p1, 1);
+    }
+
+    #[test]
+    fn jump_to_a_removed_waypoint_falls_back_to_a_valid_target() {
+        let mut m = Mission::new();
+        m.push(Waypoint::new(0, WpAction::Waypoint, 0, 0, 0));
+        m.push(Waypoint::new(0, WpAction::SetHead, 0, 0, 0));
+        m.push(Waypoint::new(0, WpAction::Waypoint, 0, 0, 0));
+        m.push(Waypoint::new(0, WpAction::Waypoint, 0, 0, 0));
+        let mut jump = Waypoint::new(0, WpAction::Jump, 0, 0, 0);
+        jump.p1 = 3;
+        m.push(jump);
+        // The entry before the target is a modifier: the jump goes past it to waypoint 1.
+        m.remove(2);
+        assert_eq!(m.waypoints[3].p1, 1);
+        // No waypoint before the target: the one after it takes over.
+        m.remove(0);
+        assert_eq!(m.waypoints[2].p1, 2);
     }
 
     #[test]
