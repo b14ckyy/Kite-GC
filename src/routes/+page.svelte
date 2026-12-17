@@ -4888,9 +4888,14 @@
     pointer-events: none;
   }
 
+  :global(html) {
+    height: 100%;
+  }
+
   :global(body) {
     margin: 0;
     padding: 0;
+    height: 100%;
     font-family: 'Segoe UI', Tahoma, sans-serif;
     background-color: #3d3f3e;
     color: #e0e0e0;
@@ -4915,21 +4920,21 @@
     padding: calc(6px * var(--ui-scale, 1)) calc(8px * var(--ui-scale, 1));
   }
 
-  /* ── Global UI scaling (see docs/archive/UI_SCALING.md) ──────────
-     `.ui-scale` holds all chrome, zoomed by --ui-scale (sized /scale so it fills the viewport after it);
-     `.layer-map` holds the single Map/Map3D instance UNZOOMED so it stays crisp. */
+  /* Global UI scaling (Dev-Docs archive/UI_SCALING.md): `.ui-scale` holds the chrome, scaled by --ui-scale
+     and sized /scale to fill the page; `.layer-map` keeps the map unscaled. % of the page, never vw / vh:
+     on iPad a viewport unit can stay stale after the app returns from the background. */
   .ui-root {
     position: relative;
-    width: 100vw;
-    height: 100vh;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
   }
   .ui-scale {
     position: absolute;
     top: 0;
     left: 0;
-    width: calc(100vw / var(--ui-scale, 1));
-    height: calc(100vh / var(--ui-scale, 1));
+    width: calc(100% / var(--ui-scale, 1));
+    height: calc(100% / var(--ui-scale, 1));
     /* transform: scale(), not `zoom`: WebKitGTK does not support CSS `zoom`. With origin 0 0 it maps
        logical→viewport ×scale, as the offset/rect math expects. */
     transform: scale(var(--ui-scale, 1));
