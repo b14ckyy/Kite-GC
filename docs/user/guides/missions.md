@@ -52,6 +52,11 @@ The split is the same on all three, and it's what shapes the list and the map (b
   PX4** number *every* item sequentially (modifiers included) — each matching how its flight controller
   counts mission items.
 - A **Jump** is drawn as a repeat badge (**↺N**) linking back to its target.
+- A **Jump the flight controller would not arm with** — its target does not exist, is not a
+  waypoint, PosHold-time or Land, or is its own waypoint or the one next to it — is marked: the
+  waypoint it hangs on gets a dashed red ring, its row in the list a **⚠**. **FC Upload** and
+  **EEPROM Save** stay locked until it is corrected; saving to a file or the library still works,
+  so a jump can name a waypoint you place later.
 
 ### On the map
 

@@ -29,15 +29,20 @@ export function buildDisplayNumbers(waypoints: Waypoint[]): Map<number, number> 
 }
 
 /** A jump's `p1` is its target's list position, where modifiers count; the UI shows the displayed WP
- *  number. 0 when that position holds no numbered waypoint. */
+ *  number. A position past the end counts on from the last waypoint (a target not placed yet); 0 when
+ *  the position holds a modifier. */
 export function jumpTargetDisplayNum(waypoints: Waypoint[], p1: number): number {
-  return buildDisplayNumbers(waypoints).get(p1 - 1) ?? 0;
+  const nums = buildDisplayNumbers(waypoints);
+  if (p1 > waypoints.length) return nums.size + (p1 - waypoints.length);
+  return nums.get(p1 - 1) ?? 0;
 }
 
-/** The `p1` of a jump to the waypoint shown as `displayNum`; 0 when there is none. */
+/** The `p1` of a jump to the waypoint shown as `displayNum`; a number past the last waypoint gives a
+ *  position past the end of the list. 0 below 1. */
 export function jumpTargetFromDisplayNum(waypoints: Waypoint[], displayNum: number): number {
-  for (const [idx, dn] of buildDisplayNumbers(waypoints)) if (dn === displayNum) return idx + 1;
-  return 0;
+  const nums = buildDisplayNumbers(waypoints);
+  for (const [idx, dn] of nums) if (dn === displayNum) return idx + 1;
+  return displayNum > nums.size ? waypoints.length + (displayNum - nums.size) : 0;
 }
 
 /** Modifier waypoints (Jump/RTH/SetHead) attached after a geo-waypoint. */

@@ -37,6 +37,7 @@
   import AutopilotSelect from '$lib/components/mission/AutopilotSelect.svelte';
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { aglTerrainGaps, aglTerrainGapsActive } from '$lib/stores/missionTerrain';
+  import { jumpErrors, jumpErrorsActive } from '$lib/stores/missionJumps';
   import { buildMissionInput, missionContentHash, computeMissionStats } from '$lib/helpers/missionLibrary';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import { locale } from 'svelte-i18n';
@@ -119,6 +120,18 @@
     const where = $missionCount > 1 ? `${$t('mission.missionN', { values: { index: String(g.mission) } })}: ` : '';
     return `${where}${$t('mission.noTerrainWp', { values: { number: String(g.shown) } })}\n${$t('mission.noTerrainLock')}`;
   });
+  // A jump INAV would not arm with locks the FC upload, not the files: it can be corrected later.
+  const jumpErrorText = (e: { shown: number; kind: 'target' | 'self' }) =>
+    $t(e.kind === 'self' ? 'mission.jumpSelf' : 'mission.jumpNoTarget', { values: { number: String(e.shown) } });
+  const jumpLocked = $derived($jumpErrors.length > 0);
+  const jumpLockText = $derived.by(() => {
+    const e = $jumpErrors[0];
+    if (!e) return '';
+    const where = $missionCount > 1 ? `${$t('mission.missionN', { values: { index: String(e.mission) } })}: ` : '';
+    return `${where}${jumpErrorText(e)}\n${$t('mission.jumpLock')}`;
+  });
+  const uploadLocked = $derived(terrainLocked || jumpLocked);
+  const uploadLockText = $derived(terrainLocked ? terrainLockText : jumpLockText);
   let eepromSaveLoading = $state(false);
   let eepromLoadLoading = $state(false);
   let statusMessage = $state('');
@@ -613,7 +626,12 @@
                 <td class="col-num"></td>
                 <td class="col-type mod-indent">↳ {shortType(wp.action)}</td>
                 <td class="col-alt">—</td>
-                <td class="col-param">{formatParam(wp)}</td>
+                {#if $jumpErrorsActive.has(i + 1)}
+                  {@const jumpError = $jumpErrorsActive.get(i + 1)}
+                  <td class="col-param jump-error" title={jumpError ? jumpErrorText(jumpError) : ''}>{formatParam(wp)} ⚠</td>
+                {:else}
+                  <td class="col-param">{formatParam(wp)}</td>
+                {/if}
               </tr>
             {:else}
               <tr class="wp-row" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
@@ -655,11 +673,11 @@
     {#if !showPatternPanel}
       <div class="ctrl-row">
         <Button variant="data" icon="download" full disabled={downloadLoading} onclick={handleDownload}>{$t('mission.fcDownload')}</Button>
-        <Button variant="data" icon="upload" full disabled={uploadLoading || terrainLocked} title={terrainLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
+        <Button variant="data" icon="upload" full disabled={uploadLoading || uploadLocked} title={uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
       </div>
       <div class="ctrl-row">
         <Button variant="warning" icon="download" full disabled={eepromLoadLoading} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>
-        <Button variant="warning" icon="save" full disabled={eepromSaveLoading || isArmed() || terrainLocked} title={terrainLocked ? terrainLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
+        <Button variant="warning" icon="save" full disabled={eepromSaveLoading || isArmed() || uploadLocked} title={uploadLocked ? uploadLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
       </div>
       <div class="ctrl-row">
         <Button variant="data" icon="library" full disabled={$totalWpCount === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
@@ -669,6 +687,7 @@
         <Button variant="standard" icon="save" full disabled={$aglTerrainGapsActive.size > 0} title={$aglTerrainGapsActive.size > 0 ? terrainLockText : ''} onclick={handleSaveFile}>{$t('mission.save')}</Button>
       </div>
       {#if terrainLocked}<div class="terrain-lock">{terrainLockText}</div>{/if}
+      {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
     {/if}
 
     {#if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}
@@ -770,6 +789,7 @@
   .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
   .terrain-lock { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; white-space: pre-line; }
   .col-alt.no-terrain { color: #f39c12; font-weight: 600; }
+  .col-param.jump-error { color: #f39c12; font-weight: 600; cursor: help; }
   .mission-summary { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 3px; font-size: 12px; color: #888; flex-wrap: wrap; }
   .mission-stats { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 3px 0; font-size: 12px; color: #9ad0e8; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
   .mission-stats .stat { white-space: nowrap; cursor: default; }
