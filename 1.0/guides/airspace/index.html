@@ -975,10 +975,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#setting-it-up-openaip" class="md-nav__link">
+  <a href="#setting-it-up" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Setting it up (OpenAIP)
+        Setting it up
       
     </span>
   </a>
@@ -1717,10 +1717,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#setting-it-up-openaip" class="md-nav__link">
+  <a href="#setting-it-up" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Setting it up (OpenAIP)
+        Setting it up
       
     </span>
   </a>
@@ -1816,19 +1816,19 @@ features of the airspace around you.</p>
 (INAV) and the <strong>geofence</strong> / <strong>rally points</strong> (ArduPilot / PX4). Those are covered in
 <strong><a href="../safety/">Safety</a></strong>; this page is about the <strong>aeronautical overlay</strong>.</p>
 <p>Open it from the <strong>Airspace</strong> tool on the navigation rail.</p>
-<h2 id="setting-it-up-openaip">Setting it up (OpenAIP)<a class="headerlink" href="#setting-it-up-openaip" title="Permanent link">&para;</a></h2>
-<p>The aeronautical data comes from <strong><a href="https://www.openaip.net/">OpenAIP</a></strong>, which needs a free account and
-an API key. In <strong>Settings → Data</strong>:</p>
-<ol>
-<li><strong>Enable</strong> the airspace feature (this reveals the Airspace tool on the navigation rail).</li>
-<li>Set the <strong>provider</strong> to <strong>OpenAIP</strong>.</li>
-<li>Paste your <strong>OpenAIP API key</strong>.</li>
-</ol>
-<div class="admonition note">
-<p class="admonition-title">Your key, your licence</p>
-<p>OpenAIP is free for <strong>non-commercial</strong> use with a user-supplied key — the licence obligation is
-yours. Get a key from your OpenAIP account. Data is © OpenAIP contributors.</p>
+<div class="admonition warning">
+<p class="admonition-title">No aeronautical data in Kite 1.0 since 26 November 2026</p>
+<p>The overlay got its data from <strong><a href="https://www.openaip.net/">OpenAIP</a></strong>. OpenAIP removed the location
+query from its public API on 26 November 2026, and Kite 1.0 has no other way to ask for the data
+around a position. From <strong>1.0.3</strong> on the provider in <strong>Settings → Data</strong> is locked to <strong>None</strong>;
+earlier versions still offer OpenAIP but receive nothing. The overlay returns with <strong>Kite 2.0</strong>.</p>
+<p>What this page says about airspaces, obstacles, airports and RC airfields therefore describes a
+feature that is switched off. <strong>Geozones</strong>, the <strong>geofence</strong> and <strong>rally points</strong> in the same panel
+work as before.</p>
 </div>
+<h2 id="setting-it-up">Setting it up<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h2>
+<p>In <strong>Settings → Data</strong>, <strong>enable</strong> the Airspace Manager: this shows the Airspace tool on the navigation
+rail even without a flight controller connected. The <strong>provider</strong> stays at <strong>None</strong>.</p>
 <h2 id="the-panel">The panel<a class="headerlink" href="#the-panel" title="Permanent link">&para;</a></h2>
 <p>The panel switches between <strong>two views</strong> in its header — there's no split layout, so the map stays as
 large as possible (this changed when the FC airspace editors were added):</p>
