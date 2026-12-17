@@ -486,9 +486,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       waypoint editor and in Batch Edit, shown when there is more than one mission; the waypoint
       now takes its modifiers along, and a Jump that moves is set to target waypoint 1. New: a
       **pencil** button in the waypoint detail box opens the editor for one waypoint without
-      switching to edit mode.
+      switching to edit mode. [#386]
     - **Loading or switching a mission frames it in the free part of the map**, beside the panel
-      and the widgets, and zooms in further on a small mission.
+      and the widgets, and zooms in further on a small mission. [#386]
     - **Bigger icons on the map buttons** — the 2D / 3D, follow, camera-mode and video buttons use
       one icon size that fills the button. [#263]
     - **3D mission markers** match the 2D marker size and are sharp on high-DPI screens. [#111]
@@ -1076,3 +1076,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#357]: https://github.com/b14ckyy/Kite-GC/pull/357
 [#358]: https://github.com/b14ckyy/Kite-GC/pull/358
 [#359]: https://github.com/b14ckyy/Kite-GC/pull/359
+[#386]: https://github.com/b14ckyy/Kite-GC/pull/386
