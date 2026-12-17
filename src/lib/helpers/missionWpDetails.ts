@@ -14,7 +14,7 @@
 
 import type { Waypoint } from '$lib/stores/mission';
 import { WpAction, hasLocation } from '$lib/stores/mission';
-import { isFlyByHome } from '$lib/helpers/missionGeometry';
+import { isFlyByHome, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
 import { convertAltitude, convertSpeed } from '$lib/utils/units';
 import type { InterfaceSettings } from '$lib/stores/settings';
 import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
@@ -45,7 +45,7 @@ function inavSpeed(cms: number, speedUnit: InterfaceSettings['speedUnit']): stri
 const coord = (e7: number) => (e7 / 1e7).toFixed(6);
 
 /** All editable/displayed parameters of an INAV waypoint, mirroring the panel detail rows exactly. */
-export function inavWpDetailLines(wp: Waypoint, t: TFn, units: Units): WpDetailLine[] {
+export function inavWpDetailLines(wp: Waypoint, t: TFn, units: Units, waypoints: Waypoint[]): WpDetailLine[] {
   const lines: WpDetailLine[] = [];
   if (hasLocation(wp.action) && !isFlyByHome(wp)) {
     lines.push({ label: t('mission.lat'), value: coord(wp.lat) });
@@ -60,7 +60,7 @@ export function inavWpDetailLines(wp: Waypoint, t: TFn, units: Units): WpDetailL
   if (wp.action === WpAction.PosholdUnlim) lines.push({ label: t('mission.hold'), value: t('mission.holdUnlimited') });
   if (wp.action === WpAction.Rth) lines.push({ label: t('mission.land'), value: wp.p1 ? t('mission.landYes') : t('mission.landNoHover') });
   if (wp.action === WpAction.Jump) {
-    lines.push({ label: t('mission.target'), value: `WP ${wp.p1}` });
+    lines.push({ label: t('mission.target'), value: `WP ${jumpTargetDisplayNum(waypoints, wp.p1) || '?'}` });
     lines.push({ label: t('mission.repeat'), value: wp.p2 === -1 ? '∞' : String(wp.p2) });
   }
   if (wp.action === WpAction.SetHead) lines.push({ label: t('mission.heading'), value: wp.p1 === -1 ? t('mission.headingFree') : `${wp.p1}°` });
