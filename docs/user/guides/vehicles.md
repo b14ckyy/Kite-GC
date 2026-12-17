@@ -9,7 +9,7 @@ logbook toolbar.
 ## The vehicle list
 
 Vehicles are grouped by **type** and can be **searched** (by name, craft name, model, type, notes,
-flight controller or FC hardware ID). Each row shows the name, and below it the type, the craft name —
+flight controller, FC hardware ID or custom sensor). Each row shows the name, and below it the type, the craft name —
 or the shortened FC hardware ID for a vehicle without one — and the model. Pick one to open its build
 sheet; the toolbar also creates a new vehicle and imports one from a file. While connected over INAV or MAVLink, the
 [UAV Info panel](telemetry-and-display.md#uav-info-panel) can also save the connected craft here in one click.
@@ -32,7 +32,12 @@ Each vehicle is a structured record you can fill in as much (or as little) as yo
 - **Airframe** — model, wingspan, length, all-up weight and dry weight.
 - **Propulsion** — motors, propellers, ESC, and a recommended battery (cells / capacity).
 - **Radio, FPV & datalink** — receiver, video transmitter, camera, gimbal camera, datalink.
-- **Sensors** — checkboxes for GPS, RTK, compass, airspeed, rangefinder and optical-flow.
+- **Sensors** — switches for GPS, RTK, compass, airspeed, rangefinder and optical-flow, plus your own
+  **custom sensors** (an ESC temperature probe, a current sensor …). In the edit form, **+** opens a
+  name field: type a name or pick one you already use on another vehicle, then confirm with ✓ or Enter
+  (✕ or Escape cancels; a name still in the field when you save is added). Names are up to 24
+  characters, each once per vehicle. Click a custom sensor's chip in the form to remove it. The build
+  sheet lists them after the built-in sensors.
 - **Flight controller** — model, manufacturer, firmware and version, whether blackbox is available, and
   the **FC hardware ID** (filled in automatically when the vehicle is created from the connected craft
   via the UAV Info panel) — the first key flights are recognised by, see below.
