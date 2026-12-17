@@ -490,7 +490,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **The pencil edits a waypoint on the 3D map as well.** Its editor opens docked at the right
       edge and the free camera flies to the waypoint; before, the pencil switched to the 2D map.
       Edit mode itself stays on the 2D map: switching to 3D now ends it instead of leaving it on
-      with nothing to edit.
+      with nothing to edit. [#388]
     - **INAV missions: a Jump without a valid target locks the upload.** A jump whose target does
       not exist, is no waypoint it can jump to, or is its own waypoint is marked on the map and
       in the list, and FC Upload and EEPROM Save stay locked until it is corrected. Before, such a
@@ -681,7 +681,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       is connected without data. [#300]
     - **3D map without a Cesium Ion token: the mission appeared 15 seconds late.** Without a token
       there is no world terrain, and every drawing of the mission waited for it: after the first
-      switch to 3D, and after each change to a waypoint. The mission is now drawn at once.
+      switch to 3D, and after each change to a waypoint. The mission is now drawn at once. [#388]
     - **3D map: leaving FPV left the camera in the cockpit** — banked with the aircraft and
       looking at the horizon, and on a touch screen it could hardly be tilted or turned. The free
       camera now starts behind and above the aircraft, looking down at it. [#262]
@@ -1105,3 +1105,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#359]: https://github.com/b14ckyy/Kite-GC/pull/359
 [#386]: https://github.com/b14ckyy/Kite-GC/pull/386
 [#387]: https://github.com/b14ckyy/Kite-GC/pull/387
+[#388]: https://github.com/b14ckyy/Kite-GC/pull/388
