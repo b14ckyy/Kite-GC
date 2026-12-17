@@ -54,6 +54,8 @@
   import ContextMenu from "$lib/components/ContextMenu.svelte";
   import BatchEditPopup from "$lib/components/mission/BatchEditPopup.svelte";
   import ArduBatchEditPopup from "$lib/components/mission/ArduBatchEditPopup.svelte";
+  import { closeBatchEdit } from "$lib/stores/batchEdit";
+  import { closeArduBatchEdit } from "$lib/stores/arduBatchEdit";
   import type { DialogButton, DialogOptions } from "$lib/components/ConfirmDialog.svelte";
   import Toolbar from "$lib/components/Toolbar.svelte";
   import RelayPanel from "$lib/components/RelayPanel.svelte";
@@ -144,9 +146,9 @@
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
-  import { editMode, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
+  import { editMode, tempEditWp, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, loadArduMissionFromFile, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, loadArduMissionFromFile, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -175,12 +177,19 @@
   // re-init; Map3D's `active` prop pauses its render loop while hidden.
   let map3dEverOpened = $state(false);
   $effect(() => { if (mapViewMode === '3d') map3dEverOpened = true; });
-  // Waypoints can only be edited on the full 2D map: entering edit mode leaves 3D and brings the map back
-  // from a mini frame (untracked, so it reacts to the edit-mode transition only).
+  // Waypoints can only be edited on the full 2D map: entering edit mode or the single-waypoint edit leaves
+  // 3D and brings the map back from a mini frame (untracked, so it reacts to that transition only).
   $effect(() => {
-    if ($editMode) untrack(() => {
+    if ($editMode || $arduEditMode || $tempEditWp !== null || $arduTempEditWp !== null) untrack(() => {
       if (mapViewMode === '3d') mapViewMode = '2d';
       if (mapInFrame) setMapLocation('main');
+    });
+  });
+  // Switching to 3D ends what the hidden 2D map would keep open.
+  $effect(() => {
+    if (mapViewMode === '3d') untrack(() => {
+      closeBatchEdit(); closeArduBatchEdit();
+      tempEditWp.set(null); arduTempEditWp.set(null);
     });
   });
   // Edit mode (INAV `editMode` and ArduPilot/PX4 `arduEditMode` alike) lives only while the mission tab is

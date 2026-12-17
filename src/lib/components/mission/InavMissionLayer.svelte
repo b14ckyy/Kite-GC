@@ -932,7 +932,9 @@
     const listPick = wpListPick.pending;
     wpListPick.pending = false;
     const sel = [...currentSelSet];
-    if (!currentEditing || activeSurveyPattern.isActive || sel.length < 2) {
+    // The 2D map stays mounted but hidden under the 3D view, where nothing is edited.
+    const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
+    if (!currentEditing || hidden || activeSurveyPattern.isActive || sel.length < 2) {
       batchSelKey = '';
       if (get(batchEdit)) closeBatchEdit();
       return;
@@ -943,8 +945,7 @@
     batchIdx = sel[sel.length - 1];
     const marker = markerForIdx(batchIdx);
     if (!marker) return;
-    // The 2D map stays mounted but hidden under the 3D view: no pan there.
-    if (listPick && getComputedStyle(map.getContainer()).visibility !== 'hidden') map.panBy(map.latLngToContainerPoint(marker.getLatLng()).subtract(editorMarkerTarget(map)), { animate: true });
+    if (listPick) map.panBy(map.latLngToContainerPoint(marker.getLatLng()).subtract(editorMarkerTarget(map)), { animate: true });
     const r = marker.getElement()?.getBoundingClientRect();
     if (r) openBatchEdit({ left: r.left, right: r.right, top: r.top });
   }
