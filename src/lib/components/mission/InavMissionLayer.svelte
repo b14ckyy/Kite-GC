@@ -23,7 +23,7 @@
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { iconForWp, fbhDivIcon } from '$lib/helpers/missionIcons';
-  import { isFlyByHome } from '$lib/helpers/missionGeometry';
+  import { isFlyByHome, jumpTargetDisplayNum, jumpTargetFromDisplayNum } from '$lib/helpers/missionGeometry';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { convertAltCm, nextAltMode, hasTerrain } from '$lib/helpers/altConvert';
   import { wrapLng } from '$lib/utils/geo';
@@ -296,7 +296,7 @@
           lines.push(mod.wp.p1 ? $t('missionLayer.rthLand') : $t('missionLayer.rthHover'));
           break;
         case WpAction.Jump:
-          lines.push($t('missionLayer.jumpTo', { values: { target: mod.wp.p1, count: mod.wp.p2 === -1 ? '∞' : mod.wp.p2 } }));
+          lines.push($t('missionLayer.jumpTo', { values: { target: jumpTargetDisplayNum(currentMission.waypoints, mod.wp.p1) || '?', count: mod.wp.p2 === -1 ? '∞' : mod.wp.p2 } }));
           break;
         case WpAction.SetHead:
           lines.push(mod.wp.p1 === -1 ? $t('missionLayer.hdgFree') : $t('missionLayer.hdgValue', { values: { degrees: mod.wp.p1 } }));
@@ -371,7 +371,7 @@
         html += `<div class="wpe-row"><label>${$t('missionLayer.landField')}</label><button data-field="rthLand" data-mod-idx="${mi}" class="wpe-toggle">${mod.wp.p1 ? $t('missionLayer.yes') : $t('missionLayer.no')}</button></div>`;
       }
       if (mod.wp.action === WpAction.Jump) {
-        html += `<div class="wpe-row"><label>${$t('missionLayer.toWp')}</label>${numInputHtml('mod-p1', mod.wp.p1, 1, 1, undefined, mi)}</div>`;
+        html += `<div class="wpe-row"><label>${$t('missionLayer.toWp')}</label>${numInputHtml('mod-p1', jumpTargetDisplayNum(currentMission.waypoints, mod.wp.p1), 1, 1, undefined, mi)}</div>`;
         html += `<div class="wpe-row"><label>${$t('mission.repeat')}</label>${numInputHtml('mod-p2', mod.wp.p2, 1, -1, undefined, mi, mod.wp.p2 === -1 ? '∞' : '')}</div>`;
       }
       if (mod.wp.action === WpAction.SetHead) {
@@ -510,7 +510,14 @@
       const rthBtn = el.querySelector(`button[data-field="rthLand"][data-mod-idx="${mi}"]`) as HTMLButtonElement | null;
       rthBtn?.addEventListener('click', () => { missionUpdateWp(mi, { ...live(mi, mod.wp), p1: live(mi, mod.wp).p1 ? 0 : 1 }); });
       const modP1 = el.querySelector(`input[data-field="mod-p1"][data-mod-idx="${mi}"]`) as HTMLInputElement | null;
-      modP1?.addEventListener('change', () => { missionUpdateWp(mi, { ...live(mi, mod.wp), p1: Number(modP1.value) }); });
+      modP1?.addEventListener('change', () => {
+        const value = Number(modP1.value);
+        const wp = live(mi, mod.wp);
+        if (wp.action !== WpAction.Jump) { missionUpdateWp(mi, { ...wp, p1: value }); return; }
+        const p1 = jumpTargetFromDisplayNum(currentMission.waypoints, value);
+        if (p1) missionUpdateWp(mi, { ...wp, p1 });
+        else modP1.value = String(jumpTargetDisplayNum(currentMission.waypoints, wp.p1));
+      });
       const modP2 = el.querySelector(`input[data-field="mod-p2"][data-mod-idx="${mi}"]`) as HTMLInputElement | null;
       modP2?.addEventListener('change', () => { missionUpdateWp(mi, { ...live(mi, mod.wp), p2: Number(modP2.value) }); });
       const rmBtn = el.querySelector(`button[data-action="removeMod"][data-mod-idx="${mi}"]`) as HTMLButtonElement | null;
@@ -732,7 +739,7 @@
 
         if (!editing) {
           // Hover (view mode): list every parameter — shared with the panel footer so they never drift.
-          const detail = inavWpDetailLines(wp, $t, iface()).map((l) => `${l.label}: ${l.value}`).join('<br>');
+          const detail = inavWpDetailLines(wp, $t, iface(), m.waypoints).map((l) => `${l.label}: ${l.value}`).join('<br>');
           const mods = getModifiersForWp(m.waypoints, i);
           let tip = `<b>WP${dn} ${$t(WP_ACTION_KEYS[wp.action])}</b>${detail ? '<br>' + detail : ''}`;
           for (const mod of mods) tip += `<br>${$t(WP_ACTION_KEYS[mod.wp.action])}`;
@@ -752,7 +759,7 @@
             L.latLng(toDeg(targetWp.lat), toDeg(targetWp.lon)),
           ], { color: '#8e44ad', weight: 2, dashArray: '8 4', opacity: 0.8 }).addTo(missionGroup);
           const repeat = wp.p2 === -1 ? '∞' : wp.p2;
-          line.bindTooltip($t('missionLayer.jumpLineTooltip', { values: { target: wp.p1, label: `×${repeat}` } }), { sticky: true });
+          line.bindTooltip($t('missionLayer.jumpLineTooltip', { values: { target: jumpTargetDisplayNum(m.waypoints, wp.p1) || '?', label: `×${repeat}` } }), { sticky: true });
           modifierLines.push(line);
           // Repeat-count badge on the source waypoint marker (readable count on the map, not just hover).
           const key = `${sourceWp.lat}_${sourceWp.lon}`;

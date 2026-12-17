@@ -733,6 +733,15 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Fixed**
 
+    - **INAV missions: a JUMP showed the wrong target number.** INAV counts JUMP, RTH and SET_HEAD
+      entries as list positions of their own, and Kite showed that position as if it were the waypoint
+      number. With such an entry before the target, a jump entered as "to WP 5" pointed at WP 4; the
+      line on the map and the flight controller followed the stored position, only the number was off.
+      The editor, the map label, the waypoint list and the detail box now use the waypoint numbers
+      shown on the map. A jump also stays on its target when a waypoint is inserted or removed before
+      it, and a jump whose target is removed moves to the nearest waypoint it can jump to. Stored
+      missions and `.mission` files are unchanged; check the jump targets of missions
+      planned with an older version.
     - **INAV missions: an AGL waypoint without terrain data was flown as relative to home.** INAV stores
       altitudes relative to home or above sea level only, so Kite converts AGL waypoints with the terrain
       elevation before an upload or a `.mission` export. When terrain data for a waypoint was missing
@@ -762,6 +771,13 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Replay: the legend of the altitude and speed track colours ignored the unit settings.** It
       always showed metres and m/s; it now uses the altitude and speed units set under Settings →
       Interface, like the rest of the display.
+    - **Logbook: imported INAV Blackbox logs had the wrong time of day.** The start time in a Blackbox
+      log already carries its UTC offset, but Kite shifted it once more by the time zone of the flight
+      location. A flight at 14:32 in California was listed at 22:32, and the 3D replay showed a night
+      sky. New imports get the right time. Flights imported before keep their wrong time, and
+      importing the same log again adds a second entry instead of reporting a duplicate. To correct
+      one, delete the old entry first (use *Export Blackbox* on it if you no longer have the file;
+      its notes and links are not carried over), then import the log again.
     - **Mission Manager: every QGroundControl plan was imported as ArduPilot.** With a PX4 vehicle
       connected such a plan could not be loaded to the map, and the library stored the wrong system. The
       plan's own firmware type decides now.
