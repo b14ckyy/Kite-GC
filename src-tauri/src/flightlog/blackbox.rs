@@ -992,9 +992,8 @@ fn find_header_datetime(text: &str) -> Option<(DateTime<Utc>, bool)> {
     let candidates = ["Log start datetime", "Datetime", "Date"];
     for label in candidates {
         if let Some(value) = find_header_value(text, &[label]) {
-            eprintln!("[BBX-DATETIME] raw header '{}' = {:?}", label, value);
             if let Some((parsed, is_local)) = parse_header_datetime(&value) {
-                eprintln!("[BBX-DATETIME] parsed = {} (local: {is_local})", parsed.to_rfc3339());
+                log::info!("Blackbox header '{label}' = {value} -> {} (local: {is_local})", parsed.to_rfc3339());
                 if (MIN_PLAUSIBLE_YEAR..=MAX_PLAUSIBLE_YEAR).contains(&parsed.year()) {
                     return Some((parsed, is_local));
                 }
