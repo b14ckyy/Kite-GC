@@ -1944,7 +1944,7 @@ you fly. It's a subfeature of the <strong><a href="../logbook/">logbook</a></str
 logbook toolbar.</p>
 <h2 id="the-vehicle-list">The vehicle list<a class="headerlink" href="#the-vehicle-list" title="Permanent link">&para;</a></h2>
 <p>Vehicles are grouped by <strong>type</strong> and can be <strong>searched</strong> (by name, craft name, model, type, notes,
-flight controller or FC hardware ID). Each row shows the name, and below it the type, the craft name —
+flight controller, FC hardware ID or custom sensor). Each row shows the name, and below it the type, the craft name —
 or the shortened FC hardware ID for a vehicle without one — and the model. Pick one to open its build
 sheet; the toolbar also creates a new vehicle and imports one from a file. While connected over INAV or MAVLink, the
 <a href="../telemetry-and-display/#uav-info-panel">UAV Info panel</a> can also save the connected craft here in one click.</p>
@@ -1966,7 +1966,12 @@ sheet; the toolbar also creates a new vehicle and imports one from a file. While
 <li><strong>Airframe</strong> — model, wingspan, length, all-up weight and dry weight.</li>
 <li><strong>Propulsion</strong> — motors, propellers, ESC, and a recommended battery (cells / capacity).</li>
 <li><strong>Radio, FPV &amp; datalink</strong> — receiver, video transmitter, camera, gimbal camera, datalink.</li>
-<li><strong>Sensors</strong> — checkboxes for GPS, RTK, compass, airspeed, rangefinder and optical-flow.</li>
+<li><strong>Sensors</strong> — switches for GPS, RTK, compass, airspeed, rangefinder and optical-flow, plus your own
+  <strong>custom sensors</strong> (an ESC temperature probe, a current sensor …). In the edit form, <strong>+</strong> opens a
+  name field: type a name or pick one you already use on another vehicle, then confirm with ✓ or Enter
+  (✕ or Escape cancels; a name still in the field when you save is added). Names are up to 24
+  characters, each once per vehicle. Click a custom sensor's chip in the form to remove it. The build
+  sheet lists them after the built-in sensors.</li>
 <li><strong>Flight controller</strong> — model, manufacturer, firmware and version, whether blackbox is available, and
   the <strong>FC hardware ID</strong> (filled in automatically when the vehicle is created from the connected craft
   via the UAV Info panel) — the first key flights are recognised by, see below.</li>
