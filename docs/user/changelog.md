@@ -487,6 +487,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       now takes its modifiers along, and a Jump that moves is set to target waypoint 1. New: a
       **pencil** button in the waypoint detail box opens the editor for one waypoint without
       switching to edit mode. [#386]
+    - **INAV missions: a Jump without a valid target locks the upload.** A jump whose target does
+      not exist, is no waypoint it can jump to, or is its own waypoint is marked on the map and
+      in the list, and FC Upload and EEPROM Save stay locked until it is corrected. Before, such a
+      mission was uploaded and the flight controller refused to arm.
     - **Loading or switching a mission frames it in the free part of the map**, beside the panel
       and the widgets, and zooms in further on a small mission. [#386]
     - **Bigger icons on the map buttons** — the 2D / 3D, follow, camera-mode and video buttons use
