@@ -59,7 +59,7 @@ GPS, Compass, Home, Flight Mode and Battery are shown; the rest are off.
 | **Tile Cache** | On-disk cache size for the map imagery (off … 5 GB), with a usage bar and **Clear**. Used by **both 2D and 3D**, and what makes the map work **offline**. | 200 MB |
 | **Terrain Cache** | Disk cache for the Copernicus terrain used by terrain analysis (size read-out + **Clear**). | — |
 | **Cesium Ion Token** | Your free Cesium Ion token, which enables real-world 3D terrain. See **[3D map](../guides/map-3d.md)**. | (none) |
-| **Airspace Manager** | Enable the aeronautical overlay, pick the **provider** (OpenAIP) and enter its **API key**. See **[Airspace Manager](../guides/airspace.md)**. | On, no provider set |
+| **Airspace Manager** | Enable the Airspace tool. The **provider** is locked to **None**: OpenAIP data is not available in Kite 1.0. See **[Airspace Manager](../guides/airspace.md)**. | On, no provider |
 
 ### Telemetry
 

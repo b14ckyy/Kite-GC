@@ -823,6 +823,7 @@
 
 {#snippet nearbyList()}
   <div class="am-list">
+    <div class="gz-empty">{$t('settings.airspaceProviderUnavailable')}</div>
     <!-- Obstacles -->
     <div class="am-group-head">{$t('airspace.layerObstacles')} <span class="am-group-count">{nearObstacles.length}</span></div>
     {#each nearObstacles as { p, d }}

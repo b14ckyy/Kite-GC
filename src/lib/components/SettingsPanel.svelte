@@ -16,7 +16,7 @@
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK } from '$lib/stores/settings';
   import { panelState } from '$lib/stores/panelState';
   import { resetGcsManual, gcsManuallySet } from '$lib/stores/gcsLocation';
-  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, AirspaceSettings, AirspaceProvider, SystemMessagesLevel, LogLevel, RcControlSettings, UpdateCheckSettings, UpdateCheckMode } from '$lib/stores/settings';
+  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel, RcControlSettings, UpdateCheckSettings, UpdateCheckMode } from '$lib/stores/settings';
   import { revealItemInDir, openPath } from '@tauri-apps/plugin-opener';
   import { blackboxDecoderVersion, downloadBlackboxDecode } from '$lib/stores/flightlog';
   import type { TileCacheStats } from '$lib/cache/tileCache';
@@ -487,35 +487,19 @@
       <p class="cesium-hint">
         {$t('settings.cesiumHintPre')} <a href="https://ion.cesium.com/signup" target="_blank" rel="noopener">ion.cesium.com</a> {$t('settings.cesiumHintPost')}
       </p>
-      <!-- Airspace Manager (aeronautical data) — global toggle + provider + key; rest lives in the panel. -->
+      <!-- Airspace Manager: the provider is locked to "None" (OpenAIP dropped the geo query); a stored
+           provider and key stay in the settings untouched. -->
       <div class="s-row">
         <span class="s-label">{$t('settings.airspaceManager')}</span>
         <Toggle checked={airspace.enabled} id="airspace-enabled" onchange={(c) => patchAirspace({ enabled: c })} />
       </div>
       {#if airspace.enabled}
-        <div class="s-row">
+        <div class="s-row" title={$t('settings.airspaceProviderUnavailable')}>
           <label class="s-label" for="airspace-provider">{$t('settings.airspaceProvider')}</label>
-          <select id="airspace-provider" class="s-select" value={airspace.provider} onchange={(e) => patchAirspace({ provider: (e.target as HTMLSelectElement).value as AirspaceProvider })}>
+          <select id="airspace-provider" class="s-select" value="none" disabled>
             <option value="none">{$t('settings.airspaceProviderNone')}</option>
-            <option value="openaip">OpenAIP</option>
           </select>
         </div>
-        {#if airspace.provider === 'openaip'}
-          <div class="s-row">
-            <label class="s-label" for="airspace-key">{$t('settings.airspaceApiKey')}</label>
-            <input
-              id="airspace-key"
-              class="s-input"
-              type="password"
-              placeholder="(OpenAIP API key)"
-              value={airspace.apiKey}
-              onchange={(e) => patchAirspace({ apiKey: (e.target as HTMLInputElement).value.trim() })}
-            />
-          </div>
-          <p class="cesium-hint">
-            {$t('settings.airspaceHintPre')} <a href="https://www.openaip.net/" target="_blank" rel="noopener">openaip.net</a> {$t('settings.airspaceHintPost')}
-          </p>
-        {/if}
       {/if}
     </div>
 
