@@ -2425,6 +2425,13 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
 <li><strong>INAV missions: wrong waypoint count after an upload.</strong> The message after an upload or an EEPROM
   save named the count of the open tab although all missions are uploaded, and "Total" below the
   list did not update.</li>
+<li><strong>INAV missions: the RTH line on the map ended at waypoint 1.</strong> The dashed line of an RTH entry
+  now runs to the home reference (the "L" marker, or the home position of the connected flight
+  controller) on the 2D and the 3D map; without a home reference no line is drawn. The map label
+  of an RTH without landing reads "RTH" instead of "RTH Hover".</li>
+<li><strong>Replay: the legend of the altitude and speed track colours ignored the unit settings.</strong> It
+  always showed metres and m/s; it now uses the altitude and speed units set under Settings →
+  Interface, like the rest of the display.</li>
 <li><strong>Mission Manager: every QGroundControl plan was imported as ArduPilot.</strong> With a PX4 vehicle
   connected such a plan could not be loaded to the map, and the library stored the wrong system. The
   plan's own firmware type decides now.</li>
