@@ -1911,9 +1911,10 @@ recover (a physical transmitter, or the FC's failsafe).</p>
 </ul>
 <h2 id="windows-the-gamepad-is-listed-but-its-inputs-never-move">Windows: the gamepad is listed, but its inputs never move<a class="headerlink" href="#windows-the-gamepad-is-listed-but-its-inputs-never-move" title="Permanent link">&para;</a></h2>
 <p>Some Xbox-class pads show up in the <strong>Device</strong> list while Windows never delivers a reading for them
-through its game-controller interface. Kite detects that: if such a pad stays silent for 1.5 seconds,
-it reads the same pad through Windows' classic <strong>XInput</strong> interface instead — automatically, nothing to
-set. Pads that already work are not affected.</p>
+through its game-controller interface. Kite detects that and reads the same pad through Windows'
+classic <strong>XInput</strong> interface instead — automatically, nothing to set. Depending on the pad this happens
+1.5 seconds after it appears or with the first stick movement or button press after that, for example
+with an Xbox controller connected over Bluetooth. Pads that already work are not affected.</p>
 <ul>
 <li><strong>Is Kite the active window?</strong> On Windows a game controller only reports input while the Kite
   window is in the foreground.</li>
