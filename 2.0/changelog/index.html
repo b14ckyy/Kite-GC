@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/branding/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../assets/branding/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2412,6 +2412,15 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
 </ul>
 <p><strong>Fixed</strong></p>
 <ul>
+<li><strong>INAV missions: a JUMP showed the wrong target number.</strong> INAV counts JUMP, RTH and SET_HEAD
+  entries as list positions of their own, and Kite showed that position as if it were the waypoint
+  number. With such an entry before the target, a jump entered as "to WP 5" pointed at WP 4; the
+  line on the map and the flight controller followed the stored position, only the number was off.
+  The editor, the map label, the waypoint list and the detail box now use the waypoint numbers
+  shown on the map. A jump also stays on its target when a waypoint is inserted or removed before
+  it, and a jump whose target is removed moves to the nearest waypoint it can jump to. Stored
+  missions and <code>.mission</code> files are unchanged; check the jump targets of missions
+  planned with an older version.</li>
 <li><strong>INAV missions: an AGL waypoint without terrain data was flown as relative to home.</strong> INAV stores
   altitudes relative to home or above sea level only, so Kite converts AGL waypoints with the terrain
   elevation before an upload or a <code>.mission</code> export. When terrain data for a waypoint was missing
@@ -2441,6 +2450,13 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
 <li><strong>Replay: the legend of the altitude and speed track colours ignored the unit settings.</strong> It
   always showed metres and m/s; it now uses the altitude and speed units set under Settings →
   Interface, like the rest of the display.</li>
+<li><strong>Logbook: imported INAV Blackbox logs had the wrong time of day.</strong> The start time in a Blackbox
+  log already carries its UTC offset, but Kite shifted it once more by the time zone of the flight
+  location. A flight at 14:32 in California was listed at 22:32, and the 3D replay showed a night
+  sky. New imports get the right time. Flights imported before keep their wrong time, and
+  importing the same log again adds a second entry instead of reporting a duplicate. To correct
+  one, delete the old entry first (use <em>Export Blackbox</em> on it if you no longer have the file;
+  its notes and links are not carried over), then import the log again.</li>
 <li><strong>Mission Manager: every QGroundControl plan was imported as ArduPilot.</strong> With a PX4 vehicle
   connected such a plan could not be loaded to the map, and the library stored the wrong system. The
   plan's own firmware type decides now.</li>
