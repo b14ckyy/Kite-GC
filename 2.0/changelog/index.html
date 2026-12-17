@@ -2179,6 +2179,10 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   now takes its modifiers along, and a Jump that moves is set to target waypoint 1. New: a
   <strong>pencil</strong> button in the waypoint detail box opens the editor for one waypoint without
   switching to edit mode. <a href="https://github.com/b14ckyy/Kite-GC/pull/386">#386</a></li>
+<li><strong>The pencil edits a waypoint on the 3D map as well.</strong> Its editor opens docked at the right
+  edge and the free camera flies to the waypoint; before, the pencil switched to the 2D map.
+  Edit mode itself stays on the 2D map: switching to 3D now ends it instead of leaving it on
+  with nothing to edit. <a href="https://github.com/b14ckyy/Kite-GC/pull/388">#388</a></li>
 <li><strong>INAV missions: a Jump without a valid target locks the upload.</strong> A jump whose target does
   not exist, is no waypoint it can jump to, or is its own waypoint is marked on the map and
   in the list, and FC Upload and EEPROM Save stay locked until it is corrected. Before, such a
@@ -2366,6 +2370,11 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   inside the window and scrolls, and its buttons stay in view. <a href="https://github.com/b14ckyy/Kite-GC/pull/300">#300</a></li>
 <li><strong>Phone: the link button stayed green on a silent link.</strong> Its dot is amber now while the link
   is connected without data. <a href="https://github.com/b14ckyy/Kite-GC/pull/300">#300</a></li>
+<li><strong>3D map without a Cesium Ion token: the mission appeared 15 seconds late.</strong> Without a token
+  there is no world terrain, and every drawing of the mission waited for it: after the first
+  switch to 3D, and after each change to a waypoint. The mission is now drawn at once, also
+  when the terrain fails to load (invalid token, no connection to Cesium Ion). The live
+  flight trail, which was not drawn at all without world terrain, is drawn as well. <a href="https://github.com/b14ckyy/Kite-GC/pull/388">#388</a></li>
 <li><strong>3D map: leaving FPV left the camera in the cockpit</strong> — banked with the aircraft and
   looking at the horizon, and on a touch screen it could hardly be tilted or turned. The free
   camera now starts behind and above the aircraft, looking down at it. <a href="https://github.com/b14ckyy/Kite-GC/pull/262">#262</a></li>
