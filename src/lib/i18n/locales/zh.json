@@ -798,6 +798,7 @@
     "airspaceManager": "空域管理器",
     "airspaceProvider": "数据提供商",
     "airspaceProviderNone": "无",
+    "airspaceProviderUnavailable": "OpenAIP 已不再提供本版本使用的位置查询，因此 Kite 1.0 中无法获取航空数据（空域、障碍物、机场、航模场地），该功能将随 Kite 2.0 恢复。地理围栏、电子围栏和集结点不受影响。",
     "airspaceApiKey": "API 密钥",
     "airspaceHintPre": "在以下地址获取免费API密钥",
     "airspaceHintPost": "（非商业用途）。",

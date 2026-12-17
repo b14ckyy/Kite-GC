@@ -760,6 +760,7 @@
     "airspaceManager": "Gestionnaire d'espace aérien",
     "airspaceProvider": "Fournisseur de données",
     "airspaceProviderNone": "Aucun",
+    "airspaceProviderUnavailable": "OpenAIP ne propose plus la requête par position utilisée par cette version. Les données aéronautiques (espaces aériens, obstacles, aérodromes, sites RC) ne sont donc pas disponibles dans Kite 1.0 et reviennent avec Kite 2.0. Les géozones, le géofence et les points de ralliement ne sont pas concernés.",
     "airspaceApiKey": "Clé API",
     "airspaceHintPre": "Obtenez une clé API gratuite sur",
     "airspaceHintPost": "(non commercial).",

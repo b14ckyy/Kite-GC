@@ -804,6 +804,7 @@
     "airspaceManager": "Airspace Manager",
     "airspaceProvider": "Data provider",
     "airspaceProviderNone": "None",
+    "airspaceProviderUnavailable": "OpenAIP no longer offers the location query this version uses, so aeronautical data (airspaces, obstacles, airports, RC airfields) is not available in Kite 1.0. It returns with Kite 2.0. Geozones, geofence and rally points are not affected.",
     "airspaceApiKey": "API key",
     "airspaceHintPre": "Get a free API key at",
     "airspaceHintPost": "(non-commercial use).",

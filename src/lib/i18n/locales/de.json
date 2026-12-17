@@ -804,6 +804,7 @@
     "airspaceManager": "Airspace Manager",
     "airspaceProvider": "Datenanbieter",
     "airspaceProviderNone": "Keiner",
+    "airspaceProviderUnavailable": "OpenAIP bietet die Ortsabfrage, die diese Version nutzt, nicht mehr an. Luftfahrtdaten (Lufträume, Hindernisse, Flugplätze, Modellflugplätze) sind in Kite 1.0 deshalb nicht verfügbar und kommen mit Kite 2.0 zurück. Geozonen, Geofence und Rally-Punkte sind nicht betroffen.",
     "airspaceApiKey": "API-Key",
     "airspaceHintPre": "Kostenlosen API-Key holen bei",
     "airspaceHintPost": "(nicht-kommerziell).",

@@ -971,14 +971,12 @@
   // Re-aim the online query centre when the 2D/3D view mode flips.
   $effect(() => { void mapViewMode; updateRadarCenter(); });
 
-  // Airspace Manager: fetch the aero layers for a 500 km region around the reference (UAV/GCS, else the
-  // map centre) while enabled. The backend caches the region; we only re-request when the rounded centre,
-  // provider or key changes.
+  // Airspace Manager: OpenAIP is never fetched, its public API no longer takes the pos/dist query.
   let lastAeroFetchKey = '';
   $effect(() => {
     const a = airspaceSettings;
     const ref = radarReference; // re-fetch when the UAV/GCS reference moves
-    if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) { lastAeroFetchKey = ''; return; }
+    if (!a.enabled || a.provider === 'none' || a.provider === 'openaip') { lastAeroFetchKey = ''; return; }
     const c = ref ?? { lat: get(settings).map.center[0], lon: get(settings).map.center[1] };
     const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}`;
     if (key === lastAeroFetchKey) return;
