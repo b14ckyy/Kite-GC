@@ -2285,6 +2285,16 @@
   const WP_FOCUS_FIT_PAD_PX = 40;
   const WP_FOCUS_MOVE_S = 0.5;
 
+  /** `fitBounds` padding that keeps the fit inside the uncovered map area (north-up only). */
+  function freeAreaPadding(): { paddingTopLeft: L.PointTuple; paddingBottomRight: L.PointTuple } {
+    const free = freeMapArea();
+    const wrap = (mapContainer.parentElement ?? mapContainer).getBoundingClientRect();
+    return {
+      paddingTopLeft: [WP_FOCUS_FIT_PAD_PX + free.left - wrap.left, WP_FOCUS_FIT_PAD_PX + free.top - wrap.top],
+      paddingBottomRight: [WP_FOCUS_FIT_PAD_PX + wrap.right - free.right, WP_FOCUS_FIT_PAD_PX + wrap.bottom - free.bottom],
+    };
+  }
+
   function focusWaypoint(f: WaypointFocus) {
     const m = map;
     if (!m || miniControls || mapViewMode !== '2d') return;
@@ -2311,10 +2321,8 @@
         const size = m.getSize();
         m.setView(bounds.getCenter(), Math.min(16, m.getBoundsZoom(bounds, false, L.point(size.x - side, size.y - side))), { animate: true, duration: WP_FOCUS_MOVE_S });
       } else {
-        const wrap = (mapContainer.parentElement ?? mapContainer).getBoundingClientRect();
         m.fitBounds(bounds, {
-          paddingTopLeft: [WP_FOCUS_FIT_PAD_PX + free.left - wrap.left, WP_FOCUS_FIT_PAD_PX + free.top - wrap.top],
-          paddingBottomRight: [WP_FOCUS_FIT_PAD_PX + wrap.right - free.right, WP_FOCUS_FIT_PAD_PX + wrap.bottom - free.bottom],
+          ...freeAreaPadding(),
           maxZoom: 16,
           animate: true,
           duration: WP_FOCUS_MOVE_S,
@@ -2331,6 +2339,8 @@
     m.panBy(offset.round(), { animate: true, duration: WP_FOCUS_MOVE_S });
   }
 
+  const MISSION_FRAME_MAX_ZOOM = 18;
+
   /** Frame the whole loaded mission once — free pan only, and never over a replay (the replay frames
    *  its own track; a replay-linked mission must not steal the view). */
   function frameMission() {
@@ -2338,7 +2348,8 @@
     const pts = collectMissionLatLngs();
     if (pts.length === 0) return;
     pendingUavJump = false; // a mission load is the latest positioning intent (same as the 3D map)
-    map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+    const bounds = L.latLngBounds(pts);
+    map.fitBounds(bounds, { ...freeAreaPadding(), maxZoom: MISSION_FRAME_MAX_ZOOM });
   }
 
   // ── Map search jump (stores/mapFocus, source 'search') ──
