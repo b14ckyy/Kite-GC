@@ -556,6 +556,14 @@
   /** World terrain is requested only with an Ion token; without one no provider ever arrives. */
   let worldTerrainRequested = false;
 
+  /** A load that fails (bad token, Ion unreachable) counts as not requested: nothing waits for it. */
+  function worldTerrain(): Cesium.Terrain {
+    const terrain = Cesium.Terrain.fromWorldTerrain({ requestVertexNormals: true });
+    worldTerrainRequested = true;
+    terrain.errorEvent.addEventListener(() => { worldTerrainRequested = false; });
+    return terrain;
+  }
+
   /** Wait for Cesium World Terrain to load; the provider, or null on timeout or when none was requested. */
   function waitForTerrain(v: Cesium.Viewer, timeoutMs = 15000): Promise<Cesium.TerrainProvider | null> {
     const tp = v.scene.terrainProvider;
@@ -920,8 +928,7 @@
     if (!t || !viewer) return;
     Cesium.Ion.defaultAccessToken = t;
     try {
-      viewer.scene.setTerrain(Cesium.Terrain.fromWorldTerrain({ requestVertexNormals: true }));
-      worldTerrainRequested = true;
+      viewer.scene.setTerrain(worldTerrain());
       // What was drawn without terrain sits at ground 0.
       void waitForTerrain(viewer).then((tp) => { if (tp) { scheduleMissionRender(); updateSafehome3D(); updateGeozones3D(); updateFence3D(); } });
       viewer.scene.requestRender();
@@ -1109,7 +1116,6 @@
 
     if (ionToken) {
       Cesium.Ion.defaultAccessToken = ionToken;
-      worldTerrainRequested = true;
     }
 
     // Hide the credit container in a real DOM element
@@ -1142,9 +1148,7 @@
       ),
 
       // Terrain: use Cesium World Terrain if Ion token is available
-      terrain: ionToken
-        ? Cesium.Terrain.fromWorldTerrain({ requestVertexNormals: true })
-        : undefined,
+      terrain: ionToken ? worldTerrain() : undefined,
 
       // Rendering
       requestRenderMode: true,
@@ -1359,7 +1363,8 @@
     // so points aren't sunk into the ground, then appends only the new tail. A shrink (clearLiveTrack on re-arm)
     // rebuilds fully.
     unsubLiveTrack = liveTrack.subscribe((pts) => {
-      if (!viewer || !geoidComputed) return; // geoid not ready yet → ensureGeoid will rebuild
+      // Geoid pending → ensureGeoid rebuilds; without world terrain there is none, the trail sits at offset 0.
+      if (!viewer || (!geoidComputed && worldTerrainRequested)) return;
       if (pts.length < trailConsumed) { rebuildLiveTrail3D(); return; }
       if (pts.length === trailConsumed) return;
       for (let i = trailConsumed; i < pts.length; i++) appendTrailPoint3D(pts[i]);
