@@ -125,6 +125,10 @@ Each waypoint carries an altitude against a **reference**:
   popup. A popup too tall for the map — several modifiers, a small screen — leaves its marker and
   **docks at the right edge** of the map, beside the widgets, where it scrolls; the map moves so the
   waypoint stays visible next to it.
+- **Edit one waypoint without edit mode**: select it, then press the **pencil** button in the header
+  of the detail box below the list. Its editor popup opens for this waypoint alone; markers still
+  cannot be dragged and a click on the map adds nothing. Select another waypoint, tap the map or
+  press the pencil again to close it.
 - **Click a waypoint in the list** (outside edit mode) to find it on the map: the map centres on it,
   or — when no part of the mission is in view — shows the whole mission. The 3D map does the same
   with its free camera.
@@ -136,8 +140,9 @@ Each waypoint carries an altitude against a **reference**:
       tap a number **badge** to toggle a single one.
     - On the **map**: **tap a marker** to toggle it in or out of the selection — no modifier key needed,
       so it works on touchscreens. Tapping empty map clears the selection.
-    - With more than one selected, **right-click** (or long-press) a selected waypoint for **Batch
-      Edit**: change the **altitude** and its **reference / frame** for the whole selection at once, and
+    - With more than one selected, **Batch Edit** opens by itself next to the waypoint picked last;
+      a pick in the list moves the map to that waypoint. Closed with **✕** or **Esc**, it stays
+      closed until the selection changes. Change the **altitude** and its **reference / frame** for the whole selection at once, and
       **attach an action** to every selected waypoint — an INAV **user-action** flag, or an
       ArduPilot / PX4 **`DO_` command** (speed change, camera trigger, servo, relay, …) — the same set
       as the single-waypoint editor's *Add modifier*. **Delete** the whole selection in one undoable step from the toolbar.
@@ -302,6 +307,12 @@ handy for storing alternates. Uploading sends **all** of them to the flight cont
 mission set (and **EEPROM save** stores the whole set); downloading reads it back and splits it into the
 separate tabs again — so a multi-mission round-trips cleanly. ArduPilot and PX4 work with a **single**
 mission.
+
+With more than one mission tab, the waypoint editor and Batch Edit show a **Move to mission** row
+(while **editing**): pick the tab and press **Move**. The waypoint goes to the end of that mission
+together with its modifiers and a Fly-by-Home waypoint attached to it. A **Jump** that moves along
+is set to target waypoint 1, because its old target does not exist in the other mission — set it
+again there.
 
 **Save to library** asks, when more than one tab holds waypoints, whether to store **all missions as
 one library entry** or only the mission of the current tab. In the Mission Manager such an entry

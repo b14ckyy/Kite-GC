@@ -480,6 +480,15 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     *Map*
 
+    - **Mission editor: the waypoint right-click menu is gone.** Its two entries were hard to find
+      and are now where the editing happens. **Batch Edit** opens by itself next to the waypoint
+      picked last as soon as more than one is selected. **Move to mission** (INAV) is a row in the
+      waypoint editor and in Batch Edit, shown when there is more than one mission; the waypoint
+      now takes its modifiers along, and a Jump that moves is set to target waypoint 1. New: a
+      **pencil** button in the waypoint detail box opens the editor for one waypoint without
+      switching to edit mode.
+    - **Loading or switching a mission frames it in the free part of the map**, beside the panel
+      and the widgets, and zooms in further on a small mission.
     - **Bigger icons on the map buttons** — the 2D / 3D, follow, camera-mode and video buttons use
       one icon size that fills the button. [#263]
     - **3D mission markers** match the 2D marker size and are sharp on high-DPI screens. [#111]
