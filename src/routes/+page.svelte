@@ -2884,6 +2884,8 @@
     onModelOverrideChange={(v) => { modelOverride = v; }}
     playbackTrack={mapTrack}
     {warnAltitudeM}
+    altitudeUnit={interfaceSettings.altitudeUnit}
+    speedUnit={interfaceSettings.speedUnit}
     {replaySource}
     hasLinkedPartner={selectedFlight?.linked_flight_id != null && linkedPartnerTrack.length > 0}
     onSwitchSource={switchReplaySource}
