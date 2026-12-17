@@ -39,7 +39,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       line on the map and the flight controller followed the stored position, only the number was off.
       The editor, the map label, the waypoint list and the detail box now use the waypoint numbers
       shown on the map. A jump also stays on its target when a waypoint is inserted or removed before
-      it. Stored missions and `.mission` files are unchanged; check the jump targets of missions
+      it, and a jump whose target is removed moves to the nearest waypoint it can jump to. Stored
+      missions and `.mission` files are unchanged; check the jump targets of missions
       planned with an older version.
     - **INAV missions: an AGL waypoint without terrain data was flown as relative to home.** INAV stores
       altitudes relative to home or above sea level only, so Kite converts AGL waypoints with the terrain
