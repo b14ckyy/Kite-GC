@@ -292,7 +292,15 @@
     }
   }
 
+  // A second click while the insert runs would create the record twice.
+  let saving = false;
   async function saveForm() {
+    if (saving) return;
+    saving = true;
+    try { await writeForm(); } finally { saving = false; }
+  }
+
+  async function writeForm() {
     const input = formToInput();
     if (!input.name) { statusMessage = $t('vehicleMgr.nameRequired'); return; }
     const before = isCreate ? null : selected;

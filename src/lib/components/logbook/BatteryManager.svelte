@@ -289,7 +289,15 @@
 
   function cancelEdit() { editing = false; focusSerial = false; }
 
+  // A second click while the insert runs would create the record twice.
+  let saving = false;
   async function saveForm() {
+    if (saving) return;
+    saving = true;
+    try { await writeForm(); } finally { saving = false; }
+  }
+
+  async function writeForm() {
     const input = formToInput();
     if (!input.serial) { statusMessage = $t('batteryMgr.serialRequired'); return; }
     try {
