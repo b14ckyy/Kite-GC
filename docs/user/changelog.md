@@ -714,6 +714,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       semi-transparent. macOS 15 was not affected. [#274]
     - **Chinese and Bulgarian** — the connection-status and toolbar strings that fell back to
       English are translated. [#154] · [#156]
+    - **Vehicle and battery forms: a double click on Save could create the vehicle twice**, when
+      the database was slow to answer; for a battery it showed a failed save although the pack
+      was stored. [#389]
 
     **Removed**
 
