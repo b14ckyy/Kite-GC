@@ -7,9 +7,7 @@
   export type ButtonVariant = 'standard' | 'mode' | 'data' | 'danger' | 'warning' | 'compact';
   export type ButtonSize = 'sm' | 'md';
 
-  // Flat SVG button icons, defined once here for reuse (monochrome via currentColor → they
-  // follow the button's text colour). Stored as inner markup; wrapped by a common <svg> below.
-  // Add new ones here; reference by name via the `icon` prop.
+  // Inner markup only: iconSvg() wraps it in a 24x24 stroke <svg> with currentColor.
   const ICONS = {
     upload: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 20h14"/>',
     download: '<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 20h14"/>',
@@ -19,6 +17,7 @@
     delete: '<path d="M5 7h14M10 4h4M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
     edit: '<path d="M4 20h4L20 8l-4-4L4 16v4Z"/><path d="M14 6l4 4"/>',
     add: '<path d="M12 5v14M5 12h14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     check: '<path d="M5 13l4 4L19 6"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v5h-5"/>',
