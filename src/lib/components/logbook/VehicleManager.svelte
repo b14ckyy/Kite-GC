@@ -263,6 +263,18 @@
     editing = true;
   }
 
+  // A copy is a second aircraft: craft name and FC id identify one vehicle and stay with the original.
+  function startDuplicate() {
+    if (!selected) return;
+    startEdit();
+    form.name = $t('vehicleMgr.duplicateName', { values: { name: form.name } });
+    form.craftName = '';
+    form.fcUid = '';
+    form.status = 'active';
+    createForFlightId = null;
+    isCreate = true;
+  }
+
   function cancelEdit() { editing = false; }
 
   // Read the FC `stats` lifetime totals and stage them as the pending baseline (applied on save).
@@ -840,6 +852,7 @@
       <div class="det-flights">
         <div class="vmv-veh-actions">
           <Button variant="standard" icon="edit" onclick={startEdit}>{$t('vehicleMgr.edit')}</Button>
+          <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('vehicleMgr.duplicate')}</Button>
           <Button variant="danger" icon="delete" onclick={deleteVehicle} title={$t('vehicleMgr.delete')} />
         </div>
         <div class="section-heading">{$t('vehicleMgr.linkedFlights')} ({linkedFlights.length})</div>
@@ -861,7 +874,6 @@
   <PanelShell {variant} title={$t('vehicleMgr.toVehicles')} {toolbar} {body} {detailToolbar} {detail} />
 </div>
 
-<!-- Create / edit modal. -->
 {#if editing}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -874,7 +886,6 @@
   </div>
 {/if}
 
-<!-- Import preview modal. -->
 {#if importFile}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -897,8 +908,8 @@
         {#if importFile.vehicle.model}<span class="fc-label">{$t('vehicleMgr.model')}</span><span class="fc-value">{importFile.vehicle.model}</span>{/if}
       </div>
       <div class="form-actions">
-        <Button variant="data" icon="import" disabled={importBusy || !importFile.vehicle.name.trim()} onclick={applyImport}>{$t('vehicleMgr.importDo')}</Button>
         <Button variant="standard" onclick={cancelImport}>{$t('vehicleMgr.cancel')}</Button>
+        <Button variant="data" icon="import" disabled={importBusy || !importFile.vehicle.name.trim()} onclick={applyImport}>{$t('vehicleMgr.importDo')}</Button>
       </div>
     </div>
   </div>
@@ -967,7 +978,6 @@
 {#snippet editForm()}
   <div class="section-heading">{isCreate ? $t('vehicleMgr.newTitle') : $t('vehicleMgr.editTitle')}</div>
 
-  <!-- Image picker + preview. -->
   <div class="vmv-image-edit">
     <div class="vmv-image-frame vmv-image-frame-sm">
       {#if form.image}
@@ -1123,8 +1133,8 @@
   </label>
 
   <div class="form-actions">
-    <Button variant="data" icon="save" onclick={saveForm}>{$t('vehicleMgr.save')}</Button>
     <Button variant="standard" onclick={cancelEdit}>{$t('vehicleMgr.cancel')}</Button>
+    <Button variant="data" icon="save" onclick={saveForm}>{$t('vehicleMgr.save')}</Button>
   </div>
 {/snippet}
 
@@ -1229,7 +1239,8 @@
   .fld-input { box-sizing: border-box; width: 100%; padding: 5px 7px; font-size: 12px; color: #e0e0e0; background: #1f1f1f; border: 1px solid #444; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
   .fld-input:focus { outline: none; border-color: #37a8db; }
   .fld-area { resize: vertical; }
-  .form-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .form-actions { display: flex; gap: 6px; padding-top: 8px; }
+  .form-actions > :global(:first-child) { margin-right: auto; }
 
   .vmv-craft-fld { grid-column: 1 / -1; }
   .vmv-craft-row { display: flex; gap: 6px; align-items: stretch; }
