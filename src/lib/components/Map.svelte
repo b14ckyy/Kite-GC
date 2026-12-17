@@ -2297,7 +2297,7 @@
 
   function focusWaypoint(f: WaypointFocus) {
     const m = map;
-    if (!m || miniControls || mapViewMode !== '2d') return;
+    if (!m || miniControls || mapViewMode !== '2d' || f.source === 'edit') return;
     const following = viewMode === 'follow' || viewMode === 'heading-follow';
     if (f.source === 'marker' && !following) return;
     if (viewMode === 'fleet') viewMode = 'free'; // the fleet fit would undo the move on its next frame

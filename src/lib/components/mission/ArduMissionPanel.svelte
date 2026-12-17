@@ -304,10 +304,10 @@
     }
   }
   /** A row without a position of its own (modifier) stands for the waypoint of its group. */
-  function focusRowOnMap(i: number) {
+  function focusRowOnMap(i: number, source: 'list' | 'edit' = 'list') {
     const located = (w: ArduWaypoint | null | undefined) => !!w && cmdHasLocation(w.command) && (w.lat !== 0 || w.lon !== 0);
     const wp = located(currentMission[i]) ? currentMission[i] : groups.find((g) => g.modifiers.some((m) => m.idx === i))?.anchor;
-    if (located(wp)) focusWaypointOnMap(wp!.lat / 1e7, wp!.lon / 1e7, 'list');
+    if (located(wp)) focusWaypointOnMap(wp!.lat / 1e7, wp!.lon / 1e7, source);
   }
   function onBadgeClick(e: MouseEvent, i: number) {
     e.stopPropagation();
@@ -539,7 +539,7 @@
           WP {currentSelIdx + 1} — {cmdName(wp.command)}
           {#if !currentEditing && groups.some((g) => g.anchor && (g.anchorIdx === currentSelIdx || g.modifiers.some((m) => m.idx === currentSelIdx)))}
             <Button variant="mode" icon="edit" active={$arduTempEditWp === currentSelIdx} title={$t('mission.editWpTemp')}
-              onclick={() => { const on = $arduTempEditWp !== currentSelIdx; arduTempEditWp.set(on ? currentSelIdx : null); if (on) requestMapAccess(); }} />
+              onclick={() => { const on = $arduTempEditWp !== currentSelIdx; arduTempEditWp.set(on ? currentSelIdx : null); if (on) { requestMapAccess(); focusRowOnMap(currentSelIdx, 'edit'); } }} />
           {/if}
         </div>
         {#each arduWpDetailLines(wp, $t) as p}

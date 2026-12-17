@@ -134,6 +134,10 @@ Each waypoint carries an altitude against a **reference**:
   of the detail box below the list. Its editor popup opens for this waypoint alone; markers still
   cannot be dragged and a click on the map adds nothing. Select another waypoint, tap the map or
   press the pencil again to close it.
+- **Edit mode is 2D only; the pencil also works on the 3D map.** Switching edit mode on changes to
+  the 2D map, and switching to the 3D map ends edit mode. With the pencil on the 3D map, the
+  editor opens docked at the right edge and the free camera flies to the waypoint; a position is
+  changed there through its fields. Batch Edit stays on the 2D map.
 - **Click a waypoint in the list** (outside edit mode) to find it on the map: the map centres on it,
   or — when no part of the mission is in view — shows the whole mission. The 3D map does the same
   with its free camera.

@@ -677,7 +677,7 @@
     const listPick = arduWpListPick.pending;
     arduWpListPick.pending = false;
     const sel = [...currentSelSet];
-    // The 2D map stays mounted but hidden under the 3D view, where nothing is edited.
+    // The 2D map stays mounted but hidden under the 3D view, which has no batch edit.
     const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
     if (!currentEditing || hidden || activeSurveyPattern.isActive || sel.length < 2) {
       batchSelKey = '';

@@ -35,11 +35,12 @@ export function frameFleetOnMap(): void {
 }
 
 /** A waypoint the pilot picked: from the mission list (centre it, or frame the mission when none of it
- *  is in view) or on its map marker (a follow camera stays on it, a free camera does not move). */
+ *  is in view), on its map marker (a follow camera stays on it, a free camera does not move) or for
+ *  its editor outside edit mode (3D only: the 2D editor moves the map itself). */
 export interface WaypointFocus {
   lat: number;
   lon: number;
-  source: 'list' | 'marker';
+  source: 'list' | 'marker' | 'edit';
 }
 
 const _focusWaypoint = writable<(WaypointFocus & { seq: number }) | null>(null);
