@@ -86,12 +86,12 @@
   import { flightPathVector } from "$lib/utils/flightPath";
   import { modelUriForPlatform } from "$lib/helpers/uavModels";
   import {
-    mission, showMission, replayActive, launchPoint,
+    mission, showMission, replayActive, launchPoint, tempEditWp,
     hasLocation, toDeg, WpAction, type Waypoint, type Mission,
   } from "$lib/stores/mission";
   import { wpIconSpec, type WpIconSpec } from "$lib/helpers/missionIcons";
   import {
-    arduMission, type ArduWaypoint,
+    arduMission, arduTempEditWp, type ArduWaypoint,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT, MAV_CMD_DO_JUMP,
   } from "$lib/stores/missionArdupilot";
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
@@ -553,12 +553,16 @@
   // No transparent-tile fallback: it replaces the parent tile and the gray globe shows. Errors propagate, and
   // Cesium keeps the parent tile visible for FAILED tiles.
 
-  /** Wait for Cesium World Terrain to load; the provider, or null on timeout. */
+  /** World terrain is requested only with an Ion token; without one no provider ever arrives. */
+  let worldTerrainRequested = false;
+
+  /** Wait for Cesium World Terrain to load; the provider, or null on timeout or when none was requested. */
   function waitForTerrain(v: Cesium.Viewer, timeoutMs = 15000): Promise<Cesium.TerrainProvider | null> {
     const tp = v.scene.terrainProvider;
     if (tp && !(tp instanceof Cesium.EllipsoidTerrainProvider)) {
       return Promise.resolve(tp);
     }
+    if (!worldTerrainRequested) return Promise.resolve(null);
     return new Promise((resolve) => {
       const timeout = setTimeout(() => { listener(); resolve(null); }, timeoutMs);
       const listener = v.scene.terrainProviderChanged.addEventListener(() => {
@@ -909,15 +913,17 @@
     applyFrameRateCap();
   }
 
-  /** Apply a Cesium Ion token entered after the viewer was created (no token at init = no world
-   *  terrain). Sets the global token and swaps world terrain in live, so the 3D view gains real
-   *  terrain without an app restart. */
+  /** For a token entered after the viewer was created (none at init = no world terrain): world terrain
+   *  swaps in live, no restart. */
   export function applyIonToken(token: string) {
     const t = token.trim();
     if (!t || !viewer) return;
     Cesium.Ion.defaultAccessToken = t;
     try {
       viewer.scene.setTerrain(Cesium.Terrain.fromWorldTerrain({ requestVertexNormals: true }));
+      worldTerrainRequested = true;
+      // What was drawn without terrain sits at ground 0.
+      void waitForTerrain(viewer).then((tp) => { if (tp) { scheduleMissionRender(); updateSafehome3D(); updateGeozones3D(); updateFence3D(); } });
       viewer.scene.requestRender();
     } catch (e) {
       console.warn('[Map3D] applyIonToken: failed to enable world terrain', e);
@@ -1101,9 +1107,9 @@
     // Init tile cache (shared with 2D map)
     await initTileCache(cacheMaxMB);
 
-    // Configure Cesium Ion token if available
     if (ionToken) {
       Cesium.Ion.defaultAccessToken = ionToken;
+      worldTerrainRequested = true;
     }
 
     // Hide the credit container in a real DOM element
@@ -1517,7 +1523,9 @@
       // The own aircraft: the terrain behind it along the ray is not what the tap meant. Looked for
       // through everything under the click — its own track ends in the model and is usually on top.
       if (uavEntity && viewer?.scene.drillPick(e.position, 8).some((p) => p?.id === uavEntity)) return;
-      // Neither: the terrain under the click may be a Guided "Fly Here" target.
+      // A click beside an open waypoint editor closes it and means nothing else.
+      if (get(curAutopilotSystem === 'inav' ? tempEditWp : arduTempEditWp) !== null) { tempEditWp.set(null); arduTempEditWp.set(null); return; }
+      // Otherwise the terrain under the click may be a Guided "Fly Here" target.
       onGuided3dClick(e.position);
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
     // Ctrl+click on a fleet vehicle toggles it in the group selection (same gesture as the 2D map).
@@ -3395,14 +3403,15 @@
   const WP_FOCUS_RANGE_MIN_M = 150;
   const WP_FOCUS_RANGE_MAX_M = 20000;
 
-  /** A waypoint picked in the mission list — free camera only; the locked cameras keep their aircraft. */
+  /** A waypoint picked in the mission list or opened in its editor — free camera only; the locked
+   *  cameras keep their aircraft. */
   function focusWaypoint3d(f: WaypointFocus) {
-    if (!viewer || !active || f.source !== 'list' || !isFreeLook()) return;
+    if (!viewer || !active || f.source === 'marker' || !isFreeLook()) return;
     const cam = viewer.camera;
     const cv = cam.frustum.computeCullingVolume(cam.position, cam.direction, cam.up);
     const seen = (c: Cesium.Cartesian3) => cv.computeVisibility(new Cesium.BoundingSphere(c, 1)) !== Cesium.Intersect.OUTSIDE;
     const drawn = drawnWps.map((w) => w.cart);
-    if (!(drawn.length > 0 ? drawn : missionCarts()).some(seen)) { frameMission3d(true); return; }
+    if (f.source === 'list' && !(drawn.length > 0 ? drawn : missionCarts()).some(seen)) { frameMission3d(true); return; }
     pendingUavJump3d = false;
     // The marker flies at the waypoint's altitude; a target on the ground would push it out of the top.
     const WP_MATCH_DEG = 1e-6;
@@ -3729,7 +3738,7 @@
   function computeGeoidOnce(lat: number, lon: number, fallbackGroundMsl?: number): Promise<boolean> {
     if (geoidComputed) return Promise.resolve(true);
     if (geoidPromise) return geoidPromise; // join the in-flight computation
-    if (!viewer) return Promise.resolve(false);
+    if (!viewer || !worldTerrainRequested) return Promise.resolve(false);
     const v = viewer, gen = geoidGen;
     geoidPromise = (async () => {
       try {

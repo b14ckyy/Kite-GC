@@ -177,19 +177,23 @@
   // re-init; Map3D's `active` prop pauses its render loop while hidden.
   let map3dEverOpened = $state(false);
   $effect(() => { if (mapViewMode === '3d') map3dEverOpened = true; });
-  // Waypoints can only be edited on the full 2D map: entering edit mode or the single-waypoint edit leaves
-  // 3D and brings the map back from a mini frame (untracked, so it reacts to that transition only).
+  // Edit mode exists on the full 2D map only: entering it leaves 3D. The single-waypoint editor works in
+  // both views; either brings the map back from a video frame (untracked: that transition only) in 2D,
+  // because a restored 3D view would end edit mode and close the editor.
   $effect(() => {
-    if ($editMode || $arduEditMode || $tempEditWp !== null || $arduTempEditWp !== null) untrack(() => {
-      if (mapViewMode === '3d') mapViewMode = '2d';
-      if (mapInFrame) setMapLocation('main');
+    const editing = $editMode || $arduEditMode;
+    if (editing || $tempEditWp !== null || $arduTempEditWp !== null) untrack(() => {
+      if (editing && mapViewMode === '3d') mapViewMode = '2d';
+      if (mapInFrame) { savedMapViewMode = '2d'; setMapLocation('main'); }
     });
   });
-  // Switching to 3D ends what the hidden 2D map would keep open.
+  // A view switch closes the editors (they are placed for the view they opened in); 3D ends edit mode.
   $effect(() => {
-    if (mapViewMode === '3d') untrack(() => {
+    const to3d = mapViewMode === '3d';
+    untrack(() => {
       closeBatchEdit(); closeArduBatchEdit();
       tempEditWp.set(null); arduTempEditWp.set(null);
+      if (to3d) { editMode.set(false); arduEditMode.set(false); }
     });
   });
   // Edit mode (INAV `editMode` and ArduPilot/PX4 `arduEditMode` alike) lives only while the mission tab is

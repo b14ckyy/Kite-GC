@@ -432,10 +432,10 @@
     }
   }
   /** A row without a position of its own (modifier) stands for the waypoint it belongs to. */
-  function focusRowOnMap(i: number) {
+  function focusRowOnMap(i: number, source: 'list' | 'edit' = 'list') {
     const wps = currentMission.waypoints;
     const wp = wps[i] && hasLocation(wps[i].action) ? wps[i] : findPreviousGeoWp(wps, i);
-    if (wp && (wp.lat !== 0 || wp.lon !== 0)) focusWaypointOnMap(toDeg(wp.lat), toDeg(wp.lon), 'list');
+    if (wp && (wp.lat !== 0 || wp.lon !== 0)) focusWaypointOnMap(toDeg(wp.lat), toDeg(wp.lon), source);
   }
   function onBadgeClick(e: MouseEvent, i: number) {
     e.stopPropagation();
@@ -660,7 +660,7 @@
           {isModifier(wp.action) ? '' : `WP ${displayNums.get(currentSelIdx) ?? ''} — `}{isFlyByHome(wp) ? $t('mission.flagFbh') : $t(WP_ACTION_KEYS[wp.action])}
           {#if !currentEditing && !isModifier(wp.action) && !(missionEndIdx >= 0 && currentSelIdx > missionEndIdx)}
             <Button variant="mode" icon="edit" active={$tempEditWp === currentSelIdx} title={$t('mission.editWpTemp')}
-              onclick={() => { const on = $tempEditWp !== currentSelIdx; tempEditWp.set(on ? currentSelIdx : null); if (on) requestMapAccess(); }} />
+              onclick={() => { const on = $tempEditWp !== currentSelIdx; tempEditWp.set(on ? currentSelIdx : null); if (on) { requestMapAccess(); focusRowOnMap(currentSelIdx, 'edit'); } }} />
           {/if}
         </div>
         {#each inavWpDetailLines(wp, $t, iface, currentMission.waypoints) as p}
