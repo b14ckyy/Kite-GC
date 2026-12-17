@@ -11,18 +11,20 @@ The same panel is also where you edit the flight controller's own keep-in / keep
 
 Open it from the **Airspace** tool on the navigation rail.
 
-## Setting it up (OpenAIP)
+!!! warning "No aeronautical data in Kite 1.0 since 26 November 2026"
+    The overlay got its data from **[OpenAIP](https://www.openaip.net/)**. OpenAIP removed the location
+    query from its public API on 26 November 2026, and Kite 1.0 has no other way to ask for the data
+    around a position. From **1.0.3** on the provider in **Settings → Data** is locked to **None**;
+    earlier versions still offer OpenAIP but receive nothing. The overlay returns with **Kite 2.0**.
 
-The aeronautical data comes from **[OpenAIP](https://www.openaip.net/)**, which needs a free account and
-an API key. In **Settings → Data**:
+    What this page says about airspaces, obstacles, airports and RC airfields therefore describes a
+    feature that is switched off. **Geozones**, the **geofence** and **rally points** in the same panel
+    work as before.
 
-1. **Enable** the airspace feature (this reveals the Airspace tool on the navigation rail).
-2. Set the **provider** to **OpenAIP**.
-3. Paste your **OpenAIP API key**.
+## Setting it up
 
-!!! note "Your key, your licence"
-    OpenAIP is free for **non-commercial** use with a user-supplied key — the licence obligation is
-    yours. Get a key from your OpenAIP account. Data is © OpenAIP contributors.
+In **Settings → Data**, **enable** the Airspace Manager: this shows the Airspace tool on the navigation
+rail even without a flight controller connected. The **provider** stays at **None**.
 
 ## The panel
 
