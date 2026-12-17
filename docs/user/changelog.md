@@ -681,7 +681,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       is connected without data. [#300]
     - **3D map without a Cesium Ion token: the mission appeared 15 seconds late.** Without a token
       there is no world terrain, and every drawing of the mission waited for it: after the first
-      switch to 3D, and after each change to a waypoint. The mission is now drawn at once. [#388]
+      switch to 3D, and after each change to a waypoint. The mission is now drawn at once, also
+      when the terrain fails to load (invalid token, no connection to Cesium Ion). The live
+      flight trail, which was not drawn at all without world terrain, is drawn as well. [#388]
     - **3D map: leaving FPV left the camera in the cockpit** — banked with the aircraft and
       looking at the horizon, and on a touch screen it could hardly be tilted or turned. The free
       camera now starts behind and above the aircraft, looking down at it. [#262]
