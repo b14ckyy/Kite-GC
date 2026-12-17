@@ -2401,6 +2401,15 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
 <a href="../getting-started/quick-tour/">quick tour</a> or the <a href="https://github.com/b14ckyy/Kite-GC/releases">GitHub release</a>.</p>
 <hr />
 <p><strong class="kite-patch">1.0.3</strong> <em class="kite-badge">unreleased</em></p>
+<p><strong>Removed</strong></p>
+<ul>
+<li><strong>Airspace Manager: the aeronautical overlay from OpenAIP.</strong> OpenAIP removed the location query
+  from its public API on 26 November 2026. Since then every Kite version got no airspaces,
+  obstacles, airports or RC airfields, with or without a valid key. In 1.0.3 the provider setting
+  is locked to <em>None</em> and no request is sent any more; a stored API key is kept. The overlay
+  returns with Kite 2.0, which loads the data in a different way. Geozones, geofence and rally
+  points are not affected.</li>
+</ul>
 <p><strong>Fixed</strong></p>
 <ul>
 <li><strong>INAV missions: an AGL waypoint without terrain data was flown as relative to home.</strong> INAV stores
