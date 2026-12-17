@@ -713,6 +713,15 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **1.0.3**{ .kite-patch } *unreleased*{ .kite-badge }
 
+    **Removed**
+
+    - **Airspace Manager: the aeronautical overlay from OpenAIP.** OpenAIP removed the location query
+      from its public API on 26 November 2026. Since then every Kite version got no airspaces,
+      obstacles, airports or RC airfields, with or without a valid key. In 1.0.3 the provider setting
+      is locked to *None* and no request is sent any more; a stored API key is kept. The overlay
+      returns with Kite 2.0, which loads the data in a different way. Geozones, geofence and rally
+      points are not affected.
+
     **Fixed**
 
     - **INAV missions: an AGL waypoint without terrain data was flown as relative to home.** INAV stores
