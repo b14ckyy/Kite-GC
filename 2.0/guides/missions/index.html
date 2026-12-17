@@ -2281,6 +2281,11 @@ connected aircraft once you're linked.</p>
   PX4</strong> number <em>every</em> item sequentially (modifiers included) — each matching how its flight controller
   counts mission items.</li>
 <li>A <strong>Jump</strong> is drawn as a repeat badge (<strong>↺N</strong>) linking back to its target.</li>
+<li>A <strong>Jump the flight controller would not arm with</strong> — its target does not exist, is not a
+  waypoint, PosHold-time or Land, or is its own waypoint or the one next to it — is marked: the
+  waypoint it hangs on gets a dashed red ring, its row in the list a <strong>⚠</strong>. <strong>FC Upload</strong> and
+  <strong>EEPROM Save</strong> stay locked until it is corrected; saving to a file or the library still works,
+  so a jump can name a waypoint you place later.</li>
 </ul>
 <h3 id="on-the-map">On the map<a class="headerlink" href="#on-the-map" title="Permanent link">&para;</a></h3>
 <p>Waypoints appear as <strong>numbered teardrop markers</strong> joined by the route line, with type-specific icons
