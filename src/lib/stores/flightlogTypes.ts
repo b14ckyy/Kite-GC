@@ -106,6 +106,8 @@ export interface BatteryPack {
   base_mah: number;
   base_cycles: number;
   base_charges: number;
+  /** Free JSON object for fields without a column. */
+  extra_json: string | null;
 }
 
 /** Create/update payload for a pack's identity/spec fields (no id/created_at, no baseline). */
@@ -123,6 +125,8 @@ export interface BatteryPackInput {
   in_service_date: string | null;
   status: string;
   notes: string | null;
+  /** Absent or null on an update keeps the stored value. */
+  extra_json?: string | null;
 }
 
 /** A `.kbatt` export file (one pack + a baseline snapshot). */
@@ -191,6 +195,8 @@ export interface Vehicle {
   blackbox_available: boolean;
   /** FC hardware id (prefilled from the connected FC; editable). First key when a flight resolves to its vehicle. */
   fc_uid: string | null;
+  /** Free JSON object (`helpers/vehicleExtra.ts`); an update writes it as sent, so keep unknown keys. */
+  extra_json: string | null;
   // Persistent lifetime baseline (adopted on request from the INAV FC `stats` feature).
   base_flight_count: number;
   base_total_time_s: number;
