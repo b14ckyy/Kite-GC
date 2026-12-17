@@ -1658,6 +1658,8 @@
     "mission": "Mission",
     "moveToMission": "Move to mission",
     "batchEdit": "Batch Edit",
+    "moveWp": "Move",
+    "editWpTemp": "Edit this waypoint",
     "colNumber": "#",
     "colType": "Type",
     "colAlt": "Alt",

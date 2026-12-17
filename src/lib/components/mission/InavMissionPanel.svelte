@@ -24,7 +24,7 @@
     hasLocation, isModifier, missionFlags, missionModified, toDeg,
     loadedMissionId, markMissionSynced, markAllMissionsSynced,
     filledMissionCount, combinedMissionWaypoints, missionSetSize,
-    onMissionDownloadProgress, onMissionUploadProgress,
+    onMissionDownloadProgress, onMissionUploadProgress, tempEditWp, wpListPick,
   } from '$lib/stores/mission';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MissionSaveDialog from '$lib/components/mission/MissionSaveDialog.svelte';
@@ -44,9 +44,7 @@
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
-  import { contextMenu } from '$lib/actions/contextMenu';
   import { requestMapAccess } from '$lib/stores/panelYield';
-  import { buildWaypointMenu } from '$lib/helpers/waypointMenu';
   import { connection, hasMsp } from '$lib/stores/connection';
   import { telemetry, type TelemetryData } from '$lib/stores/telemetry';
   import { get } from 'svelte/store';
@@ -404,8 +402,10 @@
   // on the number badge toggles too. Multi-select gestures are edit-mode only.
   function onRowClick(e: MouseEvent, i: number) {
     if (currentEditing && e.shiftKey && selAnchor >= 0) {
+      wpListPick.pending = true;
       selectWpRange(selAnchor, i);
     } else if (currentEditing && (e.ctrlKey || e.metaKey)) {
+      wpListPick.pending = true;
       toggleWpSelection(i);
       selAnchor = i;
     } else if (!currentEditing && currentSelIdx === i) {
@@ -426,14 +426,10 @@
   }
   function onBadgeClick(e: MouseEvent, i: number) {
     e.stopPropagation();
-    if (currentEditing) toggleWpSelection(i);
+    if (currentEditing) { wpListPick.pending = true; toggleWpSelection(i); }
     else if (currentSelIdx === i) clearWpSelection();
     else { selectWpSingle(i); focusRowOnMap(i); }
     selAnchor = i;
-  }
-  function wpMenuFor(i: number) {
-    if (!currentSel.has(i)) selectWpSingle(i);
-    return buildWaypointMenu();
   }
   async function removeSelected() { if (currentSel.size > 0) await removeSelectedWps(); }
 
@@ -604,7 +600,7 @@
         <tbody>
           {#each currentMission.waypoints as wp, i}
             {#if isFlyByHome(wp)}
-              <tr class="wp-row modifier fbh" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)} use:contextMenu={() => wpMenuFor(i)}>
+              <tr class="wp-row modifier fbh" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <td class="col-num"><span class="wp-num-badge fbh-num" onclick={(e) => onBadgeClick(e, i)}>{displayNums.get(i) ?? ''}</span></td>
@@ -613,14 +609,14 @@
                 <td class="col-param">→ {$t('mission.home')}</td>
               </tr>
             {:else if isModifier(wp.action)}
-              <tr class="wp-row modifier" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)} use:contextMenu={() => wpMenuFor(i)}>
+              <tr class="wp-row modifier" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
                 <td class="col-num"></td>
                 <td class="col-type mod-indent">↳ {shortType(wp.action)}</td>
                 <td class="col-alt">—</td>
                 <td class="col-param">{formatParam(wp)}</td>
               </tr>
             {:else}
-              <tr class="wp-row" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)} use:contextMenu={() => wpMenuFor(i)}>
+              <tr class="wp-row" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <td class="col-num"><span class="wp-num-badge" onclick={(e) => onBadgeClick(e, i)}>{displayNums.get(i) ?? ''}</span></td>
@@ -642,7 +638,13 @@
     {#if currentSelIdx >= 0 && currentSelIdx < currentMission.waypoints.length}
       {@const wp = currentMission.waypoints[currentSelIdx]}
       <div class="wp-detail">
-        <div class="detail-header">{isModifier(wp.action) ? '' : `WP ${displayNums.get(currentSelIdx) ?? ''} — `}{isFlyByHome(wp) ? $t('mission.flagFbh') : $t(WP_ACTION_KEYS[wp.action])}</div>
+        <div class="detail-header">
+          {isModifier(wp.action) ? '' : `WP ${displayNums.get(currentSelIdx) ?? ''} — `}{isFlyByHome(wp) ? $t('mission.flagFbh') : $t(WP_ACTION_KEYS[wp.action])}
+          {#if !currentEditing && !isModifier(wp.action) && !(missionEndIdx >= 0 && currentSelIdx > missionEndIdx)}
+            <Button variant="mode" icon="edit" active={$tempEditWp === currentSelIdx} title={$t('mission.editWpTemp')}
+              onclick={() => { const on = $tempEditWp !== currentSelIdx; tempEditWp.set(on ? currentSelIdx : null); if (on) requestMapAccess(); }} />
+          {/if}
+        </div>
         {#each inavWpDetailLines(wp, $t, iface, currentMission.waypoints) as p}
           <div class="detail-row"><span class="detail-label">{p.label}</span><span class="detail-value">{p.value}</span></div>
         {/each}
@@ -759,7 +761,7 @@
   /* No internal scroll: the PanelShell footer is pinned and the column scrolls as a last resort, so a
      full WP's params show without a spurious inner scrollbar (the detail is bounded — a handful of rows). */
   .wp-detail { padding: 6px 8px; border: 1px solid #333; border-radius: 4px; background: #1e1e1e; }
-  .detail-header { font-weight: bold; font-size: 13px; color: #37a8db; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #333; }
+  .detail-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: bold; font-size: 13px; color: #37a8db; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #333; }
   .detail-row { display: flex; justify-content: space-between; padding: 1px 0; font-size: 12px; color: #ccc; }
   .detail-label { color: #888; font-size: 11px; }
   .detail-value { color: #ccc; font-size: 12px; }

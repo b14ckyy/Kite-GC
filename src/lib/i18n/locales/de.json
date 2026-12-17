@@ -1658,6 +1658,8 @@
     "mission": "Mission",
     "moveToMission": "In Mission verschieben",
     "batchEdit": "Batch-Bearbeitung",
+    "moveWp": "Verschieben",
+    "editWpTemp": "Diesen Wegpunkt bearbeiten",
     "colNumber": "#",
     "colType": "Typ",
     "colAlt": "Höhe",

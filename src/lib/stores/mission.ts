@@ -147,8 +147,13 @@ export const geoWaypoints = derived(mission, ($m) =>
 export const selectedWpIndex = writable<number>(-1);
 
 /** Multi-selection of waypoint indices (edit-mode multi-select / batch ops).
- *  The primary (`selectedWpIndex`) is the sole member when size === 1, else -1. */
+ *  The primary (`selectedWpIndex`) is the sole member when size === 1, else -1.
+ *  Insertion order is pick order: the last member is the waypoint picked last (batch editor anchor). */
 export const selectedWpIndices = writable<Set<number>>(new Set());
+
+/** Raised by the waypoint table before it extends a multi-selection; the map layer consumes it and pans
+ *  to the last pick (map picks never pan). */
+export const wpListPick = { pending: false };
 
 function syncPrimary(s: Set<number>): void {
   selectedWpIndex.set(s.size === 1 ? (s.values().next().value as number) : -1);
@@ -171,12 +176,11 @@ export function toggleWpSelection(i: number): void {
   });
 }
 
-/** Select an inclusive index range (Shift-click). */
+/** Select an inclusive index range (Shift-click), built from `a` so the clicked `b` comes last. */
 export function selectWpRange(a: number, b: number): void {
-  const lo = Math.min(a, b);
-  const hi = Math.max(a, b);
+  const dir = b >= a ? 1 : -1;
   const n = new Set<number>();
-  for (let i = lo; i <= hi; i++) n.add(i);
+  for (let i = a; i !== b + dir; i += dir) n.add(i);
   selectedWpIndices.set(n);
   syncPrimary(n);
 }
@@ -230,6 +234,12 @@ export const activeMissionIndex = writable<number>(1);
 
 /** Number of mission slots currently in use (starts at 1) */
 export const missionCount = writable<number>(1);
+
+/** View mode: the selected waypoint whose editor the panel's pencil opened, else null. */
+export const tempEditWp = writable<number | null>(null);
+selectedWpIndex.subscribe((i) => { if (get(tempEditWp) !== i) tempEditWp.set(null); });
+editMode.subscribe((on) => { if (on) tempEditWp.set(null); });
+activeMissionIndex.subscribe(() => tempEditWp.set(null));
 
 /** Cached WP arrays for non-active mission slots (1-based index → waypoints) */
 const missionSlots: Map<number, Waypoint[]> = new Map();
@@ -642,6 +652,7 @@ export async function missionClear(): Promise<void> {
   pushUndo();
   await invoke<Mission>('mission_clear');
   mission.set(createEmptyMission());
+  clearWpSelection();
   loadedMissionId.set(null);
 }
 
@@ -692,42 +703,63 @@ export async function missionRemoveWp(index: number): Promise<Mission> {
   return m;
 }
 
-/**
- * Move a waypoint from the active mission to the END of another mission slot
- * (INAV multi-mission). The target mission is held in the frontend slot cache;
- * it loads into the backend when that tab is opened. No-op if the target is the
- * active mission or out of range.
- */
+/** Index behind a waypoint's group: its modifiers and a Fly-by-Home child after them travel with it. */
+function wpGroupEnd(wps: Waypoint[], i: number): number {
+  const isFbh = (wp: Waypoint | undefined) =>
+    !!wp && [WpAction.Waypoint, WpAction.PosholdTime, WpAction.Land].includes(wp.action)
+    && (wp.flag === WP_FLAG_FBH || (wp.lat === 0 && wp.lon === 0));
+  if (isModifier(wps[i].action)) return i + 1;
+  let j = i + 1;
+  while (j < wps.length && isModifier(wps[j].action)) j++;
+  if (!isFbh(wps[i]) && isFbh(wps[j])) {
+    j++;
+    while (j < wps.length && isModifier(wps[j].action)) j++;
+  }
+  return j;
+}
+
+/** A jump names its target by list position, which means nothing in another mission: it goes to WP 1. */
+function movedCopy(wp: Waypoint): Waypoint {
+  return wp.action === WpAction.Jump ? { ...wp, p1: 1 } : { ...wp };
+}
+
+/** Moves a waypoint with its group (`wpGroupEnd`) to the end of another slot; the target stays in the
+ *  slot cache until its tab is opened. */
 export async function moveWaypointToMission(wpIndex: number, targetIdx: number): Promise<void> {
   const activeIdx = get(activeMissionIndex);
   if (targetIdx === activeIdx || targetIdx < 1 || targetIdx > get(missionCount)) return;
   const wps = get(mission).waypoints;
   if (wpIndex < 0 || wpIndex >= wps.length) return;
+  const end = wpGroupEnd(wps, wpIndex);
 
   beginUndoGroup();
   try {
-    // Append a copy to the target slot, then remove from the active mission.
     const target = missionSlots.get(targetIdx) ?? [];
-    target.push({ ...wps[wpIndex] });
+    target.push(...wps.slice(wpIndex, end).map(movedCopy));
     missionSlots.set(targetIdx, normalizeSlot(target));
 
-    await missionRemoveWp(wpIndex);
+    for (let i = end - 1; i >= wpIndex; i--) await missionRemoveWp(i);
   } finally {
     endUndoGroup();
   }
   clearWpSelection();
 }
 
-/** Move ALL selected waypoints to the end of another mission slot (preserving
- *  their order). Used by the context menu so it works on a multi-selection. */
+/** Moves the selected waypoints with their groups to the end of another slot, in list order. */
 export async function moveSelectedWpsToMission(targetIdx: number): Promise<void> {
   const activeIdx = get(activeMissionIndex);
   if (targetIdx === activeIdx || targetIdx < 1 || targetIdx > get(missionCount)) return;
-  const sel = [...get(selectedWpIndices)].sort((a, b) => a - b); // ascending = original order
+  const wps = get(mission).waypoints;
+  const picked = new Set<number>();
+  for (const i of get(selectedWpIndices)) {
+    if (i < 0 || i >= wps.length) continue;
+    const end = wpGroupEnd(wps, i);
+    for (let j = i; j < end; j++) picked.add(j);
+  }
+  const sel = [...picked].sort((a, b) => a - b); // ascending = original order
   if (sel.length === 0) return;
 
-  const wps = get(mission).waypoints;
-  const toMove = sel.filter((i) => i >= 0 && i < wps.length).map((i) => ({ ...wps[i] }));
+  const toMove = sel.map((i) => movedCopy(wps[i]));
 
   beginUndoGroup();
   try {
@@ -810,6 +842,7 @@ export async function missionLoadLibrary(wps: Waypoint[]): Promise<Mission> {
   const segments = splitMultiMission(wps);
   if (segments.length <= 1) {
     const m = await missionSetWaypoints(wps);
+    clearWpSelection();
     markMissionSynced('db');
     return m;
   }
@@ -955,7 +988,7 @@ async function adoptMissionFile(m: Mission, confirm?: ConfirmReplaceAll): Promis
     return null;
   }
   const active = isSet ? await loadSegments(segments, 1) : m;
-  if (!isSet) mission.set(m);
+  if (!isSet) { mission.set(m); clearWpSelection(); }
   applyMissionLaunchDefault(active, undefined, true);
   clearUndoHistory();
   if (isSet) markAllMissionsSynced('file');
