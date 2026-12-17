@@ -38,7 +38,7 @@
   import { buildMissionInput, computeMissionStats } from '$lib/helpers/missionLibrary';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import { locale } from 'svelte-i18n';
-  import { isFlyByHome } from '$lib/helpers/missionGeometry';
+  import { isFlyByHome, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { contextMenu } from '$lib/actions/contextMenu';
   import { buildWaypointMenu } from '$lib/helpers/waypointMenu';
@@ -358,7 +358,7 @@
   function formatParam(wp: Waypoint): string {
     switch (wp.action) {
       case WpAction.PosholdTime: return `${wp.p1}s`;
-      case WpAction.Jump:        return `→${wp.p1} ×${wp.p2 === -1 ? '∞' : wp.p2}`;
+      case WpAction.Jump:        return `→${jumpTargetDisplayNum(currentMission.waypoints, wp.p1) || '?'} ×${wp.p2 === -1 ? '∞' : wp.p2}`;
       case WpAction.SetHead:     return wp.p1 === -1 ? 'Free' : `${wp.p1}°`;
       case WpAction.Waypoint:
       case WpAction.Land:        return wp.p1 > 0 ? fmtSpeed(wp.p1) : '';
@@ -544,7 +544,7 @@
       {@const wp = currentMission.waypoints[currentSelIdx]}
       <div class="wp-detail">
         <div class="detail-header">{isModifier(wp.action) ? '' : `WP ${displayNums.get(currentSelIdx) ?? ''} — `}{isFlyByHome(wp) ? $t('mission.flagFbh') : $t(WP_ACTION_KEYS[wp.action])}</div>
-        {#each inavWpDetailLines(wp, $t, iface) as p}
+        {#each inavWpDetailLines(wp, $t, iface, currentMission.waypoints) as p}
           <div class="detail-row"><span class="detail-label">{p.label}</span><span class="detail-value">{p.value}</span></div>
         {/each}
         {#if currentEditing}<div class="detail-hint">{$t('mission.clickMarkerHint')}</div>{/if}

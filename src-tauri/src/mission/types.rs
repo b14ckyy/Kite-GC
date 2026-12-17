@@ -218,22 +218,32 @@ impl Mission {
         self.dirty = true;
     }
 
-    /// Remove waypoint at index, renumber remaining
     pub fn remove(&mut self, index: usize) {
         if index < self.waypoints.len() {
             self.waypoints.remove(index);
+            self.shift_jump_targets(index, -1);
             self.renumber();
             self.dirty = true;
         }
     }
 
-    /// Insert waypoint at index, renumber
     pub fn insert(&mut self, index: usize, mut wp: Waypoint) {
         let idx = index.min(self.waypoints.len());
         wp.number = (idx + 1) as u8;
+        self.shift_jump_targets(idx, 1);
         self.waypoints.insert(idx, wp);
         self.renumber();
         self.dirty = true;
+    }
+
+    /// A jump's `p1` is the target's 1-based list position and follows an insert or remove before the
+    /// target. A removed target passes the jump to the entry before it, as in INAV Configurator.
+    fn shift_jump_targets(&mut self, index: usize, delta: i16) {
+        for wp in self.waypoints.iter_mut().filter(|wp| wp.action == WpAction::Jump) {
+            if wp.p1 >= 1 && (wp.p1 as usize - 1) >= index {
+                wp.p1 = wp.p1.saturating_add(delta).max(1);
+            }
+        }
     }
 
     /// Move waypoint from one index to another
@@ -324,6 +334,31 @@ mod tests {
         m.update(last, fbh); // update() triggers renumber()
         assert_eq!(m.waypoints[last].flag, WP_FLAG_FBH);
         assert_eq!(m.waypoints[0].flag, WP_FLAG_NORMAL);
+    }
+
+    #[test]
+    fn jump_target_follows_insert_and_remove() {
+        let mut m = Mission::new();
+        for _ in 0..4 {
+            m.push(Waypoint::new(0, WpAction::Waypoint, 0, 0, 0));
+        }
+        let mut jump = Waypoint::new(0, WpAction::Jump, 0, 0, 0);
+        jump.p1 = 3;
+        m.push(jump);
+        m.insert(1, Waypoint::new(0, WpAction::Waypoint, 0, 0, 0));
+        assert_eq!(m.waypoints[5].p1, 4);
+        m.remove(0);
+        assert_eq!(m.waypoints[4].p1, 3);
+        m.remove(3);
+        assert_eq!(m.waypoints[3].p1, 3);
+        // At the target's own position: an insert pushes the target on, a removal hands it back.
+        m.insert(2, Waypoint::new(0, WpAction::Waypoint, 0, 0, 0));
+        assert_eq!(m.waypoints[4].p1, 4);
+        m.remove(3);
+        assert_eq!(m.waypoints[3].p1, 3);
+        m.waypoints[3].p1 = 1;
+        m.remove(0);
+        assert_eq!(m.waypoints[2].p1, 1);
     }
 
     #[test]
