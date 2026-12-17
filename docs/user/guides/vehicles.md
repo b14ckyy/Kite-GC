@@ -107,6 +107,13 @@ When an **INAV** flight controller is connected (and disarmed):
   stage them as the vehicle's **lifetime baseline**; saved, they're added to the logbook flights so the
   totals reflect the airframe's whole life, including flights from before you used Kite.
 
+## Duplicating a vehicle
+
+**Duplicate** in a vehicle's detail opens the form for a new vehicle with the build sheet and image
+copied — for a second aircraft of the same build. The **craft name** and the **FC hardware ID** are left
+empty, because they identify one aircraft; the copy starts as active with no flights and no lifetime
+baseline.
+
 ## Deleting a vehicle
 
 Deleting a vehicle never deletes flights. With linked flights, the dialog offers to **transfer** them to

@@ -358,6 +358,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       Open button to replay it straight from the file. [#99]
     - **Automatic database backup** — before an update upgrades the flight database, a full backup
       is written next to it; Settings shows it with its size and a delete button. [#96]
+    - **Duplicate a battery or a vehicle** — **Duplicate** in the detail of a pack or a vehicle opens
+      the form for a new one with the values copied; the battery serial, and the vehicle's craft name
+      and FC hardware ID, are left empty.
 
     *Vehicles and control*
 
