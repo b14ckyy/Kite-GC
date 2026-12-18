@@ -1798,7 +1798,9 @@ recover (a physical transmitter, or the FC's failsafe).</p>
 <h2 id="nothing-moves-at-all">Nothing moves at all<a class="headerlink" href="#nothing-moves-at-all" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Did you long-press "Take control"?</strong> Streaming never starts automatically — it begins only on the
-  long-press engage and stops the moment you release it or the app loses focus (the deadman).</li>
+  long-press engage and runs until you press <strong>Release control</strong> or the deadman stops it (controller
+  unplugged, link dropped, app frozen or closed). It keeps running while Kite is in the background or
+  minimised.</li>
 <li><strong>Is the mapping set?</strong> A channel with no axis/button assigned sends nothing. Check the per-channel
   mapping in the panel.</li>
 <li><strong>Watch the engage state text</strong> in the panel — it tells you whether your sticks are actually being sent
@@ -1826,16 +1828,16 @@ on the ArduPilot side. Check, in order:</p>
    controls cleanly, the receiver was the competitor and one of the settings above is the real fix.</li>
 </ol>
 <h2 id="inav-only-aux-works-sticks-do-nothing">INAV: only AUX works, sticks do nothing<a class="headerlink" href="#inav-only-aux-works-sticks-do-nothing" title="Permanent link">&para;</a></h2>
-<p>With a normal receiver fitted, INAV ignores your CH1–16 sticks unless <strong><code>MSP RC OVERRIDE</code></strong> mode is
-<strong>active</strong>:</p>
+<p>Kite sends your CH1–16 sticks only while INAV's <strong><code>MSP RC OVERRIDE</code></strong> mode is <strong>active</strong>, with a normal
+receiver and with the receiver set to MSP alike:</p>
 <ul>
 <li>The panel shows <em>"Override inactive — AUX only"</em> vs <em>"MSP RC OVERRIDE active — controlling CH1–16"</em>.
   Map an <strong>AUX switch to <code>MSP RC OVERRIDE</code></strong> (or drive it from the GCS) and turn it on.</li>
 <li>INAV also keeps an <strong>override bitmask</strong> of which channels MSP may override. If some of your mapped
   channels aren't included, use the panel's <strong>Set override bitmask</strong> button (applied at runtime).</li>
 </ul>
-<p>If the receiver is set to <strong>MSP with no other radio</strong>, the GCS <em>is</em> the receiver — no override switch is
-needed and it takes over fully.</p>
+<p>With the receiver set to <strong>MSP</strong>, the mode has to be set up and switched on in the same way; only the
+override bitmask is not checked there.</p>
 <h2 id="px4-joystick-input-is-ignored">PX4: joystick input is ignored<a class="headerlink" href="#px4-joystick-input-is-ignored" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong><code>COM_RC_IN_MODE</code></strong> must allow a MAVLink/joystick source (not "RC only"). Kite shows a reminder, but
