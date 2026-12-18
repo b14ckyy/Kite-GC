@@ -2332,6 +2332,10 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   <strong>Settings → Map → Cache → Airspace Data</strong> shows the stored data and clears it. RC airfields
   show their permitted altitude now, and setting the provider to <em>None</em> takes the data off the
   map. <a href="https://github.com/b14ckyy/Kite-GC/pull/392">#392</a></li>
+<li><strong>3D map: the follow view without an aircraft position jumped to 0° N 0° E.</strong> With the camera on
+  <em>Follow</em> before any position had arrived, dragging to tilt or pressing a zoom button sent the
+  camera to the Gulf of Guinea. Both now wait for the first position; the tilt and zoom you set
+  apply from then on. <a href="https://github.com/b14ckyy/Kite-GC/pull/395">#395</a></li>
 <li><strong>Flight trail: the flown track comes back when a flight is continued.</strong> After a lost
   connection to an armed aircraft (TCP or Bluetooth out of range, a cable pulled, the app
   restarted) and <strong>Continue on Reconnect</strong>, the map started with an empty trail although the
