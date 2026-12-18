@@ -632,6 +632,15 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **Airspace Manager: the OpenAIP data is back.** OpenAIP removed the location query from its
+      public API on 26 November 2026, and since then the overlay stayed empty. Kite now downloads
+      the data per country — the one you are in and its neighbours within 50 km — and keeps it on
+      the device for 7 days, so OpenAIP no longer receives your position, only the country code. The
+      first load of a country takes a while; the Nearby view shows its progress, and says why nothing
+      is shown when the key is rejected, OpenAIP limits the requests or there is no connection.
+      **Settings → Map → Cache → Airspace Data** shows the stored data and clears it. RC airfields
+      show their permitted altitude now, and setting the provider to *None* takes the data off the
+      map.
     - **Flight trail: the flown track comes back when a flight is continued.** After a lost
       connection to an armed aircraft (TCP or Bluetooth out of range, a cable pulled, the app
       restarted) and **Continue on Reconnect**, the map started with an empty trail although the

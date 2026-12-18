@@ -24,6 +24,22 @@ an API key. In **Settings → Map → Providers**:
     OpenAIP is free for **non-commercial** use with a user-supplied key — the licence obligation is
     yours. Get a key from your OpenAIP account. Data is © OpenAIP contributors.
 
+### How the data is loaded
+
+OpenAIP hands out its data **per country**. Kite works out which country you are in — around the
+aircraft, or the ground station, or else the map centre — and every country within **50 km** of
+that point, and downloads the whole country once:
+
+- **The first load of a country takes a while** — about ten requests for Germany, around 45 for the
+  USA, a few seconds each. The **Nearby** view shows the progress (country, layer, page). Once a
+  country is in, moving around in it costs no further download.
+- **Kept on the device for 7 days.** The data is stored in Kite's app data folder and used from there;
+  after 7 days Kite downloads the country again. Without a connection it keeps using the older copy.
+  **Settings → Map → Cache → Airspace Data** shows its size and clears it.
+- **When nothing shows**, the Nearby view says why: OpenAIP rejected the API key, OpenAIP is limiting
+  requests, there is no connection, or the position is in no country (open sea). A failed country is
+  asked again after a few minutes at the earliest.
+
 ## The panel
 
 The panel switches between **two views** in its header — there's no split layout, so the map stays as
@@ -70,8 +86,8 @@ A wide view: airspaces drawn as class-coloured zones with their boundaries.
 
 ## Ranges & decluttering
 
-- **Render / list ranges** — set how far out **obstacles** and **airfields** are fetched and listed
-  (1–25 km) in the Settings view, so you only see what's near your operating area.
+- **Render / list ranges** — set how far out **obstacles** and **airfields** are drawn on the 3D map
+  and listed (1–25 km) in the Settings view, so you only see what's near your operating area.
 - **Zoom-based density** — like the OpenAIP map, features appear by importance as you zoom: zoomed out you
   see only the big things (major airspaces, international airports); smaller fields, sectors and obstacles
   fill in as you zoom in. The Nearby list is **not** zoom-filtered — it always browses the closest
@@ -83,8 +99,9 @@ Zoomed in over an operating area: obstacles (and other close-range features) now
 airspaces.
 ///
 
-Aeronautical data is **static**, so Kite caches the surrounding region and only refetches when you move
-well outside it — no constant polling.
+From the loaded countries Kite takes the **airspaces within 200 km** and the **obstacles, airports and
+RC fields within 50 km** of your position, and picks them again as you move — from memory, without a
+new download.
 
 ## The FC airspace editors (cross-reference)
 
