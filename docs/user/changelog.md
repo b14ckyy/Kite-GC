@@ -33,6 +33,15 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Fixed**
 
+    - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
+      click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
+      button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
+      screen, and zooming afterwards stopped the 3D view with "normalized result is not a number".
+      Now a single click anywhere else ends it and the camera flies back to where it was before.
+      The camera button also gives the camera back, staying where it is (press it again for the
+      follow view). In the follow, orbit and FPV views a double click does nothing. The camera is
+      also released when a mission is framed, the view jumps to the aircraft on connect, or a
+      followed traffic contact disappears.
     - **INAV missions: a JUMP showed the wrong target number.** INAV counts JUMP, RTH and SET_HEAD
       entries as list positions of their own, and Kite showed that position as if it were the waypoint
       number. With such an entry before the target, a jump entered as "to WP 5" pointed at WP 4; the
