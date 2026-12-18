@@ -15,9 +15,8 @@ use chrono::{DateTime, Offset, Utc};
 use chrono_tz::Tz;
 use tzf_rs::DefaultFinder;
 
-/// The embedded timezone-boundary finder is expensive to build (loads the bundled polygon data), so
-/// it is constructed once on first use and shared.
-fn finder() -> &'static DefaultFinder {
+/// Expensive to build (loads the bundled polygon data): one shared instance.
+pub(crate) fn finder() -> &'static DefaultFinder {
     static FINDER: OnceLock<DefaultFinder> = OnceLock::new();
     FINDER.get_or_init(DefaultFinder::new)
 }

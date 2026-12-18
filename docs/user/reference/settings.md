@@ -134,6 +134,7 @@ See **[Missions](../guides/missions.md)**.
 |---|---|---|
 | **Tile Cache** | On-disk cache size for the map imagery (**No Cache**, 100 MB … 5 GB), with a usage bar and **Clear**. Used by **both 2D and 3D**, and what makes the map work **offline**. Custom online providers use it like the built-in maps; custom offline maps are read from disk and never go into this cache. | 200 MB |
 | **Terrain Cache** | Disk cache for the Copernicus terrain used by terrain analysis (size read-out + **Clear**). | — |
+| **Airspace Data** | The OpenAIP data of the [Airspace Manager](../guides/airspace.md), kept on disk per country and downloaded again after 7 days. Size read-out, the countries loaded in this session, and **Clear** (deletes the files; while the Airspace Manager is on, Kite downloads the countries around you again right away). | — |
 
 ## Data tab
 

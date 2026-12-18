@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Airspace Manager (aeronautical data) frontend store — mirrors the backend `aero_fetch` snapshot and
-// holds the per-layer 2D/3D visibility the panel controls. See docs/active/AIRSPACE_MANAGER.md.
+// Airspace Manager (aeronautical data) frontend store: the backend `aero_fetch` snapshot and the load
+// status the panel shows. See Dev-Docs active/AIRSPACE_MANAGER.md.
 
 import { writable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
 // ── Types (mirror the Rust `AeroData`) ──────────────────────────────
 export interface AltLimit {
@@ -46,19 +47,42 @@ export interface AeroData {
 }
 
 export interface AeroCacheStats {
+  /** Countries with data in RAM, sorted. */
+  countries: string[];
   airspaces: number;
   obstacles: number;
   airports: number;
   rcAirfields: number;
   total: number;
-  approxBytes: number;
+  diskBytes: number;
+  diskFiles: number;
   ageMs: number;
+}
+
+/** Why the backend has no (or only part of the) data; mirrors the Rust `AeroIssue`. */
+export type AeroIssue = 'keyRejected' | 'rateLimited' | 'offline' | 'noCountry' | 'failed';
+/** `aero-progress` event: sent before every OpenAIP page request; `pages` is 0 until the first answer. */
+export interface AeroProgress {
+  country: string;
+  layer: 'airspaces' | 'obstacles' | 'airports' | 'rc';
+  page: number;
+  pages: number;
+}
+interface AeroFetchResult {
+  data: AeroData;
+  countries: string[];
+  issue: AeroIssue | null;
+}
+export interface AeroStatus {
+  loading: AeroProgress | null;
+  issue: AeroIssue | null;
 }
 
 const EMPTY: AeroData = { airspaces: [], obstacles: [], airports: [], rcAirfields: [] };
 
 export const aeroData = writable<AeroData>({ ...EMPTY });
 export const aeroCacheStats = writable<AeroCacheStats | null>(null);
+export const aeroStatus = writable<AeroStatus>({ loading: null, issue: null });
 
 /** Last feature the panel asked to centre on (the 2D map pans to it). */
 export const aeroFocus = writable<{ lat: number; lon: number } | null>(null);
@@ -76,25 +100,69 @@ export type AeroLayerKey = 'airspaces' | 'geozones' | 'fence' | 'rally' | 'obsta
 /** Layer keys to fetch (the backend understands airspaces/obstacles/airports/rc). */
 export const ALL_AERO_LAYERS: AeroLayerKey[] = ['airspaces', 'obstacles', 'airports', 'rc'];
 
-/** Fetch the requested layers for a region (the backend serves from its RAM cache when it can). */
+/** Bumped to make the page ask again although reference and key are unchanged. */
+export const aeroRetry = writable(0);
+// A little over the backend's two minutes before it asks OpenAIP again.
+const RETRY_AFTER_MS = 125_000;
+
+let progressListener: Promise<unknown> | null = null;
+let inFlight = 0;
+let lastSeq = 0;
+let appliedSeq = 0;
+
+/** Fetch the requested layers around a reference. A first load of a country can take minutes; a call
+ *  that resolves after a newer one is dropped, so the map always shows the latest reference. */
 export async function fetchAero(
   provider: string, apiKey: string, lat: number, lon: number, radiusKm: number, layers: string[],
 ): Promise<void> {
+  // Events and the command's answer travel separately; a straggler must not revive a finished load.
+  progressListener ??= listen<AeroProgress>('aero-progress', (e) => {
+    if (inFlight > 0) aeroStatus.update((s) => ({ ...s, loading: e.payload }));
+  }).catch((e) => { progressListener = null; console.warn('aero-progress listen failed:', e); });
+  await progressListener;
+  const seq = ++lastSeq;
+  inFlight++;
   try {
-    const d = await invoke<AeroData>('aero_fetch', { provider, apiKey, lat, lon, radiusKm, layers });
-    aeroData.set(d);
+    const r = await invoke<AeroFetchResult>('aero_fetch', { provider, apiKey, lat, lon, radiusKm, layers });
+    if (seq > appliedSeq) {
+      appliedSeq = seq;
+      aeroData.set(r.data);
+      aeroStatus.update((s) => ({ ...s, issue: r.issue }));
+      if (r.issue === 'offline' || r.issue === 'rateLimited' || r.issue === 'failed') {
+        setTimeout(() => { if (seq === lastSeq) aeroRetry.update((n) => n + 1); }, RETRY_AFTER_MS);
+      }
+    }
     void refreshAeroCacheStats();
   } catch (e) {
     console.warn('aero_fetch failed:', e);
+    if (seq > appliedSeq) {
+      appliedSeq = seq;
+      aeroStatus.update((s) => ({ ...s, issue: 'failed' }));
+    }
+  } finally {
+    if (--inFlight === 0) aeroStatus.update((s) => ({ ...s, loading: null }));
   }
+}
+
+/** Takes the data off the maps (overlay or provider switched off); a load still running is dropped. */
+export function resetAero(): void {
+  appliedSeq = lastSeq;
+  aeroData.set({ ...EMPTY });
+  aeroStatus.update((s) => ({ ...s, issue: null }));
 }
 
 export async function refreshAeroCacheStats(): Promise<void> {
   try { aeroCacheStats.set(await invoke<AeroCacheStats>('aero_cache_stats')); } catch { /* ignore */ }
 }
 
+/** Empties RAM and the disk cache (a running load stops first), then has the page load again. */
 export async function clearAeroCache(): Promise<void> {
+  // Calls started while the clear waits for a running page are newer than it and must still apply.
+  const cut = lastSeq;
   try { await invoke('aero_cache_clear'); } catch { /* ignore */ }
+  appliedSeq = Math.max(appliedSeq, cut);
   aeroData.set({ ...EMPTY });
+  aeroStatus.set({ loading: null, issue: null });
   void refreshAeroCacheStats();
+  aeroRetry.update((n) => n + 1);
 }

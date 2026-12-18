@@ -92,7 +92,7 @@
   import SettingsPanel from "$lib/components/SettingsPanel.svelte";
   import { ensureUserLocation, requestUserLocation, userGeoLocation } from "$lib/helpers/userLocation";
   import { gcsLocation, gcsAccuracyM } from "$lib/stores/gcsLocation";
-  import { fetchAero } from "$lib/stores/airspace";
+  import { fetchAero, resetAero, aeroRetry } from "$lib/stores/airspace";
   import { PlaybackController } from '$lib/controllers/playbackController';
   import { refreshSerialPorts, connectFC, disconnectFC, startBleScan, stopBleScan, startBleDeviceListener, stopBleDeviceListener, clearBleDevices, disconnectLink, recoverBackendLinks } from '$lib/controllers/connectionController';
   import * as logbookCtrl from '$lib/controllers/logbookController';
@@ -1319,16 +1319,19 @@
   // Re-aim the online query centre when the 2D/3D view mode flips.
   $effect(() => { void mapViewMode; updateRadarCenter(); });
 
-  // Airspace Manager: fetch the aero layers for a 500 km region around the reference (UAV/GCS, else the
-  // map centre) while enabled. The backend caches the region; we only re-request when the rounded centre,
-  // provider or key changes.
+  // Airspace Manager: aero layers around the reference (UAV/GCS, else the map centre) while enabled;
+  // re-requested when the rounded centre, provider or key changes, or the store asks for a retry.
   let lastAeroFetchKey = '';
   $effect(() => {
     const a = airspaceSettings;
     const ref = radarReference; // re-fetch when the UAV/GCS reference moves
-    if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) { lastAeroFetchKey = ''; return; }
+    if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) {
+      if (lastAeroFetchKey) resetAero();
+      lastAeroFetchKey = '';
+      return;
+    }
     const c = ref ?? { lat: get(settings).map.center[0], lon: get(settings).map.center[1] };
-    const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}`;
+    const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}|${$aeroRetry}`;
     if (key === lastAeroFetchKey) return;
     lastAeroFetchKey = key;
     // 200 km airspace radius (few polygons); obstacles/airports/RC are capped to a short range backend-side.
