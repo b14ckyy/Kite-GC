@@ -463,6 +463,9 @@
   // Click/hover picking: map each contact entity back to its id; handler set up in onMount.
   const radar3dEntityIds = new WeakMap<Cesium.Entity, string>();
   let radar3dPickHandler: Cesium.ScreenSpaceEventHandler | undefined;
+  // World pose of the camera before an entity was tracked.
+  let trackReturnPose: { position: Cesium.Cartesian3; heading: number; pitch: number; roll: number } | null = null;
+  let trackReturning = false;
 
   // ── Airspace Manager: obstacle columns (3D) ──
   // Static hazards (masts, turbines, towers) as slim vertical columns. OpenAIP gives height (AGL) but
@@ -779,6 +782,7 @@
     if (hp.set && hp.source === 'fc') carts.push(Cesium.Cartesian3.fromDegrees(hp.lon, hp.lat));
     if (carts.length === 0) return;
     pendingUavJump3d = false; // a mission load is the latest positioning intent
+    stopEntityTracking();
     const sphere = Cesium.BoundingSphere.fromPoints(carts);
     const range = sphere.radius > 1 ? 0 : 600; // 0 = fit the whole sphere to the viewport; 600 m for a single WP
     viewer.camera.flyToBoundingSphere(sphere, {
@@ -792,22 +796,12 @@
   // Pitch used when framing the 2D viewport in free mode (steep-ish, near top-down 2D).
   const SYNC_PITCH = Cesium.Math.toRadians(-55);
 
-  /**
-   * Point the 3D camera at the spot the 2D (Leaflet) map currently shows (persisted
-   * `settings.map.center`). Only the GROUND TARGET comes from 2D — the camera keeps its OWN
-   * zoom/heading/pitch, so a switch never resets the 3D zoom (2D↔3D zooms are independent; transferring
-   * across was unreliable over mountainous terrain anyway).
-   *
-   * If the 2D map wasn't panned since we left 3D, the EXACT captured camera matrix is replayed (setView)
-   * — re-deriving it via a ground pick would drift the zoom every round-trip, because the pick hits
-   * TERRAIN (height > 0) while a lookAt targets the ellipsoid (height 0). If it WAS panned, re-target the
-   * new centre keeping zoom/angle. First-ever open (no snapshot) derives a starting range from the 2D
-   * zoom. Applied synchronously (no fly-to).
-   */
+  /** Aim the 3D camera at the 2D map centre, keeping 3D's own zoom/heading/pitch (2D and 3D zooms are independent). */
   function setCameraFromMapView(attempt = 0) {
     if (!viewer) return;
     const m = get(settings).map;
     if (!m?.center) { recenter3D(); return; }
+    stopEntityTracking();
     const [lat, lon] = m.center;
     const snap = cam3dSnapshot;
     if (snap) {
@@ -816,10 +810,9 @@
         Cesium.Cartesian3.fromDegrees(snap.targetLon, snap.targetLat),
       ) > 8; // metres → user moved the 2D map
       if (!panned) {
-        // Exact restore — replay the captured matrix so the zoom can't drift.
+        // Unpanned: replay the captured matrix — a terrain pick vs. an ellipsoid lookAt would drift the zoom each round-trip.
         viewer.camera.setView({ destination: snap.position, orientation: { heading: snap.heading, pitch: snap.pitch, roll: snap.roll } });
       } else {
-        // Re-target the new 2D centre, keeping 3D's own zoom/angle.
         viewer.camera.lookAt(Cesium.Cartesian3.fromDegrees(lon, lat, 0), new Cesium.HeadingPitchRange(snap.heading, snap.pitch, snap.range));
         viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
       }
@@ -1090,6 +1083,46 @@
       log3d('warn', `CesiumWidget construction failed — 3D unavailable: ${detail}`);
       return;
     }
+    // The Viewer's double click (track an entity, zoom to a volume) only in free look: follow, orbit and
+    // FPV drive the camera themselves.
+    const viewerDblClick = viewer.screenSpaceEventHandler.getInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK) as
+      ((e: Cesium.ScreenSpaceEventHandler.PositionedEvent) => void) | undefined;
+    const v = viewer;
+    v.screenSpaceEventHandler.setInputAction((e: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
+      if (cameraMode !== 'free') return;
+      const cam = v.camera;
+      // The double click on the next entity arrives while the flight back from the last one still runs:
+      // that flight's pose is the one to return to.
+      const pose = trackReturnPose
+        ?? (v.trackedEntity ? null : { position: cam.positionWC.clone(), heading: cam.heading, pitch: cam.pitch, roll: cam.roll });
+      cam.cancelFlight();
+      viewerDblClick?.(e);
+      trackReturnPose = v.trackedEntity ? pose : null;
+    }, Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+    // However a track ends (also by Cesium, when the entity is removed), its pose only outlives it for the flight back.
+    v.trackedEntityChanged.addEventListener((e?: Cesium.Entity) => {
+      if (!e && !trackReturning) trackReturnPose = null;
+    });
+    // A click anywhere but on the tracked entity ends the track and flies back to where the camera was.
+    const viewerClick = v.screenSpaceEventHandler.getInputAction(Cesium.ScreenSpaceEventType.LEFT_CLICK) as
+      ((e: Cesium.ScreenSpaceEventHandler.PositionedEvent) => void) | undefined;
+    v.screenSpaceEventHandler.setInputAction((e: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
+      viewerClick?.(e);
+      const tracked = v.trackedEntity;
+      if (!tracked || v.scene.pick(e.position)?.id === tracked) return;
+      const pose = trackReturnPose;
+      trackReturning = pose != null;
+      stopEntityTracking();
+      if (!pose) return;
+      const done = () => { trackReturning = false; trackReturnPose = null; };
+      v.camera.flyTo({
+        destination: pose.position,
+        orientation: { heading: pose.heading, pitch: pose.pitch, roll: pose.roll },
+        duration: 1.0,
+        complete: done,
+        cancel: done,
+      });
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
     // Wake the parked craft-smoothing loop when the craft may have scrolled back into view — see the
     // off-screen gate at the smoothing state. Dies with the viewer, no explicit removal needed.
@@ -1228,6 +1261,7 @@
       // 3D fix. Free look only; follow/orbit/fpv already track the UAV.
       if (pendingUavJump3d && isFreeLook() && telem.fixType >= 2 && telem.numSat >= MIN_FIX_SATELLITES) {
         pendingUavJump3d = false;
+        stopEntityTracking();
         viewer.camera.flyToBoundingSphere(
           new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(telem.lon, telem.lat, alt), 1),
           { duration: 1.2, offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-45), 600) },
@@ -1647,9 +1681,10 @@
     return true;
   }
 
-  /** Contact left the view: hide its bundle and return it to the pool (keep in RAM for reuse). */
   function releaseBundle(rec: Radar3dRec) {
     if (!rec.entities.length) return;
+    // A pooled bundle is handed to another contact later; a track must not move over with it.
+    if (viewer?.trackedEntity && rec.entities.includes(viewer.trackedEntity)) stopEntityTracking();
     for (const e of rec.entities) e.show = false;
     const cls = rec.bundleClass ?? rec.modelClass;
     const list = radar3dFree.get(cls) ?? [];
@@ -4545,7 +4580,17 @@
     cameraMode = 'free';
   }
 
+  /** The Viewer's double-click tracking re-anchors the camera to the entity on every tick, so it has to
+   *  end before anything else positions the camera. True when a track was released. */
+  function stopEntityTracking(): boolean {
+    if (!viewer?.trackedEntity) return false;
+    viewer.trackedEntity = undefined;
+    return true;
+  }
+
   function cycleCameraMode() {
+    // While an entity is tracked, the button first gives the camera back.
+    if (stopEntityTracking()) return;
     if (cameraMode === 'orbit') { enterFpv(); return; }
     if (cameraMode === 'fpv') { exitFpv(); return; }
     if (cameraMode === 'free') {
@@ -4576,7 +4621,6 @@
       orbitLastCenter = undefined;
       lockRange = 200;
       if (lastFollowLat !== 0 || lastFollowLon !== 0) {
-        // Initial snap, then let orbitAnimationLoop take over
         orbitCenter = Cesium.Cartesian3.fromDegrees(
           lastFollowLon, lastFollowLat, Math.max(lastFollowAlt, 1)
         );
@@ -4591,7 +4635,6 @@
         viewer?.scene.requestRender();
       }
     }
-    // orbit → fpv and fpv → free are handled by the early returns above.
   }
 
   // ── Zoom ──
@@ -4632,6 +4675,7 @@
 
   export function flyTo(lat: number, lon: number, alt = 500) {
     if (!viewer) return;
+    stopEntityTracking();
     viewer.camera.flyTo({
       destination: Cesium.Cartesian3.fromDegrees(lon, lat, alt + 300),
       orientation: { heading: 0, pitch: Cesium.Math.toRadians(-45), roll: 0 },
