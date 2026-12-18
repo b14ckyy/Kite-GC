@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/branding/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../assets/branding/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2291,9 +2291,12 @@ while the FC's <strong><code>MSP RC OVERRIDE</code></strong> mode is <strong>act
   override. Kite compares it with your mapped channels and, if some wouldn't be overridden, offers a
   one-click <strong>Set override bitmask</strong> (applied <strong>at runtime only</strong>, not saved to the FC).</li>
 </ul>
-<p><strong>The receiver is set to MSP, with no other radio</strong> (a direct serial or internet link). There's no
-physical receiver to defer to, so the GCS <em>is</em> the receiver and takes over fully — no override switch
-needed.</p>
+<p><strong>The receiver is set to MSP</strong> (a direct serial or internet link, no regular RC link). There's no
+physical receiver to defer to, so the GCS <em>is</em> the receiver. Kite still sends its sticks <strong>only while
+<code>MSP RC OVERRIDE</code> is active</strong>, exactly as with a normal receiver: a radio that feeds RC over MSP (see
+the warning below) uses the same receiver setting, and the mode left off is what keeps Kite's sticks
+out of that radio's channels. Add <code>MSP RC OVERRIDE</code> in INAV's Modes tab and switch it on, for example
+with an AUX channel you drive from the GCS. Kite does not check the override bitmask in this setup.</p>
 <p>In <strong>either</strong> case, <strong>AUX channels (CH17+) always work</strong> — latched AUX never collides with the stick
 stream, so you can drive modes/switches from the GCS even when the sticks aren't engaged (this is also how
 you'd map an AUX switch to turn <code>MSP RC OVERRIDE</code> itself on).</p>

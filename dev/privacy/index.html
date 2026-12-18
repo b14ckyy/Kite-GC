@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/branding/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../assets/branding/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2081,6 +2081,11 @@ service by the app.</p>
 <td>App data folder of the OS</td>
 </tr>
 <tr>
+<td><strong>Airspace data</strong></td>
+<td>The OpenAIP airspaces, obstacles, airports and RC fields of the countries around you, as downloaded (<code>aero-cache/</code>). Downloaded again after 7 days; Settings → Map → Cache → <em>Airspace Data</em> → <em>Clear</em> deletes it</td>
+<td>App data folder of the OS</td>
+</tr>
+<tr>
 <td><strong>Last known position</strong></td>
 <td>A coarse (city-level) position, used to time the automatic night mode on the next start</td>
 <td>Settings</td>
@@ -2217,7 +2222,7 @@ Each provider handles the request under its own privacy policy, which we link be
 <tr>
 <td><strong>Airspace Manager</strong></td>
 <td>OpenAIP (<a href="https://www.openaip.net/privacy">privacy</a>) with the API key <em>you</em> registered</td>
-<td>A position and radius for the airspace layers you enabled, authenticated with your key</td>
+<td>The two-letter code of the country you are in and of each country within 50 km (for example <code>DE</code>) — not your position — authenticated with your key. Each country is downloaded once and kept on the device; it is requested again only after 7 days, after <strong>Clear</strong>, or when its earlier download failed</td>
 </tr>
 </tbody>
 </table>

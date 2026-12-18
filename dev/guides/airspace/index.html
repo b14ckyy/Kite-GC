@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/branding/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../assets/branding/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1010,6 +1010,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Setting it up (OpenAIP)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-the-data-is-loaded" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the data is loaded
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1808,6 +1825,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Setting it up (OpenAIP)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-the-data-is-loaded" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the data is loaded
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1912,6 +1946,21 @@ an API key. In <strong>Settings → Map → Providers</strong>:</p>
 <p>OpenAIP is free for <strong>non-commercial</strong> use with a user-supplied key — the licence obligation is
 yours. Get a key from your OpenAIP account. Data is © OpenAIP contributors.</p>
 </div>
+<h3 id="how-the-data-is-loaded">How the data is loaded<a class="headerlink" href="#how-the-data-is-loaded" title="Permanent link">&para;</a></h3>
+<p>OpenAIP hands out its data <strong>per country</strong>. Kite works out which country you are in — around the
+aircraft, or the ground station, or else the map centre — and every country within <strong>50 km</strong> of
+that point, and downloads the whole country once:</p>
+<ul>
+<li><strong>The first load of a country takes a while</strong> — about ten requests for Germany, around 45 for the
+  USA, a few seconds each. The <strong>Nearby</strong> view shows the progress (country, layer, page). Once a
+  country is in, moving around in it costs no further download.</li>
+<li><strong>Kept on the device for 7 days.</strong> The data is stored in Kite's app data folder and used from there;
+  after 7 days Kite downloads the country again. Without a connection it keeps using the older copy.
+  <strong>Settings → Map → Cache → Airspace Data</strong> shows its size and clears it.</li>
+<li><strong>When nothing shows</strong>, the Nearby view says why: OpenAIP rejected the API key, OpenAIP is limiting
+  requests, there is no connection, or the position is in no country (open sea). A failed country is
+  asked again after a few minutes at the earliest.</li>
+</ul>
 <h2 id="the-panel">The panel<a class="headerlink" href="#the-panel" title="Permanent link">&para;</a></h2>
 <p>The panel switches between <strong>two views</strong> in its header — there's no split layout, so the map stays as
 large as possible (this changed when the FC airspace editors were added):</p>
@@ -1959,8 +2008,8 @@ on the flat map but only obstacles in 3D, for example):</p>
 </figure>
 <h2 id="ranges-decluttering">Ranges &amp; decluttering<a class="headerlink" href="#ranges-decluttering" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Render / list ranges</strong> — set how far out <strong>obstacles</strong> and <strong>airfields</strong> are fetched and listed
-  (1–25 km) in the Settings view, so you only see what's near your operating area.</li>
+<li><strong>Render / list ranges</strong> — set how far out <strong>obstacles</strong> and <strong>airfields</strong> are drawn on the 3D map
+  and listed (1–25 km) in the Settings view, so you only see what's near your operating area.</li>
 <li><strong>Zoom-based density</strong> — like the OpenAIP map, features appear by importance as you zoom: zoomed out you
   see only the big things (major airspaces, international airports); smaller fields, sectors and obstacles
   fill in as you zoom in. The Nearby list is <strong>not</strong> zoom-filtered — it always browses the closest
@@ -1973,8 +2022,9 @@ on the flat map but only obstacles in 3D, for example):</p>
 airspaces.</p>
 </figcaption>
 </figure>
-<p>Aeronautical data is <strong>static</strong>, so Kite caches the surrounding region and only refetches when you move
-well outside it — no constant polling.</p>
+<p>From the loaded countries Kite takes the <strong>airspaces within 200 km</strong> and the <strong>obstacles, airports and
+RC fields within 50 km</strong> of your position, and picks them again as you move — from memory, without a
+new download.</p>
 <h2 id="the-fc-airspace-editors-cross-reference">The FC airspace editors (cross-reference)<a class="headerlink" href="#the-fc-airspace-editors-cross-reference" title="Permanent link">&para;</a></h2>
 <p>The same panel hosts the editors for the airspace your <strong>flight controller</strong> enforces:</p>
 <ul>

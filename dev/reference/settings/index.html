@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/branding/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../assets/branding/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2479,6 +2479,11 @@ App Store tell you about new versions themselves, and GitHub releases have no iO
 <tr>
 <td><strong>Terrain Cache</strong></td>
 <td>Disk cache for the Copernicus terrain used by terrain analysis (size read-out + <strong>Clear</strong>).</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Airspace Data</strong></td>
+<td>The OpenAIP data of the <a href="../../guides/airspace/">Airspace Manager</a>, kept on disk per country and downloaded again after 7 days. Size read-out, the countries loaded in this session, and <strong>Clear</strong> (deletes the files; while the Airspace Manager is on, Kite downloads the countries around you again right away).</td>
 <td>—</td>
 </tr>
 </tbody>

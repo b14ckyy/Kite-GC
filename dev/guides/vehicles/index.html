@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/branding/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../assets/branding/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -865,6 +865,17 @@
     <span class="md-ellipsis">
       
         INAV extras
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#duplicating-a-vehicle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Duplicating a vehicle
       
     </span>
   </a>
@@ -1857,6 +1868,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#duplicating-a-vehicle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Duplicating a vehicle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#deleting-a-vehicle" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1922,7 +1944,7 @@ you fly. It's a subfeature of the <strong><a href="../logbook/">logbook</a></str
 logbook toolbar.</p>
 <h2 id="the-vehicle-list">The vehicle list<a class="headerlink" href="#the-vehicle-list" title="Permanent link">&para;</a></h2>
 <p>Vehicles are grouped by <strong>type</strong> and can be <strong>searched</strong> (by name, craft name, model, type, notes,
-flight controller or FC hardware ID). Each row shows the name, and below it the type, the craft name —
+flight controller, FC hardware ID or custom sensor). Each row shows the name, and below it the type, the craft name —
 or the shortened FC hardware ID for a vehicle without one — and the model. Pick one to open its build
 sheet; the toolbar also creates a new vehicle and imports one from a file. While connected over INAV or MAVLink, the
 <a href="../telemetry-and-display/#uav-info-panel">UAV Info panel</a> can also save the connected craft here in one click.</p>
@@ -1944,7 +1966,12 @@ sheet; the toolbar also creates a new vehicle and imports one from a file. While
 <li><strong>Airframe</strong> — model, wingspan, length, all-up weight and dry weight.</li>
 <li><strong>Propulsion</strong> — motors, propellers, ESC, and a recommended battery (cells / capacity).</li>
 <li><strong>Radio, FPV &amp; datalink</strong> — receiver, video transmitter, camera, gimbal camera, datalink.</li>
-<li><strong>Sensors</strong> — checkboxes for GPS, RTK, compass, airspeed, rangefinder and optical-flow.</li>
+<li><strong>Sensors</strong> — switches for GPS, RTK, compass, airspeed, rangefinder and optical-flow, plus your own
+  <strong>custom sensors</strong> (an ESC temperature probe, a current sensor …). In the edit form, <strong>+</strong> opens a
+  name field: type a name or pick one you already use on another vehicle, then confirm with ✓ or Enter
+  (✕ or Escape cancels; a name still in the field when you save is added). Names are up to 24
+  characters, each once per vehicle. Click a custom sensor's chip in the form to remove it. The build
+  sheet lists them after the built-in sensors.</li>
 <li><strong>Flight controller</strong> — model, manufacturer, firmware and version, whether blackbox is available, and
   the <strong>FC hardware ID</strong> (filled in automatically when the vehicle is created from the connected craft
   via the UAV Info panel) — the first key flights are recognised by, see below.</li>
@@ -2015,6 +2042,11 @@ library is local); importing it recognises the vehicle again in the receiving li
   stage them as the vehicle's <strong>lifetime baseline</strong>; saved, they're added to the logbook flights so the
   totals reflect the airframe's whole life, including flights from before you used Kite.</li>
 </ul>
+<h2 id="duplicating-a-vehicle">Duplicating a vehicle<a class="headerlink" href="#duplicating-a-vehicle" title="Permanent link">&para;</a></h2>
+<p><strong>Duplicate</strong> in a vehicle's detail opens the form for a new vehicle with the build sheet and image
+copied — for a second aircraft of the same build. The <strong>craft name</strong> and the <strong>FC hardware ID</strong> are left
+empty, because they identify one aircraft; the copy starts as active with no flights and no lifetime
+baseline.</p>
 <h2 id="deleting-a-vehicle">Deleting a vehicle<a class="headerlink" href="#deleting-a-vehicle" title="Permanent link">&para;</a></h2>
 <p>Deleting a vehicle never deletes flights. With linked flights, the dialog offers to <strong>transfer</strong> them to
 another vehicle first (pick it from the list — handy when an aircraft is replaced and its pilot keeps the

@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/branding/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../assets/branding/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1736,7 +1736,8 @@ Wi-Fi links. It comes as an APK download; the Play Store follows later. <a href=
 <p><strong>iPhone and iPad</strong> get a native app as well, contributed by Sebastian Kumor: the phone
 interface on the iPhone, the tablet interface on the iPad, connected over Bluetooth LE or
 the network (TCP / UDP) — these devices have no serial port. The iPad plays RTSP video
-with hardware decoding. The app comes through the App Store only, which follows later.
+with hardware decoding. The app is a public beta on
+<a href="https://testflight.apple.com/join/nHHaavXa">TestFlight</a>; the App Store version follows later.
 <a href="https://github.com/b14ckyy/Kite-GC/pull/16">#16</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/221">#221</a></p>
 <p>On every mobile device, features the device cannot provide are hidden.</p>
 <p><strong>Phones have their own interface.</strong> In landscape the map fills the whole screen. A
@@ -1788,15 +1789,15 @@ Windows, Linux and macOS.</p>
 <p><strong>Replay with video.</strong> Open such a flight in the logbook and the recording plays in the
 video window in step with the replay — play, pause, speed and the timeline move both. Where
 nothing was recorded, the window says so. Details:
-<a href="../guides/video/#recording-the-rtsp-stream-desktop">Video → Recording the RTSP stream</a>. [#333]</p>
+<a href="../guides/video/#recording-the-rtsp-stream-desktop">Video → Recording the RTSP stream</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/333">#333</a></p>
 <p><strong>Recordings travel with a <code>.kflight</code>.</strong> After exporting flights Kite offers to copy their
 recordings into a folder next to the file, and the import on another computer offers to copy
 them into the recording folder there. Deleting a flight asks whether its recordings go as
-well, and the Video panel can clean up recordings no flight is linked to. [#338]</p>
+well, and the Video panel can clean up recordings no flight is linked to. <a href="https://github.com/b14ckyy/Kite-GC/pull/338">#338</a></p>
 <p><strong>One folder per flight.</strong> When a flight is saved, its recordings move into
 <code>Flights/&lt;flight&gt;/</code> below the recording folder, which leaves the folder itself to the
 recordings that are being written or have no flight yet. <strong>Show folder</strong> in the flight
-details opens it in the file manager. [#343]</p>
+details opens it in the file manager. <a href="https://github.com/b14ckyy/Kite-GC/pull/343">#343</a></p>
 </details>
 <details class="info">
 <summary>INAV over ELRS, mLRS, SiK or Wi-Fi — the full planner on a MAVLink-only link</summary>
@@ -1812,11 +1813,11 @@ receiver are not available on this path. INAV versions before 10.0 connect over 
 best-effort basis and are not officially supported. Setup and limits:
 <a href="../guides/connecting/#inav-over-mavlink-mspmav">Connecting → INAV over MAVLink</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/202">#202</a></p>
 <p>On a slow link Kite measures the round trip and gives the tunnel more time, so it is found
-there too instead of falling back to plain MAVLink. [#337]</p>
+there too instead of falling back to plain MAVLink. <a href="https://github.com/b14ckyy/Kite-GC/pull/337">#337</a></p>
 <p><strong>RadioMaster AX12.</strong> Kite runs on this Android transmitter and connects through its
 built-in ELRS module: pick the internal port in the serial port list, the baud rate is
 already set. With INAV 10.0 on the aircraft that link carries the planner as described
-above. [#317]</p>
+above. <a href="https://github.com/b14ckyy/Kite-GC/pull/317">#317</a></p>
 </details>
 <details class="info">
 <summary>Your own maps — online with your own key, offline from a folder</summary>
@@ -1852,7 +1853,7 @@ deleting flights or stored logs is now handed back to the disk. <a href="https:/
 <p><strong>Take your logbook with you.</strong> Settings → Data saves the whole flight database as one
 file and loads it again, on every platform — on Android and iOS that is the way to keep a
 logbook across a reinstall. The same place writes every flight into a single <code>.kflight</code>.
-See <a href="../guides/logbook/#exporting-and-importing-the-whole-database">Logbook</a>. [#325]</p>
+See <a href="../guides/logbook/#exporting-and-importing-the-whole-database">Logbook</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/325">#325</a></p>
 </details>
 <details class="info">
 <summary>Telemetry API — live telemetry for other programs</summary>
@@ -1875,7 +1876,7 @@ delivers, in its raw unit. It replaces the Raw Telemetry widget. <a href="https:
 <p><strong>Weather widget.</strong> A new widget shows the forecast wind at the height your aircraft is
 flying at — direction relative to the nose, speed and gusts — and, in its wide size, the
 wind for the next 30, 60 and 90 minutes. The forecast is also stored with every recorded
-flight, so a replay shows the wind of that day. Needs internet. [#299] · [#316]</p>
+flight, so a replay shows the wind of that day. Needs internet. <a href="https://github.com/b14ckyy/Kite-GC/pull/299">#299</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/316">#316</a></p>
 </details>
 <details class="info">
 <summary>Your radio as a wireless controller — RC control over Bluetooth</summary>
@@ -1885,7 +1886,7 @@ Bluetooth button in the RC panel; from then on Kite connects whenever the radio 
 that mode, and it appears in the device list like a joystick. The older FrSky Bluetooth module, also
 retro-fitted to EdgeTX radios, is paired without a prompt on Windows and Linux. Setup:
 <a href="../guides/rc-control/#a-frsky-radio-over-bluetooth">RC control → A FrSky radio over Bluetooth</a>.
-[#348]</p>
+<a href="https://github.com/b14ckyy/Kite-GC/pull/348">#348</a></p>
 </details>
 <details class="info">
 <summary>Kite updates itself</summary>
@@ -1908,13 +1909,14 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   Wi-Fi links, a touch layout and shared storage folders (APK download; the Play Store
   follows later). <a href="https://github.com/b14ckyy/Kite-GC/pull/79">#79</a></li>
 <li><strong>iPhone &amp; iPad support</strong> — native iOS/iPadOS build with phone and tablet layouts, Bluetooth
-  LE and Wi-Fi MAVLink (App Store only, follows later). Contributed by Sebastian Kumor. <a href="https://github.com/b14ckyy/Kite-GC/pull/16">#16</a></li>
+  LE and Wi-Fi MAVLink (public beta on TestFlight, the App Store follows later). Contributed by
+  Sebastian Kumor. <a href="https://github.com/b14ckyy/Kite-GC/pull/16">#16</a></li>
 <li><strong>Android on 32-bit ARM</strong> — beside the arm64 APK there is one for 32-bit ARM devices
   (<code>armv7</code>), and the Play Store version carries both. It has not run on such a device yet.
-  [#340]</li>
+  <a href="https://github.com/b14ckyy/Kite-GC/pull/340">#340</a></li>
 <li><strong>RadioMaster AX12</strong> — on this Android transmitter Kite connects through the built-in ELRS
   module: the serial port list offers the internal UART and presets its baud rate, and the
-  phone layout is used whatever the display density is set to. [#317]</li>
+  phone layout is used whatever the display density is set to. <a href="https://github.com/b14ckyy/Kite-GC/pull/317">#317</a></li>
 <li><strong>Phone layout</strong> — landscape interface with a full-screen map, a connection pop-out, a widget
   column with two pages, three widget slots on the map's bottom edge and long-press editing.
   <a href="https://github.com/b14ckyy/Kite-GC/pull/102">#102</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/173">#173</a></li>
@@ -1967,75 +1969,75 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <ul>
 <li><strong>Android: exports go to the share sheet</strong> — flights, tracks, missions, vehicles and batteries
   are handed to the system share sheet instead of a save dialog (Android 14 and later also offer
-  <em>Save to device</em> there). See <a href="../guides/logbook/#exporting">Logbook</a>. [#315]</li>
+  <em>Save to device</em> there). See <a href="../guides/logbook/#exporting">Logbook</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/315">#315</a></li>
 <li><strong>Readable file names for exported flights</strong> — vehicle, location, date and time instead of
-  the flight number, on every platform. [#315]</li>
+  the flight number, on every platform. <a href="https://github.com/b14ckyy/Kite-GC/pull/315">#315</a></li>
 <li><strong>Database upgrade you can see</strong> — while Kite backs up and upgrades the flight database it
   shows a notice instead of an empty logbook; afterwards it names the size of the backup and asks
   whether to delete it (to the recycle bin on desktop), keep it, or be reminded in 14 days.
   Choosing a database folder with an older database asks before upgrading it. See
-  <a href="../guides/logbook/#the-database-updates-and-the-automatic-backup">Logbook</a>. [#313]</li>
+  <a href="../guides/logbook/#the-database-updates-and-the-automatic-backup">Logbook</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/313">#313</a></li>
 <li><strong>The flight database moves with its folder</strong> — changing the database folder on Windows,
   Linux and macOS now asks whether to move the database there. A database already in the new
   folder can be opened or overwritten, and the previous one backed up into the new folder, kept
   or deleted. Kite's work files (running recordings, the HI-RES replay cache, logs opened
   without importing) now always stay in its own data folder, so a database on a slow, removable
   or network drive does not slow them down.
-  See <a href="../guides/logbook/#changing-the-database-folder">Logbook</a>. [#325]</li>
+  See <a href="../guides/logbook/#changing-the-database-folder">Logbook</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/325">#325</a></li>
 <li><strong>Export database, Import database, Export all flights</strong> — Settings → Data saves the whole
   flight database as one file and writes every flight into one <code>.kflight</code>, on every platform;
   Android and iOS can import a database file again, which is the way to keep a logbook across
-  a reinstall. See <a href="../guides/logbook/#exporting-and-importing-the-whole-database">Logbook</a>. [#325]</li>
+  a reinstall. See <a href="../guides/logbook/#exporting-and-importing-the-whole-database">Logbook</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/325">#325</a></li>
 <li><strong>Android: no database folder any more, raw logs are moved</strong> — the copy of the database that
   Kite wrote into a chosen folder at every disconnect doubled the storage and slowed the
   disconnect; it is replaced by <strong>Export database</strong>. A database copy already in your folder
   stays there. Raw logs now arrive in the chosen folder — they are moved there at disconnect,
-  and at the first start every raw log recorded so far. [#325]</li>
+  and at the first start every raw log recorded so far. <a href="https://github.com/b14ckyy/Kite-GC/pull/325">#325</a></li>
 <li><strong>Logbook: select several flights</strong> — <strong>Select</strong> next to the search field puts a tick box
   on every flight and every group, so several flights can be exported into one <code>.kflight</code> or
   deleted in one go, by touch as well. An export now shows its progress instead of leaving
-  the window unresponsive. See <a href="../guides/logbook/#selecting-several-flights">Logbook</a>. [#330]</li>
+  the window unresponsive. See <a href="../guides/logbook/#selecting-several-flights">Logbook</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Missions: a download from the aircraft is recognised as a library mission</strong> — when the
   library already holds exactly the mission that came from the flight controller, it shows the
   <strong>DB</strong> badge next to <strong>FC</strong> and is linked to that entry. An INAV mission planned with AGL
-  altitudes comes back with them, instead of the AMSL values the aircraft stores. [#330]</li>
+  altitudes comes back with them, instead of the AMSL values the aircraft stores. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Missions: AGL waypoints without terrain data are marked and locked</strong> — an amber ring on
   the map, and FC upload and <code>.mission</code> export stay locked until the terrain data is there;
   the altitude-mode button no longer offers AGL where it cannot be converted.
-  See <a href="../guides/missions/">Missions</a>. [#330]</li>
+  See <a href="../guides/missions/">Missions</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Panels and the docked video share the left edge</strong> — with the video window docked bottom-left
   a panel ends above it and follows its size, instead of lying over the picture; a panel
   narrower than the gap to the widget tiles runs down to the status bar. Where the window is
-  too low for that, the panel overlays the video as before. [#330]</li>
+  too low for that, the panel overlays the video as before. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Panels get out of the way on small screens</strong> — a panel that covers a large part of the map
   parks itself when you start an action that goes on on the map (place or edit a waypoint,
   start a survey pattern, load a library mission, add or show a zone, a fence or a rally point,
   set a safehome, switch Guided on), and the Logbook parks itself where
-  its info card would cover the replay player. A tap on the icon brings it back. [#330]</li>
+  its info card would cover the replay player. A tap on the icon brings it back. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Alerts and windows are layered the right way round</strong> — a traffic alert no longer lies
   over an open panel's controls; where the panel hides it, the panel's title bar takes the
   alert's colour. The raw-telemetry window and the HI-RES progress window now open in front
-  of the panels and dim them. [#330]</li>
+  of the panels and dim them. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Waypoint editor</strong> — its remove buttons show a trash can instead of an X, and an editor too
-  tall for the map docks at the right edge and scrolls instead of growing out of the screen. [#330]</li>
+  tall for the map docks at the right edge and scrolls instead of growing out of the screen. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Missions: a click in the waypoint list shows the waypoint on the map</strong> — the map centres on
   it, or shows the whole mission when none of it is in view. A selected waypoint also holds a
   follow camera, so the map stays on it until you deselect it.
-  See <a href="../guides/missions/#building-a-mission">Missions</a>. [#330]</li>
+  See <a href="../guides/missions/#building-a-mission">Missions</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Control panel: Takeoff and AUTO swap places</strong> (ArduPilot, PX4) — once the vehicle flies, or
   when the mission begins with a takeoff waypoint, the mission mode sits under the mode readout
   and the takeoff moves to the other modes. From the ground it is a <strong>Hold to AUTO</strong>.
-  See <a href="../guides/vehicle-control/#takeoff-return-and-landing">Vehicle control</a>. [#330]</li>
+  See <a href="../guides/vehicle-control/#takeoff-return-and-landing">Vehicle control</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Dialogs close through their buttons</strong> — a click beside a dialog that asks for a decision
-  or holds input no longer dismisses it (and with it what you typed); Escape still cancels. [#330]</li>
+  or holds input no longer dismisses it (and with it what you typed); Escape still cancels. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Replay shows the guided target</strong> (ArduPilot, PX4) — a flight recorded by Kite, or imported from
   a <code>.tlog</code>, keeps the target the flight controller reported; in replay the Fly Here marker is back
   wherever the aircraft flew in its guided mode.
-  See <a href="../guides/vehicle-control/#guided-flight-fly-here">Vehicle control</a>. [#331]</li>
+  See <a href="../guides/vehicle-control/#guided-flight-fly-here">Vehicle control</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/331">#331</a></li>
 <li><strong><code>.kflight</code> from a newer Kite version</strong> — the import takes over what this version knows and
-  says that not all data could be imported, instead of leaving it out silently. [#331]</li>
+  says that not all data could be imported, instead of leaving it out silently. <a href="https://github.com/b14ckyy/Kite-GC/pull/331">#331</a></li>
 <li><strong>Storage use is shown</strong> — Settings → Data names the size of the flight database, and a
-  flight's detail view shows what its data and its stored original log take. [#330]</li>
+  flight's detail view shows what its data and its stored original log take. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>INAV Blackbox import without a helper program</strong> — Kite decodes INAV Blackbox logs itself;
   imports are faster and no longer lose the frames after a flight-mode change. <a href="https://github.com/b14ckyy/Kite-GC/pull/234">#234</a></li>
 <li><strong>PX4 ULog import</strong> — the logbook imports <code>.ulg</code> logs, split into flights like any other
@@ -2046,6 +2048,13 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   Open button to replay it straight from the file. <a href="https://github.com/b14ckyy/Kite-GC/pull/99">#99</a></li>
 <li><strong>Automatic database backup</strong> — before an update upgrades the flight database, a full backup
   is written next to it; Settings shows it with its size and a delete button. <a href="https://github.com/b14ckyy/Kite-GC/pull/96">#96</a></li>
+<li><strong>Duplicate a battery or a vehicle</strong> — <strong>Duplicate</strong> in the detail of a pack or a vehicle opens
+  the form for a new one with the values copied; the battery serial, and the vehicle's craft name
+  and FC hardware ID, are left empty. <a href="https://github.com/b14ckyy/Kite-GC/pull/389">#389</a></li>
+<li><strong>Custom sensors on a vehicle</strong> — next to the built-in sensor switches, a vehicle's build sheet
+  takes sensors of your own: <strong>+</strong> adds one by name, with the names your other vehicles use offered
+  as you type, and a click on its chip in the form removes it. They show with the other sensors and
+  are found by the vehicle search. See <a href="../guides/vehicles/#the-build-sheet">Vehicles</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/390">#390</a></li>
 </ul>
 <p><em>Vehicles and control</em></p>
 <ul>
@@ -2055,7 +2064,7 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   directions. The older FrSky Bluetooth module, also retro-fitted to EdgeTX radios, is paired
   with its code without a prompt (Windows and Linux). Frame format taken from garfield2412's
   FrSky-Bluetooth-Trainer. See
-  <a href="../guides/rc-control/#a-frsky-radio-over-bluetooth">A FrSky radio over Bluetooth</a>. [#348]</li>
+  <a href="../guides/rc-control/#a-frsky-radio-over-bluetooth">A FrSky radio over Bluetooth</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/348">#348</a></li>
 <li><strong>INAV over a MAVLink-only link (MSP/MAV)</strong> — with INAV 10.0, missions, safe homes, geozones,
   craft name and flight statistics work over ELRS/mLRS in MAVLink mode, SiK radios and MAVLink
   Wi-Fi bridges. INAV versions before 10.0 connect over MAVLink on a best-effort basis and
@@ -2070,19 +2079,19 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   everything it holds (name, notes, target system, planned home, vehicle class) and imports it on
   another install; the flight stack's own format stays available. ArduPilot missions now
   remember the vehicle class they were planned for, and a QGroundControl plan sets it. See
-  <a href="../guides/missions/#the-mission-library-mission-manager">Missions</a>. [#314]</li>
+  <a href="../guides/missions/#the-mission-library-mission-manager">Missions</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/314">#314</a></li>
 <li><strong>INAV: several missions as one library entry</strong> — with more than one mission tab in use,
   <em>Save to library</em> can store all of them together; loading the entry brings every tab back. A
   <code>.mission</code> file with several missions now opens into the tabs instead of one long mission. See
-  <a href="../guides/missions/#multiple-missions-inav">Missions</a>. [#309]</li>
+  <a href="../guides/missions/#multiple-missions-inav">Missions</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/309">#309</a></li>
 <li><strong>QGroundControl plans with a Survey can be imported</strong> — the survey arrives as the waypoints
   QGC generated for it, camera commands included. Before, such a plan was refused. See
-  <a href="../guides/missions/#files-the-mission-library">Missions</a>. [#308]</li>
+  <a href="../guides/missions/#files-the-mission-library">Missions</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/308">#308</a></li>
 <li><strong>Vehicle type from the vehicle library</strong> — a library vehicle whose FC ID matches the
   connected flight controller sets the type on every connect: map model, UAV Info and the
   recorded flights. Check the type of your library vehicles — until now it was only a label.
   The library also knows <em>Tricopter</em> now. See
-  <a href="../guides/telemetry-and-display/">Telemetry &amp; display</a>. [#305]</li>
+  <a href="../guides/telemetry-and-display/">Telemetry &amp; display</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/305">#305</a></li>
 <li><strong>Local radar devices over the network</strong> — an ADS-B receiver and the FormationFlight module
   connect over TCP or UDP as well as over a serial port. See
   <a href="../guides/radar-and-adsb/#connecting-a-local-device">Radar &amp; ADS-B</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/261">#261</a></li>
@@ -2099,7 +2108,7 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <p><strong>Telemetry API: every GPS receiver on its own</strong> — on a MAVLink link the new <code>gpsReceivers</code>
   group lists each receiver the autopilot reports with its own position, satellites, fix type
   (unified and raw MAVLink value) and HDOP. See the
-  <a href="../reference/telemetry-api/">Telemetry API</a> reference. [#297]</p>
+  <a href="../reference/telemetry-api/">Telemetry API</a> reference. <a href="https://github.com/b14ckyy/Kite-GC/pull/297">#297</a></p>
 </li>
 </ul>
 <p><em>Interface</em></p>
@@ -2109,35 +2118,35 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   of the better receiver) and <strong>CYC</strong>, which alternates between GPS1 and GPS2 every three
   seconds. On MAVLink the fix type now also reads NO GPS, RTK FLT and RTK FIX. The GPS
   sensor tile turns amber as soon as one of the two receivers is below a 3D fix. See
-  <a href="../guides/telemetry-and-display/">Telemetry &amp; display</a>. [#297]</li>
+  <a href="../guides/telemetry-and-display/">Telemetry &amp; display</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/297">#297</a></li>
 <li><strong>Weather widget</strong> — the forecast wind at the aircraft's height, shown relative to the nose,
   with gusts, a weather icon, the direction home and, in the wide size, the wind for the next
   30, 60 and 90 minutes. Needs internet. See
-  <a href="../guides/telemetry-and-display/">Telemetry &amp; display</a>. [#299]</li>
+  <a href="../guides/telemetry-and-display/">Telemetry &amp; display</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/299">#299</a></li>
 <li><strong>Weather is recorded with the flight</strong> — the forecast wind by height is fetched every five
   minutes while a flight is recorded, with or without the weather widget, and stored with the
   flight; in replay the weather widget shows it as it was at the replayed moment. On Android
-  the widget's data now stays current while Kite runs in the background with a connection. [#316]</li>
+  the widget's data now stays current while Kite runs in the background with a connection. <a href="https://github.com/b14ckyy/Kite-GC/pull/316">#316</a></li>
 <li><strong>GPS receivers are recorded with the flight</strong> — on a MAVLink link the raw values of each
   receiver (position, fix, satellites, HDOP / VDOP, accuracy, speed, course, dual-antenna yaw) are
   stored as the autopilot sends them (once per second, or at its own rate with Full MAVLink
   Telemetry), and the GPS widget's <strong>CYC</strong> view works in the replay. The Raw
   telemetry popup lists every receiver, and the Telemetry API's <code>gpsReceivers</code> group carries
   the added values. An imported ArduPilot DataFlash or PX4 ULog log brings its receivers'
-  values as well. [#319] · [#322]</li>
-<li><strong>The logbook remembers its sort order.</strong> [#319]</li>
+  values as well. <a href="https://github.com/b14ckyy/Kite-GC/pull/319">#319</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/322">#322</a></li>
+<li><strong>The logbook remembers its sort order.</strong> <a href="https://github.com/b14ckyy/Kite-GC/pull/319">#319</a></li>
 <li><strong>Weather requests carry a rounded position</strong> — two decimals, about 1 km: enough for the
   forecast model, too coarse to follow the aircraft. Two new switches under Settings → Data →
   Flight Logbook, both on by default: <strong>Record Weather with Flights</strong> and <strong>Auto-Detect Flight
-  Location</strong> (the place-name lookup). See <a href="../privacy/">Privacy</a>. [#316]</li>
+  Location</strong> (the place-name lookup). See <a href="../privacy/">Privacy</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/316">#316</a></li>
 <li><strong>Terrain Analysis: Show Map is a tracking strip</strong> — the chart takes the whole height of the
   strip; beside it are only Show Map, Follow, reset and the legend. See
-  <a href="../guides/terrain-analysis/#map-view-the-chart-on-the-map">Terrain analysis</a>. [#301]</li>
-<li><strong>Vehicle Control: larger buttons and fields</strong>, all at the normal button height. [#301]</li>
+  <a href="../guides/terrain-analysis/#map-view-the-chart-on-the-map">Terrain analysis</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a></li>
+<li><strong>Vehicle Control: larger buttons and fields</strong>, all at the normal button height. <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a></li>
 <li><strong>Telemetry lost notice</strong> — when a link that had delivered data is silent for five seconds, a red
   line is pinned above the system messages with a running timer and an alarm tone that repeats
   every minute, until data returns or you disconnect. See
-  <a href="../guides/connecting/#reconnecting">Connecting</a>. [#300]</li>
+  <a href="../guides/connecting/#reconnecting">Connecting</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/300">#300</a></li>
 <li><strong>Resizable widgets</strong> — every flight widget has two or three sizes, switched with a corner
   button in edit mode; the docks adapt to their largest widget. <a href="https://github.com/b14ckyy/Kite-GC/pull/101">#101</a></li>
 <li><strong>Raw telemetry view</strong> — the <strong>≡ Raw</strong> button in the top bar lists every telemetry value in
@@ -2170,6 +2179,23 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 </ul>
 <p><em>Map</em></p>
 <ul>
+<li><strong>Mission editor: the waypoint right-click menu is gone.</strong> Its two entries were hard to find
+  and are now where the editing happens. <strong>Batch Edit</strong> opens by itself next to the waypoint
+  picked last as soon as more than one is selected. <strong>Move to mission</strong> (INAV) is a row in the
+  waypoint editor and in Batch Edit, shown when there is more than one mission; the waypoint
+  now takes its modifiers along, and a Jump that moves is set to target waypoint 1. New: a
+  <strong>pencil</strong> button in the waypoint detail box opens the editor for one waypoint without
+  switching to edit mode. <a href="https://github.com/b14ckyy/Kite-GC/pull/386">#386</a></li>
+<li><strong>The pencil edits a waypoint on the 3D map as well.</strong> Its editor opens docked at the right
+  edge and the free camera flies to the waypoint; before, the pencil switched to the 2D map.
+  Edit mode itself stays on the 2D map: switching to 3D now ends it instead of leaving it on
+  with nothing to edit. <a href="https://github.com/b14ckyy/Kite-GC/pull/388">#388</a></li>
+<li><strong>INAV missions: a Jump without a valid target locks the upload.</strong> A jump whose target does
+  not exist, is no waypoint it can jump to, or is its own waypoint is marked on the map and
+  in the list, and FC Upload and EEPROM Save stay locked until it is corrected. Before, such a
+  mission was uploaded and the flight controller refused to arm. <a href="https://github.com/b14ckyy/Kite-GC/pull/387">#387</a></li>
+<li><strong>Loading or switching a mission frames it in the free part of the map</strong>, beside the panel
+  and the widgets, and zooms in further on a small mission. <a href="https://github.com/b14ckyy/Kite-GC/pull/386">#386</a></li>
 <li><strong>Bigger icons on the map buttons</strong> — the 2D / 3D, follow, camera-mode and video buttons use
   one icon size that fills the button. <a href="https://github.com/b14ckyy/Kite-GC/pull/263">#263</a></li>
 <li><strong>3D mission markers</strong> match the 2D marker size and are sharp on high-DPI screens. <a href="https://github.com/b14ckyy/Kite-GC/pull/111">#111</a></li>
@@ -2184,29 +2210,29 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Live AGL widget: lighter, and more room ahead.</strong> The terrain profile redraws once per
   new position or turn instead of on every telemetry message, which costs noticeably fewer
   frames on tablets and phones. The flown part now takes 15 % of the width instead of a third,
-  so more of the terrain ahead is visible. [#298]</li>
+  so more of the terrain ahead is visible. <a href="https://github.com/b14ckyy/Kite-GC/pull/298">#298</a></li>
 <li><strong>Widgets on phones and tablets update together, ten times a second.</strong> Every telemetry
   message used to redraw its widgets on its own, and each redraw repaints the whole widget
-  row. One shared update step keeps the map and the panels smoother; the desktop is unchanged. [#298]</li>
+  row. One shared update step keeps the map and the panels smoother; the desktop is unchanged. <a href="https://github.com/b14ckyy/Kite-GC/pull/298">#298</a></li>
 <li><strong>The video tile makes room when it has nothing to show.</strong> In the widget docks the Video
   widget takes no space while video is off (unless it is the dock's only widget), and on
   Android — for an RTSP stream on the native client — also while the floating video window
   is shown; it comes back by itself, and edit mode always shows it for placing. A mini map
   in the floating window moves into the video tile when the window is put away; in that
-  Android case it returns to the window when the window is shown again. [#298]</li>
+  Android case it returns to the window when the window is shown again. <a href="https://github.com/b14ckyy/Kite-GC/pull/298">#298</a></li>
 <li><strong>Android: the floating video window keeps its picture while you drag it.</strong> It used to go
-  black until the finger stood still. [#298]</li>
+  black until the finger stood still. <a href="https://github.com/b14ckyy/Kite-GC/pull/298">#298</a></li>
 <li><strong>The aircraft model no longer fills a mini map.</strong> On the 2D map its span is capped at a
   quarter of the visible map height, so a map shown in the floating window or a widget tile
-  keeps its content readable. [#298]</li>
+  keeps its content readable. <a href="https://github.com/b14ckyy/Kite-GC/pull/298">#298</a></li>
 <li><strong>A larger floating video window</strong> — it can be resized up to 40 % of the app window's height
-  instead of 30 %. [#298]</li>
+  instead of 30 %. <a href="https://github.com/b14ckyy/Kite-GC/pull/298">#298</a></li>
 </ul>
 <p><em>Logbook and replay</em></p>
 <ul>
 <li><strong>Replay: the player hangs below the terrain strip.</strong> With the Terrain Analysis in its
   <strong>Show Map</strong> strip the replay player lay underneath it; it now hangs from the strip's
-  lower edge, so the player stays usable while the profile is on screen. [#346]</li>
+  lower edge, so the player stays usable while the profile is on screen. <a href="https://github.com/b14ckyy/Kite-GC/pull/346">#346</a></li>
 <li><strong>A smaller flight database</strong> — imported INAV Blackbox flights no longer carry an unused
   text copy of their rows, and space freed by deleting flights or stored logs is handed back
   to the disk. <a href="https://github.com/b14ckyy/Kite-GC/pull/232">#232</a></li>
@@ -2217,7 +2243,7 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   let you change it. <a href="https://github.com/b14ckyy/Kite-GC/pull/228">#228</a></li>
 <li><strong><code>.kflight</code> files carry the linked mission and the recorded weather</strong> — an imported flight
   shows its mission again, and the weather widget works in its replay. Kite 1.0 imports such a
-  file without them. [#318]</li>
+  file without them. <a href="https://github.com/b14ckyy/Kite-GC/pull/318">#318</a></li>
 <li><strong><code>.kflight</code> files of INAV Blackbox flights are smaller</strong> — a file written by 2.0 still
   imports into Kite 1.0. <a href="https://github.com/b14ckyy/Kite-GC/pull/232">#232</a></li>
 <li><strong>Compact Database runs in the background</strong> behind a notice, is refused while a flight is
@@ -2266,16 +2292,16 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   never reacts, so scrolling a panel stays safe. <a href="https://github.com/b14ckyy/Kite-GC/pull/189">#189</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/191">#191</a></li>
 <li><strong>Less graphics load while an aircraft moves</strong> — the heading and course lines on the 2D map no
   longer redraw a map-sized layer for every frame. On a laptop-class graphics chip the map's share
-  of the load fell to a fraction in free pan and to about half while following. [#332]</li>
+  of the load fell to a fraction in free pan and to about half while following. <a href="https://github.com/b14ckyy/Kite-GC/pull/332">#332</a></li>
 <li><strong>Power Saving also slows the 2D map's motion to 20 frames per second</strong>, like the 3D view; the
   setting now reads Off / On / Auto. On a tablet this roughly halves the battery current while the
-  map follows a moving aircraft. [#332]</li>
+  map follows a moving aircraft. <a href="https://github.com/b14ckyy/Kite-GC/pull/332">#332</a></li>
 <li><strong>The 3D view rests while the aircraft stands</strong> — with a live link it kept drawing the globe at
-  the telemetry rate even when nothing moved; it now draws only what changed. [#332]</li>
+  the telemetry rate even when nothing moved; it now draws only what changed. <a href="https://github.com/b14ckyy/Kite-GC/pull/332">#332</a></li>
 <li><strong>The 3D view keeps more of the terrain it has shown</strong> — on the desktop, looking away and back
-  no longer rebuilds terrain and imagery; phones and tablets keep a smaller part. [#332]</li>
+  no longer rebuilds terrain and imagery; phones and tablets keep a smaller part. <a href="https://github.com/b14ckyy/Kite-GC/pull/332">#332</a></li>
 <li><strong>The + / − map buttons zoom continuously while held</strong>, and in the free 3D camera one press
-  now zooms as far as one mouse wheel click instead of a fixed 80 m. [#332]</li>
+  now zooms as far as one mouse wheel click instead of a fixed 80 m. <a href="https://github.com/b14ckyy/Kite-GC/pull/332">#332</a></li>
 <li><strong>Power Saving also drops the glass blur</strong> of panels and widgets. <a href="https://github.com/b14ckyy/Kite-GC/pull/174">#174</a></li>
 <li><strong>Live AGL: the projected flight line is smoother</strong>, and the compass and horizon have the
   frosted-glass look of the other widgets. <a href="https://github.com/b14ckyy/Kite-GC/pull/101">#101</a></li>
@@ -2286,71 +2312,85 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   Kite now connects to the same address again in the background and carries on; meanwhile
   the link shows as stalled, like a radio dropout. Over TCP and UDP the connection only
   ends when the computer has no network left to reach the address, or when a TCP
-  connection breaks before any data arrived. [#358]</li>
+  connection breaks before any data arrived. <a href="https://github.com/b14ckyy/Kite-GC/pull/358">#358</a></li>
 <li><strong>Bluetooth LE: a dropped link is re-established on every platform.</strong> On Windows, Linux
   and macOS Kite already reconnected to a Bluetooth module that was out of range or
   restarted. On Android, iPhone and iPad, and for a listen-only telemetry link on every
   platform, the connection ended instead. Now the link comes back by itself everywhere and
   shows as stalled meanwhile; it only ends when Bluetooth is switched off or no longer
-  allowed. [#359]</li>
+  allowed. <a href="https://github.com/b14ckyy/Kite-GC/pull/359">#359</a></li>
 </ul>
 <p><strong>Fixed</strong></p>
 <p>Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.</p>
 <ul>
+<li><strong>Airspace Manager: the OpenAIP data is back.</strong> OpenAIP removed the location query from its
+  public API on 26 November 2026, and since then the overlay stayed empty. Kite now downloads
+  the data per country — the one you are in and its neighbours within 50 km — and keeps it on
+  the device for 7 days, so OpenAIP no longer receives your position, only the country code. The
+  first load of a country takes a while; the Nearby view shows its progress, and says why nothing
+  is shown when the key is rejected, OpenAIP limits the requests or there is no connection.
+  <strong>Settings → Map → Cache → Airspace Data</strong> shows the stored data and clears it. RC airfields
+  show their permitted altitude now, and setting the provider to <em>None</em> takes the data off the
+  map. <a href="https://github.com/b14ckyy/Kite-GC/pull/392">#392</a></li>
 <li><strong>Flight trail: the flown track comes back when a flight is continued.</strong> After a lost
   connection to an armed aircraft (TCP or Bluetooth out of range, a cable pulled, the app
   restarted) and <strong>Continue on Reconnect</strong>, the map started with an empty trail although the
   recording carried on as one flight. The same happened on arming again shortly after a
   landing, where Kite continues the same recording. The track flown so far is now drawn
-  again, on the 2D and the 3D map. [#357]</li>
+  again, on the 2D and the 3D map. <a href="https://github.com/b14ckyy/Kite-GC/pull/357">#357</a></li>
 <li><strong>Relay: a UDP relay aimed at Kite's own port no longer freezes the app.</strong> A UDP relay whose
   target was the port Kite itself receives telemetry on (for example <code>127.0.0.1:14550</code> while
   connected over UDP on 14550) fed its MAVLink output back into the link, where it was read as
   vehicle telemetry and relayed again, faster and faster, until Kite stopped responding. Such a
   relay is now refused with a message, and Kite ignores what its own relays send. The same could
   happen through a second ground station that forwards the relay's output back to Kite; a relay
-  now sends at most 100 times per second, so such a ring can no longer build up. [#355]</li>
+  now sends at most 100 times per second, so such a ring can no longer build up. <a href="https://github.com/b14ckyy/Kite-GC/pull/355">#355</a></li>
 <li><strong>Relay: LTM and CRSF carry the altitude above home.</strong> The LTM output wrote the GPS altitude
   (above sea level) where LTM consumers expect the altitude above home, and the CRSF output had
   no altitude above home at all. A tracker or a second Kite behind the relay showed the sea-level
   figure as the flight altitude. LTM now carries the altitude above home. CRSF follows INAV's
   current layout: the GPS frame stays above sea level, and the barometer-altitude frame carries
-  the altitude above home and the vertical speed (it replaces the separate vario frame). [#339]</li>
+  the altitude above home and the vertical speed (it replaces the separate vario frame). <a href="https://github.com/b14ckyy/Kite-GC/pull/339">#339</a></li>
 <li><strong>ArduPilot and PX4: the mission on the aircraft is offered when you connect.</strong> INAV
   already asked whether to download the flight controller's mission; on ArduPilot and PX4
   nothing happened and the mission had to be fetched by hand. Where the firmware reports
   the mission size with the telemetry, Kite now asks once per connection, without an extra
-  request to the aircraft. [#344]</li>
+  request to the aircraft. <a href="https://github.com/b14ckyy/Kite-GC/pull/344">#344</a></li>
 <li><strong>Telemetry mode: a lost link closes the connection.</strong> When the source of a passive telemetry
   link went away — the radio's Bluetooth dropped, the TCP side closed — Kite kept showing
   "connected", and on Android the background notification and the screen hold stayed. The
   connection now ends as it does on every other link, with the question what to do with a
-  flight that was being recorded. [#339]</li>
+  flight that was being recorded. <a href="https://github.com/b14ckyy/Kite-GC/pull/339">#339</a></li>
 <li><strong>INAV missions: removing a tab kept the wrong badges.</strong> After removing one of several
   missions, the tabs behind it lost their DB / FILE badge and showed "Modified" although
-  nothing in them had changed. The badges now move with their mission, also through undo. [#339]</li>
-<li><strong>Replay: the altitude reference of a flight is handled more robustly.</strong> [#320]</li>
+  nothing in them had changed. The badges now move with their mission, also through undo. <a href="https://github.com/b14ckyy/Kite-GC/pull/339">#339</a></li>
+<li><strong>Replay: the altitude reference of a flight is handled more robustly.</strong> <a href="https://github.com/b14ckyy/Kite-GC/pull/320">#320</a></li>
 <li><strong>Map: waypoint markers could blink out for a moment</strong> when the aircraft moved on to the next
-  waypoint — seen on a tablet under load. The active waypoint is now marked in place. [#326]</li>
+  waypoint — seen on a tablet under load. The active waypoint is now marked in place. <a href="https://github.com/b14ckyy/Kite-GC/pull/326">#326</a></li>
 <li><strong>Missions: waypoints could not be set on a repeated copy of the world map</strong> — with the view
   east of the date line, or panned once around the world, a new waypoint was refused and a
-  dragged one jumped back. [#330]</li>
+  dragged one jumped back. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Missions: the waypoint editor was pulled away by a follow camera</strong> — with the map following
   the aircraft, opening a waypoint's editor moved the map to the waypoint and the next position
-  update took it back to the aircraft. The map now stays on the waypoint while it is selected. [#330]</li>
+  update took it back to the aircraft. The map now stays on the waypoint while it is selected. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
 <li><strong>Replay of imported ArduPilot and PX4 logs showed the wrong GPS fix type</strong> — a plain 3D fix
   read as "3D DGPS". Logs imported from now on are right; re-import an older one to correct
-  it. [#322]</li>
+  it. <a href="https://github.com/b14ckyy/Kite-GC/pull/322">#322</a></li>
 <li><strong>Android: text followed the system font size, the boxes around it did not</strong> — with a larger
   system font, labels ran out of their buttons and digits overlapped the units in number fields;
-  with a smaller one everything was smaller than designed. Text now keeps its size. [#301]</li>
+  with a smaller one everything was smaller than designed. Text now keeps its size. <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a></li>
 <li><strong>Full-width buttons were too flat</strong> where they stood alone in a column (Set Home Here and
-  Download Mission in Vehicle Control, Add Source and Add Local Source in the radar settings). [#301]</li>
+  Download Mission in Vehicle Control, Add Source and Add Local Source in the radar settings). <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a></li>
 <li><strong>Dialogs taller than the window were cut off</strong> at the top and the bottom, with their buttons
   out of reach — on a phone, in a small window or at a high UI scale. Every dialog now stays
-  inside the window and scrolls, and its buttons stay in view. [#300]</li>
+  inside the window and scrolls, and its buttons stay in view. <a href="https://github.com/b14ckyy/Kite-GC/pull/300">#300</a></li>
 <li><strong>Phone: the link button stayed green on a silent link.</strong> Its dot is amber now while the link
-  is connected without data. [#300]</li>
+  is connected without data. <a href="https://github.com/b14ckyy/Kite-GC/pull/300">#300</a></li>
+<li><strong>3D map without a Cesium Ion token: the mission appeared 15 seconds late.</strong> Without a token
+  there is no world terrain, and every drawing of the mission waited for it: after the first
+  switch to 3D, and after each change to a waypoint. The mission is now drawn at once, also
+  when the terrain fails to load (invalid token, no connection to Cesium Ion). The live
+  flight trail, which was not drawn at all without world terrain, is drawn as well. <a href="https://github.com/b14ckyy/Kite-GC/pull/388">#388</a></li>
 <li><strong>3D map: leaving FPV left the camera in the cockpit</strong> — banked with the aircraft and
   looking at the horizon, and on a touch screen it could hardly be tilted or turned. The free
   camera now starts behind and above the aircraft, looking down at it. <a href="https://github.com/b14ckyy/Kite-GC/pull/262">#262</a></li>
@@ -2372,11 +2412,15 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   such as Mission Planner's MAVLink mirror. Contributed by dldnjsxo95. <a href="https://github.com/b14ckyy/Kite-GC/pull/195">#195</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/205">#205</a></li>
 <li><strong>Windows: an Xbox-class gamepad that was listed but delivered no input</strong> is now read
   through XInput. If the sticks feel inverted after this, re-learn the mapping in the RC
-  panel. <a href="https://github.com/b14ckyy/Kite-GC/pull/196">#196</a></li>
+  panel. This includes an Xbox controller connected over Bluetooth, which shows its axes and
+  buttons after the first stick movement or button press. <a href="https://github.com/b14ckyy/Kite-GC/pull/196">#196</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/376">#376</a></li>
 <li><strong>macOS 13 / 14: panels, widgets and map buttons had no background blur</strong>; they were only
   semi-transparent. macOS 15 was not affected. <a href="https://github.com/b14ckyy/Kite-GC/pull/274">#274</a></li>
 <li><strong>Chinese and Bulgarian</strong> — the connection-status and toolbar strings that fell back to
   English are translated. <a href="https://github.com/b14ckyy/Kite-GC/pull/154">#154</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/156">#156</a></li>
+<li><strong>Vehicle and battery forms: a double click on Save could create the vehicle twice</strong>, when
+  the database was slow to answer; for a battery it showed a failed save although the pack
+  was stored. <a href="https://github.com/b14ckyy/Kite-GC/pull/389">#389</a></li>
 </ul>
 <p><strong>Removed</strong></p>
 <ul>
@@ -2385,7 +2429,7 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Raw Telemetry widget</strong> — replaced by the <strong>≡ Raw</strong> view. <a href="https://github.com/b14ckyy/Kite-GC/pull/101">#101</a></li>
 <li><strong><code>blackbox_decode</code> download</strong> — no longer needed for INAV Blackbox imports. <a href="https://github.com/b14ckyy/Kite-GC/pull/234">#234</a></li>
 <li><strong>Linux AppImage</strong> — Linux comes as <code>.deb</code>, <code>.rpm</code> and the portable ZIP, each for x64 and
-  arm64. The AppImage could not play video and showed an empty window on Ubuntu 26.04. [#340]</li>
+  arm64. The AppImage could not play video and showed an empty window on Ubuntu 26.04. <a href="https://github.com/b14ckyy/Kite-GC/pull/340">#340</a></li>
 </ul>
 </details>
 <details class="note">
@@ -2398,8 +2442,35 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
 <a href="../getting-started/quick-tour/">quick tour</a> or the <a href="https://github.com/b14ckyy/Kite-GC/releases">GitHub release</a>.</p>
 <hr />
 <p><strong class="kite-patch">1.0.3</strong> <em class="kite-badge">unreleased</em></p>
+<p><strong>Removed</strong></p>
+<ul>
+<li><strong>Airspace Manager: the aeronautical overlay from OpenAIP.</strong> OpenAIP removed the location query
+  from its public API on 26 November 2026. Since then every Kite version got no airspaces,
+  obstacles, airports or RC airfields, with or without a valid key. In 1.0.3 the provider setting
+  is locked to <em>None</em> and no request is sent any more; a stored API key is kept. The overlay
+  returns with Kite 2.0, which loads the data in a different way. Geozones, geofence and rally
+  points are not affected.</li>
+</ul>
 <p><strong>Fixed</strong></p>
 <ul>
+<li><strong>3D map: a double-clicked object could not be left again, and the view could crash.</strong> A double
+  click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
+  button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
+  screen, and zooming afterwards stopped the 3D view with "normalized result is not a number".
+  Now a single click anywhere else ends it and the camera flies back to where it was before.
+  The camera button also gives the camera back, staying where it is (press it again for the
+  follow view). In the follow, orbit and FPV views a double click does nothing. The camera is
+  also released when a mission is framed, the view jumps to the aircraft on connect, or a
+  followed traffic contact disappears.</li>
+<li><strong>INAV missions: a JUMP showed the wrong target number.</strong> INAV counts JUMP, RTH and SET_HEAD
+  entries as list positions of their own, and Kite showed that position as if it were the waypoint
+  number. With such an entry before the target, a jump entered as "to WP 5" pointed at WP 4; the
+  line on the map and the flight controller followed the stored position, only the number was off.
+  The editor, the map label, the waypoint list and the detail box now use the waypoint numbers
+  shown on the map. A jump also stays on its target when a waypoint is inserted or removed before
+  it, and a jump whose target is removed moves to the nearest waypoint it can jump to. Stored
+  missions and <code>.mission</code> files are unchanged; check the jump targets of missions
+  planned with an older version.</li>
 <li><strong>INAV missions: an AGL waypoint without terrain data was flown as relative to home.</strong> INAV stores
   altitudes relative to home or above sea level only, so Kite converts AGL waypoints with the terrain
   elevation before an upload or a <code>.mission</code> export. When terrain data for a waypoint was missing
@@ -2422,6 +2493,20 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
 <li><strong>INAV missions: wrong waypoint count after an upload.</strong> The message after an upload or an EEPROM
   save named the count of the open tab although all missions are uploaded, and "Total" below the
   list did not update.</li>
+<li><strong>INAV missions: the RTH line on the map ended at waypoint 1.</strong> The dashed line of an RTH entry
+  now runs to the home reference (the "L" marker, or the home position of the connected flight
+  controller) on the 2D and the 3D map; without a home reference no line is drawn. The map label
+  of an RTH without landing reads "RTH" instead of "RTH Hover".</li>
+<li><strong>Replay: the legend of the altitude and speed track colours ignored the unit settings.</strong> It
+  always showed metres and m/s; it now uses the altitude and speed units set under Settings →
+  Interface, like the rest of the display.</li>
+<li><strong>Logbook: imported INAV Blackbox logs had the wrong time of day.</strong> The start time in a Blackbox
+  log already carries its UTC offset, but Kite shifted it once more by the time zone of the flight
+  location. A flight at 14:32 in California was listed at 22:32, and the 3D replay showed a night
+  sky. New imports get the right time. Flights imported before keep their wrong time, and
+  importing the same log again adds a second entry instead of reporting a duplicate. To correct
+  one, delete the old entry first (use <em>Export Blackbox</em> on it if you no longer have the file;
+  its notes and links are not carried over), then import the log again.</li>
 <li><strong>Mission Manager: every QGroundControl plan was imported as ArduPilot.</strong> With a PX4 vehicle
   connected such a plan could not be loaded to the map, and the library stored the wrong system. The
   plan's own firmware type decides now.</li>
