@@ -12,7 +12,9 @@ through the checks below. For how RC control works in the first place, see the
 ## Nothing moves at all
 
 - **Did you long-press "Take control"?** Streaming never starts automatically — it begins only on the
-  long-press engage and stops the moment you release it or the app loses focus (the deadman).
+  long-press engage and runs until you press **Release control** or the deadman stops it (controller
+  unplugged, link dropped, app frozen or closed). It keeps running while Kite is in the background or
+  minimised.
 - **Is the mapping set?** A channel with no axis/button assigned sends nothing. Check the per-channel
   mapping in the panel.
 - **Watch the engage state text** in the panel — it tells you whether your sticks are actually being sent
@@ -59,16 +61,16 @@ on the ArduPilot side. Check, in order:
 
 ## INAV: only AUX works, sticks do nothing
 
-With a normal receiver fitted, INAV ignores your CH1–16 sticks unless **`MSP RC OVERRIDE`** mode is
-**active**:
+Kite sends your CH1–16 sticks only while INAV's **`MSP RC OVERRIDE`** mode is **active**, with a normal
+receiver and with the receiver set to MSP alike:
 
 - The panel shows *"Override inactive — AUX only"* vs *"MSP RC OVERRIDE active — controlling CH1–16"*.
   Map an **AUX switch to `MSP RC OVERRIDE`** (or drive it from the GCS) and turn it on.
 - INAV also keeps an **override bitmask** of which channels MSP may override. If some of your mapped
   channels aren't included, use the panel's **Set override bitmask** button (applied at runtime).
 
-If the receiver is set to **MSP with no other radio**, the GCS *is* the receiver — no override switch is
-needed and it takes over fully.
+With the receiver set to **MSP**, the mode has to be set up and switched on in the same way; only the
+override bitmask is not checked there.
 
 ## PX4: joystick input is ignored
 
