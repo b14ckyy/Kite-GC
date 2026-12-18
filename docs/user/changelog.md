@@ -29,7 +29,8 @@ inside the box of the feature release they belong to, so the notes for one relea
         **iPhone and iPad** get a native app as well, contributed by Sebastian Kumor: the phone
         interface on the iPhone, the tablet interface on the iPad, connected over Bluetooth LE or
         the network (TCP / UDP) — these devices have no serial port. The iPad plays RTSP video
-        with hardware decoding. The app comes through the App Store only, which follows later.
+        with hardware decoding. The app is a public beta on
+        [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App Store version follows later.
         [#16] · [#221]
 
         On every mobile device, features the device cannot provide are hidden.
@@ -218,7 +219,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       Wi-Fi links, a touch layout and shared storage folders (APK download; the Play Store
       follows later). [#79]
     - **iPhone & iPad support** — native iOS/iPadOS build with phone and tablet layouts, Bluetooth
-      LE and Wi-Fi MAVLink (App Store only, follows later). Contributed by Sebastian Kumor. [#16]
+      LE and Wi-Fi MAVLink (public beta on TestFlight, the App Store follows later). Contributed by
+      Sebastian Kumor. [#16]
     - **Android on 32-bit ARM** — beside the arm64 APK there is one for 32-bit ARM devices
       (`armv7`), and the Play Store version carries both. It has not run on such a device yet.
       [#340]
@@ -356,6 +358,13 @@ inside the box of the feature release they belong to, so the notes for one relea
       Open button to replay it straight from the file. [#99]
     - **Automatic database backup** — before an update upgrades the flight database, a full backup
       is written next to it; Settings shows it with its size and a delete button. [#96]
+    - **Duplicate a battery or a vehicle** — **Duplicate** in the detail of a pack or a vehicle opens
+      the form for a new one with the values copied; the battery serial, and the vehicle's craft name
+      and FC hardware ID, are left empty. [#389]
+    - **Custom sensors on a vehicle** — next to the built-in sensor switches, a vehicle's build sheet
+      takes sensors of your own: **+** adds one by name, with the names your other vehicles use offered
+      as you type, and a click on its chip in the form removes it. They show with the other sensors and
+      are found by the vehicle search. See [Vehicles](guides/vehicles.md#the-build-sheet). [#390]
 
     *Vehicles and control*
 
@@ -478,6 +487,23 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     *Map*
 
+    - **Mission editor: the waypoint right-click menu is gone.** Its two entries were hard to find
+      and are now where the editing happens. **Batch Edit** opens by itself next to the waypoint
+      picked last as soon as more than one is selected. **Move to mission** (INAV) is a row in the
+      waypoint editor and in Batch Edit, shown when there is more than one mission; the waypoint
+      now takes its modifiers along, and a Jump that moves is set to target waypoint 1. New: a
+      **pencil** button in the waypoint detail box opens the editor for one waypoint without
+      switching to edit mode. [#386]
+    - **The pencil edits a waypoint on the 3D map as well.** Its editor opens docked at the right
+      edge and the free camera flies to the waypoint; before, the pencil switched to the 2D map.
+      Edit mode itself stays on the 2D map: switching to 3D now ends it instead of leaving it on
+      with nothing to edit. [#388]
+    - **INAV missions: a Jump without a valid target locks the upload.** A jump whose target does
+      not exist, is no waypoint it can jump to, or is its own waypoint is marked on the map and
+      in the list, and FC Upload and EEPROM Save stay locked until it is corrected. Before, such a
+      mission was uploaded and the flight controller refused to arm. [#387]
+    - **Loading or switching a mission frames it in the free part of the map**, beside the panel
+      and the widgets, and zooms in further on a small mission. [#386]
     - **Bigger icons on the map buttons** — the 2D / 3D, follow, camera-mode and video buttons use
       one icon size that fills the button. [#263]
     - **3D mission markers** match the 2D marker size and are sharp on high-DPI screens. [#111]
@@ -606,6 +632,15 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **Airspace Manager: the OpenAIP data is back.** OpenAIP removed the location query from its
+      public API on 26 November 2026, and since then the overlay stayed empty. Kite now downloads
+      the data per country — the one you are in and its neighbours within 50 km — and keeps it on
+      the device for 7 days, so OpenAIP no longer receives your position, only the country code. The
+      first load of a country takes a while; the Nearby view shows its progress, and says why nothing
+      is shown when the key is rejected, OpenAIP limits the requests or there is no connection.
+      **Settings → Map → Cache → Airspace Data** shows the stored data and clears it. RC airfields
+      show their permitted altitude now, and setting the provider to *None* takes the data off the
+      map. [#392]
     - **Flight trail: the flown track comes back when a flight is continued.** After a lost
       connection to an armed aircraft (TCP or Bluetooth out of range, a cable pulled, the app
       restarted) and **Continue on Reconnect**, the map started with an empty trail although the
@@ -660,6 +695,11 @@ inside the box of the feature release they belong to, so the notes for one relea
       inside the window and scrolls, and its buttons stay in view. [#300]
     - **Phone: the link button stayed green on a silent link.** Its dot is amber now while the link
       is connected without data. [#300]
+    - **3D map without a Cesium Ion token: the mission appeared 15 seconds late.** Without a token
+      there is no world terrain, and every drawing of the mission waited for it: after the first
+      switch to 3D, and after each change to a waypoint. The mission is now drawn at once, also
+      when the terrain fails to load (invalid token, no connection to Cesium Ion). The live
+      flight trail, which was not drawn at all without world terrain, is drawn as well. [#388]
     - **3D map: leaving FPV left the camera in the cockpit** — banked with the aircraft and
       looking at the horizon, and on a touch screen it could hardly be tilted or turned. The free
       camera now starts behind and above the aircraft, looking down at it. [#262]
@@ -681,11 +721,15 @@ inside the box of the feature release they belong to, so the notes for one relea
       such as Mission Planner's MAVLink mirror. Contributed by dldnjsxo95. [#195] · [#205]
     - **Windows: an Xbox-class gamepad that was listed but delivered no input** is now read
       through XInput. If the sticks feel inverted after this, re-learn the mapping in the RC
-      panel. [#196]
+      panel. This includes an Xbox controller connected over Bluetooth, which shows its axes and
+      buttons after the first stick movement or button press. [#196] · [#376]
     - **macOS 13 / 14: panels, widgets and map buttons had no background blur**; they were only
       semi-transparent. macOS 15 was not affected. [#274]
     - **Chinese and Bulgarian** — the connection-status and toolbar strings that fell back to
       English are translated. [#154] · [#156]
+    - **Vehicle and battery forms: a double click on Save could create the vehicle twice**, when
+      the database was slow to answer; for a battery it showed a failed save although the pack
+      was stored. [#389]
 
     **Removed**
 
@@ -710,8 +754,35 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **1.0.3**{ .kite-patch } *unreleased*{ .kite-badge }
 
+    **Removed**
+
+    - **Airspace Manager: the aeronautical overlay from OpenAIP.** OpenAIP removed the location query
+      from its public API on 26 November 2026. Since then every Kite version got no airspaces,
+      obstacles, airports or RC airfields, with or without a valid key. In 1.0.3 the provider setting
+      is locked to *None* and no request is sent any more; a stored API key is kept. The overlay
+      returns with Kite 2.0, which loads the data in a different way. Geozones, geofence and rally
+      points are not affected.
+
     **Fixed**
 
+    - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
+      click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
+      button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
+      screen, and zooming afterwards stopped the 3D view with "normalized result is not a number".
+      Now a single click anywhere else ends it and the camera flies back to where it was before.
+      The camera button also gives the camera back, staying where it is (press it again for the
+      follow view). In the follow, orbit and FPV views a double click does nothing. The camera is
+      also released when a mission is framed, the view jumps to the aircraft on connect, or a
+      followed traffic contact disappears.
+    - **INAV missions: a JUMP showed the wrong target number.** INAV counts JUMP, RTH and SET_HEAD
+      entries as list positions of their own, and Kite showed that position as if it were the waypoint
+      number. With such an entry before the target, a jump entered as "to WP 5" pointed at WP 4; the
+      line on the map and the flight controller followed the stored position, only the number was off.
+      The editor, the map label, the waypoint list and the detail box now use the waypoint numbers
+      shown on the map. A jump also stays on its target when a waypoint is inserted or removed before
+      it, and a jump whose target is removed moves to the nearest waypoint it can jump to. Stored
+      missions and `.mission` files are unchanged; check the jump targets of missions
+      planned with an older version.
     - **INAV missions: an AGL waypoint without terrain data was flown as relative to home.** INAV stores
       altitudes relative to home or above sea level only, so Kite converts AGL waypoints with the terrain
       elevation before an upload or a `.mission` export. When terrain data for a waypoint was missing
@@ -734,6 +805,20 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **INAV missions: wrong waypoint count after an upload.** The message after an upload or an EEPROM
       save named the count of the open tab although all missions are uploaded, and "Total" below the
       list did not update.
+    - **INAV missions: the RTH line on the map ended at waypoint 1.** The dashed line of an RTH entry
+      now runs to the home reference (the "L" marker, or the home position of the connected flight
+      controller) on the 2D and the 3D map; without a home reference no line is drawn. The map label
+      of an RTH without landing reads "RTH" instead of "RTH Hover".
+    - **Replay: the legend of the altitude and speed track colours ignored the unit settings.** It
+      always showed metres and m/s; it now uses the altitude and speed units set under Settings →
+      Interface, like the rest of the display.
+    - **Logbook: imported INAV Blackbox logs had the wrong time of day.** The start time in a Blackbox
+      log already carries its UTC offset, but Kite shifted it once more by the time zone of the flight
+      location. A flight at 14:32 in California was listed at 22:32, and the 3D replay showed a night
+      sky. New imports get the right time. Flights imported before keep their wrong time, and
+      importing the same log again adds a second entry instead of reporting a duplicate. To correct
+      one, delete the old entry first (use *Export Blackbox* on it if you no longer have the file;
+      its notes and links are not carried over), then import the log again.
     - **Mission Manager: every QGroundControl plan was imported as ArduPilot.** With a PX4 vehicle
       connected such a plan could not be loaded to the map, and the library stored the wrong system. The
       plan's own firmware type decides now.
@@ -1012,3 +1097,45 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#204]: https://github.com/b14ckyy/Kite-GC/pull/204
 [#195]: https://github.com/b14ckyy/Kite-GC/pull/195
 [#205]: https://github.com/b14ckyy/Kite-GC/pull/205
+[#376]: https://github.com/b14ckyy/Kite-GC/pull/376
+[#297]: https://github.com/b14ckyy/Kite-GC/pull/297
+[#298]: https://github.com/b14ckyy/Kite-GC/pull/298
+[#299]: https://github.com/b14ckyy/Kite-GC/pull/299
+[#300]: https://github.com/b14ckyy/Kite-GC/pull/300
+[#301]: https://github.com/b14ckyy/Kite-GC/pull/301
+[#305]: https://github.com/b14ckyy/Kite-GC/pull/305
+[#308]: https://github.com/b14ckyy/Kite-GC/pull/308
+[#309]: https://github.com/b14ckyy/Kite-GC/pull/309
+[#313]: https://github.com/b14ckyy/Kite-GC/pull/313
+[#314]: https://github.com/b14ckyy/Kite-GC/pull/314
+[#315]: https://github.com/b14ckyy/Kite-GC/pull/315
+[#316]: https://github.com/b14ckyy/Kite-GC/pull/316
+[#317]: https://github.com/b14ckyy/Kite-GC/pull/317
+[#318]: https://github.com/b14ckyy/Kite-GC/pull/318
+[#319]: https://github.com/b14ckyy/Kite-GC/pull/319
+[#320]: https://github.com/b14ckyy/Kite-GC/pull/320
+[#322]: https://github.com/b14ckyy/Kite-GC/pull/322
+[#325]: https://github.com/b14ckyy/Kite-GC/pull/325
+[#326]: https://github.com/b14ckyy/Kite-GC/pull/326
+[#330]: https://github.com/b14ckyy/Kite-GC/pull/330
+[#331]: https://github.com/b14ckyy/Kite-GC/pull/331
+[#332]: https://github.com/b14ckyy/Kite-GC/pull/332
+[#333]: https://github.com/b14ckyy/Kite-GC/pull/333
+[#337]: https://github.com/b14ckyy/Kite-GC/pull/337
+[#338]: https://github.com/b14ckyy/Kite-GC/pull/338
+[#339]: https://github.com/b14ckyy/Kite-GC/pull/339
+[#340]: https://github.com/b14ckyy/Kite-GC/pull/340
+[#343]: https://github.com/b14ckyy/Kite-GC/pull/343
+[#344]: https://github.com/b14ckyy/Kite-GC/pull/344
+[#346]: https://github.com/b14ckyy/Kite-GC/pull/346
+[#348]: https://github.com/b14ckyy/Kite-GC/pull/348
+[#355]: https://github.com/b14ckyy/Kite-GC/pull/355
+[#357]: https://github.com/b14ckyy/Kite-GC/pull/357
+[#358]: https://github.com/b14ckyy/Kite-GC/pull/358
+[#359]: https://github.com/b14ckyy/Kite-GC/pull/359
+[#386]: https://github.com/b14ckyy/Kite-GC/pull/386
+[#387]: https://github.com/b14ckyy/Kite-GC/pull/387
+[#388]: https://github.com/b14ckyy/Kite-GC/pull/388
+[#389]: https://github.com/b14ckyy/Kite-GC/pull/389
+[#390]: https://github.com/b14ckyy/Kite-GC/pull/390
+[#392]: https://github.com/b14ckyy/Kite-GC/pull/392

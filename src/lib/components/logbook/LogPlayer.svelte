@@ -9,6 +9,8 @@
   import type { Flight, TelemetryRecord } from '$lib/stores/flightlog';
   import { getUsedFlightModes, segmentTrackByAltitude, segmentTrackBySpeed, segmentTrackBySignal, type TrackColorMode, type FlightModeInfo, type GradientResult } from '$lib/helpers/trackColors';
   import type { UavModelOverride } from '$lib/helpers/uavIcons';
+  import type { AltitudeUnit, SpeedUnit } from '$lib/stores/settings';
+  import { convertAltitude, convertSpeed } from '$lib/utils/units';
   import { showMission, geoWaypoints } from '$lib/stores/mission';
   import StickOverlay from '$lib/components/sticks/StickOverlay.svelte';
   import { computeStickData } from '$lib/helpers/stickInput';
@@ -38,6 +40,8 @@
     onModelOverrideChange = (_v: UavModelOverride) => {},
     playbackTrack = [] as TelemetryRecord[],
     warnAltitudeM = 120,
+    altitudeUnit = 'm' as AltitudeUnit,
+    speedUnit = 'kmh' as SpeedUnit,
     replaySource = 'live' as 'live' | 'blackbox',
     hasLinkedPartner = false,
     onSwitchSource = (_source: 'live' | 'blackbox') => {},
@@ -71,6 +75,8 @@
     onModelOverrideChange?: (v: UavModelOverride) => void;
     playbackTrack?: TelemetryRecord[];
     warnAltitudeM?: number;
+    altitudeUnit?: AltitudeUnit;
+    speedUnit?: SpeedUnit;
     replaySource?: 'live' | 'blackbox';
     hasLinkedPartner?: boolean;
     onSwitchSource?: (source: 'live' | 'blackbox') => void;
@@ -116,6 +122,14 @@
     if (trackColorMode === 'signal') return segmentTrackBySignal(track);
     return null;
   });
+
+  // The gradient itself is computed in metres and m/s; only the legend's end label is converted.
+  const legendMax = $derived(
+    !gradientMeta ? null
+    : trackColorMode === 'altitude' ? convertAltitude(gradientMeta.max, altitudeUnit)
+    : trackColorMode === 'speed' ? convertSpeed(gradientMeta.max, speedUnit)
+    : null
+  );
 
   function handleColorModeChange(event: Event) {
     const value = (event.target as HTMLSelectElement).value as TrackColorMode;
@@ -396,11 +410,11 @@
             </span>
           {/each}
         </div>
-      {:else if gradientMeta && (trackColorMode === 'altitude' || trackColorMode === 'speed')}
+      {:else if legendMax}
         <div class="track-legend">
-          <span class="gradient-label">0{gradientMeta.unit}</span>
+          <span class="gradient-label">0 {legendMax.unit}</span>
           <span class="gradient-bar {trackColorMode === 'altitude' ? 'altitude-bar' : 'speed-bar'}"></span>
-          <span class="gradient-label">{Math.round(gradientMeta.max)}{gradientMeta.unit}</span>
+          <span class="gradient-label">{Math.round(legendMax.value)} {legendMax.unit}</span>
         </div>
       {:else if gradientMeta && trackColorMode === 'signal'}
         <div class="track-legend">

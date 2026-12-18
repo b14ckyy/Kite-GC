@@ -16,20 +16,21 @@
     ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL,
     type Waypoint, type Mission, type LaunchPoint, WpAction, hasLocation, isModifier, toDeg, fromDeg, altFromM,
     WP_ACTION_LABELS, WP_ACTION_KEYS, WP_FLAG_FBH,
+    tempEditWp, missionCount, activeMissionIndex, moveWaypointToMission, wpListPick,
   } from '$lib/stores/mission';
+  import { batchEdit, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { homePosition, homeLocked } from '$lib/stores/home';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { iconForWp, fbhDivIcon } from '$lib/helpers/missionIcons';
-  import { isFlyByHome } from '$lib/helpers/missionGeometry';
+  import { isFlyByHome, jumpTargetDisplayNum, jumpTargetFromDisplayNum } from '$lib/helpers/missionGeometry';
   import { activeWpNumber } from '$lib/stores/navStatus';
-  import { openContextMenu } from '$lib/stores/contextMenu';
-  import { buildWaypointMenu } from '$lib/helpers/waypointMenu';
   import { convertAltCm, nextAltMode, hasTerrain } from '$lib/helpers/altConvert';
   import { wrapLng } from '$lib/utils/geo';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { aglTerrainGapsActive } from '$lib/stores/missionTerrain';
+  import { jumpErrorsActive } from '$lib/stores/missionJumps';
   import { get } from 'svelte/store';
   import { settings } from '$lib/stores/settings';
   import type { InterfaceSettings } from '$lib/stores/settings';
@@ -163,6 +164,18 @@
   }
   const unsubNoTerrain = aglTerrainGapsActive.subscribe(v => { noTerrainWps = v; markNoTerrain(); });
 
+  // The waypoint a jump without a valid target hangs on gets a ring too.
+  let jumpErrorWps = new Set<number>();
+  function markJumpErrors() {
+    for (const [number, markers] of markersByWpNumber) {
+      for (const marker of markers) marker.getElement()?.classList.toggle('mission-wp-jumperror', jumpErrorWps.has(number));
+    }
+  }
+  const unsubJumpErrors = jumpErrorsActive.subscribe(v => {
+    jumpErrorWps = new Set([...v.values()].map((e) => e.markerNumber));
+    markJumpErrors();
+  });
+
   /** The toggle says why AGL is missing from its cycle, and shows an AGL altitude that cannot be converted. */
   function flagAltToggle(btn: HTMLButtonElement | null, w: Waypoint) {
     if (!btn) return;
@@ -251,8 +264,10 @@
     const newIdx = groups.slice(0, to).reduce((n, g) => n + g.length, 0);
     pushUndo();
     // `mission_set` takes the list as it is: numbers and the end flag are set here.
+    const temp = get(tempEditWp) !== null;
     await missionSetWaypoints(normalizeSlot(after));
     selectWpSingle(newIdx);
+    if (temp) tempEditWp.set(newIdx); // a view-mode edit follows its waypoint
   }
 
   function isFlightPathWp(action: WpAction): boolean {
@@ -294,7 +309,7 @@
           lines.push(mod.wp.p1 ? $t('missionLayer.rthLand') : $t('missionLayer.rthHover'));
           break;
         case WpAction.Jump:
-          lines.push($t('missionLayer.jumpTo', { values: { target: mod.wp.p1, count: mod.wp.p2 === -1 ? '∞' : mod.wp.p2 } }));
+          lines.push($t('missionLayer.jumpTo', { values: { target: jumpTargetDisplayNum(currentMission.waypoints, mod.wp.p1) || '?', count: mod.wp.p2 === -1 ? '∞' : mod.wp.p2 } }));
           break;
         case WpAction.SetHead:
           lines.push(mod.wp.p1 === -1 ? $t('missionLayer.hdgFree') : $t('missionLayer.hdgValue', { values: { degrees: mod.wp.p1 } }));
@@ -323,7 +338,8 @@
   }
 
   function buildEditorHtml(wp: Waypoint, idx: number, total: number, displayNum: number,
-    modifiers: { wp: Waypoint; idx: number }[], fbhChild: { wp: Waypoint; idx: number; num: number } | null = null): string {
+    modifiers: { wp: Waypoint; idx: number }[], fbhChild: { wp: Waypoint; idx: number; num: number } | null = null,
+    withMove = false): string {
     const altC = altDisp(wp.altitude / 100);
     const altVal = Math.round(altC.value);
     const altType = altLabel(wp);
@@ -368,7 +384,7 @@
         html += `<div class="wpe-row"><label>${$t('missionLayer.landField')}</label><button data-field="rthLand" data-mod-idx="${mi}" class="wpe-toggle">${mod.wp.p1 ? $t('missionLayer.yes') : $t('missionLayer.no')}</button></div>`;
       }
       if (mod.wp.action === WpAction.Jump) {
-        html += `<div class="wpe-row"><label>${$t('missionLayer.toWp')}</label>${numInputHtml('mod-p1', mod.wp.p1, 1, 1, undefined, mi)}</div>`;
+        html += `<div class="wpe-row"><label>${$t('missionLayer.toWp')}</label>${numInputHtml('mod-p1', jumpTargetDisplayNum(currentMission.waypoints, mod.wp.p1), 1, 1, undefined, mi)}</div>`;
         html += `<div class="wpe-row"><label>${$t('mission.repeat')}</label>${numInputHtml('mod-p2', mod.wp.p2, 1, -1, undefined, mi, mod.wp.p2 === -1 ? '∞' : '')}</div>`;
       }
       if (mod.wp.action === WpAction.SetHead) {
@@ -420,6 +436,13 @@
       }
     }
     html += `</select></div>`;
+
+    const others = Array.from({ length: get(missionCount) }, (_, k) => k + 1).filter((n) => n !== get(activeMissionIndex));
+    if (withMove && others.length) {
+      html += `<div class="wpe-row"><select data-field="moveTo"><option value="">${$t('mission.moveToMission')}</option>`;
+      html += others.map((n) => `<option value="${n}">${$t('mission.missionN', { values: { index: n } })}</option>`).join('');
+      html += `</select><button data-action="moveTo" class="wpe-toggle">${$t('mission.moveWp')}</button></div>`;
+    }
 
     html += `<div class="wpe-actions">`;
     html += `<button data-action="moveUp" ${canMoveWp(currentMission.waypoints, idx, -1) ? '' : 'disabled'} title="${$t('missionLayer.moveUp')}">▲</button>`;
@@ -500,7 +523,14 @@
       const rthBtn = el.querySelector(`button[data-field="rthLand"][data-mod-idx="${mi}"]`) as HTMLButtonElement | null;
       rthBtn?.addEventListener('click', () => { missionUpdateWp(mi, { ...live(mi, mod.wp), p1: live(mi, mod.wp).p1 ? 0 : 1 }); });
       const modP1 = el.querySelector(`input[data-field="mod-p1"][data-mod-idx="${mi}"]`) as HTMLInputElement | null;
-      modP1?.addEventListener('change', () => { missionUpdateWp(mi, { ...live(mi, mod.wp), p1: Number(modP1.value) }); });
+      modP1?.addEventListener('change', () => {
+        const value = Number(modP1.value);
+        const wp = live(mi, mod.wp);
+        if (wp.action !== WpAction.Jump) { missionUpdateWp(mi, { ...wp, p1: value }); return; }
+        const p1 = jumpTargetFromDisplayNum(currentMission.waypoints, value);
+        if (p1) missionUpdateWp(mi, { ...wp, p1 });
+        else modP1.value = String(jumpTargetDisplayNum(currentMission.waypoints, wp.p1));
+      });
       const modP2 = el.querySelector(`input[data-field="mod-p2"][data-mod-idx="${mi}"]`) as HTMLInputElement | null;
       modP2?.addEventListener('change', () => { missionUpdateWp(mi, { ...live(mi, mod.wp), p2: Number(modP2.value) }); });
       const rmBtn = el.querySelector(`button[data-action="removeMod"][data-mod-idx="${mi}"]`) as HTMLButtonElement | null;
@@ -581,6 +611,13 @@
       missionInsertWp(insertIdx, modAction, 0, 0, 0, p1, p2);
     });
 
+    const moveTo = el.querySelector('select[data-field="moveTo"]') as HTMLSelectElement | null;
+    el.querySelector('button[data-action="moveTo"]')?.addEventListener('click', (e) => {
+      if (!moveTo?.value) return;
+      (e.currentTarget as HTMLButtonElement).disabled = true;
+      void moveWaypointToMission(idx, Number(moveTo.value));
+    });
+
     el.querySelector('button[data-action="moveUp"]')?.addEventListener('click', () => { void moveWpGroup(idx, -1); });
     el.querySelector('button[data-action="moveDown"]')?.addEventListener('click', () => { void moveWpGroup(idx, 1); });
     el.querySelector('button[data-action="remove"]')?.addEventListener('click', () => {
@@ -603,7 +640,9 @@
     // During the survey pattern generator the mission stays visible but its waypoints go
     // non-interactive (no drag / popup / path-insert / map-add) — consistent with the Ardu layer.
     const patternActive = activeSurveyPattern.isActive;
-    const keepPopup = editing && !patternActive && popupState.popup && popupState.anchorKey === selIdx && selIdx >= 0;
+    // View mode: the panel's pencil opens the editor of the selected waypoint alone.
+    const popupOn = (editing || (selIdx >= 0 && $tempEditWp === selIdx)) && !patternActive;
+    const keepPopup = popupOn && popupState.popup && popupState.anchorKey === selIdx && selIdx >= 0;
     missionGroup.clearLayers();
     wpMarkers = []; modifierLines = []; paramLabels = [];
     markersByWpNumber.clear();
@@ -645,7 +684,7 @@
     for (let i = 0; i < m.waypoints.length; i++) {
       const wp = m.waypoints[i];
       const inSel = currentSelSet.has(i); // any selected → red icon
-      const isPrimary = i === selIdx; // sole selection → editor popup
+      const isPrimary = i === selIdx;
       const dn = displayNums.get(i) ?? 0;
       const greyed = missionEndIdx >= 0 && i > missionEndIdx;
 
@@ -673,13 +712,6 @@
           else if (currentSelIdx === i) clearWpSelection(); // tap the selected WP again to deselect
           else { selectWpSingle(i); focusWaypointOnMap(latLng.lat, latLng.lng, 'marker'); }
         });
-        marker.on('contextmenu', (e: L.LeafletMouseEvent) => {
-          if (activeSurveyPattern.isActive) return; // non-interactive while the pattern generator is open
-          // Right-click on an unselected marker selects it; on a selected one
-          // keeps the (multi-)selection so the menu can act on all of it.
-          if (!currentSelSet.has(i)) selectWpSingle(i);
-          openContextMenu(e.originalEvent.clientX, e.originalEvent.clientY, buildWaypointMenu());
-        });
         if (editing && !patternActive) {
           marker.on('dragend', () => {
             const pos = marker.getLatLng();
@@ -701,10 +733,10 @@
           createParamLabel(wp, modifiers, latLng).addTo(missionGroup);
         }
 
-        if (editing && primaryForPopup && !greyed && !patternActive) {
+        if (popupOn && primaryForPopup && !greyed) {
           renderEditorPopup(
             map, popupState, selIdx, latLng,
-            buildEditorHtml(wp, i, m.waypoints.length, dn, modifiers, fbhChild),
+            buildEditorHtml(wp, i, m.waypoints.length, dn, modifiers, fbhChild, editing),
             (popup) => attachEditorEvents(popup, wp, i, modifiers, fbhChild),
             {
               // autoPan off: Leaflet's default only fits the popup into the map *container*,
@@ -720,7 +752,7 @@
 
         if (!editing) {
           // Hover (view mode): list every parameter — shared with the panel footer so they never drift.
-          const detail = inavWpDetailLines(wp, $t, iface()).map((l) => `${l.label}: ${l.value}`).join('<br>');
+          const detail = inavWpDetailLines(wp, $t, iface(), m.waypoints).map((l) => `${l.label}: ${l.value}`).join('<br>');
           const mods = getModifiersForWp(m.waypoints, i);
           let tip = `<b>WP${dn} ${$t(WP_ACTION_KEYS[wp.action])}</b>${detail ? '<br>' + detail : ''}`;
           for (const mod of mods) tip += `<br>${$t(WP_ACTION_KEYS[mod.wp.action])}`;
@@ -740,7 +772,7 @@
             L.latLng(toDeg(targetWp.lat), toDeg(targetWp.lon)),
           ], { color: '#8e44ad', weight: 2, dashArray: '8 4', opacity: 0.8 }).addTo(missionGroup);
           const repeat = wp.p2 === -1 ? '∞' : wp.p2;
-          line.bindTooltip($t('missionLayer.jumpLineTooltip', { values: { target: wp.p1, label: `×${repeat}` } }), { sticky: true });
+          line.bindTooltip($t('missionLayer.jumpLineTooltip', { values: { target: jumpTargetDisplayNum(m.waypoints, wp.p1) || '?', label: `×${repeat}` } }), { sticky: true });
           modifierLines.push(line);
           // Repeat-count badge on the source waypoint marker (readable count on the map, not just hover).
           const key = `${sourceWp.lat}_${sourceWp.lon}`;
@@ -761,9 +793,9 @@
 
       if (wp.action === WpAction.Rth) {
         const sourceWp = findPreviousGeoWp(m.waypoints, i);
-        if (sourceWp && fpPositions.length > 0) {
+        if (sourceWp && currentLaunch) {
           const line = L.polyline([
-            L.latLng(toDeg(sourceWp.lat), toDeg(sourceWp.lon)), fpPositions[0],
+            L.latLng(toDeg(sourceWp.lat), toDeg(sourceWp.lon)), L.latLng(currentLaunch.lat, currentLaunch.lng),
           ], { color: '#e67e22', weight: 2, dashArray: '8 4', opacity: 0.7 }).addTo(missionGroup);
           line.bindTooltip($t('missionLayer.rthLineTooltip'), { sticky: true });
           modifierLines.push(line);
@@ -799,6 +831,7 @@
           if (d < bestDist) { bestDist = d; bestInsertIdx = fpIndices[s + 1]; }
         }
         if (getTotalWpCount() < MAX_WAYPOINTS) {
+          if (currentSelSet.size > 1) clearWpSelection(); // its indices would name other waypoints after the insert
           missionInsertWp(bestInsertIdx, WpAction.Waypoint, fromDeg(clickLatLng.lat), fromDeg(wrapLng(clickLatLng.lng)), altFromM(get(settings).defaultWpAltitudeM));
         }
       };
@@ -857,10 +890,6 @@
           else if (currentSelIdx === fe.idx) clearWpSelection(); // tap again to deselect
           else selectWpSingle(fe.idx);
         });
-        house.on('contextmenu', (e: L.LeafletMouseEvent) => {
-          if (!currentSelSet.has(fe.idx)) selectWpSingle(fe.idx);
-          openContextMenu(e.originalEvent.clientX, e.originalEvent.clientY, buildWaypointMenu());
-        });
 
         if (editing && !fe.isPrimary && !fe.greyed) {
           createParamLabel(wp, [], mid).addTo(missionGroup);
@@ -902,6 +931,45 @@
     return map.layerPointToLatLng(L.point(hp.x + (dx * radiusPx) / len, hp.y + (dy * radiusPx) / len));
   }
 
+  /** The marker of waypoint `idx`, or of the waypoint a modifier belongs to. */
+  function markerForIdx(idx: number): L.Marker | undefined {
+    for (let i = idx; i >= 0; i--) {
+      const marker = markersByWpNumber.get(currentMission.waypoints[i]?.number ?? -1)?.[0];
+      if (marker) return marker;
+    }
+    return undefined;
+  }
+
+  // Multi-selection in edit mode: the batch editor sits at the waypoint picked last. Closed by hand, it
+  // stays shut until the selection changes.
+  let batchSelKey = '';
+  let batchIdx = -1;
+  function placeBatchPopup() {
+    const r = get(batchEdit) && markerForIdx(batchIdx)?.getElement()?.getBoundingClientRect();
+    if (r) openBatchEdit({ left: r.left, right: r.right, top: r.top });
+  }
+  function syncBatchPopup() {
+    const listPick = wpListPick.pending;
+    wpListPick.pending = false;
+    const sel = [...currentSelSet];
+    // The 2D map stays mounted but hidden under the 3D view, which has no batch edit.
+    const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
+    if (!currentEditing || hidden || activeSurveyPattern.isActive || sel.length < 2) {
+      batchSelKey = '';
+      if (get(batchEdit)) closeBatchEdit();
+      return;
+    }
+    const key = sel.join(',');
+    if (key === batchSelKey) { placeBatchPopup(); return; }
+    batchSelKey = key;
+    batchIdx = sel[sel.length - 1];
+    const marker = markerForIdx(batchIdx);
+    if (!marker) return;
+    if (listPick) map.panBy(map.latLngToContainerPoint(marker.getLatLng()).subtract(editorMarkerTarget(map)), { animate: true });
+    const r = marker.getElement()?.getBoundingClientRect();
+    if (r) openBatchEdit({ left: r.left, right: r.right, top: r.top });
+  }
+
   function onMapClick(e: L.LeafletMouseEvent) {
     if (!currentEditing) {
       // Outside edit mode a tap on empty map deselects the current waypoint.
@@ -924,6 +992,8 @@
   function onMapZoomRerender() {
     if (currentMission.waypoints.some(isFlyByHome)) {
       renderMission(currentMission, currentSelIdx, currentEditing);
+      markNoTerrain();
+      markJumpErrors();
     }
   }
 
@@ -931,20 +1001,23 @@
   map.on('click', onMapClick);
   // svelte-ignore state_referenced_locally
   map.on('zoomend', onMapZoomRerender);
+  // svelte-ignore state_referenced_locally
+  map.on('move zoomend', placeBatchPopup);
 
   $effect(() => {
     void currentLaunch; void currentSelSet; void currentShowMission; void currentReplayActive; void activeSurveyPattern.isActive;
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
-    void currentMission; void currentSelIdx; void currentEditing;
-    const render = () => { renderMission(currentMission, currentSelIdx, currentEditing); markNoTerrain(); };
+    void currentMission; void currentSelIdx; void currentEditing; void $tempEditWp; void $missionCount;
+    const render = () => { renderMission(currentMission, currentSelIdx, currentEditing); markNoTerrain(); markJumpErrors(); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubShowMission(); unsubReplayActive(); unsubLaunch(); unsubHomeLocked(); unsubActiveWp(); unsubNoTerrain();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubShowMission(); unsubReplayActive(); unsubLaunch(); unsubHomeLocked(); unsubActiveWp(); unsubNoTerrain(); unsubJumpErrors();
     if (launchMarker) { try { map.removeLayer(launchMarker); } catch {} launchMarker = undefined; }
     map.off('click', onMapClick);
     map.off('zoomend', onMapZoomRerender);
+    map.off('move zoomend', placeBatchPopup);
     closeEditorPopup(map, popupState);
     missionGroup.clearLayers();
     map.removeLayer(missionGroup);
@@ -1035,6 +1108,7 @@
   :global(.wpe-toggle:hover) { background: #3a3a3a; }
   /* A ring, not a fill: red and the accent already mean selected and active. */
   :global(.mission-wp-noterrain) { outline: 3px solid #f39c12; outline-offset: 2px; border-radius: 50%; }
+  :global(.mission-wp-jumperror) { outline: 3px dashed #d40000; outline-offset: 2px; border-radius: 50%; }
   :global(.wpe-unit) { color: #888; font-size: 12px; white-space: nowrap; }
   :global(.wpe-ua-row) { gap: 4px; }
   :global(.wpe-ua-btn) { padding: 2px 5px; border: 1px solid #555; border-radius: 3px; background: #2a2a2a; color: #777; cursor: pointer; font-size: 10px; font-weight: 600; transition: all 0.15s; }

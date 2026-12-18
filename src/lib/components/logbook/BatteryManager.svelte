@@ -15,7 +15,7 @@
   import { get } from 'svelte/store';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
-  import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
+  import { open as openFileDialog } from '$lib/helpers/fileDialog';
   import { settings } from '$lib/stores/settings';
   import {
     batteryDbList, batteryDbCreate, batteryDbUpdate, batteryDbDelete,
@@ -60,6 +60,7 @@
   }
   let editing = $state(false);
   let isCreate = $state(false);
+  let focusSerial = false;
   let form = $state<BatteryForm>(blankForm());
 
   // Add-usage form (deltas; NaN = empty).
@@ -271,9 +272,32 @@
     showUsage = false;
   }
 
-  function cancelEdit() { editing = false; }
+  // The serial is unique, so the copy starts without one.
+  function startDuplicate() {
+    if (!selected) return;
+    startEdit();
+    form.serial = '';
+    form.status = 'active';
+    isCreate = true;
+    focusSerial = true;
+  }
 
+  function serialFocus(el: HTMLInputElement) {
+    if (focusSerial) el.focus();
+    focusSerial = false;
+  }
+
+  function cancelEdit() { editing = false; focusSerial = false; }
+
+  // A second click while the insert runs would create the record twice.
+  let saving = false;
   async function saveForm() {
+    if (saving) return;
+    saving = true;
+    try { await writeForm(); } finally { saving = false; }
+  }
+
+  async function writeForm() {
     const input = formToInput();
     if (!input.serial) { statusMessage = $t('batteryMgr.serialRequired'); return; }
     try {
@@ -407,6 +431,7 @@
         chemistry: b.chemistry, cell_count: b.cell_count, capacity_mah: b.capacity_mah,
         c_rating_discharge: b.c_rating_discharge, c_rating_charge: b.c_rating_charge,
         connector: b.connector, in_service_date: b.in_service_date, status: b.status, notes: b.notes,
+        extra_json: b.extra_json,
       },
       base_flight_seconds: b.base_flight_seconds + (consolidate ? agg.sum_duration_sec : 0),
       base_mah: b.base_mah + (consolidate ? agg.sum_mah : 0),
@@ -711,6 +736,7 @@
         <!-- Pack actions above the flight list (spread left→right) so they stay put as the list grows. -->
         <div class="bmv2-pack-actions">
           <Button variant="standard" icon="edit" onclick={startEdit}>{$t('batteryMgr.edit')}</Button>
+          <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('batteryMgr.duplicate')}</Button>
           <Button variant="standard" icon="add" onclick={startUsage}>{$t('batteryMgr.addUsage')}</Button>
           <Button variant="danger" icon="delete" onclick={deleteBattery} title={$t('batteryMgr.delete')} />
         </div>
@@ -744,7 +770,6 @@
   </div>
 {/if}
 
-<!-- Add-usage modal. -->
 {#if showUsage}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -757,7 +782,6 @@
   </div>
 {/if}
 
-<!-- Import preview modal. -->
 {#if importFile}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -806,13 +830,13 @@
       </div>
 
       <div class="form-actions">
+        <Button variant="standard" onclick={cancelImport}>{$t('batteryMgr.cancel')}</Button>
         {#if importSerialEditable && importConflict}
           <Button variant="standard" disabled={importBusy} onclick={() => applyImport('consolidate')}>{$t('batteryMgr.importConsolidate')}</Button>
           <Button variant="danger" disabled={importBusy} onclick={() => applyImport('overwrite')}>{$t('batteryMgr.importOverwrite')}</Button>
         {:else}
           <Button variant="data" icon="import" disabled={importBusy || !importSerial.trim()} onclick={() => applyImport('new')}>{$t('batteryMgr.importDo')}</Button>
         {/if}
-        <Button variant="standard" onclick={cancelImport}>{$t('batteryMgr.cancel')}</Button>
       </div>
     </div>
   </div>
@@ -848,6 +872,7 @@
         autocomplete="off"
         spellcheck="false"
         oninput={(e) => (form.serial = normalizeSerial(e.currentTarget.value))}
+        use:serialFocus
       />
     </label>
     <label class="fld"><span class="fld-label">{$t('batteryMgr.label')}</span>
@@ -896,33 +921,31 @@
       oninput={(e) => autoResize(e.target as HTMLTextAreaElement)} use:notesAutoSize={form.notes ?? ''}></textarea>
   </label>
   <div class="form-actions">
-    <Button variant="data" icon="save" onclick={saveForm}>{$t('batteryMgr.save')}</Button>
     <Button variant="standard" onclick={cancelEdit}>{$t('batteryMgr.cancel')}</Button>
+    <Button variant="data" icon="save" onclick={saveForm}>{$t('batteryMgr.save')}</Button>
   </div>
 {/snippet}
 
 {#snippet usageForm()}
-  <div class="usage-box">
-    <div class="section-heading">{$t('batteryMgr.addUsageTitle')}</div>
-    <div class="usage-hint">{$t('batteryMgr.addUsageHint')}</div>
-    <div class="form-grid">
-      <div class="fld"><span class="fld-label">{$t('batteryMgr.uCycles')}</span>
-        <NumberStepper bind:value={usage.cycles} min={0} step={0.5} decimals={1} allowEmpty placeholder="0" />
-      </div>
-      <div class="fld"><span class="fld-label">{$t('batteryMgr.uHours')}</span>
-        <NumberStepper bind:value={usage.hours} min={0} step={0.5} decimals={1} allowEmpty placeholder="0" />
-      </div>
-      <div class="fld"><span class="fld-label">{$t('batteryMgr.uMah')}</span>
-        <NumberStepper bind:value={usage.mah} min={0} step={100} decimals={0} allowEmpty placeholder="0" />
-      </div>
-      <div class="fld"><span class="fld-label">{$t('batteryMgr.uCharges')}</span>
-        <NumberStepper bind:value={usage.charges} min={0} step={1} decimals={0} allowEmpty placeholder="0" />
-      </div>
+  <div class="section-heading">{$t('batteryMgr.addUsageTitle')}</div>
+  <div class="usage-hint">{$t('batteryMgr.addUsageHint')}</div>
+  <div class="form-grid">
+    <div class="fld"><span class="fld-label">{$t('batteryMgr.uCycles')}</span>
+      <NumberStepper bind:value={usage.cycles} min={0} step={0.5} decimals={1} allowEmpty placeholder="0" />
     </div>
-    <div class="form-actions">
-      <Button variant="data" icon="add" onclick={saveUsage}>{$t('batteryMgr.uAdd')}</Button>
-      <Button variant="standard" onclick={cancelUsage}>{$t('batteryMgr.cancel')}</Button>
+    <div class="fld"><span class="fld-label">{$t('batteryMgr.uHours')}</span>
+      <NumberStepper bind:value={usage.hours} min={0} step={0.5} decimals={1} allowEmpty placeholder="0" />
     </div>
+    <div class="fld"><span class="fld-label">{$t('batteryMgr.uMah')}</span>
+      <NumberStepper bind:value={usage.mah} min={0} step={100} decimals={0} allowEmpty placeholder="0" />
+    </div>
+    <div class="fld"><span class="fld-label">{$t('batteryMgr.uCharges')}</span>
+      <NumberStepper bind:value={usage.charges} min={0} step={1} decimals={0} allowEmpty placeholder="0" />
+    </div>
+  </div>
+  <div class="form-actions">
+    <Button variant="standard" onclick={cancelUsage}>{$t('batteryMgr.cancel')}</Button>
+    <Button variant="data" icon="add" onclick={saveUsage}>{$t('batteryMgr.uAdd')}</Button>
   </div>
 {/snippet}
 
@@ -1003,9 +1026,9 @@
   .fld-input:focus { outline: none; border-color: #37a8db; }
   .fld-input:disabled { opacity: 0.6; }
   .fld-area { resize: vertical; }
-  .form-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .form-actions { display: flex; gap: 6px; padding-top: 8px; }
+  .form-actions > :global(:first-child) { margin-right: auto; }
 
-  .usage-box { border: 1px solid #444; border-radius: 4px; padding: 8px; background: rgba(55, 168, 219, 0.06); }
   .usage-hint { font-size: 11px; color: #949494; margin-bottom: 6px; }
 
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 1000; }

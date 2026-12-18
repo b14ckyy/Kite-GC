@@ -13,7 +13,7 @@
   import { exportFile } from '$lib/helpers/exportFile';
   import { vehicleTypeForPlatform } from '$lib/helpers/vehicleTypes';
   import { get } from 'svelte/store';
-  import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
+  import { open as openFileDialog } from '$lib/helpers/fileDialog';
   import { settings } from '$lib/stores/settings';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import {
@@ -28,6 +28,9 @@
   } from '$lib/stores/vehicleManager';
   import { offerLinkExistingFlights, vehiclePickLabel, vehicleToInput } from '$lib/controllers/vehicleLinkController';
   import { shortFcUid } from '$lib/helpers/fcUid';
+  import {
+    CUSTOM_SENSOR_MAX_LEN, addCustomSensor, customSensorChoices, customSensorsOf, withCustomSensors,
+  } from '$lib/helpers/vehicleExtra';
   import { requestOpenFlightId } from '$lib/stores/missionManager';
   import { hasMsp } from '$lib/stores/connection';
   import FcUidChip from '../FcUidChip.svelte';
@@ -64,8 +67,11 @@
     rx: string; vtx: string; camera: string; gimbalCamera: string; datalink: string;
     sensorAirspeed: boolean; sensorRangefinder: boolean; sensorOpticalFlow: boolean;
     sensorGps: boolean; sensorRtk: boolean; sensorCompass: boolean;
+    customSensors: string[];
     fcModel: string; fcManufacturer: string; fcFirmware: string; fcFirmwareVersion: string;
     blackboxAvailable: boolean; fcUid: string;
+    /** The stored `extra_json` as loaded: Save merges into it, so keys this form does not edit survive. */
+    extraJson: string | null;
   }
   let editing = $state(false);
   let isCreate = $state(false);
@@ -121,9 +127,9 @@
       motors: '', props: '', esc: '', recommendedCells: '', recommendedCapacityMah: NaN,
       rx: '', vtx: '', camera: '', gimbalCamera: '', datalink: '',
       sensorAirspeed: false, sensorRangefinder: false, sensorOpticalFlow: false,
-      sensorGps: false, sensorRtk: false, sensorCompass: false,
+      sensorGps: false, sensorRtk: false, sensorCompass: false, customSensors: [],
       fcModel: '', fcManufacturer: '', fcFirmware: '', fcFirmwareVersion: '', blackboxAvailable: false,
-      fcUid: '',
+      fcUid: '', extraJson: null,
     };
   }
 
@@ -165,15 +171,15 @@
       fc_firmware_version: strOrNull(form.fcFirmwareVersion),
       blackbox_available: form.blackboxAvailable,
       fc_uid: strOrNull(form.fcUid),
+      extra_json: withCustomSensors(form.extraJson, form.customSensors),
     };
   }
 
-  // Search filter (name / craft name / model / type / notes / FC).
   let filtered = $derived.by(() => {
     const q = $vehicleSearchQuery.trim().toLowerCase();
     if (!q) return vehicles;
     return vehicles.filter((v) =>
-      [v.name, v.craft_name, v.model, v.vehicle_type, v.notes, v.fc_model, v.fc_manufacturer, v.fc_uid]
+      [v.name, v.craft_name, v.model, v.vehicle_type, v.notes, v.fc_model, v.fc_manufacturer, v.fc_uid, ...customSensorsOf(v.extra_json)]
         .some((f) => f != null && f.toLowerCase().includes(q))
     );
   });
@@ -236,6 +242,7 @@
     form = blankForm();
     formBaseline = null;
     createForFlightId = null;
+    sensorAdding = false;
     isCreate = true;
     editing = true;
   }
@@ -254,16 +261,58 @@
       rx: v.rx ?? '', vtx: v.vtx ?? '', camera: v.camera ?? '', gimbalCamera: v.gimbal_camera ?? '', datalink: v.datalink ?? '',
       sensorAirspeed: v.sensor_airspeed, sensorRangefinder: v.sensor_rangefinder, sensorOpticalFlow: v.sensor_optical_flow,
       sensorGps: v.sensor_gps, sensorRtk: v.sensor_rtk, sensorCompass: v.sensor_compass,
+      customSensors: customSensorsOf(v.extra_json),
       fcModel: v.fc_model ?? '', fcManufacturer: v.fc_manufacturer ?? '', fcFirmware: v.fc_firmware ?? '',
       fcFirmwareVersion: v.fc_firmware_version ?? '', blackboxAvailable: v.blackbox_available,
-      fcUid: v.fc_uid ?? '',
+      fcUid: v.fc_uid ?? '', extraJson: v.extra_json,
     };
     formBaseline = null;
+    sensorAdding = false;
     isCreate = false;
     editing = true;
   }
 
+  // A copy is a second aircraft: craft name and FC id identify one vehicle and stay with the original.
+  function startDuplicate() {
+    if (!selected) return;
+    startEdit();
+    form.name = $t('vehicleMgr.duplicateName', { values: { name: form.name } });
+    form.craftName = '';
+    form.fcUid = '';
+    form.status = 'active';
+    createForFlightId = null;
+    isCreate = true;
+  }
+
   function cancelEdit() { editing = false; }
+
+  let sensorAdding = $state(false);
+  let sensorDraft = $state('');
+  let sensorListOpen = $state(false);
+  const sensorChoices = $derived.by(() => {
+    if (!sensorAdding) return [];
+    const own = isCreate ? null : selected?.id;
+    const all = customSensorChoices(vehicles.filter((v) => v.id !== own).map((v) => v.extra_json), form.customSensors);
+    const q = sensorDraft.trim().toLowerCase();
+    return (q ? all.filter((s) => s.toLowerCase().includes(q)) : all).slice(0, 8);
+  });
+
+  function startSensorAdd() {
+    sensorDraft = '';
+    sensorListOpen = true;
+    sensorAdding = true;
+  }
+  function cancelSensorAdd() {
+    sensorAdding = false;
+    sensorListOpen = false;
+  }
+  function confirmSensorAdd(name: string = sensorDraft) {
+    form.customSensors = addCustomSensor(form.customSensors, name);
+    cancelSensorAdd();
+  }
+  function removeSensor(i: number) {
+    form.customSensors = form.customSensors.filter((_, j) => j !== i);
+  }
 
   // Read the FC `stats` lifetime totals and stage them as the pending baseline (applied on save).
   async function adoptFcStats() {
@@ -280,7 +329,17 @@
     }
   }
 
+  // A second click while the insert runs would create the record twice.
+  let saving = false;
   async function saveForm() {
+    if (saving) return;
+    saving = true;
+    try { await writeForm(); } finally { saving = false; }
+  }
+
+  async function writeForm() {
+    // A sensor name typed but not confirmed is what the user meant to save.
+    if (sensorAdding) confirmSensorAdd();
     const input = formToInput();
     if (!input.name) { statusMessage = $t('vehicleMgr.nameRequired'); return; }
     const before = isCreate ? null : selected;
@@ -318,7 +377,6 @@
         return;
       }
       if (moveUid && uid) await vehicleDbSetFcUid(targetId, uid, dbPath());
-      // Apply a freshly adopted/imported baseline (overwrites the stored one); else leave it untouched.
       if (formBaseline) {
         const b = formBaseline;
         await vehicleDbSetBaseline(targetId, b.flight_count, b.total_time_s, b.total_dist_m, b.total_energy, dbPath());
@@ -334,7 +392,6 @@
     // as a failed save, and the list / details / listeners are refreshed regardless.
     let linked = 0;
     try {
-      // The flight this vehicle was created from belongs to it.
       if (forFlight != null) await flightSetVehicle(forFlight, targetId, dbPath());
       // Offer to link existing flights by craft name and FC id — for a new vehicle, a changed craft name or a newly
       // entered FC id. A REPLACED FC id (FC swap) offers by the new id only; at count 0 there is no prompt, and the
@@ -733,12 +790,11 @@
   </div>
 {/snippet}
 
-<!-- Detail (right) column field: image header · build sheet · stats · linked flights. -->
 {#snippet detail()}
   {#if selected}
     {@const v = selected}
+    {@const customSensors = customSensorsOf(v.extra_json)}
     <div class="vmv-detail">
-      <!-- Image frame on top (like the WP mission preview header). -->
       <div class="vmv-image-frame">
         {#if v.image}
           <img class="vmv-image" src={v.image} alt={v.name} />
@@ -788,7 +844,7 @@
         </div>
       {/if}
 
-      {#if any(v.sensor_airspeed, v.sensor_rangefinder, v.sensor_optical_flow, v.sensor_gps, v.sensor_rtk, v.sensor_compass)}
+      {#if any(v.sensor_airspeed, v.sensor_rangefinder, v.sensor_optical_flow, v.sensor_gps, v.sensor_rtk, v.sensor_compass) || customSensors.length > 0}
         <div class="section-heading">{$t('vehicleMgr.sensors')}</div>
         <div class="veh-sensor-tags">
           {#if v.sensor_gps}<span class="veh-tag">{$t('vehicleMgr.sensorGps')}</span>{/if}
@@ -797,6 +853,7 @@
           {#if v.sensor_airspeed}<span class="veh-tag">{$t('vehicleMgr.sensorAirspeed')}</span>{/if}
           {#if v.sensor_rangefinder}<span class="veh-tag">{$t('vehicleMgr.sensorRangefinder')}</span>{/if}
           {#if v.sensor_optical_flow}<span class="veh-tag">{$t('vehicleMgr.sensorOpticalFlow')}</span>{/if}
+          {#each customSensors as name (name)}<span class="veh-tag">{name}</span>{/each}
         </div>
       {/if}
 
@@ -816,7 +873,6 @@
         <div class="vmv-notes-field">{v.notes}</div>
       {/if}
 
-      <!-- Stats: lifetime totals (FC baseline + logged flights) + per-flight records (flight-derived). -->
       {#if lifetime}
         <div class="section-heading">{$t('vehicleMgr.stats')}{#if lifetime.hasBaseline}<span class="veh-baseline-tag" title={$t('vehicleMgr.baselineTip')}>{$t('vehicleMgr.baselineTag')}</span>{/if}</div>
         <div class="fc-info-grid">
@@ -840,6 +896,7 @@
       <div class="det-flights">
         <div class="vmv-veh-actions">
           <Button variant="standard" icon="edit" onclick={startEdit}>{$t('vehicleMgr.edit')}</Button>
+          <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('vehicleMgr.duplicate')}</Button>
           <Button variant="danger" icon="delete" onclick={deleteVehicle} title={$t('vehicleMgr.delete')} />
         </div>
         <div class="section-heading">{$t('vehicleMgr.linkedFlights')} ({linkedFlights.length})</div>
@@ -861,7 +918,6 @@
   <PanelShell {variant} title={$t('vehicleMgr.toVehicles')} {toolbar} {body} {detailToolbar} {detail} />
 </div>
 
-<!-- Create / edit modal. -->
 {#if editing}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -874,7 +930,6 @@
   </div>
 {/if}
 
-<!-- Import preview modal. -->
 {#if importFile}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -897,8 +952,8 @@
         {#if importFile.vehicle.model}<span class="fc-label">{$t('vehicleMgr.model')}</span><span class="fc-value">{importFile.vehicle.model}</span>{/if}
       </div>
       <div class="form-actions">
-        <Button variant="data" icon="import" disabled={importBusy || !importFile.vehicle.name.trim()} onclick={applyImport}>{$t('vehicleMgr.importDo')}</Button>
         <Button variant="standard" onclick={cancelImport}>{$t('vehicleMgr.cancel')}</Button>
+        <Button variant="data" icon="import" disabled={importBusy || !importFile.vehicle.name.trim()} onclick={applyImport}>{$t('vehicleMgr.importDo')}</Button>
       </div>
     </div>
   </div>
@@ -967,7 +1022,6 @@
 {#snippet editForm()}
   <div class="section-heading">{isCreate ? $t('vehicleMgr.newTitle') : $t('vehicleMgr.editTitle')}</div>
 
-  <!-- Image picker + preview. -->
   <div class="vmv-image-edit">
     <div class="vmv-image-frame vmv-image-frame-sm">
       {#if form.image}
@@ -1078,6 +1132,48 @@
     <label class="vmv-sensor"><Toggle bind:checked={form.sensorRangefinder} /><span>{$t('vehicleMgr.sensorRangefinder')}</span></label>
     <label class="vmv-sensor"><Toggle bind:checked={form.sensorOpticalFlow} /><span>{$t('vehicleMgr.sensorOpticalFlow')}</span></label>
   </div>
+  <div class="veh-sensor-tags vmv-custom-sensors">
+    {#each form.customSensors as name, i (name)}
+      <button type="button" class="veh-tag vmv-tag-remove" onclick={() => removeSensor(i)} title={$t('vehicleMgr.customSensorRemove', { values: { name } })}>
+        {name}<span class="vmv-tag-x">✕</span>
+      </button>
+    {/each}
+    {#if sensorAdding}
+      <!-- Its own Escape scope: cancels this input, not the edit modal underneath. -->
+      <div class="vmv-sensor-add" use:escapeKey={cancelSensorAdd}>
+        <div class="vmv-sensor-combo">
+          <!-- svelte-ignore a11y_autofocus -->
+          <input
+            class="fld-input"
+            type="text"
+            placeholder={$t('vehicleMgr.customSensorPlaceholder')}
+            maxlength={CUSTOM_SENSOR_MAX_LEN}
+            autocomplete="off"
+            spellcheck="false"
+            autofocus
+            bind:value={sensorDraft}
+            onfocus={() => (sensorListOpen = true)}
+            oninput={() => (sensorListOpen = true)}
+            onblur={() => setTimeout(() => (sensorListOpen = false), 120)}
+            onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); confirmSensorAdd(); } }}
+          />
+          {#if sensorListOpen && sensorChoices.length > 0}
+            <ul class="vmv-sensor-dropdown">
+              {#each sensorChoices as name (name)}
+                <li>
+                  <button type="button" class="vmv-sensor-opt" onmousedown={(e) => { e.preventDefault(); confirmSensorAdd(name); }}>{name}</button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+        <Button variant="standard" icon="check" onclick={() => confirmSensorAdd()} title={$t('vehicleMgr.customSensorConfirm')} />
+        <Button variant="standard" icon="close" onclick={cancelSensorAdd} title={$t('vehicleMgr.cancel')} />
+      </div>
+    {:else}
+      <Button variant="standard" icon="add" onclick={startSensorAdd} title={$t('vehicleMgr.customSensorAdd')} />
+    {/if}
+  </div>
 
   <div class="section-heading">{$t('vehicleMgr.flightController')}</div>
   <div class="form-grid">
@@ -1123,8 +1219,8 @@
   </label>
 
   <div class="form-actions">
-    <Button variant="data" icon="save" onclick={saveForm}>{$t('vehicleMgr.save')}</Button>
     <Button variant="standard" onclick={cancelEdit}>{$t('vehicleMgr.cancel')}</Button>
+    <Button variant="data" icon="save" onclick={saveForm}>{$t('vehicleMgr.save')}</Button>
   </div>
 {/snippet}
 
@@ -1229,7 +1325,8 @@
   .fld-input { box-sizing: border-box; width: 100%; padding: 5px 7px; font-size: 12px; color: #e0e0e0; background: #1f1f1f; border: 1px solid #444; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
   .fld-input:focus { outline: none; border-color: #37a8db; }
   .fld-area { resize: vertical; }
-  .form-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .form-actions { display: flex; gap: 6px; padding-top: 8px; }
+  .form-actions > :global(:first-child) { margin-right: auto; }
 
   .vmv-craft-fld { grid-column: 1 / -1; }
   .vmv-craft-row { display: flex; gap: 6px; align-items: stretch; }
@@ -1238,6 +1335,26 @@
   .vmv-sensor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   .vmv-sensor { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #e0e0e0; }
   .vmv-sensor-fc { grid-column: 1 / -1; }
+
+  .vmv-custom-sensors { margin-top: 8px; gap: 6px; align-items: center; }
+  .vmv-tag-remove { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; font-size: 12px; font-family: inherit; cursor: pointer; }
+  .vmv-tag-remove:hover { color: #f3c5c5; background: rgba(212, 0, 0, 0.12); border-color: rgba(212, 0, 0, 0.6); }
+  .vmv-tag-x { font-size: 11px; opacity: 0.7; }
+  .vmv-sensor-add { display: flex; align-items: center; gap: 6px; }
+  .vmv-sensor-combo { position: relative; width: 200px; }
+  .vmv-sensor-dropdown {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
+    margin: 2px 0 0; padding: 4px; list-style: none;
+    max-height: 120px; overflow-y: auto;
+    background: #262626; border: 1px solid #444; border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+  .vmv-sensor-opt {
+    display: block; width: 100%;
+    padding: 5px 8px; border: none; border-radius: 3px; background: transparent;
+    color: #e0e0e0; font-size: 12px; font-family: inherit; text-align: left; cursor: pointer;
+  }
+  .vmv-sensor-opt:hover { background: rgba(55, 168, 219, 0.18); }
 
   .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 1000; }
   .modal-card { background: #2e2e2e; border: 1px solid rgba(55, 168, 219, 0.35); border-radius: 8px; padding: 14px; width: min(600px, 100%); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }

@@ -28,6 +28,9 @@ Each pack stores:
   charge **C-ratings**. From the chemistry and cell count Kite shows the pack's **nominal / min / max
   voltage** and its **energy** (Wh).
 
+For a set of identical packs, enter one and use **Duplicate** in its detail: the form for a new pack
+opens with every value copied except the serial, and the copy starts with no usage and as active.
+
 ## Lifetime tracking
 
 Each pack accumulates **lifetime totals** — flight count, flight time, energy drawn (mAh) and

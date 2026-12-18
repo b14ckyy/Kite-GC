@@ -251,7 +251,8 @@ fn create_export_db(path: &Path) -> Result<Connection, String> {
             source_before_link TEXT,
             mission_id      INTEGER,
             alt_relative    INTEGER,
-            logged_wp_count INTEGER
+            logged_wp_count INTEGER,
+            extra_json      TEXT
         );
 
         CREATE TABLE IF NOT EXISTS missions (
@@ -436,7 +437,7 @@ fn copy_flight_column(
     if !db::column_exists(src, "flights", column)? {
         return Ok(());
     }
-    let v: Option<i64> =
+    let v: rusqlite::types::Value =
         src.query_row(&format!("SELECT {column} FROM flights WHERE id = ?1"), params![old_id], |r| r.get(0))?;
     dst.execute(&format!("UPDATE flights SET {column} = ?1 WHERE id = ?2"), params![v, new_id])?;
     Ok(())
@@ -592,6 +593,7 @@ fn copy_flight(
         ("gps / weather / video rows", copy_child_rows(src, dst, flight_id, new_id)),
         ("alt_relative", copy_flight_column(src, dst, "alt_relative", flight_id, new_id)),
         ("logged_wp_count", copy_flight_column(src, dst, "logged_wp_count", flight_id, new_id)),
+        ("extra_json", copy_flight_column(src, dst, "extra_json", flight_id, new_id)),
         ("linked mission", copy_flight_mission(src, dst, flight_id, new_id)),
     ];
     for (what, result) in extras {
@@ -1247,7 +1249,7 @@ mod tests {
         conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0)).unwrap()
     }
 
-    /// The linked mission, the v22 child tables and `alt_relative` travel with the flight; two flights
+    /// The linked mission, the v22 child tables, `alt_relative` and `extra_json` travel with the flight; two flights
     /// of one mission share its row, and a target that already holds the mission keeps its own row.
     #[test]
     fn kflight_round_trip_carries_the_mission_and_the_v22_tables() {
@@ -1264,7 +1266,11 @@ mod tests {
             db::link_flight_mission(&src, a, m).unwrap();
             db::link_flight_mission(&src, b, m).unwrap();
             assert_ne!(unlinked, m);
-            src.execute("UPDATE flights SET alt_relative = 1, logged_wp_count = 7 WHERE id = ?1", params![a]).unwrap();
+            src.execute(
+                "UPDATE flights SET alt_relative = 1, logged_wp_count = 7, extra_json = '{\"k\":1}' WHERE id = ?1",
+                params![a],
+            )
+            .unwrap();
             db::insert_weather_record(&src, a, 2000, 48.1, 11.5, "open-meteo", "{\"steps\":[]}").unwrap();
             db::insert_weather_record(&src, a, 302000, 48.1, 11.5, "open-meteo", "{\"steps\":[1]}").unwrap();
             src.execute(
@@ -1312,13 +1318,16 @@ mod tests {
         assert_eq!((m.content_hash.as_str(), m.vehicle_class.as_deref()), ("hash-a", Some("plane")));
         assert_eq!(m.extra_json.as_deref(), Some("{\"pattern\":1}"));
         assert_eq!((m.created_at.as_str(), m.location_name.as_deref()), ("2026-10-01 08:00:00", Some("Testfeld")));
-        let extra = |id: i64| -> (Option<i64>, Option<i64>) {
-            dst.query_row("SELECT alt_relative, logged_wp_count FROM flights WHERE id = ?1", params![id], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+        let extra = |id: i64| -> (Option<i64>, Option<i64>, Option<String>) {
+            dst.query_row(
+                "SELECT alt_relative, logged_wp_count, extra_json FROM flights WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
             .unwrap()
         };
-        assert_eq!((extra(a), extra(b)), ((Some(1), Some(7)), (None, None)));
+        assert_eq!(extra(a), (Some(1), Some(7), Some("{\"k\":1}".into())));
+        assert_eq!(extra(b), (None, None, None));
         for (table, cols) in CHILD_TABLES {
             let mut listed: Vec<String> = cols.split(',').map(|c| c.trim().to_string()).collect();
             let mut real: Vec<String> = dst
@@ -1384,7 +1393,8 @@ mod tests {
             let k = Connection::open(&file).unwrap();
             k.execute_batch(
                 "DROP TABLE missions; DROP TABLE gps_records; DROP TABLE weather_records; DROP TABLE flight_videos;
-                 ALTER TABLE flights DROP COLUMN mission_id; ALTER TABLE flights DROP COLUMN alt_relative;",
+                 ALTER TABLE flights DROP COLUMN mission_id; ALTER TABLE flights DROP COLUMN alt_relative;
+                 ALTER TABLE flights DROP COLUMN extra_json;",
             )
             .unwrap();
         }

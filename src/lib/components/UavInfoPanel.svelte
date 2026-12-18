@@ -159,13 +159,13 @@
       fc_firmware_version: info.fc_version || null,
       blackbox_available: info.blackbox ?? false,
       fc_uid: info.fc_uid,
+      extra_json: null,
     };
     try {
       const dbPath = get(settings).flightLogDbPath;
       const id = await vehicleDbCreate(input, dbPath);
       existingId = id;
       libState = 'saved';
-      // Offer to link the logged flights of this craft name / FC id (the user's choice).
       await offerLinkExistingFlights((o) => confirmDialog.show(o), id, input.craft_name, input.fc_uid, dbPath)
         .catch((e) => console.warn('[uav-info] linking flights failed', e));
       vehicleLibraryChanged.update((n) => n + 1);

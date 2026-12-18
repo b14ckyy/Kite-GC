@@ -7,7 +7,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { open } from "@tauri-apps/plugin-dialog";
+  import { open } from "$lib/helpers/fileDialog";
   import { connection, availablePorts, bleDevices, defaultNetPort, netHostOrLocal, hasMsp, isArduPilotLink } from "$lib/stores/connection";
   import type { FcInfo, PortInfo, BleDeviceInfo, TransportType, ProtocolType } from "$lib/stores/connection";
   import { settings } from "$lib/stores/settings";
@@ -54,6 +54,8 @@
   import ContextMenu from "$lib/components/ContextMenu.svelte";
   import BatchEditPopup from "$lib/components/mission/BatchEditPopup.svelte";
   import ArduBatchEditPopup from "$lib/components/mission/ArduBatchEditPopup.svelte";
+  import { closeBatchEdit } from "$lib/stores/batchEdit";
+  import { closeArduBatchEdit } from "$lib/stores/arduBatchEdit";
   import type { DialogButton, DialogOptions } from "$lib/components/ConfirmDialog.svelte";
   import Toolbar from "$lib/components/Toolbar.svelte";
   import RelayPanel from "$lib/components/RelayPanel.svelte";
@@ -90,7 +92,7 @@
   import SettingsPanel from "$lib/components/SettingsPanel.svelte";
   import { ensureUserLocation, requestUserLocation, userGeoLocation } from "$lib/helpers/userLocation";
   import { gcsLocation, gcsAccuracyM } from "$lib/stores/gcsLocation";
-  import { fetchAero } from "$lib/stores/airspace";
+  import { fetchAero, resetAero, aeroRetry } from "$lib/stores/airspace";
   import { PlaybackController } from '$lib/controllers/playbackController';
   import { refreshSerialPorts, connectFC, disconnectFC, startBleScan, stopBleScan, startBleDeviceListener, stopBleDeviceListener, clearBleDevices, disconnectLink, recoverBackendLinks } from '$lib/controllers/connectionController';
   import * as logbookCtrl from '$lib/controllers/logbookController';
@@ -144,9 +146,9 @@
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
-  import { editMode, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
+  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, loadArduMissionFromFile, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, loadArduMissionFromFile, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -175,12 +177,23 @@
   // re-init; Map3D's `active` prop pauses its render loop while hidden.
   let map3dEverOpened = $state(false);
   $effect(() => { if (mapViewMode === '3d') map3dEverOpened = true; });
-  // Waypoints can only be edited on the full 2D map: entering edit mode leaves 3D and brings the map back
-  // from a mini frame (untracked, so it reacts to the edit-mode transition only).
+  // Edit mode exists on the full 2D map only: entering it leaves 3D. The single-waypoint editor works in
+  // both views; either brings the map back from a video frame (untracked: that transition only) in 2D,
+  // because a restored 3D view would end edit mode and close the editor.
   $effect(() => {
-    if ($editMode) untrack(() => {
-      if (mapViewMode === '3d') mapViewMode = '2d';
-      if (mapInFrame) setMapLocation('main');
+    const editing = $editMode || $arduEditMode;
+    if (editing || $tempEditWp !== null || $arduTempEditWp !== null) untrack(() => {
+      if (editing && mapViewMode === '3d') mapViewMode = '2d';
+      if (mapInFrame) { savedMapViewMode = '2d'; setMapLocation('main'); }
+    });
+  });
+  // A view switch closes the editors (they are placed for the view they opened in); 3D ends edit mode.
+  $effect(() => {
+    const to3d = mapViewMode === '3d';
+    untrack(() => {
+      closeBatchEdit(); closeArduBatchEdit();
+      tempEditWp.set(null); arduTempEditWp.set(null);
+      if (to3d) { editMode.set(false); arduEditMode.set(false); }
     });
   });
   // Edit mode (INAV `editMode` and ArduPilot/PX4 `arduEditMode` alike) lives only while the mission tab is
@@ -1306,16 +1319,19 @@
   // Re-aim the online query centre when the 2D/3D view mode flips.
   $effect(() => { void mapViewMode; updateRadarCenter(); });
 
-  // Airspace Manager: fetch the aero layers for a 500 km region around the reference (UAV/GCS, else the
-  // map centre) while enabled. The backend caches the region; we only re-request when the rounded centre,
-  // provider or key changes.
+  // Airspace Manager: aero layers around the reference (UAV/GCS, else the map centre) while enabled;
+  // re-requested when the rounded centre, provider or key changes, or the store asks for a retry.
   let lastAeroFetchKey = '';
   $effect(() => {
     const a = airspaceSettings;
     const ref = radarReference; // re-fetch when the UAV/GCS reference moves
-    if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) { lastAeroFetchKey = ''; return; }
+    if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) {
+      if (lastAeroFetchKey) resetAero();
+      lastAeroFetchKey = '';
+      return;
+    }
     const c = ref ?? { lat: get(settings).map.center[0], lon: get(settings).map.center[1] };
-    const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}`;
+    const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}|${$aeroRetry}`;
     if (key === lastAeroFetchKey) return;
     lastAeroFetchKey = key;
     // 200 km airspace radius (few polygons); obstacles/airports/RC are capped to a short range backend-side.
@@ -3562,6 +3578,7 @@
 
     try {
       if (ans === 'download') await missionDownload();
+      else if (ans === 'upload' && allJumpErrors().length > 0) await showInfo($t('mission.connTitle'), $t('mission.jumpLock'));
       else if (ans === 'upload') await missionUpload();
     } catch (e) {
       await showInfo($t('mission.connTitle'), String(e));
@@ -4526,6 +4543,8 @@
     onModelOverrideChange={(v) => { modelOverride = v; }}
     playbackTrack={mapTrack}
     {warnAltitudeM}
+    altitudeUnit={interfaceSettings.altitudeUnit}
+    speedUnit={interfaceSettings.speedUnit}
     {replaySource}
     hasLinkedPartner={selectedFlight?.linked_flight_id != null && linkedPartnerTrack.length > 0}
     onSwitchSource={switchReplaySource}

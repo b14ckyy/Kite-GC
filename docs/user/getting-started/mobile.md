@@ -10,8 +10,8 @@ the full guide.
 
 | | Android | iPhone / iPad |
 |---|---|---|
-| **Download** | An `.apk` from the Releases page, installed by hand (sideload) | No public download yet — build it from source |
-| **Details** | [Installation → Android](installation.md#android) | [Building from source](../for-developers/building.md) |
+| **Download** | An `.apk` from the Releases page, installed by hand (sideload) | Public beta on [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App Store version follows later |
+| **Details** | [Installation → Android](installation.md#android) | [Installation → iPhone and iPad](installation.md#iphone-and-ipad) |
 
 ## Layout: phone or tablet
 
