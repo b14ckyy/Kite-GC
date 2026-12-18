@@ -641,6 +641,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       **Settings → Map → Cache → Airspace Data** shows the stored data and clears it. RC airfields
       show their permitted altitude now, and setting the provider to *None* takes the data off the
       map. [#392]
+    - **3D map: the follow view without an aircraft position jumped to 0° N 0° E.** With the camera on
+      *Follow* before any position had arrived, dragging to tilt or pressing a zoom button sent the
+      camera to the Gulf of Guinea. Both now wait for the first position; the tilt and zoom you set
+      apply from then on.
     - **Flight trail: the flown track comes back when a flight is continued.** After a lost
       connection to an armed aircraft (TCP or Bluetooth out of range, a cable pulled, the app
       restarted) and **Continue on Reconnect**, the map started with an empty trail although the
