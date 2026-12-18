@@ -132,9 +132,12 @@ while the FC's **`MSP RC OVERRIDE`** mode is **active**:
   override. Kite compares it with your mapped channels and, if some wouldn't be overridden, offers a
   one-click **Set override bitmask** (applied **at runtime only**, not saved to the FC).
 
-**The receiver is set to MSP, with no other radio** (a direct serial or internet link). There's no
-physical receiver to defer to, so the GCS *is* the receiver and takes over fully — no override switch
-needed.
+**The receiver is set to MSP** (a direct serial or internet link, no regular RC link). There's no
+physical receiver to defer to, so the GCS *is* the receiver. Kite still sends its sticks **only while
+`MSP RC OVERRIDE` is active**, exactly as with a normal receiver: a radio that feeds RC over MSP (see
+the warning below) uses the same receiver setting, and the mode left off is what keeps Kite's sticks
+out of that radio's channels. Add `MSP RC OVERRIDE` in INAV's Modes tab and switch it on, for example
+with an AUX channel you drive from the GCS. Kite does not check the override bitmask in this setup.
 
 In **either** case, **AUX channels (CH17+) always work** — latched AUX never collides with the stick
 stream, so you can drive modes/switches from the GCS even when the sticks aren't engaged (this is also how
