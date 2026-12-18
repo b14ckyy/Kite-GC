@@ -345,6 +345,11 @@
   //            | fleet (frame every connected vehicle — or the 2+ selected ones — and keep them in view)
   type Camera3DMode = 'free' | 'fleet' | 'follow' | 'orbit' | 'fpv';
   let cameraMode = $state<Camera3DMode>('free');
+  // World pose of the camera before an entity was tracked; kept through the flight back to it.
+  let trackReturnPose: { position: Cesium.Cartesian3; heading: number; pitch: number; roll: number } | null = null;
+  let trackReturning = false;
+  let trackReleaseTimer: ReturnType<typeof setTimeout> | undefined;
+  const TRACK_RELEASE_DELAY_MS = 300;
 
   // ── FPV (first-person view) ──
   const FPV_FOV_MIN = 30;            // narrowest "lens" (deg, horizontal)
@@ -793,6 +798,7 @@
     const carts = missionCarts();
     if (carts.length === 0) return;
     pendingUavJump3d = false; // a mission load is the latest positioning intent
+    stopEntityTracking();
     const sphere = Cesium.BoundingSphere.fromPoints(carts);
     const range = sphere.radius > 1 ? 0 : 600; // 0 = fit the whole sphere to the viewport; 600 m for a single WP
     viewer.camera.flyToBoundingSphere(sphere, {
@@ -813,6 +819,7 @@
     if (!viewer) return;
     const m = get(settings).map;
     if (!m?.center) { recenter3D(); return; }
+    stopEntityTracking();
     const [lat, lon] = m.center;
     const snap = cam3dSnapshot;
     if (snap) {
@@ -821,10 +828,9 @@
         Cesium.Cartesian3.fromDegrees(snap.targetLon, snap.targetLat),
       ) > 8; // metres → user moved the 2D map
       if (!panned) {
-        // Exact restore — replay the captured matrix so the zoom can't drift.
+        // Unpanned: replay the captured matrix — a terrain pick vs. an ellipsoid lookAt would drift the zoom each round-trip.
         viewer.camera.setView({ destination: snap.position, orientation: { heading: snap.heading, pitch: snap.pitch, roll: snap.roll } });
       } else {
-        // Re-target the new 2D centre, keeping 3D's own zoom/angle.
         lookAtGround(lat, lon, new Cesium.HeadingPitchRange(snap.heading, snap.pitch, snap.range));
       }
       recenterSuppressUntil = performance.now() + 1500;
@@ -1074,6 +1080,8 @@
         // Leaving 3D while in FPV: undo FPV's viewer changes (camera inputs, model/track, wheel handler)
         // so nothing carries over and blocks the map — but keep cameraMode 'fpv' to re-enter next activate.
         if (cameraMode === 'fpv') restoreFromFpv();
+        // Flights only advance while the view renders: finish one now, or it lands over the 2D sync later.
+        v.camera.completeFlight();
         // Remember 3D's own camera (only in free mode; a locked excursion keeps the last free snapshot).
         if (cameraMode === 'free') {
           const f = getCamFocus();
@@ -1182,6 +1190,58 @@
       log3d('warn', `CesiumWidget construction failed — 3D unavailable: ${detail}`);
       return;
     }
+    const v = viewer;
+    // Ends the track and flies back to where the camera was before it.
+    const releaseTrackAndReturn = () => {
+      const pose = trackReturnPose;
+      trackReturning = pose != null;
+      stopEntityTracking();
+      if (!pose) return;
+      const done = () => { trackReturning = false; trackReturnPose = null; };
+      v.camera.flyTo({
+        destination: pose.position,
+        orientation: { heading: pose.heading, pitch: pose.pitch, roll: pose.roll },
+        duration: 1.0,
+        complete: done,
+        cancel: done,
+      });
+    };
+    // The Viewer's double click (track an entity, zoom to a volume) only in free look: follow, orbit and
+    // FPV drive the camera themselves.
+    const viewerDblClick = v.screenSpaceEventHandler.getInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK) as
+      Cesium.ScreenSpaceEventHandler.PositionedEventCallback | undefined;
+    v.screenSpaceEventHandler.setInputAction((e: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
+      clearTimeout(trackReleaseTimer);
+      if (cameraMode !== 'free') return;
+      const cam = v.camera;
+      const onEntity = v.scene.pick(e.position)?.id instanceof Cesium.Entity;
+      // Off any entity the Viewer would drop a track in place: leave it the same way a click does.
+      if (v.trackedEntity && !onEntity) { releaseTrackAndReturn(); return; }
+      // A track taken over from another one, or during the flight back from it, returns to the first pose.
+      const pose = trackReturnPose
+        ?? (v.trackedEntity ? null : { position: cam.positionWC.clone(), heading: cam.heading, pitch: cam.pitch, roll: cam.roll });
+      // Only an entity takes the camera over; a double click on empty ground must not stop a running flight.
+      if (onEntity) cam.cancelFlight();
+      viewerDblClick?.(e);
+      if (!trackReturning) trackReturnPose = v.trackedEntity ? pose : null;
+      // Each of the two clicks toggled the contact's selection: a tracked contact ends up selected.
+      const contact = v.trackedEntity && radar3dEntityIds.get(v.trackedEntity);
+      if (contact) radarSelection.set(contact);
+    }, Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+    // However a track ends (also by Cesium, when the entity is removed), its pose only outlives it for the flight back.
+    v.trackedEntityChanged.addEventListener((e?: Cesium.Entity) => {
+      if (!e && !trackReturning) trackReturnPose = null;
+    });
+    const viewerClick = v.screenSpaceEventHandler.getInputAction(Cesium.ScreenSpaceEventType.LEFT_CLICK) as
+      Cesium.ScreenSpaceEventHandler.PositionedEventCallback | undefined;
+    v.screenSpaceEventHandler.setInputAction((e: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
+      viewerClick?.(e);
+      const tracked = v.trackedEntity;
+      if (!tracked || v.scene.pick(e.position)?.id === tracked) return;
+      // Not at once: the camera must stand still until a double click on the next entity has picked it.
+      clearTimeout(trackReleaseTimer);
+      trackReleaseTimer = setTimeout(() => { if (v.trackedEntity === tracked) releaseTrackAndReturn(); }, TRACK_RELEASE_DELAY_MS);
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
     // Wake the parked craft-smoothing loop when the craft may have scrolled back into view — see the
     // off-screen gate at the smoothing state. Dies with the viewer, no explicit removal needed.
@@ -1327,6 +1387,7 @@
       // 3D fix. Free look only; follow/orbit/fpv already track the UAV.
       if (pendingUavJump3d && isFreeLook() && telem.fixType >= 2 && telem.numSat >= MIN_FIX_SATELLITES) {
         pendingUavJump3d = false;
+        stopEntityTracking();
         viewer.camera.flyToBoundingSphere(
           new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(telem.lon, telem.lat, alt), 1),
           { duration: 1.2, offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-45), 600) },
@@ -1608,6 +1669,7 @@
   });
 
     onDestroy(() => {
+      clearTimeout(trackReleaseTimer);
     chaseLerpActive = false;
     orbitLerpActive = false;
     if (smRaf) cancelFrame(smRaf);
@@ -1799,9 +1861,10 @@
     return true;
   }
 
-  /** Contact left the view: hide its bundle and return it to the pool (keep in RAM for reuse). */
   function releaseBundle(rec: Radar3dRec) {
     if (!rec.entities.length) return;
+    // A pooled bundle is handed to another contact later; a track must not move over with it.
+    if (viewer?.trackedEntity && rec.entities.includes(viewer.trackedEntity)) stopEntityTracking();
     for (const e of rec.entities) e.show = false;
     const cls = rec.bundleClass ?? rec.modelClass;
     const list = radar3dFree.get(cls) ?? [];
@@ -5219,7 +5282,20 @@
     fitFleet3D(true);
   }
 
+  /** The Viewer's double-click tracking re-anchors the camera to the entity on every tick, so it has to
+   *  end before anything else positions the camera. True when a track was released. */
+  function stopEntityTracking(): boolean {
+    clearTimeout(trackReleaseTimer);
+    if (!viewer?.trackedEntity) return false;
+    viewer.trackedEntity = undefined;
+    return true;
+  }
+
   function cycleCameraMode() {
+    // A flight still running would be read by the follow / orbit loops as the user's zoom.
+    viewer?.camera.cancelFlight();
+    // While an entity is tracked, the button first gives the camera back.
+    if (stopEntityTracking()) return;
     if (cameraMode === 'orbit') { enterFpv(); return; }
     if (cameraMode === 'fpv') { exitFpv(); return; }
     if (cameraMode === 'free' && fleet3dOn && fleet3dCount >= 2) { enterFleetCamera(); return; }
@@ -5251,7 +5327,6 @@
       orbitLastCenter = undefined;
       lockRange = 200;
       if (lastFollowLat !== 0 || lastFollowLon !== 0) {
-        // Initial snap, then let orbitAnimationLoop take over
         orbitCenter = Cesium.Cartesian3.fromDegrees(
           lastFollowLon, lastFollowLat, Math.max(lastFollowAlt, 1)
         );
@@ -5266,7 +5341,6 @@
         viewer?.scene.requestRender();
       }
     }
-    // orbit → fpv and fpv → free are handled by the early returns above.
   }
 
   // ── Zoom ──
@@ -5604,6 +5678,7 @@
 
   export function flyTo(lat: number, lon: number, alt = 500) {
     if (!viewer) return;
+    stopEntityTracking();
     viewer.camera.flyTo({
       destination: Cesium.Cartesian3.fromDegrees(lon, lat, alt + 300),
       orientation: { heading: 0, pitch: Cesium.Math.toRadians(-45), roll: 0 },
