@@ -605,7 +605,14 @@
     "layerObstacles": "Hindernisse",
     "layerAirports": "Flugplätze",
     "layerRc": "RC-Plätze",
-    "layerAirfields": "Plätze"
+    "layerAirfields": "Plätze",
+    "loading": "Lade OpenAIP-Daten: {country} · {layer} …",
+    "loadingPage": "Lade OpenAIP-Daten: {country} · {layer} · Seite {page} von {pages}",
+    "issueKeyRejected": "OpenAIP hat den API-Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → Karte.",
+    "issueRateLimited": "OpenAIP begrenzt die Anfragen. Versuche es in ein paar Minuten erneut.",
+    "issueOffline": "Keine Verbindung zu OpenAIP. Früher gespeicherte Daten, falls vorhanden, werden weiter angezeigt.",
+    "issueNoCountry": "An dieser Position liegt kein Land. OpenAIP-Daten werden pro Land geladen.",
+    "issueFailed": "Laden der OpenAIP-Daten fehlgeschlagen. Details stehen in der Logdatei."
   },
   "geozone": {
     "title": "Geozonen",
@@ -1072,6 +1079,7 @@
     },
     "tileCache": "Karten-Cache",
     "terrainCache": "Gelände-Cache",
+    "airspaceCache": "Luftraumdaten",
     "altitudeCurtain": "Altitude Curtain (3D)",
     "buildings3D": "3D-Gebäude (OSM)",
     "realLighting": "Echte Tageszeit und Beleuchtung (3D)",

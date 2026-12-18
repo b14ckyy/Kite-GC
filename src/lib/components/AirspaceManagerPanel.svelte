@@ -12,7 +12,7 @@
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
   import Button from '$lib/components/panel/Button.svelte';
-  import { aeroData, focusAero, type AeroLayerKey, type Airspace } from '$lib/stores/airspace';
+  import { aeroData, aeroStatus, focusAero, type AeroLayerKey, type AeroProgress, type Airspace } from '$lib/stores/airspace';
   import {
     geozoneWorking, geozoneDirty, geozoneEditing,
     GEOZONE_TYPE_INCLUSIVE, GEOZONE_TYPE_EXCLUSIVE, GEOZONE_SHAPE_CIRCULAR, GEOZONE_SHAPE_POLYGON,
@@ -445,6 +445,18 @@
       .sort((x, y) => x.d - y.d)
       .slice(0, LIST_CAP),
   );
+
+  const PROGRESS_LAYER_KEY: Record<AeroProgress['layer'], string> = {
+    airspaces: 'airspace.layerAirspaces', obstacles: 'airspace.layerObstacles', airports: 'airspace.layerAirports', rc: 'airspace.layerRc',
+  };
+  const ISSUE_KEY = {
+    keyRejected: 'airspace.issueKeyRejected', rateLimited: 'airspace.issueRateLimited', offline: 'airspace.issueOffline',
+    noCountry: 'airspace.issueNoCountry', failed: 'airspace.issueFailed',
+  } as const;
+  function progressText(p: AeroProgress): string {
+    const values = { country: p.country, layer: $t(PROGRESS_LAYER_KEY[p.layer]), page: p.page, pages: p.pages };
+    return p.pages > 0 ? $t('airspace.loadingPage', { values }) : $t('airspace.loading', { values });
+  }
 </script>
 
 <PanelShell
@@ -839,7 +851,11 @@
 
 {#snippet nearbyList()}
   <div class="am-list">
-    <!-- Obstacles -->
+    {#if $aeroStatus.loading}
+      <div class="am-status">{progressText($aeroStatus.loading)}</div>
+    {:else if $aeroStatus.issue}
+      <div class="am-status am-status-warn">{$t(ISSUE_KEY[$aeroStatus.issue])}</div>
+    {/if}
     <div class="am-group-head">{$t('airspace.layerObstacles')} <span class="am-group-count">{nearObstacles.length}</span></div>
     {#each nearObstacles as { p, d }}
       <button class="am-item" onclick={() => showOnMap(p.lat, p.lon)}>
@@ -849,7 +865,6 @@
       </button>
     {/each}
 
-    <!-- Airspaces -->
     <div class="am-group-head">{$t('airspace.layerAirspaces')} <span class="am-group-count">{nearAirspaces.length}</span></div>
     {#each nearAirspaces as { a, d }}
       <button class="am-item" onclick={() => { const o = a.outlines[0]?.[0]; if (o) showOnMap(o[1], o[0]); }}>
@@ -859,7 +874,6 @@
       </button>
     {/each}
 
-    <!-- Airfields -->
     <div class="am-group-head">{$t('airspace.layerAirfields')} <span class="am-group-count">{nearAirfields.length}</span></div>
     {#each nearAirfields as { p, d }}
       <button class="am-item" onclick={() => showOnMap(p.lat, p.lon)}>
@@ -907,6 +921,8 @@
 
 
   .am-list { display: flex; flex-direction: column; }
+  .am-status { font-size: 11.5px; color: #949494; padding: 6px 4px 2px; }
+  .am-status-warn { color: #f5a623; }
   .am-group-head {
     font-size: 11px; font-weight: 700; color: #37a8db; text-transform: uppercase; letter-spacing: 0.5px;
     padding: 8px 4px 3px; position: sticky; top: 0; background: #2e2e2e; z-index: 1;
