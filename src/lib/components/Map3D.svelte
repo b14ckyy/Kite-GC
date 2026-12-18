@@ -1206,8 +1206,8 @@
         cancel: done,
       });
     };
-    // The Viewer's double click (track an entity, zoom to a volume) only in free look: follow, orbit and
-    // FPV drive the camera themselves.
+    // The Viewer's double click (track an entity, zoom to a volume) only in free look: every other
+    // camera mode drives the camera itself.
     const viewerDblClick = v.screenSpaceEventHandler.getInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK) as
       Cesium.ScreenSpaceEventHandler.PositionedEventCallback | undefined;
     v.screenSpaceEventHandler.setInputAction((e: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
@@ -1481,6 +1481,7 @@
       if (cameraMode === 'fleet') cameraMode = 'free';
       if (!isFreeLook()) return;
       pendingUavJump3d = false;
+      stopEntityTracking();
       viewer.camera.flyTo({ destination: Cesium.Rectangle.fromDegrees(b[0], b[1], b[2], b[3]), duration: 1.2 });
     });
 
@@ -3475,6 +3476,8 @@
    *  cameras keep their aircraft. */
   function focusWaypoint3d(f: WaypointFocus) {
     if (!viewer || !active || f.source === 'marker' || !isFreeLook()) return;
+    // First: while an entity is tracked, position, direction and up are in its frame (culling volume below).
+    stopEntityTracking();
     const cam = viewer.camera;
     const cv = cam.frustum.computeCullingVolume(cam.position, cam.direction, cam.up);
     const seen = (c: Cesium.Cartesian3) => cv.computeVisibility(new Cesium.BoundingSphere(c, 1)) !== Cesium.Intersect.OUTSIDE;
@@ -4941,8 +4944,9 @@
           pitchDragLastY = e.endPosition.y;
           // Drag down → look further down (more negative); up → toward horizon. 0 … −90°.
           followPitch = Math.max(-Math.PI / 2, Math.min(0, followPitch - dy * FOLLOW_PITCH_SENS));
-          // Only the chase loop applies the pitch, and it rests while the aircraft stands.
-          if (!chaseLerpActive) { chaseLerpActive = true; requestAnimationFrame(chaseAnimationLoop); }
+          // Only the chase loop applies the pitch, and it rests while the aircraft stands. Without a
+          // position yet it would aim at 0° / 0°.
+          if (chaseInited && !chaseLerpActive) { chaseLerpActive = true; requestAnimationFrame(chaseAnimationLoop); }
         }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
         camDragHandler.setInputAction(() => { pitchDragActive = false; }, Cesium.ScreenSpaceEventType.LEFT_UP);
       }
@@ -5260,6 +5264,7 @@
       const grown = fleetFitLastRadius > 0 && sphere.radius > fleetFitLastRadius * 1.3;
       if (!outside && !shrunk && !grown) return;
     }
+    stopEntityTracking();
     fleetFitLastMs = now;
     fleetFitLastRadius = sphere.radius;
     // Keep the operator's heading; never flatter than -20° so the whole fleet stays on screen.
@@ -5382,7 +5387,8 @@
       return;
     }
     const factor = (dir > 0 ? 0.75 : 1.35) ** strength;
-    if (cameraMode === 'free') {
+    // The fleet camera has free controls: its zoom is the free one, not the lock range of follow / orbit.
+    if (cameraMode === 'free' || cameraMode === 'fleet') {
       // Relative to what the view centre looks at; the height above ground when it looks past the horizon.
       const cam = viewer.camera;
       const ray = cam.getPickRay(new Cesium.Cartesian2(viewer.canvas.clientWidth / 2, viewer.canvas.clientHeight / 2));
@@ -5396,6 +5402,8 @@
       return;
     }
     lockRange = Math.max(LOCK_ZOOM_MIN, Math.min(LOCK_ZOOM_MAX, lockRange * factor));
+    // Follow without a position yet: the range is kept for the first sample, there is nothing to aim at.
+    if (cameraMode === 'follow' && !chaseInited) return;
     // Apply directly so zoom works even when no telemetry is driving the animation loops.
     const center = cameraMode === 'orbit'
       ? orbitCenter
@@ -5615,6 +5623,7 @@
     const ground = await groundHeightAt(f.lat, f.lon);
     // While the height was fetched: a newer jump, the view torn down, or a follow mode picked again.
     if (gen !== searchJumpGen3d || !viewer || viewer.isDestroyed() || !isFreeLook() || !active) return;
+    stopEntityTracking();
     let sphere: Cesium.BoundingSphere;
     if (f.bounds) {
       const [w, s, e, n] = f.bounds;
