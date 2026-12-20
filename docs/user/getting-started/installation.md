@@ -96,8 +96,8 @@ You can run Kite two ways:
   launcher / Applications, uninstaller) and stores its data in your user profile (see
   [below](#where-your-data-is-stored)).
 - **Portable** — unzip the `..._portable.zip`: it already contains the executable **and** an empty file
-  named **`.portable`**, so Kite keeps **everything** — the flight database, raw logs, and any downloaded
-  helper tools — in a single `data/` folder **next to the executable**, writing nothing to your user
+  named **`.portable`**, so Kite keeps **everything** — the flight database, raw logs, RC control
+  profiles and any downloaded helper tools — in a single `data/` folder **next to the executable**, writing nothing to your user
   profile. (You can also add a `.portable` file next to a standalone executable / AppImage yourself.)
 
 !!! tip "When to go portable"
@@ -115,6 +115,7 @@ In a normal install Kite follows each OS's conventions; in portable mode everyth
 |---|---|---|---|---|
 | Flight database (`flights.db`) | `%APPDATA%\kite-gc\` | `~/.local/share/kite-gc/` | `~/Library/Application Support/kite-gc/` | `<app>/data/` |
 | Raw logs (`.tlog`, raw-MSP) | `Documents\KiteGC\` | `~/Documents/KiteGC/` (XDG) | `~/Documents/KiteGC/` | `<app>/data/` |
+| [RC control profiles](../guides/rc-control.md) | `Documents\KiteGC\HID-Profiles\` | `~/Documents/KiteGC/HID-Profiles/` (XDG) | `~/Documents/KiteGC/HID-Profiles/` | `<app>/data/HID-Profiles/` |
 | Downloaded helper tools | `%APPDATA%\kite-gc\bin\` | `~/.local/share/kite-gc/bin/` | `~/Library/Application Support/kite-gc/bin/` | `<app>/data/bin/` |
 | Preferences & layout (settings, widget/panel layout) | web-view storage in your user profile | web-view storage in your user profile | web-view storage in your user profile | `<app>/data/` |
 | Window size & position | `%APPDATA%\com.kitegc.app\` | `~/.config/com.kitegc.app/` | `~/Library/Application Support/com.kitegc.app/` | not saved in portable mode |
