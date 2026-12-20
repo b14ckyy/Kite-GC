@@ -142,6 +142,12 @@ rest and then lists which logs failed and why. Imported telemetry logs (`.tlog` 
 treated as telemetry recordings and **split into separate flights on the arm / disarm markers** in the
 log, the same way a live recording is.
 
+A `.kflight` shows how many of its flights are done while it is imported. A flight the logbook
+already holds is skipped — the same aircraft name, the same start time and the same kind (recorded
+live or imported from a log) — so a file can be imported again, or over a database that came from
+the same logbook, without doubling anything. The result names how many flights were imported and how
+many were skipped.
+
 PX4 ULog note: PX4 doesn't log a throttle *output*, so a replayed `.ulg` flight shows the FC's
 **thrust setpoint** as the throttle value.
 
