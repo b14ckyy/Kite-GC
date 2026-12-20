@@ -107,15 +107,19 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    container-type: size;
   }
 
   /* app.html gives the box border-box; its `overflow-y: auto` is overruled here, only the body scrolls.
-     90 %: a tall dialog keeps some of the page visible above and below it. */
+     90 %: a tall dialog keeps some of the page visible above and below it. Whole pixels with the
+     backdrop's parity, so height and centred top are integers: between pixel rows a repaint (hover)
+     shifts parts of the scroll field by one row. */
   .kdlg-box {
     display: flex;
     flex-direction: column;
     min-height: 0;
     max-height: 90%;
+    max-height: calc(round(down, 90cqh, 2px) + mod(100cqh, 2px));
     overflow: hidden;
     background: #2e2e2e;
     border: 1px solid rgba(55, 168, 219, 0.45);
