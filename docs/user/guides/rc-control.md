@@ -119,7 +119,7 @@ Expo is left to the firmware. Each channel can have a display name shown in the 
 
 ### Profiles
 
-Mappings are saved as **shareable profile files** (in `Documents/KiteGC/HID-Profiles/`), not buried in
+Mappings are saved as **shareable profile files** (in `Documents/KiteGC/HID-Profiles/`; a portable copy keeps them in `data/HID-Profiles/` beside its executable), not buried in
 settings — **Save**, **New** and **Delete** from the profile dropdown. A profile is never auto-linked to a
 device or FC; you pick the active profile yourself, so you stay in control of what's mapped.
 
