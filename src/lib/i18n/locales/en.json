@@ -1480,6 +1480,8 @@
     "exportSuccess": "{count} flight(s) exported successfully.",
     "importKflightTitle": "Import Complete",
     "importKflightResult": "Imported: {imported}, Skipped (duplicates): {skipped}",
+    "importKflightBusyTitle": "Importing flights",
+    "importKflightReading": "Reading the file…\n\nPlease do not close Kite.",
     "importKflightNewer": "This file was written by a newer version of Kite. Not all of its data could be imported — update Kite to get everything.",
     "videoTransfer": {
       "exportTitle": "Include the recordings?",

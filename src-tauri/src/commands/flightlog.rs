@@ -1527,13 +1527,23 @@ pub fn flightlog_export(
     })
 }
 
+/// Emits `flightlog-kflight-import-progress` (flights of the file handled, one event per percent).
 #[tauri::command(async)]
 pub fn flightlog_import_kflight(
     file_path: String,
     db_path: Option<String>,
+    app_handle: tauri::AppHandle,
 ) -> Result<exchange::ImportResult, String> {
     let conn = open_db(&db_path.unwrap_or_default())?;
-    with_import_file(&file_path, |p| exchange::import_flights(&conn, p))
+    let mut last = usize::MAX;
+    let mut progress = |done: usize, total: usize| {
+        let percent = done * 100 / total.max(1);
+        if percent != last || done == total {
+            last = percent;
+            let _ = app_handle.emit("flightlog-kflight-import-progress", ExportAllResult { exported: done, total });
+        }
+    };
+    with_import_file(&file_path, |p| exchange::import_flights_with(&conn, p, &mut progress))
 }
 
 /// Progress of a recording copy: event `flightlog-video-copy-progress` in bytes, one per percent.

@@ -47,7 +47,7 @@
   import { checkDbBackupPrompt, runPendingDbUpgrade, formatBackupSize, type DbSchemaState, type DbUpgradeOutcome } from "$lib/controllers/dbBackupPrompt";
   import { planDbFolderSwitch, askAboutPreviousDb, type DbFolderPlan } from "$lib/controllers/dbFolderSwitch";
   import { rehashAglMissions } from "$lib/helpers/missionLibrary";
-  import { exportDatabase, importDatabase, exportAllFlights, removeOriginalLogs, withExportProgress, type DbTransferUi } from "$lib/controllers/dbTransfer";
+  import { exportDatabase, importDatabase, exportAllFlights, removeOriginalLogs, withExportProgress, withImportProgress, type DbTransferUi } from "$lib/controllers/dbTransfer";
   import { offerVideoExport, offerVideoImport, offerVideoDelete } from "$lib/controllers/flightVideoTransfer";
   import { importMissionFile } from "$lib/helpers/missionFile";
   import { exportFile, sharesExports, flightFileStem, clearExportCache, setExportErrorReporter } from "$lib/helpers/exportFile";
@@ -2176,7 +2176,8 @@
   }
 
   async function performKflightImport(filePath: string) {
-    const result = await logbookCtrl.importFromKflight(filePath, flightLogDbPath);
+    const result = await withImportProgress(dbTransferUi, () =>
+      logbookCtrl.importFromKflight(filePath, flightLogDbPath));
     void rehashAglMissions(flightLogDbPath).catch(() => {});
     await loadLogbook();
     let msg = $t('logbook.importKflightResult', {

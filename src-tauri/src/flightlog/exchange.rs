@@ -685,22 +685,30 @@ pub struct ImportResult {
     pub imported_ids: Vec<i64>,
 }
 
-/// Import flights from a .kflight file; duplicates (same craft_name + start_time ±10s) are skipped.
-pub fn import_flights(
+#[cfg(test)]
+pub fn import_flights(target_conn: &Connection, kflight_path: &Path) -> Result<ImportResult, String> {
+    import_flights_with(target_conn, kflight_path, &mut |_, _| {})
+}
+
+/// Import flights from a .kflight file; a flight the database already holds (`find_duplicate`) is
+/// skipped. `progress(done, total)` after every flight of the file, skipped ones included.
+pub fn import_flights_with(
     target_conn: &Connection,
     kflight_path: &Path,
+    progress: &mut dyn FnMut(usize, usize),
 ) -> Result<ImportResult, String> {
     if !kflight_path.exists() {
         return Err("File not found".into());
     }
-    with_kflight_copy(kflight_path, |src| import_from(target_conn, src, kflight_path))
+    with_kflight_copy(kflight_path, |src| import_from(target_conn, src, kflight_path, progress))
 }
 
-/// `import_flights` on the open working copy `src` (`kflight_path` names the user's file in the log).
+/// `import_flights_with` on the open working copy `src` (`kflight_path` names the user's file in the log).
 fn import_from(
     target_conn: &Connection,
     src: &Connection,
     kflight_path: &Path,
+    progress: &mut dyn FnMut(usize, usize),
 ) -> Result<ImportResult, String> {
     // No meta table, no version row, or one that does not parse: an old or foreign file, not a newer one.
     let file_version: u32 = src
@@ -732,6 +740,8 @@ fn import_from(
     // the same file would conflict with themselves.
     let baseline_target_flights = db::list_flights(target_conn)
         .map_err(|e| format!("Failed to list existing target flights: {}", e))?;
+    let baseline_own = own_sources(target_conn)
+        .map_err(|e| format!("Failed to read the existing flights' sources: {}", e))?;
 
     // old source ID -> target ID (newly imported OR matched existing duplicate)
     let mut id_map: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
@@ -745,25 +755,26 @@ fn import_from(
         imported_ids: Vec::new(),
     };
 
-    for summary in &src_flights {
-        if let Some(existing_id) = find_duplicate_in_summaries(&baseline_target_flights, summary) {
+    for (index, summary) in src_flights.iter().enumerate() {
+        let own = own_source_in_file(src, summary);
+        if let Some(existing_id) = find_duplicate(&baseline_target_flights, &baseline_own, summary, &own) {
             result.skipped += 1;
             id_map.insert(summary.id, existing_id);
             log::info!("Import: skipping duplicate flight {} ({})", summary.id, summary.start_time);
-            continue;
-        }
-
-        match copy_flight(src, target_conn, summary.id, true) {
-            Ok(new_id) => {
-                result.imported += 1;
-                id_map.insert(summary.id, new_id);
-                imported_ids.push(new_id);
+        } else {
+            match copy_flight(src, target_conn, summary.id, true) {
+                Ok(new_id) => {
+                    result.imported += 1;
+                    id_map.insert(summary.id, new_id);
+                    imported_ids.push(new_id);
+                }
+                Err(e) => {
+                    log::warn!("Import: failed to import flight {}: {}", summary.id, e);
+                    result.errors.push(format!("Flight {}: {}", summary.id, e));
+                }
             }
-            Err(e) => {
-                log::warn!("Import: failed to import flight {}: {}", summary.id, e);
-                result.errors.push(format!("Flight {}: {}", summary.id, e));
-            }
         }
+        progress(index + 1, src_flights.len());
     }
 
     // Restore the file's links via the old → target id map (also when one side matched an existing duplicate).
@@ -878,22 +889,43 @@ fn add_missing_columns(conn: &Connection) {
     }
 }
 
-fn find_duplicate_in_summaries(
-    baseline: &[FlightSummary],
-    incoming: &FlightSummary,
-) -> Option<i64> {
-    let lower = incoming.start_time - chrono::Duration::seconds(10);
-    let upper = incoming.start_time + chrono::Duration::seconds(10);
+/// Each flight's own source (`live` or `blackbox`), also behind a `both`.
+fn own_sources(conn: &Connection) -> rusqlite::Result<std::collections::HashMap<i64, String>> {
+    conn.prepare(&format!(
+        "SELECT id, CASE WHEN source = 'both' THEN {} ELSE source END FROM flights",
+        db::OWN_SOURCE_SQL
+    ))?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect()
+}
 
+/// `own_sources` for one flight of a `.kflight`, whose table may lack `source_before_link`.
+fn own_source_in_file(src: &Connection, summary: &FlightSummary) -> String {
+    if summary.source != "both" {
+        return summary.source.clone();
+    }
+    db::get_flight(src, summary.id)
+        .ok()
+        .flatten()
+        .and_then(|f| source_before_link(src, summary.id, &f).ok().flatten())
+        .unwrap_or_else(|| "blackbox".into())
+}
+
+/// The flight of `baseline` that `incoming` is a copy of: same craft name, same own source (a live
+/// flight and its log are a pair, not duplicates), same start. A recording's start travels unchanged, so
+/// live flights must match exactly — two aircraft of a group start seconds apart under one name. A log
+/// decoded again may differ slightly: ±10 s.
+fn find_duplicate(
+    baseline: &[FlightSummary],
+    baseline_own: &std::collections::HashMap<i64, String>,
+    incoming: &FlightSummary,
+    incoming_own: &str,
+) -> Option<i64> {
+    let window = chrono::Duration::seconds(if incoming_own == "live" { 0 } else { 10 });
     baseline
         .iter()
-        // Keep behavior aligned with find_duplicate_flight(): only blackbox/both are duplicate sources.
-        .filter(|f| f.source == "blackbox" || f.source == "both")
-        .find(|f| {
-            f.craft_name == incoming.craft_name
-                && f.start_time >= lower
-                && f.start_time <= upper
-        })
+        .filter(|f| baseline_own.get(&f.id).is_some_and(|own| own == incoming_own))
+        .find(|f| f.craft_name == incoming.craft_name && (f.start_time - incoming.start_time).abs() <= window)
         .map(|f| f.id)
 }
 
@@ -1402,6 +1434,58 @@ mod tests {
         assert_eq!((r.imported, r.errors.len()), (2, 0));
         assert_eq!((count(&old, "missions"), count(&old, "weather_records")), (0, 0));
         drop(old);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file imported twice adds nothing the second time: live flights are duplicates too, and each
+    /// side of a pair matches its own record. Another aircraft's live flight seconds later is none.
+    #[test]
+    fn kflight_imported_twice_skips_every_flight() {
+        let dir = temp_dir("twice");
+        let file = dir.join("all.kflight");
+        {
+            let src = db::open_database(&dir.join("src").join("flights.db")).unwrap();
+            let (live, log) = (at(&src, 9, 1, "live", "MSP"), at(&src, 9, 1, "blackbox", "MSP"));
+            db::link_flights(&src, live, log).unwrap();
+            let ids = [live, log, at(&src, 9, 5, "live", "MAVLink"), at(&src, 9, 9, "blackbox", "ULOG")];
+            assert_eq!(export_flights(&src, &ids, &file).unwrap(), 4);
+        }
+        let dst = db::open_database(&dir.join("dst").join("flights.db")).unwrap();
+        let mut steps = Vec::new();
+        let r = import_flights_with(&dst, &file, &mut |done, total| steps.push((done, total))).unwrap();
+        assert_eq!((r.imported, r.skipped), (4, 0));
+        assert_eq!(steps, [(1, 4), (2, 4), (3, 4), (4, 4)]);
+        let pair: Vec<(i64, Option<i64>)> = db::list_flights(&dst)
+            .unwrap()
+            .iter()
+            .filter(|f| f.linked_flight_id.is_some())
+            .map(|f| (f.id, f.linked_flight_id))
+            .collect();
+
+        let r = import_flights(&dst, &file).unwrap();
+        assert_eq!((r.imported, r.skipped, r.errors.len()), (0, 4, 0));
+        assert_eq!(count(&dst, "flights"), 4);
+        let after: Vec<(i64, Option<i64>)> = db::list_flights(&dst)
+            .unwrap()
+            .iter()
+            .filter(|f| f.linked_flight_id.is_some())
+            .map(|f| (f.id, f.linked_flight_id))
+            .collect();
+        assert_eq!(after, pair, "the pair stays as it was");
+
+        let near = Flight {
+            start_time: chrono::DateTime::parse_from_rfc3339("2026-11-01T09:05:03Z").unwrap().with_timezone(&chrono::Utc),
+            protocol: "MAVLink".into(),
+            ..flight("Wing", None)
+        };
+        let other = dir.join("other.kflight");
+        {
+            let src = db::open_database(&dir.join("src-2").join("flights.db")).unwrap();
+            let id = db::insert_flight(&src, &near).unwrap();
+            assert_eq!(export_flights(&src, &[id], &other).unwrap(), 1);
+        }
+        assert_eq!(import_flights(&dst, &other).unwrap().imported, 1);
+        drop(dst);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
