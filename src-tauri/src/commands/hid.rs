@@ -44,7 +44,7 @@ pub fn trainer_stop(manager: State<'_, TrainerManager>) -> Result<(), String> {
     Ok(())
 }
 
-// ── RC control profiles (Documents/KiteGC/HID-Profiles) ──────────────────────────────────────────
+// ── RC control profiles (folder: hid/profiles.rs) ────────────────────────────────────────────────
 
 /// Absolute path of the profiles directory (created if missing) — for display in the UI.
 #[tauri::command]

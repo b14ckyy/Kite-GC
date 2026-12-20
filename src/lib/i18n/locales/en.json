@@ -1487,6 +1487,7 @@
       "exportTitle": "Include the recordings?",
       "exportMsg": "The exported flights have {count} linked video recording(s) ({size}). Copy them along?",
       "exportMissing": "{count} linked recording(s) are not in the recording folder and cannot be included.",
+      "exportAllMissing": "{count} linked recording(s) were not found and are not part of the export. The flights keep their link to them.",
       "exportCopy": "Copy recordings",
       "exportSkip": "Without recordings",
       "exportDone": "{count} recording(s) copied to \"{folder}\".",

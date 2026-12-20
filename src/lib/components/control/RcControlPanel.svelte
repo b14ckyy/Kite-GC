@@ -7,7 +7,7 @@
      Left (compact) stage = control surface (live channel view — coming with the mapping phase).
      Right (advanced) stage = Configuration: a collapsible raw-input monitor (default collapsed, just a
      wiring check) + the profile bar (dropdown + Save/New/Delete), and below it the channel mapping
-     (next phase). Profiles are shareable files under Documents/KiteGC/HID-Profiles, not linked to any
+     (next phase). Profiles are shareable files in the HID-Profiles folder, not linked to any
      device/FC — the user manages the matching FC config themselves. -->
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';

@@ -75,8 +75,8 @@ follows later. See [Kite on Android, iPhone and iPad](mobile.md).
   launcher / Applications, uninstaller) and keeps its data in your user profile.
 - **Portable** (Windows and Linux) — the ZIP holds the executable **and** an empty file named
   **`.portable`**. With that file next to the executable Kite keeps **everything** — flight database,
-  raw logs, downloaded helper tools — in a `data/` folder beside it and writes nothing to your user
-  profile. Good for a USB stick or a folder you move between PCs.
+  raw logs, video recordings, RC control profiles, downloaded helper tools — in a `data/` folder
+  beside it and writes nothing to your user profile. Good for a USB stick or a folder you move between PCs.
 
 Delete the `.portable` file to turn a portable copy into a normal install (your data stays in
 `data/`); add one next to the executable to do the opposite. On macOS the app always runs as a normal
@@ -91,6 +91,8 @@ In a normal install Kite follows each OS's conventions; in portable mode everyth
 |---|---|---|---|---|
 | Flight database (`flights.db`) | `%APPDATA%\kite-gc\` | `~/.local/share/kite-gc/` | `~/Library/Application Support/kite-gc/` | `<app>/data/` |
 | Raw logs (`.tlog`, raw-MSP) | `Documents\KiteGC\` | `~/Documents/KiteGC/` (XDG) | `~/Documents/KiteGC/` | `<app>/data/` |
+| Video recordings (default location) | `Videos\KiteGC\` | `~/Videos/KiteGC/` (XDG) | `~/Movies/KiteGC/` | `<app>/data/Videos/` |
+| [RC control profiles](../guides/rc-control.md) | `Documents\KiteGC\HID-Profiles\` | `~/Documents/KiteGC/HID-Profiles/` (XDG) | `~/Documents/KiteGC/HID-Profiles/` | `<app>/data/HID-Profiles/` |
 | Downloaded helper tools | `%APPDATA%\kite-gc\bin\` | `~/.local/share/kite-gc/bin/` | `~/Library/Application Support/kite-gc/bin/` | `<app>/data/bin/` |
 | [Custom maps](../guides/custom-maps.md#the-map-folder) (default location) | `%APPDATA%\kite-gc\custom_maps\` | `~/.local/share/kite-gc/custom_maps/` | `~/Library/Application Support/kite-gc/custom_maps/` | `<app>/data/custom_maps/` |
 | Preferences & layout (settings, widget/panel layout) | web-view storage in your user profile | web-view storage in your user profile | web-view storage in your user profile | `<app>/data/` |
