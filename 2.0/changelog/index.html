@@ -1927,6 +1927,11 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Screen stays on while armed</strong> — on phones and tablets; for the whole connection during a
   continuous raw recording or without an arming state in the feed, and always with <strong>Stay awake
   without connection</strong>. <a href="https://github.com/b14ckyy/Kite-GC/pull/285">#285</a></li>
+<li><strong>Log import on Android, iPhone and iPad</strong> — the logbook takes every format the desktop does
+  (INAV Blackbox, ArduPilot Dataflash, PX4 ULog, <code>.tlog</code>, <code>.rawmsp</code>, <code>.kflight</code>), picked in the
+  system's file picker, also from a USB stick. The original log file is not kept on these
+  devices, so such a flight has no HI-RES replay. See
+  <a href="../guides/logbook/#importing-logs">Logbook</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/398">#398</a></li>
 </ul>
 <p><em>Video</em></p>
 <ul>
@@ -2139,10 +2144,11 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   forecast model, too coarse to follow the aircraft. Two new switches under Settings → Data →
   Flight Logbook, both on by default: <strong>Record Weather with Flights</strong> and <strong>Auto-Detect Flight
   Location</strong> (the place-name lookup). See <a href="../privacy/">Privacy</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/316">#316</a></li>
-<li><strong>Terrain Analysis: Show Map is a tracking strip</strong> — the chart takes the whole height of the
-  strip; beside it are only Show Map, Follow, reset and the legend. See
-  <a href="../guides/terrain-analysis/#map-view-the-chart-on-the-map">Terrain analysis</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a></li>
-<li><strong>Vehicle Control: larger buttons and fields</strong>, all at the normal button height. <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a></li>
+<li><strong>Terrain Analysis: Map is a tracking strip</strong> — the chart takes the whole height of the
+  strip; beside it are only Map, Follow, reset and the legend. See
+  <a href="../guides/terrain-analysis/#map-view-the-chart-on-the-map">Terrain analysis</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/396">#396</a></li>
+<li><strong>Vehicle Control: larger buttons and fields</strong> — everything that commands the aircraft has
+  one height, a step above the other panels. <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/396">#396</a></li>
 <li><strong>Telemetry lost notice</strong> — when a link that had delivered data is silent for five seconds, a red
   line is pinned above the system messages with a running timer and an alarm tone that repeats
   every minute, until data returns or you disconnect. See
@@ -2231,7 +2237,7 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <p><em>Logbook and replay</em></p>
 <ul>
 <li><strong>Replay: the player hangs below the terrain strip.</strong> With the Terrain Analysis in its
-  <strong>Show Map</strong> strip the replay player lay underneath it; it now hangs from the strip's
+  <strong>Map</strong> strip the replay player lay underneath it; it now hangs from the strip's
   lower edge, so the player stays usable while the profile is on screen. <a href="https://github.com/b14ckyy/Kite-GC/pull/346">#346</a></li>
 <li><strong>A smaller flight database</strong> — imported INAV Blackbox flights no longer carry an unused
   text copy of their rows, and space freed by deleting flights or stored logs is handed back
@@ -2248,6 +2254,10 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   imports into Kite 1.0. <a href="https://github.com/b14ckyy/Kite-GC/pull/232">#232</a></li>
 <li><strong>Compact Database runs in the background</strong> behind a notice, is refused while a flight is
   being recorded or an import is running, and reports how much space was freed. <a href="https://github.com/b14ckyy/Kite-GC/pull/243">#243</a></li>
+<li><strong>Vehicle, battery and mission pages list their flights as rows</strong> — the last five, and <strong>All
+  flights</strong> folds out the whole list grouped by location (for a battery by location and
+  aircraft). A row opens the flight, and so do the buttons beside first use, last use and the
+  records. See <a href="../guides/vehicles/">Vehicles</a> and <a href="../guides/batteries/">Batteries</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/400">#400</a></li>
 </ul>
 <p><em>Vehicles and control</em></p>
 <ul>
@@ -2282,6 +2292,17 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   the mission defaults, the providers and the caches. <em>Tile Provider</em> is now called <strong>Map
   Provider</strong>, and the 3D <strong>Altitude Curtain</strong> is off by default for new installations. See
   <a href="../reference/settings/">Settings</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/250">#250</a></li>
+<li><strong>One control standard across the panels</strong> — buttons and fields have one height, the ones
+  that command the aircraft (Vehicle Control, the waypoint editors, the guided target) are a
+  step larger, and lists and detail rows use small in-line buttons. Fold-out sections share
+  one bar, and the tabs and switches of the Radar panel and undo / redo of the mission panels
+  sit in the title row. <a href="https://github.com/b14ckyy/Kite-GC/pull/396">#396</a></li>
+<li><strong>Error messages are a toast</strong> at the bottom of the window: the text wraps instead of being
+  cut after one line, and the message closes after 30 seconds or with its ✕. A failed log
+  import is also written to the diagnostics log. <a href="https://github.com/b14ckyy/Kite-GC/pull/399">#399</a></li>
+<li><strong>Radar list: one click selects, the second moves the map</strong> — the first click on a row
+  marks the aircraft, a click on the marked row centres the map on it. See
+  <a href="../guides/radar-and-adsb/">Radar and ADS-B</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/396">#396</a></li>
 <li><strong>Widgets are rearranged by long-pressing them</strong> — mouse or finger; the ✎ button is gone.
   Click outside the docks or press Escape to finish. <a href="https://github.com/b14ckyy/Kite-GC/pull/127">#127</a></li>
 <li><strong>The replay player folds away while playing</strong> — a slim strip with craft, time and progress
@@ -2323,6 +2344,9 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <p><strong>Fixed</strong></p>
 <p>Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.</p>
 <ul>
+<li><strong>Importing a <code>.kflight</code> twice no longer doubles flights.</strong> Only flights that came from a log
+  were recognised as already present; flights recorded live were added again with every import.
+  The import now also shows how many of the file's flights are done while it runs. <a href="https://github.com/b14ckyy/Kite-GC/pull/401">#401</a></li>
 <li><strong>Airspace Manager: the OpenAIP data is back.</strong> OpenAIP removed the location query from its
   public API on 26 November 2026, and since then the overlay stayed empty. Kite now downloads
   the data per country — the one you are in and its neighbours within 50 km — and keeps it on
