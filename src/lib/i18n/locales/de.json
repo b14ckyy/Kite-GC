@@ -1487,6 +1487,7 @@
       "exportTitle": "Aufnahmen mitnehmen?",
       "exportMsg": "Die exportierten Flüge haben {count} verknüpfte Videoaufnahme(n) ({size}). Mitkopieren?",
       "exportMissing": "{count} verknüpfte Aufnahme(n) liegen nicht im Aufnahmeordner und können nicht mitgenommen werden.",
+      "exportAllMissing": "{count} verknüpfte Aufnahme(n) wurden nicht gefunden und sind nicht im Export enthalten. Die Flüge behalten ihre Verknüpfung dazu.",
       "exportCopy": "Aufnahmen kopieren",
       "exportSkip": "Ohne Aufnahmen",
       "exportDone": "{count} Aufnahme(n) nach „{folder}“ kopiert.",
