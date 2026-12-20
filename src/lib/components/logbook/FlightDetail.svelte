@@ -47,14 +47,11 @@
     onSaveCraftName,
     onSavePlatformType,
     onSavePilot,
-    onDeleteFlight,
-    onExportTrack,
     blackboxFile = null,
     onDeleteBlackbox,
     dbPath,
     readOnly = false,
     onImportOpenedFlight = undefined,
-    onDismissOpenedFlight = undefined,
   }: {
     flight: Flight;
     trackCount: number;
@@ -71,8 +68,6 @@
     onSaveCraftName: (name: string) => void;
     onSavePlatformType: (platformType: number) => void;
     onSavePilot: (pilotName: string, pilotId: string) => void;
-    onDeleteFlight: () => void;
-    onExportTrack: () => void;
     /** Stored original blackbox file (filename + size) for an inline delete button next to the
      *  Source line, or null when none is stored. */
     blackboxFile?: { filename: string; size_bytes: number } | null;
@@ -82,9 +77,8 @@
     dbPath: string;
     /** Opened-file mode: everything displays, nothing edits/links/deletes. */
     readOnly?: boolean;
-    /** Opened-file mode actions on this one flight (shown instead of Save/Delete). */
+    /** Opened-file mode: imports just this flight (shown instead of Save Notes). */
     onImportOpenedFlight?: () => void;
-    onDismissOpenedFlight?: () => void;
   } = $props();
 
   // Edit affordances exist only in the full (non-minimized) card and never in read-only mode.
@@ -839,17 +833,11 @@
     ></textarea>
   </div>
 
+  <!-- The flight's other actions live in the panel's detail header (LogbookPanel). -->
   {#if !minimized}
-    <!-- Save Notes on the left; Export Track + Delete are one group that wraps to a second row as a
-         unit when the detail column is too narrow (phone) — the row never scrolls sideways. -->
-    <div class="setting-row actions-row">
+    <div class="setting-row">
       {#if editable}<Button variant="standard" icon="save" onclick={onSaveNotes}>{$t('logbook.saveNotes')}</Button>{/if}
       {#if readOnly && onImportOpenedFlight}<Button variant="data" icon="import" onclick={onImportOpenedFlight}>{$t('logbook.importOpenedFlight')}</Button>{/if}
-      <div class="actions-group">
-        <Button variant="data" icon="export" onclick={onExportTrack}>{$t('logbook.exportTrack')}</Button>
-        {#if editable}<Button variant="danger" icon="delete" onclick={onDeleteFlight} title={$t('logbook.deleteFlight')} />{/if}
-        {#if readOnly && onDismissOpenedFlight}<Button variant="danger" icon="close" onclick={onDismissOpenedFlight}>{$t('logbook.dismissOpenedFlight')}</Button>{/if}
-      </div>
     </div>
   {/if}
 </div>
@@ -1002,17 +990,6 @@
     align-items: stretch;
     gap: 6px;
   }
-  .actions-row {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .actions-group {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-  }
-
   .setting-label {
     font-size: 12px;
     color: #e0e0e0;
