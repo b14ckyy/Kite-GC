@@ -1,19 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-//! One place to deal with the file location a *user* picked in a save/open dialog.
-//!
-//! On desktop that is a filesystem path and everything is trivial. On Android the dialog goes through
-//! the Storage Access Framework and hands back a `content://` document URI, which `std::fs` cannot
-//! open at all — so every exporter and importer that took the dialog's answer and called
-//! `Path::new(&s)` silently failed on mobile.
-//!
-//! Rather than teach a dozen exporters to speak `ContentResolver`, these two helpers give them what
-//! they already understand: a real path. When the destination is a URI the work happens in a
-//! temporary file and is copied across afterwards (or copied in first, for a read). Exporters keep
-//! writing zip archives and CSV through ordinary `std::io` and need no Android knowledge.
-//!
-//! On every non-Android target both helpers are a direct pass-through — no temp file, no copy.
+//! What a user picked in a save/open dialog, as a real path: an Android `content://` document goes
+//! through an app-private scratch copy, an iOS `file://` URL is decoded; desktop paths pass through.
+//! The scratch folder (`temp_path`) is emptied at a mobile app start, so nothing in it may outlive a run.
 
 use std::path::{Path, PathBuf};
 
@@ -187,7 +177,15 @@ where
     let dir = temp_path("import")?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("creating the import folder: {e}"))?;
     let path = dir.join(&name);
-    let out = (|| {
+    // Also when an importer panics: the copy can be hundreds of MB.
+    struct Scratch(PathBuf);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _scratch = Scratch(dir.clone());
+    (|| {
         if let (Ok(Some(need)), Some(free)) = (content::size(uri), free_bytes(&dir)) {
             if free < need {
                 return Err(format!(
@@ -209,12 +207,11 @@ where
                 }
             }
             Ok(_) => log::debug!("[user_file] no last-modified time for {name}"),
-            Err(e) => log::info!("[user_file] last-modified time of {name} not readable: {e}"),
+            // A log without a header time is then dated by the import, and a re-import is no duplicate.
+            Err(e) => log::warn!("[user_file] last-modified time of {name} not readable: {e}"),
         }
         f(&path)
-    })();
-    let _ = std::fs::remove_dir_all(&dir);
-    out
+    })()
 }
 
 /// The file name a source string itself yields: the last segment of a URI, percent-decoded (of an
@@ -317,11 +314,6 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
     }
 }
 
-/// A scratch path under app-private storage (Android) or the OS temp dir (desktop), unique per call.
-///
-/// Named from the process id and a monotonic counter rather than a random source: two exports in the
-/// same session must not collide, and pulling in a RNG for a filename would be silly. On Android the
-/// directory is app-private, so nothing else can see these while they exist.
 /// App start on Android / iOS: remove what a crash or kill left in the scratch folder (a picked log's
 /// copy can be hundreds of MB). Not on desktop, where a second running copy may be using the folder.
 pub fn clear_stale_temp() {
@@ -345,6 +337,8 @@ pub fn clear_stale_temp() {
     }
 }
 
+/// A scratch path under app-private storage (Android) or the OS temp dir, unique per call (pid +
+/// counter); `clear_stale_temp` empties the folder at a mobile app start.
 pub(crate) fn temp_path(kind: &str) -> Result<PathBuf, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static SEQ: AtomicU64 = AtomicU64::new(0);

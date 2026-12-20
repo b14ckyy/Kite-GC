@@ -1477,7 +1477,7 @@
     const onDown = (e: PointerEvent) => {
       if (!logbookHasFlightOnMap || logbookMinimized) return;
       const target = e.target as Element | null;
-      if (target?.closest('.logbook-host, .dialog-backdrop')) return;
+      if (target?.closest('.logbook-host, .dialog-backdrop, .error-bar')) return;
       minimizeLogbook();
       // Only on this collapse: a card brought back by hand stays through the next tap on the map.
       hideLogbookOverPlayer();

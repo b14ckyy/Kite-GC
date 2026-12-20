@@ -1191,7 +1191,7 @@ pub fn flightlog_default_raw_log_path() -> String {
 }
 
 /// How many flight logs a Blackbox file holds, so the importer can walk them by index.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn flightlog_blackbox_log_count(file_path: String) -> Result<u32, String> {
     crate::user_file::with_picked_file(&file_path, crate::flightlog::blackbox::count_logs)
 }
@@ -1480,13 +1480,13 @@ pub fn flightlog_export(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn flightlog_import_kflight(
     file_path: String,
     db_path: Option<String>,
 ) -> Result<exchange::ImportResult, String> {
     let conn = open_db(&db_path.unwrap_or_default())?;
-    crate::user_file::with_read_path(&file_path, |p| exchange::import_flights(&conn, p))
+    crate::user_file::with_picked_file(&file_path, |p| exchange::import_flights(&conn, p))
 }
 
 /// Progress of a recording copy: event `flightlog-video-copy-progress` in bytes, one per percent.
@@ -1675,7 +1675,7 @@ use crate::flightlog::ardupilot;
 use serde::Serialize;
 
 /// Inventory the FMT records of an ArduPilot .bin — what data is there before a full import.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn flightlog_probe_ardupilot(file_path: String) -> Result<Vec<ArdupilotMsgTypeInfo>, String> {
     let data = crate::user_file::with_picked_file(&file_path, |p| {
         std::fs::read(p).map_err(|e| format!("Failed to read file '{}': {}", file_path, e))
@@ -1703,7 +1703,7 @@ pub struct ArdupilotMsgTypeInfo {
 }
 
 /// Decode an ArduPilot .bin into a normalized CSV at `out_csv_path`; returns a summary for verification.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn flightlog_decode_ardupilot_csv(
     file_path: String,
     out_csv_path: String,
