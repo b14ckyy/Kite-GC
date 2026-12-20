@@ -38,6 +38,7 @@
   import { setInavCraftName, readInavStats } from '$lib/controllers/connectionController';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import LinkedFlights from './LinkedFlights.svelte';
   import ConfirmDialog, { type DialogOptions } from '$lib/components/ConfirmDialog.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
@@ -620,6 +621,12 @@
 
   // ── Formatting ──────────────────────────────────────────────────────
   function fmtDateTime(value: string | null): string { return value ? new Date(value).toLocaleString() : '—'; }
+  /** first/last used are MIN/MAX(start_time) of these same flights: one matches once both have loaded. */
+  function flightAt(value: string | null): number | null {
+    const at = value ? Date.parse(value) : NaN;
+    if (Number.isNaN(at)) return null;
+    return linkedFlights.find((f) => Math.abs(Date.parse(f.start_time ?? '') - at) < 1000)?.id ?? null;
+  }
   function typeLabel(ty: string): string { return $t(`vehicleMgr.typeVal.${ty}`); }
   function statusLabel(s: string): string { return $t(`vehicleMgr.statusVal.${s}`); }
   function fmtAlt(m: number | null): string {
@@ -880,8 +887,8 @@
           <span class="fc-label">{$t('vehicleMgr.totalTime')}</span><span class="fc-value">{formatDurationSec(lifetime.timeS)}</span>
           <span class="fc-label">{$t('vehicleMgr.totalDistance')}</span><span class="fc-value">{fmtDist(lifetime.distM)}</span>
           {#if lifetime.energy > 0}<span class="fc-label">{$t('vehicleMgr.totalEnergy')}</span><span class="fc-value">{(lifetime.energy / 1000).toFixed(1)} Wh</span>{/if}
-          <span class="fc-label">{$t('vehicleMgr.firstUsed')}</span><span class="fc-value">{fmtDateTime(lifetime.firstUsed)}</span>
-          <span class="fc-label">{$t('vehicleMgr.lastUsed')}</span><span class="fc-value">{fmtDateTime(lifetime.lastUsed)}</span>
+          <span class="fc-label">{$t('vehicleMgr.firstUsed')}</span>{@render usedAt(lifetime.firstUsed)}
+          <span class="fc-label">{$t('vehicleMgr.lastUsed')}</span>{@render usedAt(lifetime.lastUsed)}
         </div>
         {#if aggregate && aggregate.flight_count > 0}
           <div class="section-heading">{$t('vehicleMgr.records')}</div>
@@ -899,16 +906,14 @@
           <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('vehicleMgr.duplicate')}</Button>
           <Button variant="danger" icon="delete" onclick={deleteVehicle} title={$t('vehicleMgr.delete')} />
         </div>
-        <div class="section-heading">{$t('vehicleMgr.linkedFlights')} ({linkedFlights.length})</div>
-        {#each linkedFlights as f (f.id)}
-          <button class="flight-row" onclick={() => openFlight(f.id)} title={$t('vehicleMgr.openFlight')}>
-            <span class="flight-name">{f.craft_name || $t('vehicleMgr.unnamed')}</span>
-            <span class="flight-meta">{fmtDateTime(f.start_time)} · {formatDurationSec(f.duration_sec)}</span>
-          </button>
-        {/each}
-        {#if linkedFlights.length === 0}
-          <div class="flight-none">{$t('vehicleMgr.noFlights')}</div>
-        {/if}
+        <LinkedFlights
+          flights={linkedFlights}
+          levels={['location']}
+          stateKey={`vehicle:${selected.id}`}
+          rowTitle={$t('vehicleMgr.openFlight')}
+          emptyText={$t('vehicleMgr.noFlights')}
+          onopen={openFlight}
+        />
       </div>
     </div>
   {/if}
@@ -989,12 +994,22 @@
 <ConfirmDialog bind:this={confirmDialog} />
 
 <!-- ── Snippets ────────────────────────────────────────────────────── -->
+{#snippet usedAt(value: string | null)}
+  {@const flightId = flightAt(value)}
+  <span class="fc-value used-at">
+    {fmtDateTime(value)}
+    {#if flightId != null}
+      <Button variant="standard" icon="open" onclick={() => openFlight(flightId)} title={$t('vehicleMgr.openFlight')} />
+    {/if}
+  </span>
+{/snippet}
+
 {#snippet recordRow(label: string, value: string, flightId: number | null)}
   <div class="veh-record">
     <span class="fc-label">{label}</span>
     <span class="fc-value">{value}</span>
     {#if flightId != null}
-      <button class="veh-record-link" onclick={() => openFlight(flightId)} title={$t('vehicleMgr.openFlight')}>↗</button>
+      <Button variant="standard" icon="open" onclick={() => openFlight(flightId)} title={$t('vehicleMgr.openFlight')} />
     {/if}
   </div>
 {/snippet}
@@ -1307,17 +1322,11 @@
   .vmv-baseline-clear:hover { color: #e0e0e0; }
   .vmv-baseline-hint { margin-top: 4px; font-size: 11px; color: #949494; }
 
+  .used-at { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .veh-records { display: flex; flex-direction: column; gap: 4px; }
   .veh-record { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; font-size: 12px; }
-  .veh-record-link { background: none; border: none; color: #37a8db; cursor: pointer; font-size: 13px; padding: 0 4px; }
-  .veh-record-link:hover { color: #6fc4e8; }
 
   .det-flights { border-top: 1px solid #333; padding-top: 8px; }
-  .flight-row { width: 100%; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #e0e0e0; padding: 4px 6px; background: none; border: none; border-radius: 4px; cursor: pointer; text-align: left; }
-  .flight-row:hover { background: rgba(55, 168, 219, 0.15); }
-  .flight-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .flight-meta { color: #888; flex-shrink: 0; }
-  .flight-none { color: #777; font-size: 12px; padding: 4px 0; }
 
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   .fld { display: block; }

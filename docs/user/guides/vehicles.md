@@ -47,6 +47,10 @@ Each vehicle is a structured record you can fill in as much (or as little) as yo
 A build sheet: image header, structured specs, lifetime stats and the flights linked to this aircraft.
 ///
 
+The sheet lists the **last five flights**; **All flights** below folds out the whole list, grouped by
+location with the newest on top (a group opens on a click). A click on a flight opens it in the
+Logbook, and so does the arrow button behind a record, *First used* or *Last used*.
+
 ## Linking flights
 
 Each flight stores the vehicle it belongs to. When a flight is saved — a live recording, a log import or

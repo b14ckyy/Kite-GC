@@ -36,6 +36,7 @@
     settings: '<path fill="currentColor" stroke="none" fill-rule="evenodd" clip-rule="evenodd" d="M19.52 9.26 22.31 10 22.31 14 19.52 14.74 18.13 17.14 18.89 19.92 15.42 21.93 13.39 19.88 10.61 19.88 8.58 21.93 5.11 19.92 5.87 17.14 4.48 14.74 1.69 14 1.69 10 4.48 9.26 5.87 6.86 5.11 4.08 8.58 2.07 10.61 4.12 13.39 4.12 15.42 2.07 18.89 4.08 18.13 6.86ZM12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5Z"/>',
     chevronLeft: '<path d="M15 5l-7 7 7 7"/>',
     chevronRight: '<path d="M9 5l7 7-7 7"/>',
+    open: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
   };
   export type ButtonIcon = keyof typeof ICONS;
 

@@ -16,6 +16,10 @@ The battery library: the grouped pack list (left) and the selected pack's detail
 voltage / energy, lifetime totals and linked flights (right).
 ///
 
+The pack's page lists the **last five flights**; **All flights** below folds out the whole list, grouped
+by location and then by aircraft, newest on top. A click on a flight opens it in the Logbook, and so does
+the arrow button behind *First used* and *Last used*.
+
 ## The pack record
 
 Each pack stores:
