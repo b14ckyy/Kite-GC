@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // RC control profile storage — user-managed, shareable config files under
-// `Documents/KiteGC/HID-Profiles/<name>.json`. A profile bundles the channel assignments/methods/
+// `Documents/KiteGC/HID-Profiles/<name>.json` (a portable copy: `data/HID-Profiles`). A profile bundles the channel assignments/methods/
 // behaviour (filled by the mapping UI); the backend only does file I/O and never auto-links a profile
 // to anything (the user picks the active profile + matching FC settings themselves). The profile's
 // real (display) name lives inside the JSON; the filename is a sanitised form of it.
@@ -10,8 +10,14 @@
 use std::fs;
 use std::path::PathBuf;
 
-/// Resolve (and create) `Documents/KiteGC/HID-Profiles`. Mirrors the flight-log DB dir logic.
+/// Resolve (and create) the profile folder. A portable copy writes nothing into the user profile.
 fn profiles_dir() -> Result<PathBuf, String> {
+    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
+    if let Some(exe_dir) = exe_dir.filter(|d| d.join(".portable").exists()) {
+        let dir = exe_dir.join("data").join("HID-Profiles");
+        fs::create_dir_all(&dir).map_err(|e| format!("create profiles dir: {e}"))?;
+        return Ok(dir);
+    }
     let base = dirs::document_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join("Documents")))
         .ok_or_else(|| "could not resolve the Documents directory".to_string())?;
