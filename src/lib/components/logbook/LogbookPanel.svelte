@@ -405,8 +405,7 @@
   </select>
 {/snippet}
 
-<!-- Main toolbar: search, then the button row. In the flight-detail (advanced) view the export group
-     moves to the detail column's toolbar; otherwise it stays here. -->
+<!-- In the advanced (flight-detail) view the export group moves to the detail column's toolbar. -->
 {#snippet mainToolbar()}
   <div class="lbv2-toolstack">
     <div class="setting-row">

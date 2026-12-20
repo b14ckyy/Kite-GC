@@ -593,7 +593,7 @@
           type="text"
           bind:value={craftNameDraft}
           onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') saveCraftName(); if (e.key === 'Escape') cancelCraftNameEdit(); }}
-          onblur={() => { if (craftNameEditing) saveCraftName(); }}
+          onblur={cancelCraftNameEdit}
           use:focusOnMount
         />
       {:else}

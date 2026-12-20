@@ -46,7 +46,9 @@
   function move(e: PointerEvent) {
     if (!dragging || !track) return;
     const rect = track.getBoundingClientRect();
-    const x = e.clientX - rect.left - knobSize() / 2;
+    // The rect is in screen px (UI scale applied), the sizes in layout px.
+    const scale = rect.width / track.offsetWidth || 1;
+    const x = (e.clientX - rect.left) / scale - knobSize() / 2;
     pos = Math.min(1, Math.max(0, x / maxTravel()));
   }
 

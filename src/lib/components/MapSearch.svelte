@@ -3,10 +3,9 @@
   Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 -->
 
-<!-- MapSearch — "go to a place / coordinates" + "to my location" for 2D and 3D: a line beside a magnifier, a
-     short hit list, a jump. Search on Enter/magnifier only, never while typing (Nominatim's usage policy);
-     coordinates parse offline (controllers/mapSearch.ts). Variants: 'toolbar' (a bubble below the button, hung into
-     the panels layer) / 'phone' (a line to the left, the list rises). -->
+<!-- MapSearch: place / coordinates search + "to my location" for 2D and 3D. Search on Enter/magnifier only (Nominatim
+     policy); coordinates parse offline (controllers/mapSearch.ts). 'toolbar': bubble hung into the panels layer;
+     'phone': line to the left. -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -63,8 +62,12 @@
     };
     layer.appendChild(node);
     place();
+    // The title bar re-flows without a window resize (connect, collapse level): follow the button.
+    const ro = new ResizeObserver(place);
+    if (rootEl?.parentElement) ro.observe(rootEl.parentElement);
     window.addEventListener('resize', place);
-    return { destroy: () => window.removeEventListener('resize', place) };
+    // node.remove(): a parent torn down around the open bubble leaves the moved node behind otherwise.
+    return { destroy: () => { ro.disconnect(); window.removeEventListener('resize', place); node.remove(); } };
   }
 
   const inside = (target: EventTarget | null) =>
@@ -323,8 +326,7 @@
     text-align: right;
   }
 
-  /* ── Title bar (desktop / tablet): the toolbar toggle look, 28 px; line and hits in a bubble below the
-     button, like the Links popover. */
+  /* ── Title bar (desktop / tablet) ── */
   .ms-panel.v-toolbar {
     z-index: 1200;
     flex-direction: column;
@@ -366,7 +368,6 @@
     font-size: 12px;
   }
   .v-toolbar .ms-input:focus { border-color: #37a8db; }
-  /* Inside the bubble: no frame of its own. */
   .v-toolbar .ms-drop {
     max-height: min(60vh, 320px);
     background: none;

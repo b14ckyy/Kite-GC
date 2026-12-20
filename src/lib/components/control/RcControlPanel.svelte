@@ -524,7 +524,6 @@
 
   <!-- Right (advanced) stage: Configuration. -->
   {#snippet detail()}
-    <!-- Raw-input monitor (wiring check). -->
     <div class="rc-collapse">
       <Foldout title={$t('rc.rawMonitor')} bind:open={rawOpen}>
         {#if !selectedDevice}
@@ -632,7 +631,6 @@
 <style>
   .rc-toolbar { display: flex; align-items: center; gap: 8px; width: 100%; }
   .rc-dev-label { color: #949494; font-size: 11px; }
-  /* The standard select (28 px, the Settings look). */
   .rc-dev, .rc-platform, .rc-prof {
     height: 28px; padding: 0 8px; font-size: 12px;
     background: #434343; color: #e0e0e0; border: 1px solid #555; border-radius: 4px;
@@ -685,8 +683,8 @@
   .rc-rate { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
   .rc-rate-label { color: #949494; font-size: 11px; }
   .rc-rate-sel {
-    padding: 3px 6px; font-size: 11px; background: #2a2a2a; color: #e0e0e0;
-    border: 1px solid #444; border-radius: 4px;
+    height: 28px; padding: 0 8px; font-size: 12px; background: #434343; color: #e0e0e0;
+    border: 1px solid #555; border-radius: 4px;
   }
 
   .rc-collapse { margin-bottom: 8px; padding: 0 2px; }

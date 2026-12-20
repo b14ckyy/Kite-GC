@@ -26,14 +26,13 @@
 </details>
 
 <style>
-  /* 2 px taller than the buttons around it (--ctl-h): without their sharp frame it reads smaller.
-     --fo-head-h overrides it. */
+  /* 2 px taller than the buttons around it (--ctl-h): without their sharp frame it reads smaller. */
   .fo-head {
     display: flex;
     align-items: center;
     gap: 8px;
     box-sizing: border-box;
-    min-height: var(--fo-head-h, calc(var(--ctl-h, 28px) + 2px));
+    min-height: calc(var(--ctl-h, 28px) + 2px);
     padding: 0 10px;
     border: 1px solid #333;
     border-radius: 6px;

@@ -161,7 +161,10 @@
     const onDown = (e: PointerEvent) => {
       if (document.querySelector('.panels-hidden')) return;
       const el = e.target instanceof Element ? e.target : null;
-      if (el?.closest('.leaflet-container, .cesium-container') && !el.closest('.ps')) setCompact(true);
+      if (!el?.closest('.leaflet-container, .cesium-container') || el.closest('.ps')) return;
+      // A typed field saves on `change`: blur it while it is still in the page, the fold removes it.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      setCompact(true);
     };
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);

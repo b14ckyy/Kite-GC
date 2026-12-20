@@ -3,12 +3,8 @@
   Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 -->
 
-<!-- InavMissionPanel.svelte
-     INAV MSP mission planner on the panel framework (docs/active/PANEL_FRAMEWORK.md): a `compact`
-     PanelShell. Header = title + undo/redo + autopilot select; toolbar = edit/manager/pattern/clear;
-     content field = multi-mission tabs + WP table; footer = selected-WP detail + FC/EEPROM/file
-     controls. Renders MissionManager when the library view is open.
--->
+<!-- INAV MSP mission planner on the panel framework (Dev-Docs archive/PANEL_FRAMEWORK.md); shows MissionManager
+     while the library view is open. -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import {
@@ -591,7 +587,7 @@
       {:catch error}
         <div class="pattern-error">
           {_t('survey.error', { error: String(error?.message || error) })}
-          <button onclick={() => showPatternPanel = false}>Schließen</button>
+          <Button variant="standard" onclick={() => (showPatternPanel = false)}>{_t('window.close')}</Button>
         </div>
       {/await}
     {:else if currentMission.waypoints.length === 0}

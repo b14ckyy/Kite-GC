@@ -917,7 +917,6 @@
   }
   .am-range { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
   .am-range-label { font-size: 12px; color: #949494; }
-  /* The standard select (28 px, the Settings look). */
   .am-select {
     height: 28px; padding: 0 8px; background: #434343; color: #e0e0e0; border: 1px solid #555; border-radius: 4px;
     font-size: 12px; cursor: pointer;

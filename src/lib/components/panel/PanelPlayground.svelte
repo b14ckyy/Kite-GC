@@ -4,8 +4,8 @@
 -->
 
 <script lang="ts">
-  // Dev-only sample panel: the shell variants and the standard controls at their standard heights
-  // (general 28 px, flight control 32 px, inline), to look at beside a real panel.
+  // Sample panel (DEV_MODE rail entry): shell variants and the standard controls at their standard heights,
+  // to compare with a real panel.
   import PanelShell, { type PanelVariant } from './PanelShell.svelte';
   import Button from './Button.svelte';
   import SegmentedToggle from './SegmentedToggle.svelte';
