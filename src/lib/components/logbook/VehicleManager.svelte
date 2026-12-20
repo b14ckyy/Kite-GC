@@ -39,6 +39,7 @@
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
   import LinkedFlights from './LinkedFlights.svelte';
+  import { listedFlightAt, withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import ConfirmDialog, { type DialogOptions } from '$lib/components/ConfirmDialog.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
@@ -422,7 +423,7 @@
   async function deleteVehicle() {
     if (!selected) return;
     const v = selected;
-    const count = linkedFlights.length;
+    const count = withoutPairPartners(linkedFlights).length;
     if (count > 0) {
       transferTo = null;
       deleteAsk = { vehicle: v, count };
@@ -439,7 +440,9 @@
   async function doDelete(v: Vehicle, target: Vehicle | null) {
     deleteBusy = true;
     try {
-      const moved = target ? await vehicleDbTransferFlights(v.id, target.id, dbPath()) : 0;
+      // Pairs once, as the question counted them; the transfer itself moves every record.
+      const moved = withoutPairPartners(linkedFlights).length;
+      if (target) await vehicleDbTransferFlights(v.id, target.id, dbPath());
       await vehicleDbDelete(v.id, dbPath());
       deleteAsk = null;
       vehicleManagerSelectedId.set(null);
@@ -622,11 +625,7 @@
   // ── Formatting ──────────────────────────────────────────────────────
   function fmtDateTime(value: string | null): string { return value ? new Date(value).toLocaleString() : '—'; }
   /** first/last used are MIN/MAX(start_time) of these same flights: one matches once both have loaded. */
-  function flightAt(value: string | null): number | null {
-    const at = value ? Date.parse(value) : NaN;
-    if (Number.isNaN(at)) return null;
-    return linkedFlights.find((f) => Math.abs(Date.parse(f.start_time ?? '') - at) < 1000)?.id ?? null;
-  }
+  const flightAt = (value: string | null) => listedFlightAt(linkedFlights, value);
   function typeLabel(ty: string): string { return $t(`vehicleMgr.typeVal.${ty}`); }
   function statusLabel(s: string): string { return $t(`vehicleMgr.statusVal.${s}`); }
   function fmtAlt(m: number | null): string {
