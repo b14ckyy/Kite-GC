@@ -701,7 +701,7 @@
 {#snippet detailActions()}
   <Button variant="standard" icon="edit" onclick={startEdit}>{$t('batteryMgr.edit')}</Button>
   <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('batteryMgr.duplicate')}</Button>
-  <Button variant="standard" icon="add" onclick={startUsage}>{$t('batteryMgr.addUsage')}</Button>
+  <Button variant="standard" icon="add" title={$t('batteryMgr.addUsageTitle')} onclick={startUsage}>{$t('batteryMgr.addUsage')}</Button>
   <Button variant="data" icon="export" onclick={exportBattery} title={$t('batteryMgr.export')} />
   <Button variant="danger" icon="delete" onclick={deleteBattery} title={$t('batteryMgr.delete')} />
 {/snippet}

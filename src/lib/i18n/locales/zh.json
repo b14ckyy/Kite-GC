@@ -1991,7 +1991,7 @@
     "unknownCap": "未知 mAh",
     "edit": "编辑",
     "delete": "删除",
-    "addUsage": "添加使用量",
+    "addUsage": "使用量",
     "addUsageTitle": "添加使用量",
     "addUsageHint": "添加消耗到此电池的持久总计中（例如之前的台架循环）。值是累加而非覆盖。",
     "import": "导入",
