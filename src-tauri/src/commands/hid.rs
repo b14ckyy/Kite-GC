@@ -27,7 +27,7 @@ pub fn hid_select_device(id: usize, manager: State<'_, HidManager>) {
     manager.select(id);
 }
 
-// ── RC control profiles (Documents/KiteGC/HID-Profiles) ──────────────────────────────────────────
+// ── RC control profiles (folder: hid/profiles.rs) ────────────────────────────────────────────────
 
 /// Absolute path of the profiles directory (created if missing) — for display in the UI.
 #[tauri::command]

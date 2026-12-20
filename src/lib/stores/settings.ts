@@ -223,7 +223,7 @@ export const DEFAULT_AIRSPACE: AirspaceSettings = {
 
 // ── RC Control (INAV RC over MSP — see docs/archive/MSP_RC_CONTROL.md) ──────────────────────────────────
 // Only lightweight UI state lives in settings. The actual channel mappings live in shareable profile
-// FILES under Documents/KiteGC/HID-Profiles (see stores/rcProfiles.ts) — not in localStorage.
+// FILES in the HID-Profiles folder (see stores/rcProfiles.ts) — not in localStorage.
 
 export interface RcControlSettings {
   /** Master switch — shows the RC nav-rail tab. Off by default (opt-in feature). */

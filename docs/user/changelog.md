@@ -33,6 +33,10 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Fixed**
 
+    - **Portable copy: RC control profiles went into the user profile.** A portable copy kept its
+      controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
+      now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
+      moved: copy the files from the old folder into the new one.
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
