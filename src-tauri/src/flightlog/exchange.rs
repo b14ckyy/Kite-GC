@@ -581,11 +581,10 @@ fn copy_flight(
             .map_err(|e| format!("Insert battery records: {}", e))?;
     }
 
-    // Mobile databases never archive originals (ANDROID_SUPPORT.md §4); the desktop copy still has them.
-    if cfg!(any(target_os = "android", target_os = "ios")) {
-        log::info!("Import: flight {flight_id} — archived original log files are not stored on mobile");
-    } else {
+    if db::KEEPS_ORIGINAL_LOGS {
         copy_blackbox_files(src, dst, flight_id, new_id)?;
+    } else {
+        log::info!("Import: flight {flight_id} — archived original log files are not stored on mobile");
     }
 
     // Best effort, each on its own: data this version cannot read must not cost the flight.

@@ -1245,7 +1245,7 @@ where
         .map_err(|e| format!("Failed to store ULog GPS receiver records: {}", e))?;
 
     report(92, "archive", "Archiving original ULog file...");
-    db::insert_blackbox_file(
+    db::archive_original(
         conn,
         flight_id,
         &file_path.file_name().unwrap_or_default().to_string_lossy(),

@@ -1191,9 +1191,29 @@ pub fn flightlog_default_raw_log_path() -> String {
 }
 
 /// How many flight logs a Blackbox file holds, so the importer can walk them by index.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn flightlog_blackbox_log_count(file_path: String) -> Result<u32, String> {
-    crate::flightlog::blackbox::count_logs(std::path::Path::new(&file_path))
+    crate::user_file::with_picked_file(&file_path, crate::flightlog::blackbox::count_logs)
+}
+
+/// A picked document is imported from a scratch copy: the flight's note names the file, not the copy.
+fn name_scratch_note(
+    conn: &rusqlite::Connection,
+    status: &BlackboxImportStatus,
+    read_from: &std::path::Path,
+    picked: &str,
+) {
+    let BlackboxImportStatus::Success { flight_id, .. } = status else { return };
+    if read_from == std::path::Path::new(picked) {
+        return;
+    }
+    let name = read_from.file_name().unwrap_or_default().to_string_lossy();
+    if let Err(e) = conn.execute(
+        "UPDATE flights SET notes = REPLACE(notes, ?1, ?2) WHERE id = ?3",
+        rusqlite::params![read_from.display().to_string(), name, flight_id],
+    ) {
+        log::warn!("[flightlog] note of imported flight {flight_id} not updated: {e}");
+    }
 }
 
 #[tauri::command]
@@ -1222,13 +1242,17 @@ pub async fn flightlog_import_blackbox(
 
         emit_progress(0, "start", "Preparing Blackbox import...");
         let conn = open_db(&db_path_for_import)?;
-        crate::flightlog::blackbox::import_blackbox_log_with_progress(
-            &conn,
-            std::path::Path::new(&file_path),
-            log_index,
-            force_import,
-            emit_progress,
-        )
+        crate::user_file::with_picked_file(&file_path, |p| {
+            let status = crate::flightlog::blackbox::import_blackbox_log_with_progress(
+                &conn,
+                p,
+                log_index,
+                force_import,
+                emit_progress,
+            )?;
+            name_scratch_note(&conn, &status, p, &file_path);
+            Ok(status)
+        })
     })
     .await
     .map_err(|e| format!("Blackbox import task failed: {}", e))??;
@@ -1330,11 +1354,9 @@ pub async fn flightlog_import_raw(
         };
         emit_progress(0, "start", "Preparing raw-log import...");
         let conn = open_db(&db_path)?;
-        crate::flightlog::raw_import::import_raw_log_with_progress(
-            &conn,
-            std::path::Path::new(&file_path),
-            emit_progress,
-        )
+        crate::user_file::with_picked_file(&file_path, |p| {
+            crate::flightlog::raw_import::import_raw_log_with_progress(&conn, p, emit_progress)
+        })
     })
     .await
     .map_err(|e| format!("Raw import task failed: {}", e))?
@@ -1458,13 +1480,13 @@ pub fn flightlog_export(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn flightlog_import_kflight(
     file_path: String,
     db_path: Option<String>,
 ) -> Result<exchange::ImportResult, String> {
     let conn = open_db(&db_path.unwrap_or_default())?;
-    crate::user_file::with_read_path(&file_path, |p| exchange::import_flights(&conn, p))
+    crate::user_file::with_picked_file(&file_path, |p| exchange::import_flights(&conn, p))
 }
 
 /// Progress of a recording copy: event `flightlog-video-copy-progress` in bytes, one per percent.
@@ -1653,10 +1675,11 @@ use crate::flightlog::ardupilot;
 use serde::Serialize;
 
 /// Inventory the FMT records of an ArduPilot .bin — what data is there before a full import.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn flightlog_probe_ardupilot(file_path: String) -> Result<Vec<ArdupilotMsgTypeInfo>, String> {
-    let data = std::fs::read(&file_path)
-        .map_err(|e| format!("Failed to read file '{}': {}", file_path, e))?;
+    let data = crate::user_file::with_picked_file(&file_path, |p| {
+        std::fs::read(p).map_err(|e| format!("Failed to read file '{}': {}", file_path, e))
+    })?;
 
     let defs = ardupilot::probe_message_types(&data);
     let result = defs
@@ -1680,13 +1703,14 @@ pub struct ArdupilotMsgTypeInfo {
 }
 
 /// Decode an ArduPilot .bin into a normalized CSV at `out_csv_path`; returns a summary for verification.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn flightlog_decode_ardupilot_csv(
     file_path: String,
     out_csv_path: String,
 ) -> Result<ArdupilotDecodeStats, String> {
-    let data = std::fs::read(&file_path)
-        .map_err(|e| format!("Failed to read file '{}': {}", file_path, e))?;
+    let data = crate::user_file::with_picked_file(&file_path, |p| {
+        std::fs::read(p).map_err(|e| format!("Failed to read file '{}': {}", file_path, e))
+    })?;
 
     let stats = ardupilot::decode_to_normalized_csv(&data, std::path::Path::new(&out_csv_path))?;
 
@@ -1742,12 +1766,11 @@ pub async fn flightlog_import_ardupilot(
 
         emit_progress(0, "start", "Preparing ArduPilot import...");
         let conn = open_db(&db_path_for_import)?;
-        ardupilot::import_ardupilot_log_with_progress(
-            &conn,
-            std::path::Path::new(&file_path),
-            force_import,
-            emit_progress,
-        )
+        crate::user_file::with_picked_file(&file_path, |p| {
+            let status = ardupilot::import_ardupilot_log_with_progress(&conn, p, force_import, emit_progress)?;
+            name_scratch_note(&conn, &status, p, &file_path);
+            Ok(status)
+        })
     })
     .await
     .map_err(|e| format!("ArduPilot import task failed: {}", e))??;
@@ -1813,12 +1836,12 @@ pub async fn flightlog_import_ulog(
 
         emit_progress(0, "start", "Preparing PX4 ULog import...");
         let conn = open_db(&db_path_for_import)?;
-        crate::flightlog::ulog::import_ulog_log_with_progress(
-            &conn,
-            std::path::Path::new(&file_path),
-            force_import,
-            emit_progress,
-        )
+        crate::user_file::with_picked_file(&file_path, |p| {
+            let status =
+                crate::flightlog::ulog::import_ulog_log_with_progress(&conn, p, force_import, emit_progress)?;
+            name_scratch_note(&conn, &status, p, &file_path);
+            Ok(status)
+        })
     })
     .await
     .map_err(|e| format!("ULog import task failed: {}", e))??;

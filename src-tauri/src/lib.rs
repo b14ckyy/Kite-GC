@@ -104,7 +104,7 @@ use commands::info::{get_app_version, is_debug_mode, is_fleet_mode, is_fleet_gro
 use commands::system::{system_active_net_is_wifi, system_on_battery, system_open_folder};
 use commands::storage::{
     export_copy, export_scratch_clear, export_scratch_path, export_take_save_request, file_display_name,
-    share_file, storage_pick_folder, storage_flush_raw_logs,
+    picked_file_release, share_file, storage_pick_folder, storage_flush_raw_logs,
 };
 use commands::video::{
     video_ffmpeg_status, video_hw_transcode_available, video_ffmpeg_download,
@@ -454,6 +454,7 @@ pub fn run() {
     builder
         .setup(|_app| {
             flightlog::video_link::note_startup();
+            user_file::clear_stale_temp();
             // Android: record where app data actually landed, and flag any disagreement with Tauri's
             // own idea of it (see `android::log_resolved_dirs`).
             #[cfg(target_os = "android")]
@@ -809,6 +810,7 @@ pub fn run() {
             storage_flush_raw_logs,
             share_file,
             file_display_name,
+            picked_file_release,
             export_scratch_path,
             export_scratch_clear,
             export_take_save_request,

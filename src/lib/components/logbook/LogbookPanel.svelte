@@ -370,9 +370,7 @@
           {$t('logbook.openLog')}
         </Button>
       {/if}
-      <!-- Import is for every platform: .kflight / .rawmsp / .tlog / .bin parse in-process. Only the
-           INAV blackbox formats need the external decoder, and the picker drops those on mobile (see
-           IMPORT_EXTS in +page.svelte) rather than hiding the whole button. -->
+      <!-- Every format imports on every platform (parsed in-process; see IMPORT_EXTS in +page.svelte). -->
       <Button variant="data" icon="import" disabled={blackboxImporting || !!dbIncompatible} onclick={onImport}>
         {blackboxImporting ? $t('logbook.importing') : $t('logbook.import')}
       </Button>

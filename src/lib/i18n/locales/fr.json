@@ -1459,7 +1459,6 @@
     "multiLogSkipped": "{count, plural, one {# doublon ignoré.} other {# doublons ignorés.}}",
     "multiLogFailedHeader": "{count, plural, one {Ce journal n'a pas pu être importé :} other {Ces journaux n'ont pas pu être importés :}}",
     "multiLogFailedItem": "Journal {n} : {reason}",
-    "blackboxUnsupportedMobile": "Les journaux Blackbox (.txt/.bbl/.bfl) ne sont pas importés sur cet appareil. Importez-les dans Kite sur un ordinateur et transférez les vols au format .kflight. Ignorés : {files}",
     "decoderMissingTitle": "blackbox_decode introuvable",
     "decoderMissingMsg": "Les journaux Blackbox INAV nécessitent l'outil externe « blackbox_decode », qui n'est pas installé. Le télécharger automatiquement depuis les releases officielles iNavFlight ?",
     "decoderDownload": "Télécharger",

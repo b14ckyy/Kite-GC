@@ -53,8 +53,9 @@ or use that setting.
 
 ## Logbook and logs
 
-- **Import** takes **`.kflight`**, **`.tlog`** and **`.rawmsp`** files. Onboard logs — INAV Blackbox,
-  ArduPilot Dataflash, PX4 ULog — are imported on a desktop install and moved over as `.kflight`.
+- **Import** takes the same formats as on the desktop — **`.kflight`**, **`.tlog`**, **`.rawmsp`** and
+  the onboard logs (INAV Blackbox, ArduPilot Dataflash, PX4 ULog) — picked in the system's file picker.
+  The picker shows every file; Kite checks the name after the pick and lists a file it cannot import.
 - The mobile database keeps **no original log files**, so **HI-RES** replay, the original-log export
   and the **Open** button (replay without importing) are desktop features. The exception is a
   database imported from a desktop install with **Import database**: it arrives complete, original
