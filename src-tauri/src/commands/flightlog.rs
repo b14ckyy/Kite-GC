@@ -173,20 +173,24 @@ pub fn flightlog_export_all(
     let ids = db::all_flight_ids(&conn).map_err(|e| format!("Query error: {e}"))?;
     let total = ids.len();
     let exported = crate::user_file::with_write_path(&output_path, |p| {
-        exchange::export_flights_with(&conn, &ids, p, &mut export_progress(&app_handle))
+        exchange::export_flights_with(&conn, &ids, p, &mut flight_progress(&app_handle, EXPORT_PROGRESS))
     })
     .inspect_err(|e| log::warn!("[flightlog] export of all flights failed: {e}"))?;
     Ok(ExportAllResult { exported, total })
 }
 
-/// Progress callback of a `.kflight` export: event `flightlog-export-progress`, one per percent.
-fn export_progress(app_handle: &tauri::AppHandle) -> impl FnMut(usize, usize) + '_ {
+const EXPORT_PROGRESS: &str = "flightlog-export-progress";
+const IMPORT_PROGRESS: &str = "flightlog-kflight-import-progress";
+
+/// Progress callback of a `.kflight` export or import: `event` with the flights done (`exported`) and
+/// their total, one per percent.
+fn flight_progress<'a>(app_handle: &'a tauri::AppHandle, event: &'static str) -> impl FnMut(usize, usize) + 'a {
     let mut last = usize::MAX;
     move |done, total| {
         let percent = done * 100 / total.max(1);
         if percent != last || done == total {
             last = percent;
-            let _ = app_handle.emit("flightlog-export-progress", ExportAllResult { exported: done, total });
+            let _ = app_handle.emit(event, ExportAllResult { exported: done, total });
         }
     }
 }
@@ -1523,17 +1527,21 @@ pub fn flightlog_export(
 ) -> Result<usize, String> {
     let conn = open_db(&db_path.unwrap_or_default())?;
     crate::user_file::with_write_path(&output_path, |p| {
-        exchange::export_flights_with(&conn, &flight_ids, p, &mut export_progress(&app_handle))
+        exchange::export_flights_with(&conn, &flight_ids, p, &mut flight_progress(&app_handle, EXPORT_PROGRESS))
     })
 }
 
+/// Emits `flightlog-kflight-import-progress` (flights of the file handled, one event per percent).
 #[tauri::command(async)]
 pub fn flightlog_import_kflight(
     file_path: String,
     db_path: Option<String>,
+    app_handle: tauri::AppHandle,
 ) -> Result<exchange::ImportResult, String> {
     let conn = open_db(&db_path.unwrap_or_default())?;
-    with_import_file(&file_path, |p| exchange::import_flights(&conn, p))
+    with_import_file(&file_path, |p| {
+        exchange::import_flights_with(&conn, p, &mut flight_progress(&app_handle, IMPORT_PROGRESS))
+    })
 }
 
 /// Progress of a recording copy: event `flightlog-video-copy-progress` in bytes, one per percent.

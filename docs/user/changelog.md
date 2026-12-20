@@ -237,6 +237,11 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Screen stays on while armed** — on phones and tablets; for the whole connection during a
       continuous raw recording or without an arming state in the feed, and always with **Stay awake
       without connection**. [#285]
+    - **Log import on Android, iPhone and iPad** — the logbook takes every format the desktop does
+      (INAV Blackbox, ArduPilot Dataflash, PX4 ULog, `.tlog`, `.rawmsp`, `.kflight`), picked in the
+      system's file picker, also from a USB stick. The original log file is not kept on these
+      devices, so such a flight has no HI-RES replay. See
+      [Logbook](guides/logbook.md#importing-logs). [#398]
 
     *Video*
 
@@ -446,10 +451,11 @@ inside the box of the feature release they belong to, so the notes for one relea
       forecast model, too coarse to follow the aircraft. Two new switches under Settings → Data →
       Flight Logbook, both on by default: **Record Weather with Flights** and **Auto-Detect Flight
       Location** (the place-name lookup). See [Privacy](privacy.md). [#316]
-    - **Terrain Analysis: Show Map is a tracking strip** — the chart takes the whole height of the
-      strip; beside it are only Show Map, Follow, reset and the legend. See
-      [Terrain analysis](guides/terrain-analysis.md#map-view-the-chart-on-the-map). [#301]
-    - **Vehicle Control: larger buttons and fields**, all at the normal button height. [#301]
+    - **Terrain Analysis: Map is a tracking strip** — the chart takes the whole height of the
+      strip; beside it are only Map, Follow, reset and the legend. See
+      [Terrain analysis](guides/terrain-analysis.md#map-view-the-chart-on-the-map). [#301] · [#396]
+    - **Vehicle Control: larger buttons and fields** — everything that commands the aircraft has
+      one height, a step above the other panels. [#301] · [#396]
     - **Telemetry lost notice** — when a link that had delivered data is silent for five seconds, a red
       line is pinned above the system messages with a running timer and an alarm tone that repeats
       every minute, until data returns or you disconnect. See
@@ -539,7 +545,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     *Logbook and replay*
 
     - **Replay: the player hangs below the terrain strip.** With the Terrain Analysis in its
-      **Show Map** strip the replay player lay underneath it; it now hangs from the strip's
+      **Map** strip the replay player lay underneath it; it now hangs from the strip's
       lower edge, so the player stays usable while the profile is on screen. [#346]
     - **A smaller flight database** — imported INAV Blackbox flights no longer carry an unused
       text copy of their rows, and space freed by deleting flights or stored logs is handed back
@@ -556,6 +562,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       imports into Kite 1.0. [#232]
     - **Compact Database runs in the background** behind a notice, is refused while a flight is
       being recorded or an import is running, and reports how much space was freed. [#243]
+    - **Vehicle, battery and mission pages list their flights as rows** — the last five, and **All
+      flights** folds out the whole list grouped by location (for a battery by location and
+      aircraft). A row opens the flight, and so do the buttons beside first use, last use and the
+      records. See [Vehicles](guides/vehicles.md) and [Batteries](guides/batteries.md). [#400]
 
     *Vehicles and control*
 
@@ -590,6 +600,17 @@ inside the box of the feature release they belong to, so the notes for one relea
       the mission defaults, the providers and the caches. *Tile Provider* is now called **Map
       Provider**, and the 3D **Altitude Curtain** is off by default for new installations. See
       [Settings](reference/settings.md). [#250]
+    - **One control standard across the panels** — buttons and fields have one height, the ones
+      that command the aircraft (Vehicle Control, the waypoint editors, the guided target) are a
+      step larger, and lists and detail rows use small in-line buttons. Fold-out sections share
+      one bar, and the tabs and switches of the Radar panel and undo / redo of the mission panels
+      sit in the title row. [#396]
+    - **Error messages are a toast** at the bottom of the window: the text wraps instead of being
+      cut after one line, and the message closes after 30 seconds or with its ✕. A failed log
+      import is also written to the diagnostics log. [#399]
+    - **Radar list: one click selects, the second moves the map** — the first click on a row
+      marks the aircraft, a click on the marked row centres the map on it. See
+      [Radar and ADS-B](guides/radar-and-adsb.md). [#396]
     - **Widgets are rearranged by long-pressing them** — mouse or finger; the ✎ button is gone.
       Click outside the docks or press Escape to finish. [#127]
     - **The replay player folds away while playing** — a slim strip with craft, time and progress
@@ -632,6 +653,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **Importing a `.kflight` twice no longer doubles flights.** Only flights that came from a log
+      were recognised as already present; flights recorded live were added again with every import.
+      The import now also shows how many of the file's flights are done while it runs. [#401]
     - **Airspace Manager: the OpenAIP data is back.** OpenAIP removed the location query from its
       public API on 26 November 2026, and since then the overlay stayed empty. Kite now downloads
       the data per country — the one you are in and its neighbours within 50 km — and keeps it on
@@ -1144,3 +1168,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#390]: https://github.com/b14ckyy/Kite-GC/pull/390
 [#392]: https://github.com/b14ckyy/Kite-GC/pull/392
 [#395]: https://github.com/b14ckyy/Kite-GC/pull/395
+[#396]: https://github.com/b14ckyy/Kite-GC/pull/396
+[#398]: https://github.com/b14ckyy/Kite-GC/pull/398
+[#399]: https://github.com/b14ckyy/Kite-GC/pull/399
+[#400]: https://github.com/b14ckyy/Kite-GC/pull/400
+[#401]: https://github.com/b14ckyy/Kite-GC/pull/401
