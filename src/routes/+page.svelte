@@ -34,7 +34,7 @@
   import CompactDbModal from "$lib/components/logbook/CompactDbModal.svelte";
   import ErrorToast from "$lib/components/ErrorToast.svelte";
   import { forgetLinkedFlightsView } from "$lib/components/logbook/LinkedFlights.svelte";
-  import { stripLogNumber } from "$lib/helpers/flightlogHelpers";
+  import { countsForPair, stripLogNumber } from "$lib/helpers/flightlogHelpers";
   import RawTelemetryModal from "$lib/components/RawTelemetryModal.svelte";
   import PhoneBottomChips from "$lib/components/phone/PhoneBottomChips.svelte";
   import PhoneDebugButton from "$lib/components/phone/PhoneDebugButton.svelte";
@@ -2963,8 +2963,9 @@
 
     // Not when only the live half of a pair goes: the flight stays, as its blackbox half.
     const removeVideos = value === 'live' ? null : await offerVideoDelete(dbTransferUi, idsToDelete, flightLogDbPath);
-    for (const id of laterRecordFirst(idsToDelete)) {
-      if (consolidateBattery) await consolidateBatteryUsage(id);
+    const skips = consolidateBattery ? await consolidationSkips(idsToDelete) : null;
+    for (const id of idsToDelete) {
+      if (skips) await consolidateBatteryUsage(id, skips[id]);
       await logbookCtrl.removeFlight(id, flightLogDbPath);
     }
     await removeVideos?.();
@@ -2973,25 +2974,39 @@
     await loadLogbook();
   }
 
-  /** Delete order for `consolidateBatteryUsage`: of a linked pair the later record first, so the usage
-   *  that reaches the pack is the earlier record's — the one its lifetime counts. */
-  const laterRecordFirst = (ids: number[]) => [...ids].sort((a, b) => b - a);
+  const serialsOf = (list: string | null | undefined) => (list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 
-  /** Add a flight's battery usage to its pack's lifetime totals — done before the flight is deleted. A
-   *  pack named by both records of a linked pair gets the pair once: the record deleted first adds
-   *  nothing for it, its partner (unlinked by that delete) adds the usage when it goes too. */
-  async function consolidateBatteryUsage(flightId: number) {
+  /** Per flight of `ids` the packs it must not add in `consolidateBatteryUsage`; taken before the first
+   *  delete, which ends the partner's link. A pack named by both records of a linked pair gets the pair
+   *  once: only when both go, and from the record its lifetime counts (`countsForPair`). */
+  async function consolidationSkips(ids: number[]): Promise<Record<number, Set<string>>> {
+    const skips: Record<number, Set<string>> = {};
+    for (const id of ids) {
+      const f = await getFlight(id, flightLogDbPath).catch(() => null);
+      if (!f?.linked_flight_id || !f.battery_serial) continue;
+      const own = serialsOf(f.battery_serial);
+      // An unreadable partner: rather nothing added than the flight twice.
+      const partner = await getFlight(f.linked_flight_id, flightLogDbPath).catch(() => null);
+      if (!partner) {
+        skips[id] = new Set(own);
+      } else if (!ids.includes(partner.id) || !countsForPair(f, partner)) {
+        const theirs = serialsOf(partner.battery_serial);
+        skips[id] = new Set(own.filter((s) => theirs.includes(s)));
+      }
+    }
+    return skips;
+  }
+
+  /** Add a flight's battery usage to its packs' lifetime totals, except the packs in `skip` — done before
+   *  the flight is deleted. */
+  async function consolidateBatteryUsage(flightId: number, skip?: Set<string>) {
     const f = await getFlight(flightId, flightLogDbPath).catch(() => null);
     if (!f?.battery_serial) return;
     const mah = f.battery_used_mah ?? 0;
-    const serialsOf = (list: string | null | undefined) => (list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-    const partner = f.linked_flight_id ? await getFlight(f.linked_flight_id, flightLogDbPath).catch(() => undefined) : null;
-    if (partner === undefined) return;
-    const onPartner = new Set(serialsOf(partner?.battery_serial));
     // A flight on several packs lists their serials comma-separated; each pack gets the whole flight,
     // as the packs' own totals count it.
     for (const serial of serialsOf(f.battery_serial)) {
-      if (onPartner.has(serial)) continue;
+      if (skip?.has(serial)) continue;
       const pack = await batteryDbFindBySerial(serial, flightLogDbPath).catch(() => null);
       if (!pack) continue;
       const cycles = pack.capacity_mah ? mah / pack.capacity_mah : 0;
@@ -3022,9 +3037,10 @@
       // The open flight goes when it is deleted — or its partner, whose track and link it still shows.
       const partner = selectedFlight?.linked_flight_id ?? null;
       if (selectedFlightId != null && (ids.includes(selectedFlightId) || (partner != null && ids.includes(partner)))) forgetSelectedFlight();
-      for (const [i, id] of laterRecordFirst(ids).entries()) {
+      const skips = consolidateBattery ? await consolidationSkips(ids) : null;
+      for (const [i, id] of ids.entries()) {
         progress(i);
-        if (consolidateBattery) await consolidateBatteryUsage(id);
+        if (skips) await consolidateBatteryUsage(id, skips[id]);
         await logbookCtrl.removeFlight(id, flightLogDbPath);
       }
     } catch (e) {

@@ -39,7 +39,7 @@
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
   import LinkedFlights from './LinkedFlights.svelte';
-  import { withoutPairPartners } from '$lib/helpers/flightlogHelpers';
+  import { listedFlightAt, withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import ConfirmDialog, { type DialogOptions } from '$lib/components/ConfirmDialog.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
@@ -625,11 +625,7 @@
   // ── Formatting ──────────────────────────────────────────────────────
   function fmtDateTime(value: string | null): string { return value ? new Date(value).toLocaleString() : '—'; }
   /** first/last used are MIN/MAX(start_time) of these same flights: one matches once both have loaded. */
-  function flightAt(value: string | null): number | null {
-    const at = value ? Date.parse(value) : NaN;
-    if (Number.isNaN(at)) return null;
-    return withoutPairPartners(linkedFlights).find((f) => Math.abs(Date.parse(f.start_time ?? '') - at) < 1000)?.id ?? null;
-  }
+  const flightAt = (value: string | null) => listedFlightAt(linkedFlights, value);
   function typeLabel(ty: string): string { return $t(`vehicleMgr.typeVal.${ty}`); }
   function statusLabel(s: string): string { return $t(`vehicleMgr.statusVal.${s}`); }
   function fmtAlt(m: number | null): string {

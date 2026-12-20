@@ -2886,13 +2886,25 @@ pub fn set_battery_baseline(
     Ok(())
 }
 
-/// SQL condition on `flights`: not the later record of a linked live + log pair whose earlier record
-/// (alias `p`) passes `partner_filter` too. The pair is one flight and counts once, as the record the
-/// logbook shows.
+/// `own_source_sql!` for the `flights` row under `alias` (the macro's columns are unqualified).
+fn own_source_of(alias: &str) -> String {
+    format!(
+        "COALESCE({alias}.source_before_link, CASE WHEN {alias}.{} OR EXISTS(SELECT 1 FROM blackbox_files
+                  WHERE flight_id = {alias}.id) THEN 'blackbox' ELSE 'live' END)",
+        log_protocol_sql!()
+    )
+}
+
+/// SQL condition on `flights`: not the record of a linked pair that gives way to its partner (alias
+/// `p`) when that passes `partner_filter` too. The pair is one flight and counts as its log record: a
+/// live recording may lack what the link did not carry. Two of a kind: the earlier one.
 fn once_per_pair(partner_filter: &str) -> String {
+    let (own, partner) = (own_source_of("flights"), own_source_of("p"));
     format!(
         "NOT EXISTS (SELECT 1 FROM flights p
-                     WHERE p.id = flights.linked_flight_id AND p.id < flights.id AND {partner_filter})"
+                     WHERE p.id = flights.linked_flight_id AND p.linked_flight_id = flights.id
+                       AND {partner_filter}
+                       AND CASE WHEN {own} = {partner} THEN p.id < flights.id ELSE {partner} = 'blackbox' END)"
     )
 }
 
@@ -5519,15 +5531,16 @@ mod tests {
         assert_eq!(vehicle_of(&conn, a), Some(new));
     }
 
-    /// A linked live + log pair is one flight in a vehicle's and a pack's lifetime, counted as its
-    /// earlier record. Each record counts where the partner is not part of the same total.
+    /// A linked live + log pair is one flight in a vehicle's and a pack's lifetime, counted as its log
+    /// record whichever came first. Each record counts where the partner is not part of the same total.
     #[test]
     fn a_linked_pair_counts_once_in_the_lifetime_statistics() {
         let conn = test_db();
         let wing = vehicle(&conn, "Wing", Some("Wing"), None, "2026-01-01 10:00:00");
         let other = vehicle(&conn, "Other", None, None, "2026-01-01 10:00:00");
         let live = insert_flight(&conn, &flight("Wing", None)).unwrap();
-        let log = insert_flight(&conn, &flight("Wing", None)).unwrap();
+        let log = insert_flight(&conn, &Flight { source: "blackbox".into(), protocol: "BLACKBOX".into(), ..flight("Wing", None) })
+            .unwrap();
         let solo = insert_flight(&conn, &flight("Wing", None)).unwrap();
         let set = |id: i64, sec: i64, dist: f64, alt: f64, mah: i64, serial: &str| {
             conn.execute(
@@ -5543,21 +5556,34 @@ mod tests {
         link_flights(&conn, live, log).unwrap();
 
         let v = vehicle_aggregate(&conn, wing).unwrap();
-        assert_eq!((v.flight_count, v.sum_duration_sec, v.sum_distance_m as i64), (2, 190, 1900));
-        assert_eq!((v.max_flight_time_flight_id, v.max_flight_time_sec), (Some(live), Some(100)));
-        assert_eq!((v.max_distance_flight_id, v.max_altitude_flight_id), (Some(live), Some(live)));
+        assert_eq!((v.flight_count, v.sum_duration_sec, v.sum_distance_m as i64), (2, 200, 2000));
+        assert_eq!((v.max_flight_time_flight_id, v.max_flight_time_sec), (Some(log), Some(110)));
+        assert_eq!((v.max_distance_flight_id, v.max_altitude_flight_id), (Some(log), Some(log)));
         let a1 = battery_aggregate(&conn, "A1").unwrap();
-        assert_eq!((a1.flight_count, a1.sum_duration_sec, a1.sum_mah), (2, 190, 900));
+        assert_eq!((a1.flight_count, a1.sum_duration_sec, a1.sum_mah), (2, 200, 920));
         let b2 = battery_aggregate(&conn, "B2").unwrap();
-        assert_eq!((b2.flight_count, b2.sum_mah), (1, 520), "only the later record carries this pack");
+        assert_eq!((b2.flight_count, b2.sum_mah), (1, 520));
 
-        conn.execute("UPDATE flights SET vehicle_id = ?1 WHERE id = ?2", params![other, live]).unwrap();
+        // The log imported first (lower id) still wins; two of a kind fall back to the earlier record.
+        let early_log = insert_flight(&conn, &Flight { source: "blackbox".into(), protocol: "ULOG".into(), ..flight("Quad", None) })
+            .unwrap();
+        let late_live = insert_flight(&conn, &flight("Quad", None)).unwrap();
+        let quad = vehicle(&conn, "Quad", None, None, "2026-01-01 10:00:00");
+        conn.execute("UPDATE flights SET vehicle_id = ?1, duration_sec = id WHERE id IN (?2, ?3)", params![quad, early_log, late_live])
+            .unwrap();
+        link_flights(&conn, early_log, late_live).unwrap();
+        assert_eq!(vehicle_aggregate(&conn, quad).unwrap().max_flight_time_flight_id, Some(early_log));
+        conn.execute("UPDATE flights SET source_before_link = 'live', protocol = 'MSP' WHERE id = ?1", params![early_log]).unwrap();
+        let q = vehicle_aggregate(&conn, quad).unwrap();
+        assert_eq!((q.flight_count, q.max_flight_time_flight_id), (1, Some(early_log)));
+
+        conn.execute("UPDATE flights SET vehicle_id = ?1 WHERE id = ?2", params![other, log]).unwrap();
         let v = vehicle_aggregate(&conn, wing).unwrap();
-        assert_eq!((v.flight_count, v.sum_duration_sec), (2, 200), "the partner belongs to another vehicle");
-        assert_eq!(v.max_flight_time_flight_id, Some(log));
+        assert_eq!((v.flight_count, v.sum_duration_sec), (2, 190), "the partner belongs to another vehicle");
+        assert_eq!(v.max_flight_time_flight_id, Some(live));
         assert_eq!(vehicle_aggregate(&conn, other).unwrap().flight_count, 1);
 
-        conn.execute("UPDATE flights SET vehicle_id = ?1 WHERE id = ?2", params![wing, live]).unwrap();
+        conn.execute("UPDATE flights SET vehicle_id = ?1 WHERE id = ?2", params![wing, log]).unwrap();
         unlink_flight(&conn, live).unwrap();
         assert_eq!(vehicle_aggregate(&conn, wing).unwrap().flight_count, 3);
         assert_eq!(battery_aggregate(&conn, "A1").unwrap().flight_count, 3);
