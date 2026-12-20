@@ -25,6 +25,7 @@
   } from '$lib/stores/flightlog';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import { flightListMarker } from './FlightRow.svelte';
   import { convertDistance, formatConverted } from '$lib/utils/units';
   import { longPress } from '$lib/actions/longPress';
   import FlightDetail from './FlightDetail.svelte';
@@ -327,14 +328,6 @@
   function revealSelected(node: HTMLElement, isSel: boolean) {
     if (isSel) node.scrollIntoView({ block: 'nearest' });
     return { update(s: boolean) { if (s) node.scrollIntoView({ block: 'nearest' }); } };
-  }
-
-  function flightListMarker(f: FlightSummary): string {
-    let marker = '';
-    if (f.source === 'blackbox') marker = '◈ ';
-    else if (f.source === 'both') marker = '◉ ';
-    if (f.linked_flight_id) marker += '🔗 ';
-    return marker;
   }
 
   // Per-group aggregate distance (unit-aware), for the tree-header stats.
