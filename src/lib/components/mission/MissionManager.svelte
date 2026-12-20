@@ -633,6 +633,7 @@
         <LinkedFlights
           flights={linkedFlights}
           levels={['location']}
+          stateKey={`mission:${selected.id}`}
           rowTitle={$t('missionMgr.openFlight')}
           emptyText={$t('missionMgr.noFlights')}
           onopen={openFlight}

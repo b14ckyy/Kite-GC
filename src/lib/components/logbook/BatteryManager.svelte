@@ -19,7 +19,7 @@
   import { settings } from '$lib/stores/settings';
   import {
     batteryDbList, batteryDbCreate, batteryDbUpdate, batteryDbDelete,
-    batteryDbFindBySerial, batteryDbAddUsage, batteryDbAggregate, batteryDbFlights,
+    batteryDbFindBySerial, batteryDbAddUsage, batteryDbAggregate, batteryDbFlights, vehicleDbList,
     batteryDbSetBaseline, batteryFileWrite, batteryFileRead,
     formatDurationSec,
   } from '$lib/stores/flightlog';
@@ -42,6 +42,8 @@
   let batteries = $state<BatteryPack[]>([]);
   let aggregate = $state<BatteryAggregate | null>(null);
   let linkedFlights = $state<FlightSummary[]>([]);
+  /** Library vehicles by id: the aircraft level of the flight list groups by them. */
+  let vehicleNames = $state(new Map<number, string>());
   // Tracks which groups are OPEN (empty = all collapsed → groups start collapsed on first open,
   // consistent with the Flight Logbook tree).
   let open = $state<Set<string>>(new Set());
@@ -231,6 +233,7 @@
     try {
       aggregate = await batteryDbAggregate(b.serial, dbPath());
       linkedFlights = await batteryDbFlights(b.serial, dbPath());
+      vehicleNames = new Map((await vehicleDbList(dbPath())).map((v) => [v.id, v.name]));
     } catch {
       aggregate = null;
       linkedFlights = [];
@@ -760,6 +763,8 @@
         <LinkedFlights
           flights={linkedFlights}
           levels={['location', 'craft']}
+          stateKey={`battery:${selected.id}`}
+          craftLabel={(f) => (f.vehicle_id != null ? vehicleNames.get(f.vehicle_id) ?? null : null)}
           rowTitle={$t('batteryMgr.openFlight')}
           emptyText={$t('batteryMgr.noFlights')}
           onopen={openFlight}

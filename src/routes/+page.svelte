@@ -33,6 +33,7 @@
   import HiresParseModal from "$lib/components/logbook/HiresParseModal.svelte";
   import CompactDbModal from "$lib/components/logbook/CompactDbModal.svelte";
   import ErrorToast from "$lib/components/ErrorToast.svelte";
+  import { forgetLinkedFlightsView } from "$lib/components/logbook/LinkedFlights.svelte";
   import { stripLogNumber } from "$lib/helpers/flightlogHelpers";
   import RawTelemetryModal from "$lib/components/RawTelemetryModal.svelte";
   import PhoneBottomChips from "$lib/components/phone/PhoneBottomChips.svelte";
@@ -526,6 +527,11 @@
   let errorMsg = $state("");
   let navPanelOpen = $state(false);
   let activeTab = $state("uav-info");
+  // A library page's flight list keeps its fold state only within one panel.
+  $effect(() => {
+    void activeTab;
+    forgetLinkedFlightsView();
+  });
   /** The active panel is slid out of view (state intact) — re-click of its rail button. */
   let panelHidden = $state(false);
   // Telemetry Relay dropdown (under the connection bar).
