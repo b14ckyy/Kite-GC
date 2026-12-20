@@ -143,7 +143,7 @@ treated as telemetry recordings and **split into separate flights on the arm / d
 log, the same way a live recording is.
 
 A `.kflight` shows how many of its flights are done while it is imported. A flight the logbook
-already holds is skipped — the same aircraft name, the same start time and the same kind (recorded
+already holds is skipped — the same aircraft name, the same start time (a few seconds apart for a log) and the same kind (recorded
 live or imported from a log) — so a file can be imported again, or over a database that came from
 the same logbook, without doubling anything. The result names how many flights were imported and how
 many were skipped.

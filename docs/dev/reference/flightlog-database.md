@@ -403,11 +403,11 @@ An export holds the per-flight data tables `flights`, `telemetry_records`, `batt
 
 ### Import
 
-`exchange::import_flights(src_path, dest_db)`:
+`exchange::import_flights_with(target, path, progress)`:
 
 1. Opens the `.kflight` file and validates `_kflight_meta`
 2. Lists all flights in the file
-3. Duplicate detection: skips flights matching `craft_name` + `start_time` within ±10 seconds
+3. Duplicate detection against the flights present before the import: same `craft_name`, same own source (`live` / `blackbox`, behind `both` from `source_before_link`), `start_time` equal for live flights and within ±10 seconds for log flights. A link the database already has is never changed: a pair of the file is linked only when one of its flights is new and the existing one is unlinked
 4. Copies non-duplicate flights with all associated records into the main DB, but never the file's `blackbox_records` rows. A file from before `v21` has no `source_before_link` column. For its `both` flights the value is derived from the file: `blackbox` when the flight's `protocol` is `BLACKBOX`, `DATAFLASH` or `ULOG` (only the log importers write these), or when the file holds `blackbox_records` rows (decoded rows or a marker) or a `blackbox_files` row for the flight; `live` otherwise
 5. Links each imported flight to its mission (best effort — a failure is logged and the flight is kept): a library mission with the same content hash keeps its name and notes. While no flight is linked to it, the file's home position, `vehicle_class` and `extra_json` replace its own (values the file lacks stay); once flights are linked to it, it only gets the ones it lacks filled in, otherwise the file's mission is added to the library. A file from before `v22` has no `missions` table, none of the `v22` tables and no `alt_relative`; nothing is copied for them
 6. Restores the links between imported flights. An imported flight that arrived as `both` but ends up without a partner becomes the single flight it was, with its own source and `source_before_link` NULL

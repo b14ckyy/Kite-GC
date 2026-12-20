@@ -632,6 +632,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **Importing a `.kflight` twice no longer doubles flights.** Only flights that came from a log
+      were recognised as already present; flights recorded live were added again with every import.
+      The import now also shows how many of the file's flights are done while it runs. [#401]
     - **Airspace Manager: the OpenAIP data is back.** OpenAIP removed the location query from its
       public API on 26 November 2026, and since then the overlay stayed empty. Kite now downloads
       the data per country — the one you are in and its neighbours within 50 km — and keeps it on
@@ -1144,3 +1147,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#390]: https://github.com/b14ckyy/Kite-GC/pull/390
 [#392]: https://github.com/b14ckyy/Kite-GC/pull/392
 [#395]: https://github.com/b14ckyy/Kite-GC/pull/395
+[#401]: https://github.com/b14ckyy/Kite-GC/pull/401
