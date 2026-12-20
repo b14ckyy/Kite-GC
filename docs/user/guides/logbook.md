@@ -42,15 +42,17 @@ details.
 The detail panel shows everything about the selected flight:
 
 - **Stats** — duration, max altitude / speed / distance, and more.
-- **Craft** — the craft name the flight was recorded with; the ✎ button corrects it without changing
+- **Craft** — the craft name the flight was recorded with; the pencil corrects it without changing
   the vehicle link.
 - **Vehicle** — the **[Vehicle library](vehicles.md)** entry the flight belongs to (a click opens it).
-  The ✎ button picks another vehicle or none; a flight without one offers **Add vehicle**, which creates
-  the vehicle pre-filled from the flight and links the flight to it.
+  The edit button opens a list to pick another vehicle or none, with **Add vehicle** beside it, which
+  creates the vehicle pre-filled from the flight and links the flight to it.
 - **Battery** — the linked pack(s), each as its own chip (open it in the Battery Manager, or shown as
   *not in library*); edit to add or change serials. See **[Batteries](batteries.md)**.
 - **Mission** — the linked mission, openable in the Mission Manager.
-- **Weather**, **notes** and **pilot** — editable.
+- **Weather** — the edit button opens the weather fields, the check button at the end of the row saves
+  them; the edit button again closes them without saving.
+- **Notes** and **pilot** — editable.
 - **Source & stored log** — where the flight came from (live recording or an import) and, when an
   onboard log file was kept, an inline control to export or delete it. Behind the source stands
   what the flight takes in the database: **≈ size** is an estimate of its recorded data, and

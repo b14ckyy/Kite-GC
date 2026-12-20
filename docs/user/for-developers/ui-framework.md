@@ -24,7 +24,12 @@ The single button for the whole app. Pick a **variant** by meaning, not by colou
 | `danger` | destructive / disconnect actions |
 | `compact` | tight toolbar contexts |
 
-- Sizes: `sm` / `md`. `disabled` supported. Content is a snippet (`{#snippet}` / children).
+- Sizes: `sm` / `md` / `inline`. `disabled` supported. Content is a snippet (`{#snippet}` / children).
+- **Heights are a rule, not a choice:** general controls (buttons, selects, text inputs, steppers) are
+  **28 px** (`md`); everything that steers the flight or sets flight parameters is **32 px** — put the
+  class `ctl-flight` on the container and the kit's controls follow (`--ctl-h`); buttons inside a text
+  row use `variant="compact"`; `sm` (24 px) is for dense rows only. A fold-out head (`panel/Foldout.svelte`)
+  is 2 px higher than the buttons around it.
 - **Icons** come from a named registry in `Button.svelte` (`icon="export"`, …) or an inline SVG string;
   they're monochrome via `currentColor`, so they follow the button's text colour. Add new glyphs to the
   registry rather than embedding ad-hoc SVGs.

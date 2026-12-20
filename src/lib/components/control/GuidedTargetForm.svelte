@@ -57,7 +57,7 @@
   }
 </script>
 
-<div class="gtf">
+<div class="gtf ctl-flight">
   <div class="gtf-coords">{lat.toFixed(6)}, {lon.toFixed(6)}</div>
   <div class="gtf-fields">
     <NumberStepper bind:value={alt} min={1} max={1000} step={5} label={$t('control.alt')} unit="m" />
@@ -90,7 +90,7 @@
   }
   .gtf-fly {
     width: 100%;
-    height: 30px;
+    height: var(--ctl-h);
     border: 1px solid #37a8db;
     border-radius: 5px;
     background: rgba(55, 168, 219, 0.18);

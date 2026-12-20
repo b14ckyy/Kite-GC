@@ -12,6 +12,7 @@
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
+  import Button from '$lib/components/panel/Button.svelte';
   import { hidSnapshot } from '$lib/stores/hid';
   import { currentChannels } from '$lib/stores/rcProfiles';
   import { channelValues } from '$lib/stores/rcEngine';
@@ -281,13 +282,7 @@
                   {#if !slot.value}<option value="">—</option>{/if}
                   {#each optionsFor(slot.type) as lbl}<option value={lbl}>{lbl}</option>{/each}
                 </select>
-                <button
-                  class="cc-learn"
-                  class:armed={learn?.ch === ch && learn?.key === slot.key}
-                  onclick={() => (learn?.ch === ch && learn?.key === slot.key ? (learn = null) : armLearn(ch, slot.key, slot.type))}
-                >
-                  {learn?.ch === ch && learn?.key === slot.key ? $t('rc.learning') : $t('rc.learn')}
-                </button>
+                <Button variant="mode" active={learn?.ch === ch && learn?.key === slot.key} onclick={() => (learn?.ch === ch && learn?.key === slot.key ? (learn = null) : armLearn(ch, slot.key, slot.type))}>{learn?.ch === ch && learn?.key === slot.key ? $t('rc.learning') : $t('rc.learn')}</Button>
               </div>
             </div>
           {/each}
@@ -354,13 +349,7 @@
                     {#if !inp}<option value="">—</option>{/if}
                     {#each buttonLabels as lbl}<option value={lbl}>{lbl}</option>{/each}
                   </select>
-                  <button
-                    class="cc-learn"
-                    class:armed={learn?.ch === ch && learn?.key === `bset.${i}`}
-                    onclick={() => (learn?.ch === ch && learn?.key === `bset.${i}` ? (learn = null) : armLearn(ch, `bset.${i}`, 'button'))}
-                  >
-                    {learn?.ch === ch && learn?.key === `bset.${i}` ? $t('rc.learning') : $t('rc.learn')}
-                  </button>
+                  <Button variant="mode" active={learn?.ch === ch && learn?.key === `bset.${i}`} onclick={() => (learn?.ch === ch && learn?.key === `bset.${i}` ? (learn = null) : armLearn(ch, `bset.${i}`, 'button'))}>{learn?.ch === ch && learn?.key === `bset.${i}` ? $t('rc.learning') : $t('rc.learn')}</Button>
                   <NumberStepper
                     bind:value={bsetDraft[i]}
                     min={1000}
@@ -370,12 +359,12 @@
                     onchange={() => setBSetValue(ch, i, bsetDraft[i])}
                   />
                   {#if cfg.inputs.length > 1}
-                    <button class="cc-bset-del" title={$t('rc.remove')} onclick={() => removeBSetButton(ch, i)}>✕</button>
+                    <Button variant="danger" icon="delete" title={$t('rc.remove')} onclick={() => removeBSetButton(ch, i)} />
                   {/if}
                 </div>
               {/each}
               {#if cfg.inputs.length < 6}
-                <button class="cc-bset-add" onclick={() => addBSetButton(ch)}>+ {$t('rc.buttonSetAdd')}</button>
+                <div class="cc-addrow"><Button onclick={() => addBSetButton(ch)}>+ {$t('rc.buttonSetAdd')}</Button></div>
               {/if}
             </div>
           {/if}
@@ -388,7 +377,7 @@
           {/if}
 
           <div class="cc-edit-foot">
-            <button class="cc-remove" onclick={() => remove(ch)}>{$t('rc.remove')}</button>
+            <Button variant="danger" icon="delete" title={$t('rc.remove')} onclick={() => remove(ch)} />
           </div>
         </div>
       {/if}
@@ -414,7 +403,7 @@
         <option value={0}>{$t('rc.channel')}…</option>
         {#each freeChannels as n (n)}<option value={n}>CH{n}</option>{/each}
       </select>
-      <button class="cc-add-btn" disabled={!addCh} onclick={addChannel}>+ {$t('rc.addChannel')}</button>
+      <Button disabled={!addCh} onclick={addChannel}>+ {$t('rc.addChannel')}</Button>
     </div>
   {/if}
 </div>
@@ -457,43 +446,16 @@
   .cc-pct { color: #cfcfcf; }
   .cc-source { display: flex; gap: 6px; }
   .cc-input {
-    flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px; background: #2a2a2a; color: #e0e0e0;
-    border: 1px solid #444; border-radius: 4px;
+    flex: 1; min-width: 0; height: 28px; padding: 0 8px; font-size: 12px; background: #434343; color: #e0e0e0;
+    border: 1px solid #555; border-radius: 4px;
   }
+  .cc-field > .cc-input { flex: none; }
   .cc-field input[type='range'] { width: 100%; accent-color: #37a8db; }
   .cc-field input[type='checkbox'] { accent-color: #37a8db; }
 
-  .cc-learn {
-    padding: 4px 10px; font-size: 11px; border-radius: 4px; cursor: pointer;
-    background: #2a2a2a; color: #cfcfcf; border: 1px solid #444; white-space: nowrap;
-  }
-  .cc-learn:hover { border-color: #37a8db; color: #37a8db; }
-  .cc-learn.armed { background: rgba(55, 168, 219, 0.2); color: #37a8db; border-color: #37a8db; }
-
   .cc-bset-row { display: flex; align-items: center; gap: 6px; }
-  .cc-bset-del {
-    flex: none; width: 24px; height: 24px; font-size: 11px; line-height: 1; border-radius: 4px; cursor: pointer;
-    background: #2a2a2a; color: #c97070; border: 1px solid #5a3030;
-  }
-  .cc-bset-del:hover { background: #3a2020; color: #e08080; }
-  .cc-bset-add {
-    align-self: flex-start; padding: 4px 10px; font-size: 11px; border-radius: 4px; cursor: pointer;
-    background: #2a2a2a; color: #cfcfcf; border: 1px solid #444;
-  }
-  .cc-bset-add:hover { border-color: #37a8db; color: #37a8db; }
+  .cc-addrow { display: flex; }
 
   .cc-edit-foot { display: flex; justify-content: flex-end; }
-  .cc-remove {
-    padding: 4px 10px; font-size: 11px; border-radius: 4px; cursor: pointer;
-    background: #2a2a2a; color: #c97070; border: 1px solid #5a3030;
-  }
-  .cc-remove:hover { background: #3a2020; color: #e08080; }
-
   .cc-add { display: flex; gap: 6px; margin-top: 6px; }
-  .cc-add-btn {
-    padding: 5px 12px; font-size: 12px; font-weight: 600; border-radius: 4px; cursor: pointer;
-    background: #2a2a2a; color: #cfcfcf; border: 1px solid #444; white-space: nowrap;
-  }
-  .cc-add-btn:hover:not(:disabled) { border-color: #37a8db; color: #37a8db; }
-  .cc-add-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>

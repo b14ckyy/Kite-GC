@@ -23,7 +23,8 @@ Radar is **on by default**, with **ADS-B** enabled and **FormationFlight** off. 
 
 Then open the **Radar** tool. The panel has a tab per enabled system for **source configuration** on the
 left, and the **tracked-vehicle list** (all systems, grouped) on the right, plus a **Map** tab for the
-map-display controls. A **Compact** button collapses it to just the list.
+map-display controls. The arrow button at the right end of the header collapses it to just the list
+(and expands it again); a click on the map also collapses it.
 
 ![The Radar panel](../assets/guides/radar/radar_panel.png)
 /// caption
@@ -131,7 +132,9 @@ abbreviation; FormationFlight carries the relative altitude and link quality).
 - **Distance and bearing** are measured from your **connected UAV** (when it has a GPS fix), otherwise
   from your **GCS location**.
 - Contacts **fade with age** and drop off after their time-out.
-- Selecting a row highlights that contact on the map (and vice-versa).
+- Selecting a row highlights that contact on the map (and vice-versa). A second click on the selected row
+  centres the map on the contact while the map is in free mode; the row then loses its frame and stays highlighted. The
+  selection stays, so you can keep following the contact; click its marker on the map to clear it.
 
 ## On the map
 

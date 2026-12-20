@@ -34,7 +34,7 @@ A second toggle picks the **altitude datum**:
 - **AGL** — height above the ground directly below. This view draws the **line-of-sight clearance line**
   instead.
 
-The **↻** button resets the zoom/pan. **Show Map** (header) shrinks the panel to a wide strip so the 2D
+The **↻** button resets the zoom/pan. **Map** (header) shrinks the panel to a wide strip so the 2D
 map stays visible beside the profile (see [Map view](#map-view-the-chart-on-the-map)).
 
 ---
@@ -158,10 +158,10 @@ If the track carries **logged signal strength**, the **Logged RSSI** line plots 
 
 ## Map view: the chart on the map
 
-**Show Map** switches the panel to a wide strip so the **2D map stays visible** next to the profile. The
-strip is a pure tracking view: the chart takes its whole height, and beside it are only **Show Map**,
+**Map** switches the panel to a wide strip so the **2D map stays visible** next to the profile. The
+strip is a pure tracking view: the chart takes its whole height, and beside it are only **Map**,
 **Follow** (while connected), the **↻** reset button and the legend. Mode (Waypoints / Track), datum
-(MSL / AGL), ground clearance and the read-outs are those of the full view — press **Show Map** again to
+(MSL / AGL), ground clearance and the read-outs are those of the full view — press **Map** again to
 get back to them. While a flight is replayed, the replay player hangs below the strip instead of at
 the top of the map.
 

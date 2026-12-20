@@ -9,6 +9,7 @@
   // none (iOS); taken ports are the caller's answer (`portInUse`).
   import { t } from 'svelte-i18n';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
+  import Button from '$lib/components/panel/Button.svelte';
   import { hasSerialPorts } from '$lib/platform';
   import type { PortInfo } from '$lib/stores/connection';
   import type { RadarLinkFields, RadarLinkTransport } from '$lib/stores/settings';
@@ -61,7 +62,7 @@
         <option value={link.port}>{link.port} ({$t('radar.portMissing')})</option>
       {/if}
     </select>
-    <button class="lr-refresh" title={$t('radar.refreshPorts')} onclick={onRefreshPorts} aria-label={$t('radar.refreshPorts')}>⟳</button>
+    <Button icon="refresh" title={$t('radar.refreshPorts')} onclick={onRefreshPorts} />
     <select class="lr-select" value={link.baud} onchange={(e) => onPatch({ baud: Number((e.target as HTMLSelectElement).value) })}>
       {#each BAUD_STEPS as b}<option value={b}>{b}</option>{/each}
     </select>
@@ -97,29 +98,16 @@
   }
   .lr-input {
     box-sizing: border-box;
-    height: 26px;
-    padding: 0 7px;
-    background: #1f1f1f;
-    border: 1px solid #444;
+    height: 28px;
+    padding: 0 8px;
+    background: #434343;
+    border: 1px solid #555;
     border-radius: 4px;
     color: #e0e0e0;
-    font-size: 11px;
+    font-size: 12px;
     font-family: 'Segoe UI', Tahoma, sans-serif;
   }
   .lr-input::placeholder { color: #777; }
-  .lr-refresh {
-    flex-shrink: 0;
-    width: 26px;
-    height: 26px;
-    border: 1px solid #555;
-    border-radius: 4px;
-    background: #434343;
-    color: #cdd6da;
-    cursor: pointer;
-    font-size: 14px;
-    line-height: 1;
-  }
-  .lr-refresh:hover { background: #4d4d4d; color: #fff; }
   .lr-hint { color: #949494; font-size: 11px; line-height: 1.4; margin: 2px 2px 0; }
   .lr-warn { color: #e0a030; }
 </style>

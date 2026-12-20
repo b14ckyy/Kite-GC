@@ -15,7 +15,6 @@
     weatherDesc = $bindable(),
     tempUnitLabel,
     windUnitLabel,
-    onSave,
   }: {
     weatherTempC: string;
     weatherWindMs: string;
@@ -23,7 +22,6 @@
     weatherDesc: string;
     tempUnitLabel: string;
     windUnitLabel: string;
-    onSave: () => void;
   } = $props();
 
   const standardWindDirValues = ['0', '45', '90', '135', '180', '225', '270', '315'];
@@ -87,7 +85,6 @@
       </select>
     </label>
   </div>
-  <button class="cache-clear-btn weather-save-btn" onclick={onSave}>{$t('logbook.saveWeather')}</button>
 </div>
 
 <style>
@@ -117,39 +114,18 @@
   }
 
   .setting-select {
-    padding: 3px 6px;
+    height: 28px;
+    padding: 0 8px;
     background: #434343;
     border: 1px solid #555;
-    border-radius: 3px;
+    border-radius: 4px;
     color: #e0e0e0;
-    font-size: 11px;
+    font-size: 12px;
     min-width: 70px;
   }
 
   .weather-select {
     width: 100%;
     box-sizing: border-box;
-  }
-
-  .weather-save-btn {
-    margin-top: 8px;
-    width: 100%;
-  }
-
-  .cache-clear-btn {
-    font-size: 9px;
-    padding: 1px 6px;
-    background: #434343;
-    border: 1px solid #555;
-    border-radius: 3px;
-    color: #ccc;
-    cursor: pointer;
-    transition: background 0.15s;
-  }
-
-  .cache-clear-btn:hover {
-    background: #c0392b;
-    border-color: #c0392b;
-    color: #fff;
   }
 </style>

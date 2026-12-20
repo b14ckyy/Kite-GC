@@ -1112,7 +1112,7 @@
 {/snippet}
 
 {#snippet headerActions()}
-  <Button variant="standard" size="sm" icon="info" onclick={() => (aboutOpen = true)}>{$t('about.button')}</Button>
+  <Button variant="standard" icon="info" onclick={() => (aboutOpen = true)}>{$t('about.button')}</Button>
 {/snippet}
 
 <div class="spv2">

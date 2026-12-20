@@ -470,9 +470,9 @@
 
 {#snippet viewToggle()}
   {#if settingsView}
-    <Button variant="standard" size="sm" onclick={() => (settingsView = false)}>← {$t('airspace.nearby')}</Button>
+    <Button variant="standard" onclick={() => (settingsView = false)}>← {$t('airspace.nearby')}</Button>
   {:else}
-    <Button variant="standard" size="sm" onclick={() => (settingsView = true)}>⚙ {$t('airspace.settings')}</Button>
+    <Button variant="standard" icon="settings" onclick={() => (settingsView = true)} title={$t('airspace.settings')} />
   {/if}
 {/snippet}
 
@@ -491,8 +491,8 @@
 
         <!-- Toolbar: add zone + the map edit-lock toggle (disabled while armed). -->
         <div class="gz-toolbar">
-          <button class="gz-add" disabled={!canAddZone || armed} title={$t('geozone.addCircle')} onclick={() => onAddZone(GEOZONE_SHAPE_CIRCULAR)}>○ {$t('geozone.shapeCircle')}</button>
-          <button class="gz-add" disabled={!canAddZone || armed} title={$t('geozone.addPolygon')} onclick={() => onAddZone(GEOZONE_SHAPE_POLYGON)}>▱ {$t('geozone.shapePolygon')}</button>
+          <Button icon="add" disabled={!canAddZone || armed} title={$t('geozone.addCircle')} onclick={() => onAddZone(GEOZONE_SHAPE_CIRCULAR)}>{$t('geozone.shapeCircle')}</Button>
+          <Button icon="add" disabled={!canAddZone || armed} title={$t('geozone.addPolygon')} onclick={() => onAddZone(GEOZONE_SHAPE_POLYGON)}>{$t('geozone.shapePolygon')}</Button>
           <span class="gz-spacer"></span>
           <label class="gz-editlock" title={$t('geozone.editLockHint')}>
             <span>{$t('geozone.editLock')}</span>
@@ -560,9 +560,10 @@
                   {#if terrainNote}<div class="gz-hint">{terrainNote}</div>{/if}
                   <div class="gz-rowactions">
                     {#if center}
-                      <button class="gz-focus" onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</button>
+                      <Button onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</Button>
                     {/if}
-                    <button class="gz-delete" disabled={armed} onclick={() => onDeleteZone(zone.id)}>{$t('geozone.delete')}</button>
+                    <span class="gz-spacer"></span>
+                    <Button variant="danger" icon="delete" disabled={armed} onclick={() => onDeleteZone(zone.id)} title={$t('geozone.delete')} />
                   </div>
                 </div>
               {/if}
@@ -606,8 +607,8 @@
         <!-- Toolbar: add zone (defaults to inclusion; toggle per-zone) + the map edit-lock toggle.
              NOTE: fence editing stays enabled WHILE ARMED on purpose (safety) — see onSaveFence. -->
         <div class="gz-toolbar">
-          <button class="gz-add" title={$t('fence.addCircle')} onclick={() => onAddFence(FENCE_SHAPE_CIRCLE)}>○ {$t('geozone.shapeCircle')}</button>
-          <button class="gz-add" title={$t('fence.addPolygon')} onclick={() => onAddFence(FENCE_SHAPE_POLYGON)}>▱ {$t('geozone.shapePolygon')}</button>
+          <Button icon="add" title={$t('fence.addCircle')} onclick={() => onAddFence(FENCE_SHAPE_CIRCLE)}>{$t('geozone.shapeCircle')}</Button>
+          <Button icon="add" title={$t('fence.addPolygon')} onclick={() => onAddFence(FENCE_SHAPE_POLYGON)}>{$t('geozone.shapePolygon')}</Button>
           <span class="gz-spacer"></span>
           <label class="gz-editlock" title={$t('geozone.editLockHint')}>
             <span>{$t('geozone.editLock')}</span>
@@ -649,9 +650,10 @@
                   {/if}
                   <div class="gz-rowactions">
                     {#if center}
-                      <button class="gz-focus" onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</button>
+                      <Button onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</Button>
                     {/if}
-                    <button class="gz-delete" onclick={() => onDeleteFence(i)}>{$t('geozone.delete')}</button>
+                    <span class="gz-spacer"></span>
+                    <Button variant="danger" icon="delete" onclick={() => onDeleteFence(i)} title={$t('geozone.delete')} />
                   </div>
                 </div>
               {/if}
@@ -722,7 +724,7 @@
         <!-- Toolbar: add point + the map edit-lock toggle. Rally editing stays enabled WHILE ARMED on
              purpose (safety) — see onSaveRally. -->
         <div class="gz-toolbar">
-          <button class="gz-add" title={$t('rally.add')} onclick={onAddRally}>＋ {$t('rally.point')}</button>
+          <Button icon="add" title={$t('rally.add')} onclick={onAddRally}>{$t('rally.point')}</Button>
           <span class="gz-spacer"></span>
           <label class="gz-editlock" title={$t('geozone.editLockHint')}>
             <span>{$t('geozone.editLock')}</span>
@@ -749,8 +751,9 @@
                     <NumberStepper bind:value={editRallyAltM} min={0} step={5} unit="m" onchange={() => commitRallyAlt(i)} />
                   </div>
                   <div class="gz-rowactions">
-                    <button class="gz-focus" onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</button>
-                    <button class="gz-delete" onclick={() => onDeleteRally(i)}>{$t('geozone.delete')}</button>
+                    <Button onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</Button>
+                    <span class="gz-spacer"></span>
+                    <Button variant="danger" icon="delete" onclick={() => onDeleteRally(i)} title={$t('geozone.delete')} />
                   </div>
                 </div>
               {/if}
@@ -915,8 +918,8 @@
   .am-range { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
   .am-range-label { font-size: 12px; color: #949494; }
   .am-select {
-    background: #1f1f1f; color: #e0e0e0; border: 1px solid #272727; border-radius: 4px;
-    padding: 2px 6px; font-size: 12px; cursor: pointer;
+    height: 28px; padding: 0 8px; background: #434343; color: #e0e0e0; border: 1px solid #555; border-radius: 4px;
+    font-size: 12px; cursor: pointer;
   }
 
 
@@ -964,20 +967,9 @@
   .gz-shape { font-size: 11px; color: #b8b8b8; }
   .gz-sub { font-size: 10.5px; color: #949494; text-align: right; }
   .gz-detail { display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 8px; border-top: 1px solid #1f1f1f; }
-  .gz-focus {
-    align-self: flex-start; background: none; border: 1px solid #37a8db; color: #37a8db;
-    border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer;
-  }
-  .gz-focus:hover { background: rgba(55, 168, 219, 0.12); }
 
   /* Editing toolbar + per-zone edit controls (P2). */
   .gz-toolbar { display: flex; align-items: center; gap: 6px; padding: 2px 2px 6px; }
-  .gz-add {
-    background: #1f1f1f; color: #e0e0e0; border: 1px solid #272727; border-radius: 4px;
-    padding: 3px 8px; font-size: 11px; cursor: pointer;
-  }
-  .gz-add:hover:not(:disabled) { background: rgba(55, 168, 219, 0.12); border-color: #37a8db; }
-  .gz-add:disabled { opacity: 0.4; cursor: not-allowed; }
   .gz-spacer { flex: 1; }
   .gz-editlock { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #949494; }
 
@@ -987,11 +979,6 @@
   .gz-tname { font-size: 11.5px; color: #e0e0e0; min-width: 70px; text-align: right; }
   .gz-hint { font-size: 10.5px; color: #949494; font-style: italic; padding: 0 0 3px; }
   .gz-rowactions { display: flex; gap: 6px; margin-top: 6px; }
-  .gz-delete {
-    background: none; border: 1px solid #d40000; color: #ff5a5a; border-radius: 4px;
-    padding: 2px 8px; font-size: 11px; cursor: pointer;
-  }
-  .gz-delete:hover { background: rgba(212, 0, 0, 0.12); }
 
   .gz-armed {
     font-size: 11.5px; color: #1a1a1a; background: #f5a623; font-weight: 600;

@@ -85,7 +85,7 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    min-height: 30px;
+    min-height: var(--ctl-h, 30px);
     padding: 5px 10px;
     border-radius: 5px;
     border: 1px solid var(--htc-border, #37a8db);
