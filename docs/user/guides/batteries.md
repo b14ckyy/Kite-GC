@@ -38,7 +38,8 @@ opens with every value copied except the serial, and the copy starts with no usa
 ## Lifetime tracking
 
 Each pack accumulates **lifetime totals** — flight count, flight time, energy drawn (mAh) and
-charge / cycle counts — built from the flights linked to it. You can also:
+charge / cycle counts — built from the flights linked to it. A flight that is in the logbook twice,
+recorded live and imported from its log and linked as a pair, counts once. You can also:
 
 - **Add usage** — enter manual deltas (e.g. bench cycles, or flights from before you used Kite).
 - **Baseline** — set a starting point so the totals reflect the pack's whole life.
@@ -52,7 +53,8 @@ flights** and rolls their energy into its lifetime totals. The **post-flight sum
 record the pack(s) you flew and the energy used; you can also edit the link later from the flight detail.
 
 When you delete a flight you can choose to **consolidate** its battery usage into the pack's lifetime
-totals first, so the history isn't lost.
+totals first, so the history isn't lost. Deleting one record of a linked pair whose records both name
+the pack adds nothing — the other record still carries the flight.
 
 ## Import & export
 
