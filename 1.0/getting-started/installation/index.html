@@ -1952,8 +1952,8 @@ self-built copy has it too. The only real fix is a newer distribution.</p>
   launcher / Applications, uninstaller) and stores its data in your user profile (see
   <a href="#where-your-data-is-stored">below</a>).</li>
 <li><strong>Portable</strong> — unzip the <code>..._portable.zip</code>: it already contains the executable <strong>and</strong> an empty file
-  named <strong><code>.portable</code></strong>, so Kite keeps <strong>everything</strong> — the flight database, raw logs, and any downloaded
-  helper tools — in a single <code>data/</code> folder <strong>next to the executable</strong>, writing nothing to your user
+  named <strong><code>.portable</code></strong>, so Kite keeps <strong>everything</strong> — the flight database, raw logs, RC control
+  profiles and any downloaded helper tools — in a single <code>data/</code> folder <strong>next to the executable</strong>, writing nothing to your user
   profile. (You can also add a <code>.portable</code> file next to a standalone executable / AppImage yourself.)</li>
 </ul>
 <div class="admonition tip">
@@ -1990,6 +1990,13 @@ install, just delete the <code>.portable</code> file (your data stays in <code>d
 <td><code>~/Documents/KiteGC/</code> (XDG)</td>
 <td><code>~/Documents/KiteGC/</code></td>
 <td><code>&lt;app&gt;/data/</code></td>
+</tr>
+<tr>
+<td><a href="../../guides/rc-control/">RC control profiles</a></td>
+<td><code>Documents\KiteGC\HID-Profiles\</code></td>
+<td><code>~/Documents/KiteGC/HID-Profiles/</code> (XDG)</td>
+<td><code>~/Documents/KiteGC/HID-Profiles/</code></td>
+<td><code>&lt;app&gt;/data/HID-Profiles/</code></td>
 </tr>
 <tr>
 <td>Downloaded helper tools</td>
