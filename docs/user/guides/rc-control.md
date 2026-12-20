@@ -55,7 +55,7 @@ channels to Kite, and Kite lists it in the **Device** dropdown like a joystick.
 
 1. On the radio, set the Bluetooth trainer link to **Slave** (ETHOS: **Model → Trainer → Bluetooth**)
    and choose how many channels it sends.
-2. In the RC panel, click the **Bluetooth button** beside the **Device** dropdown, then **Search**. The
+2. In the RC panel, click the **Bluetooth button** right of the **Platform** dropdown, then **Search**. The
    scan takes a few seconds and lists the Bluetooth LE devices in range.
 3. Click your radio. Kite remembers it and connects; the line beside its name shows *Receiving 8
    channels* once data arrives.
@@ -63,7 +63,7 @@ channels to Kite, and Kite lists it in the **Device** dropdown like a joystick.
    Every radio channel is one axis (**A1** = CH1, **A2** = CH2, …), with no centre deadband.
 
 Kite keeps a **list** of remembered radios and connects to the first one it finds in trainer mode.
-**Remove** takes a radio off the list. The Bluetooth link only runs while the RC panel is open or control
+The red bin button takes a radio off the list. The Bluetooth link only runs while the RC panel is open or control
 is engaged.
 
 Things to know:

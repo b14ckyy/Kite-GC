@@ -288,8 +288,8 @@ terrain data of the mission's area.
 
 ### The mission library (Mission Manager)
 
-Save a plan into Kite's **library** to reuse it across sessions, then open the **Mission Manager** to
-browse them. Missions are grouped by **location** (named automatically from their coordinates) and can
+Save a plan into Kite's **library** to reuse it across sessions, then open the **Mission Manager** with
+the **Manager** button on the mission toolbar (shown while edit mode is off) to browse them. Missions are grouped by **location** (named automatically from their coordinates) and can
 be **searched**, **loaded to the map**, **exported** to a file, or **deleted** — with a warning when
 flights still link to a mission you're removing. Saving **de-duplicates by content**, so re-saving an
 unchanged plan won't pile up copies. There are **two export buttons**: **`.kmission`**, Kite's own

@@ -43,7 +43,7 @@ The map controls — the 2D/3D, follow-mode and zoom buttons (shown here in seve
 
 The **magnifier** button takes the map to a place or to coordinates. On the desktop and on a tablet
 it sits in the top bar, left of the connection controls; on a phone it is the top button of the map
-control cluster. It opens one text line:
+control cluster. It opens one text line (in the top bar, in a small box below the button):
 
 - Type a **place** — a town, a region, an airfield — and press **Enter**. Kite asks OpenStreetMap's
   search service once per Enter (it does not search while you type) and lists up to five matches;

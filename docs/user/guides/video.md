@@ -89,11 +89,11 @@ The RTSP source has a small **connection manager** built in:
       reader for the rare server that refuses every forced transport. Right for most sources.
     - **UDP** — lowest latency; **required for UDP-only servers** (some FPV / air-unit streamers).
     - **TCP** — for sources that only speak interleaved TCP, or when UDP is blocked by the network.
-- **Save it** — the **💾 button** stores the current URL + transport as a named entry (named after the
+- **Save it** — the **Save** button stores the current URL + transport as a named entry (named after the
   host; rename it via ✎). Connections are **only saved when you press the button** — never
   automatically.
 - **The list** — each saved connection is a one-line entry: **click it to load and connect**, ✎ edits
-  name / URL / transport inline, ✕ removes it. The entry matching the current URL is highlighted.
+  name / URL / transport inline, the red bin button removes it. The entry matching the current URL is highlighted.
 - **Smoothing buffer (frames)** — below the connection list. **0** (the default) plays with the lowest
   possible latency; each step up buffers **one frame time** more on the receiving side (at 60 fps:
   ~17 ms per step, derived automatically from the stream's actual frame rate). Raise it if playback
