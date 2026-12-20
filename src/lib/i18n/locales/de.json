@@ -930,7 +930,7 @@
   },
   "terrain": {
     "title": "Geländeanalyse",
-    "showMap": "Karte zeigen",
+    "showMap": "Karte",
     "showMapHint": "Kompaktmodus — Chart-Cursor auf der Karte spiegeln",
     "follow": "Folgen",
     "followHint": "Den neuesten Live-Daten folgen (nur Zoom, kein Pan)",

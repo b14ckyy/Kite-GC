@@ -625,9 +625,9 @@
   </Button>
 {/snippet}
 
-{#snippet followButton()}
+{#snippet followButton(full = false)}
   {#if live}
-    <Button variant="mode" active={$terrainAnalysis.follow} onclick={toggleFollow} title={$t('terrain.followHint')}>
+    <Button variant="mode" {full} active={$terrainAnalysis.follow} onclick={toggleFollow} title={$t('terrain.followHint')}>
       {$t('terrain.follow')}
     </Button>
   {/if}
@@ -667,13 +667,15 @@
   {#if $terrainAnalysis.compact}
   <div class="controls">
     <div class="compact-btns">
-      <!-- Follow takes the title's place, so Show Map keeps its x when the mode switches. -->
+      <!-- Follow and reset take the title's place, so the map button keeps its x when the mode switches. -->
       <span class="title-slot">
         <span class="title-ghost" aria-hidden="true">{$t('terrain.title')}</span>
-        {@render followButton()}
+        <span class="title-row">
+          {@render followButton(true)}
+          {@render resetButton()}
+        </span>
       </span>
       {@render mapButton()}
-      {@render resetButton()}
     </div>
     {@render legend()}
   </div>
@@ -954,17 +956,24 @@
     display: flex;
     gap: 6px;
   }
-  /* As wide as the full-mode title; the padding / margin make up the header's 12 px padding and 8 px gap. */
+  /* At least as wide as the full-mode title; the padding / margin make up the header's 12 px padding and 8 px gap. */
   .title-slot {
     display: grid;
     align-items: center;
     padding-left: 4px;
     margin-right: 2px;
   }
-  .title-slot > :global(*) {
+  .title-slot > * {
     grid-area: 1 / 1;
-    justify-self: start;
   }
+  /* Reset sits at the map button, follow takes the rest. */
+  .title-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  /* Tighter than a standard button: with the reset button it has to fit into the title's width. */
+  .title-row :global(.kbtn.kbtn-mode) { padding: 0 6px; }
   .title-ghost {
     visibility: hidden;
     height: 0;

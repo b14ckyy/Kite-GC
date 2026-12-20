@@ -926,7 +926,7 @@
     "rfNoOrigin": "L'analyse RF a besoin d'une référence de lancement. Connectez-vous (utilise le home du FC) ou ajoutez un waypoint de décollage pour ancrer les rayons.",
     "rfDisclaimer": "Estimation basée uniquement sur le terrain depuis le point de départ — sans champ proche, diagramme d'antenne ni attitude de l'appareil ; la profondeur des creux à deux rayons est approximative.",
     "rssi": "RSSI enregistré",
-    "showMap": "Afficher la carte",
+    "showMap": "Carte",
     "showMapHint": "Mode compact — reporter le curseur du graphique sur la carte",
     "follow": "Suivre",
     "followHint": "Suivre les données live les plus récentes (zoom seulement, pas de déplacement)",

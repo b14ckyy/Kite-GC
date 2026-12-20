@@ -923,7 +923,7 @@
   },
   "terrain": {
     "title": "Analýza terénu",
-    "showMap": "Zobraziť mapu",
+    "showMap": "Mapa",
     "showMapHint": "Kompaktný režim: kurzor grafu sa zobrazí aj na mape",
     "follow": "Sledovať",
     "followHint": "Sledovať najnovšie živé dáta (iba priblíženie, bez posunu)",

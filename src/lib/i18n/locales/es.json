@@ -923,7 +923,7 @@
   },
   "terrain": {
     "title": "Análisis del terreno",
-    "showMap": "Mostrar mapa",
+    "showMap": "Mapa",
     "showMapHint": "Modo compacto — refleja el cursor del gráfico en el mapa",
     "follow": "Seguir",
     "followHint": "Seguir los datos en vivo más recientes (solo zoom, sin desplazamiento)",

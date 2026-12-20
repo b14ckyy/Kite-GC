@@ -923,7 +923,7 @@
   },
   "terrain": {
     "title": "地形分析",
-    "showMap": "显示地图",
+    "showMap": "地图",
     "showMapHint": "紧凑模式 — 将图表光标镜像到地图上",
     "follow": "跟随",
     "followHint": "跟随最新实时数据（仅缩放，不平移）",
