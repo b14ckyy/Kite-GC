@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// RC control profiles — user-managed, shareable config files (Documents/KiteGC/HID-Profiles/*.json,
+// RC control profiles — user-managed, shareable config files (HID-Profiles/*.json; folder: hid/profiles.rs,
 // see src-tauri/src/hid/profiles.rs). A profile bundles the channel assignments/methods/behaviour and
 // is NOT auto-linked to any device or FC — the user picks the active profile and the matching FC
 // config themselves. This store mirrors the files and exposes load/save/delete + the working channel

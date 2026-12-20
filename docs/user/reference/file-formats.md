@@ -51,7 +51,7 @@ See **[Flight logbook](../guides/logbook.md)**.
 
 | Format | Location | Notes |
 |---|---|---|
-| **RC / HID profile** | `Documents/KiteGC/HID-Profiles/<name>.json` | A controller mapping. Plain shareable JSON files — copy them between installs. See **[RC control](../guides/rc-control.md)**. |
+| **RC / HID profile** | `Documents/KiteGC/HID-Profiles/<name>.json` (portable: `data/HID-Profiles/`) | A controller mapping. Plain shareable JSON files — copy them between installs. See **[RC control](../guides/rc-control.md)**. |
 
 ## Where your data lives
 

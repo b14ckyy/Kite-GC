@@ -26,7 +26,7 @@ const IDLE: VideoRecordingStatus = { recording: false, file: null, bytes: 0, dro
 const STATUS_MS = 2000;
 
 export const videoRecording = writable<VideoRecordingStatus>({ ...IDLE });
-/** `<Videos>/KiteGC` on this machine, for the panel's placeholder. */
+/** The default recording folder on this machine, for the panel's placeholder. */
 export const videoRecordDefaultDir = writable('');
 
 let started = false;

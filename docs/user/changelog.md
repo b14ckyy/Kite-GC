@@ -84,9 +84,14 @@ inside the box of the feature release they belong to, so the notes for one relea
         With **Record the video stream** switched on, Kite writes the RTSP video to a Matroska file
         (`.mkv`) from arming to disarming — the stream as it arrives, without re-encoding, including
         the seconds since the last keyframe before you armed. The file is named after the vehicle and
-        the time, lands in a `KiteGC` folder in your videos folder (or one you choose), and the saved
-        flight shows it in its details. Needs the native RTSP client and an H.264 or HEVC source;
-        Windows, Linux and macOS.
+        the time, lands in a `KiteGC` folder in your videos folder (a portable copy: `data/Videos`
+        beside the executable; or a folder you choose), and the saved flight shows it in its details.
+        Needs the native RTSP client and an H.264 or HEVC source; Windows, Linux and macOS.
+
+        Coming from a 2.0 beta with a **portable** copy: until rc1 it recorded into the `KiteGC`
+        folder of your videos folder (on Linux of your home folder) as well. Move that folder's
+        content into `data/Videos`, or set it as the **Recording folder**, and the flights find
+        their recordings again.
 
         **Replay with video.** Open such a flight in the logbook and the recording plays in the
         video window in step with the replay — play, pause, speed and the timeline move both. Where
@@ -653,6 +658,10 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **Portable copy: RC control profiles went into the user profile.** A portable copy kept its
+      controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
+      now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
+      moved: copy the files from the old folder into the new one. [#403]
     - **Vehicle and battery lifetime: a linked flight pair counted twice.** A flight recorded live
       and also imported from its log is in the logbook as a linked pair. A vehicle's flight count,
       time and distance included it twice, and so did a battery pack's count, time and energy when
@@ -1180,3 +1189,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#400]: https://github.com/b14ckyy/Kite-GC/pull/400
 [#401]: https://github.com/b14ckyy/Kite-GC/pull/401
 [#402]: https://github.com/b14ckyy/Kite-GC/pull/402
+[#403]: https://github.com/b14ckyy/Kite-GC/pull/403

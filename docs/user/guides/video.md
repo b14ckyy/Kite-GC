@@ -123,9 +123,11 @@ for every flight: the recording starts when the connected vehicle is armed and e
   players open (VLC, mpv, the Windows media player).
 - **Requirements:** the **Native RTSP client** and an **H.264 or HEVC** source. An MJPEG stream is not
   recorded. Windows, Linux and macOS; not on Android and iOS.
-- **Where it goes:** the **Recording folder** — by default a `KiteGC` folder in your videos folder. The
-  file is named after the vehicle and the local time, for example `Wing_2026-11-20_14-05-31.mkv`: the
-  name the vehicle has in your vehicle library, else its craft name, else `Video`.
+- **Where it goes:** the **Recording folder** — by default a `KiteGC` folder in your videos folder; a
+  [portable copy](../getting-started/installation.md#installed-vs-portable-mode) uses `data/Videos`
+  beside its executable. The file is named after the vehicle and the local time, for example
+  `Wing_2026-11-20_14-05-31.mkv`: the name the vehicle has in your vehicle library, else its craft
+  name, else `Video`.
 - **A few seconds before arming are included:** the recording starts at the last keyframe the source
   sent before you armed.
 - **In the logbook:** once the flight is saved, its details show the recording under **Video**, and
