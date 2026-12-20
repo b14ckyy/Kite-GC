@@ -2034,8 +2034,10 @@ flights stay with the vehicle and the new FC's flights are recognised by the new
 flights flown with the new FC ID are already in the logbook without a vehicle (it offers to link
 those).</p>
 <p>Each vehicle then shows its <strong>lifetime totals</strong> (flight count, time, distance) and the <strong>list of linked
-flights</strong>, jump-to-able from the build sheet. A <strong><code>.kflight</code></strong> export does not carry the link (the
-library is local); importing it recognises the vehicle again in the receiving library.</p>
+flights</strong>, jump-to-able from the build sheet. A flight that is in the logbook as a linked pair — recorded
+live and imported from its log — counts once in the totals and the records, with the values of the log
+(a live recording can lack what the link did not carry). A <strong><code>.kflight</code></strong> export does not carry the
+link (the library is local); importing it recognises the vehicle again in the receiving library.</p>
 <h2 id="inav-extras">INAV extras<a class="headerlink" href="#inav-extras" title="Permanent link">&para;</a></h2>
 <p>When an <strong>INAV</strong> flight controller is connected (and disarmed):</p>
 <ul>
