@@ -625,12 +625,15 @@
   </Button>
 {/snippet}
 
-{#snippet viewButtons()}
+{#snippet followButton(full = false)}
   {#if live}
-    <Button variant="mode" active={$terrainAnalysis.follow} onclick={toggleFollow} title={$t('terrain.followHint')}>
+    <Button variant="mode" {full} active={$terrainAnalysis.follow} onclick={toggleFollow} title={$t('terrain.followHint')}>
       {$t('terrain.follow')}
     </Button>
   {/if}
+{/snippet}
+
+{#snippet resetButton()}
   <Button variant="standard" icon="refresh" onclick={resetTerrainView} title={$t('terrain.resetView')} />
 {/snippet}
 
@@ -656,15 +659,23 @@
     value={$terrainAnalysis.datum}
     onchange={(v) => setDatum(v as 'msl' | 'agl')}
   />
-  {@render viewButtons()}
+  {@render followButton()}
+  {@render resetButton()}
 {/snippet}
 
 {#snippet params()}
   {#if $terrainAnalysis.compact}
   <div class="controls">
     <div class="compact-btns">
+      <!-- Follow and reset take the title's place, so the map button keeps its x when the mode switches. -->
+      <span class="title-slot">
+        <span class="title-ghost" aria-hidden="true">{$t('terrain.title')}</span>
+        <span class="title-row">
+          {@render followButton(true)}
+          {@render resetButton()}
+        </span>
+      </span>
       {@render mapButton()}
-      {@render viewButtons()}
     </div>
     {@render legend()}
   </div>
@@ -945,6 +956,32 @@
     display: flex;
     gap: 6px;
   }
+  /* At least as wide as the full-mode title; the padding / margin make up the header's 12 px padding and 8 px gap. */
+  .title-slot {
+    display: grid;
+    align-items: center;
+    padding-left: 4px;
+    margin-right: 2px;
+  }
+  .title-slot > * {
+    grid-area: 1 / 1;
+  }
+  /* Reset sits at the map button, follow takes the rest. */
+  .title-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  /* Tighter than a standard button: with the reset button it has to fit into the title's width. */
+  .title-row :global(.kbtn.kbtn-mode) { padding: 0 6px; }
+  .title-ghost {
+    visibility: hidden;
+    height: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
   /* Climb + Descent angle side by side (there's room in the params column). */
   .ctrl-2col {
     display: flex;
@@ -1071,11 +1108,12 @@
     gap: 4px;
   }
   .addwp-btn {
+    height: 28px;
     background: rgba(55, 168, 219, 0.15);
     border: 1px solid rgba(55, 168, 219, 0.5);
     color: #37a8db;
     border-radius: 6px;
-    padding: 6px 10px;
+    padding: 0 10px;
     font-size: 12px;
     cursor: pointer;
     transition: background-color 0.15s;
@@ -1093,12 +1131,13 @@
     line-height: 1.3;
   }
   .apply-btn {
+    height: 28px;
     margin-top: 2px;
     background: rgba(46, 204, 113, 0.2);
     border: 1px solid #2ecc71;
     color: #2ecc71;
     border-radius: 6px;
-    padding: 7px 10px;
+    padding: 0 10px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;

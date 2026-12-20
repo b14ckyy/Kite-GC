@@ -512,13 +512,7 @@
             <option value="udp">UDP</option>
             <option value="tcp">TCP</option>
           </select>
-          <button
-            class="rtsp-save"
-            title={$t('video.rtspSave')}
-            aria-label={$t('video.rtspSave')}
-            disabled={!$videoState.rtspUrl.trim()}
-            onclick={saveRtspConnection}
-          >💾</button>
+          <Button icon="save" title={$t('video.rtspSave')} disabled={!$videoState.rtspUrl.trim()} onclick={saveRtspConnection} />
         </div>
       </div>
 
@@ -562,14 +556,14 @@
                   <option value="udp">UDP</option>
                   <option value="tcp">TCP</option>
                 </select>
-                <button class="rtsp-item-btn" title={$t('video.rtspDone')} aria-label={$t('video.rtspDone')} onclick={() => (editingRtspId = null)}>✓</button>
+                <Button icon="check" title={$t('video.rtspDone')} onclick={() => (editingRtspId = null)} />
               {:else}
                 <button class="rtsp-item-main" title={c.url} onclick={() => selectRtspConnection(c.id)}>
                   <span class="rtsp-item-name">{c.name || c.url}</span>
                   <span class="rtsp-item-transport">{c.transport === 'auto' ? $t('video.rtspAuto') : c.transport.toUpperCase()}</span>
                 </button>
-                <button class="rtsp-item-btn" title={$t('video.rtspEdit')} aria-label={$t('video.rtspEdit')} onclick={() => (editingRtspId = c.id)}>✎</button>
-                <button class="rtsp-item-btn del" title={$t('video.rtspDelete')} aria-label={$t('video.rtspDelete')} onclick={() => removeRtspConnection(c.id)}>✕</button>
+                <Button icon="edit" title={$t('video.rtspEdit')} onclick={() => (editingRtspId = c.id)} />
+                <Button variant="danger" icon="delete" title={$t('video.rtspDelete')} onclick={() => removeRtspConnection(c.id)} />
               {/if}
             </div>
           {/each}
@@ -599,12 +593,11 @@
                 value={$videoState.recordDir}
                 onchange={(e) => setRecordDir(inputVal(e))}
               />
-              <button class="rtsp-save" title={$t('video.recordChoose')} aria-label={$t('video.recordChoose')} onclick={chooseRecordDir}>…</button>
+              <Button icon="folder" title={$t('video.recordChoose')} onclick={chooseRecordDir} />
             </div>
             {#if transferUi}
               <Button
                 variant="standard"
-                size="sm"
                 title={$t('logbook.videoTransfer.cleanupHint')}
                 onclick={() => transferUi && cleanupOrphanVideos(transferUi, dbPath)}
               >{$t('logbook.videoTransfer.cleanupBtn')}</Button>
@@ -865,24 +858,12 @@
     font-size: 12px;
     flex: 0 0 auto;
   }
-  .rtsp-save {
-    height: 28px;
-    min-width: 30px;
-    padding: 0 6px;
-    background: #37a8db;
-    color: #fff;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 13px;
-  }
-  .rtsp-save:disabled { opacity: 0.4; cursor: not-allowed; }
 
   .rtsp-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
   .rtsp-item {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     background: #2e2e2e;
     border: 1px solid #272727;
     border-radius: 4px;
@@ -907,24 +888,11 @@
   .rtsp-item-main:hover .rtsp-item-name { color: #37a8db; }
   .rtsp-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rtsp-item-transport { flex: 0 0 auto; font-size: 10px; color: #949494; letter-spacing: 0.04em; }
-  .rtsp-item-btn {
-    flex: 0 0 auto;
-    width: 24px;
-    height: 24px;
-    background: none;
-    border: none;
-    color: #949494;
-    cursor: pointer;
-    border-radius: 3px;
-    font-size: 12px;
-  }
-  .rtsp-item-btn:hover { background: #3a3a3a; color: #e0e0e0; }
-  .rtsp-item-btn.del:hover { background: rgba(212, 0, 0, 0.3); color: #ff4444; }
   .rtsp-edit {
     flex: 1;
     min-width: 0;
-    height: 26px;
-    padding: 0 6px;
+    height: 28px;
+    padding: 0 8px;
     background: #434343;
     color: #e0e0e0;
     border: 1px solid #555;

@@ -7,6 +7,7 @@
   import { settings } from '$lib/stores/settings';
   import type { BleDeviceInfo } from '$lib/stores/connection';
   import { trainerStatus, trainerForeign, rememberTrainer, forgetTrainer } from '$lib/stores/trainer';
+  import Button, { iconSvg } from '$lib/components/panel/Button.svelte';
 
   let { disabled = false }: { disabled?: boolean } = $props();
 
@@ -42,58 +43,92 @@
 
 <div class="trainer">
   <div class="head">{$t('rc.trainer.title')}</div>
-  {#each radios as radio (radio.id)}
-    {@const key = stateOf(radio.id)}
-    <div class="line">
-      <span class="name">{radio.name}</span>
-      <span class="state state-{key}">
-        {$t(`rc.trainer.state.${key}`, { values: { count: $trainerStatus?.channels.length ?? 0 } })}
-      </span>
-      <button class="btn" onclick={() => forgetTrainer(radio.id)} {disabled}>{$t('rc.trainer.remove')}</button>
+  {#if radios.length}
+    <div class="list">
+      {#each radios as radio (radio.id)}
+        {@const key = stateOf(radio.id)}
+        <div class="row">
+          <span class="name">{radio.name}</span>
+          <span class="state state-{key}">
+            {$t(`rc.trainer.state.${key}`, { values: { count: $trainerStatus?.channels.length ?? 0 } })}
+          </span>
+          <Button variant="danger" icon="delete" onclick={() => forgetTrainer(radio.id)} {disabled} title={$t('rc.trainer.remove')} />
+        </div>
+      {/each}
     </div>
   {:else}
     <div class="hint">{$t('rc.trainer.hint')}</div>
-  {/each}
+  {/if}
   <div class="line">
-    <button class="btn" onclick={scan} disabled={scanning || disabled}>
+    <Button icon="refresh" onclick={scan} disabled={scanning || disabled}>
       {scanning ? $t('rc.trainer.scanning') : $t('rc.trainer.scan')}
-    </button>
+    </Button>
     {#if error}<span class="state state-stalled">{error}</span>{/if}
     {#if scanned && !scanning && candidates.length === 0}<span class="state">{$t('rc.trainer.none')}</span>{/if}
   </div>
-  {#each candidates as dev (dev.id)}
-    <button class="dev" onclick={() => rememberTrainer({ id: dev.id, name: dev.name.trim() })} {disabled}>
-      <span class="name">{dev.name}</span>
-      <span class="state">{dev.rssi ?? '—'} dBm</span>
-    </button>
-  {/each}
+  {#if candidates.length}
+    <div class="list">
+      {#each candidates as dev (dev.id)}
+        <button class="row dev" onclick={() => rememberTrainer({ id: dev.id, name: dev.name.trim() })} {disabled}>
+          <span class="name">{dev.name}</span>
+          <span class="state">{dev.rssi ?? '—'} dBm</span>
+          <span class="add" aria-hidden="true">{@html iconSvg('add')}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
 </div>
 
 <style>
   .trainer {
-    margin-top: 8px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
     padding: 8px;
     border: 1px solid #444;
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.03);
     font-size: 12px;
   }
-  .head { color: #949494; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
-  .hint { color: #949494; font-size: 11px; margin-bottom: 6px; }
-  .line { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-  .name { color: #e0e0e0; font-weight: 600; }
+  .head { color: #949494; font-size: 11px; font-weight: 600; }
+  .hint { color: #949494; font-size: 11px; }
+  .line { display: flex; align-items: center; gap: 8px; }
+  .list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #272727;
+    border-radius: 4px;
+    background: #262626;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 4px 4px 4px 10px;
+    border-bottom: 1px solid #272727;
+  }
+  .row:last-child { border-bottom: none; }
+  .name { color: #e0e0e0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .state { color: #949494; font-size: 11px; flex: 1; min-width: 0; }
   .state-streaming { color: #59aa29; }
   .state-stalled, .state-foreign { color: #f5a623; }
-  .btn {
-    padding: 3px 10px; font-size: 12px; cursor: pointer;
-    background: #2a2a2a; color: #e0e0e0; border: 1px solid #444; border-radius: 4px;
-  }
-  .btn:hover:not(:disabled) { border-color: #37a8db; color: #37a8db; }
-  .btn:disabled { opacity: 0.6; cursor: default; }
   .dev {
-    display: flex; align-items: baseline; gap: 8px; width: 100%; margin-top: 4px; padding: 4px 6px;
-    background: none; border: 1px solid transparent; border-radius: 4px; cursor: pointer; text-align: left;
+    width: 100%;
+    padding-right: 10px;
+    background: none;
+    border: none;
+    border-bottom: 1px solid #272727;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
   }
-  .dev:hover:not(:disabled) { border-color: #37a8db; }
+  .dev:last-child { border-bottom: none; }
+  .dev:hover:not(:disabled) { background: rgba(55, 168, 219, 0.12); }
+  .dev:disabled { opacity: 0.6; cursor: default; }
+  .add { display: inline-flex; color: #949494; }
+  .add :global(svg) { width: 14px; height: 14px; display: block; }
+  .dev:hover:not(:disabled) .add { color: #37a8db; }
 </style>

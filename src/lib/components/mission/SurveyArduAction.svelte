@@ -109,6 +109,8 @@
   .aa { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
   .aa-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .aa-label { font-size: 12px; color: #c8c8c8; }
+  /* Flight-control height inside the batch popup (--ctl-h); its own size elsewhere. */
+  .aa-sel, .aa-psel { height: var(--ctl-h, auto); }
   .aa-sel {
     flex: 1; max-width: 60%; background: #2a2a2a; color: #e0e0e0;
     border: 1px solid #555; border-radius: 4px; padding: 3px 6px; font-size: 12px;

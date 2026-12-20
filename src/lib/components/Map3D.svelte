@@ -3472,8 +3472,8 @@
   const WP_FOCUS_RANGE_MIN_M = 150;
   const WP_FOCUS_RANGE_MAX_M = 20000;
 
-  /** A waypoint picked in the mission list or opened in its editor — free camera only; the locked
-   *  cameras keep their aircraft. */
+  /** A waypoint picked in the mission list or opened in its editor, or a radar contact — free camera
+   *  only; the locked cameras keep their aircraft. */
   function focusWaypoint3d(f: WaypointFocus) {
     if (!viewer || !active || f.source === 'marker' || !isFreeLook()) return;
     // First: while an entity is tracked, position, direction and up are in its frame (culling volume below).
@@ -3487,7 +3487,7 @@
     // The marker flies at the waypoint's altitude; a target on the ground would push it out of the top.
     const WP_MATCH_DEG = 1e-6;
     const marker = drawnWps.find((w) => Math.abs(w.lat - f.lat) < WP_MATCH_DEG && Math.abs(w.lon - f.lon) < WP_MATCH_DEG);
-    const target = marker?.cart ?? Cesium.Cartesian3.fromDegrees(f.lon, f.lat);
+    const target = marker?.cart ?? Cesium.Cartesian3.fromDegrees(f.lon, f.lat, f.altM != null ? f.altM + geoidOffset : 0);
     // Same heading, pitch and camera height as now: the range follows from the height above the
     // target, so a row of clicks neither climbs nor sinks.
     const pitch = Math.min(cam.pitch, Cesium.Math.toRadians(-10));

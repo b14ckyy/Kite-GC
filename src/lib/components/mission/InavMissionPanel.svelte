@@ -3,12 +3,8 @@
   Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 -->
 
-<!-- InavMissionPanel.svelte
-     INAV MSP mission planner on the panel framework (docs/active/PANEL_FRAMEWORK.md): a `compact`
-     PanelShell. Header = title + autopilot select; toolbar = edit/manager/undo/redo/pattern/clear;
-     content field = multi-mission tabs + WP table; footer = selected-WP detail + FC/EEPROM/file
-     controls. Renders MissionManager when the library view is open.
--->
+<!-- INAV MSP mission planner on the panel framework (Dev-Docs archive/PANEL_FRAMEWORK.md); shows MissionManager
+     while the library view is open. -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import {
@@ -543,15 +539,11 @@
     </Button>
     {#if !currentEditing}
       <Button variant="standard" icon="library" onclick={() => missionManagerOpen.set(true)} title={$t('mission.missionManager')}>
-        {$t('mission.missionManager')}
+        {$t('mission.manager')}
       </Button>
       {#if showSafehomeBtn}
         <Button variant="standard" icon="home" onclick={() => safeHomeManagerOpen.set(true)} title={$t('safehome.title')} />
       {/if}
-    {/if}
-    {#if currentEditing && !showPatternPanel}
-      <Button variant="standard" icon="undo" disabled={!canUndoNow} onclick={() => undo()} title={$t('mission.undo')} />
-      <Button variant="standard" icon="redo" disabled={!canRedoNow} onclick={() => redo()} title={$t('mission.redo')} />
     {/if}
     {#if currentEditing}
       <Button variant="mode" active={showPatternPanel} icon="map" onclick={togglePattern}>{$t('survey.pattern')}</Button>
@@ -560,7 +552,7 @@
     {#if currentEditing && currentSel.size > 0}
       <Button variant="danger" icon="close" onclick={removeSelected} title={$t('mission.removeWp')} />
     {/if}
-    <Button variant="standard" icon="delete" onclick={handleClear} title={$t('mission.clearMission')} />
+    <Button variant="danger" icon="delete" onclick={handleClear} title={$t('mission.clearMission')} />
   </div>
 {/snippet}
 
@@ -595,7 +587,7 @@
       {:catch error}
         <div class="pattern-error">
           {_t('survey.error', { error: String(error?.message || error) })}
-          <button onclick={() => showPatternPanel = false}>Schließen</button>
+          <Button variant="standard" onclick={() => (showPatternPanel = false)}>{_t('window.close')}</Button>
         </div>
       {/await}
     {:else if currentMission.waypoints.length === 0}
@@ -726,7 +718,13 @@
 {:else}
   <div class="imv2">
     <PanelShell variant="compact" title={$t('nav.mission')} {toolbar} {body} {footer}>
-      {#snippet headerActions()}<AutopilotSelect />{/snippet}
+      {#snippet headerActions()}
+        {#if currentEditing && !showPatternPanel}
+          <Button variant="standard" icon="undo" disabled={!canUndoNow} onclick={() => undo()} title={$t('mission.undo')} />
+          <Button variant="standard" icon="redo" disabled={!canRedoNow} onclick={() => redo()} title={$t('mission.redo')} />
+        {/if}
+        <AutopilotSelect />
+      {/snippet}
     </PanelShell>
   </div>
 {/if}

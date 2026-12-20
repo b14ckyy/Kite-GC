@@ -20,6 +20,7 @@
   import Button from '$lib/components/panel/Button.svelte';
   import HoldToConfirm from '$lib/components/panel/HoldToConfirm.svelte';
   import ArmSlider from '$lib/components/panel/ArmSlider.svelte';
+  import Foldout from '$lib/components/panel/Foldout.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import { arduVehicleClass, arduMission, arduMissionFcSynced, MAV_CMD_SHORT, MAV_CMD_NAV_TAKEOFF } from '$lib/stores/missionArdupilot';
@@ -217,7 +218,7 @@
     {#if !$controlAvailable}
       <div class="cc-notice">{$t('control.notConnected')}</div>
     {:else}
-      <div class="cc">
+      <div class="cc ctl-flight">
         <!-- 1. Arm / disarm -->
         {#if !$isArmed}
           <ArmSlider label={$t('control.action.arm')} busy={busy('arm')} onconfirm={() => arm()} />
@@ -388,20 +389,17 @@
             {#if autoOnTop && !autoInGrid}{@render takeoffCell()}{/if}
           </div>
           {#if stickModes.length}
-            <!-- Fold-out bar for the stick-flown modes: closed by default, because they need an RC source. -->
-            <button type="button" class="cc-fold" aria-expanded={rcModesOpen} onclick={() => (rcModesOpen = !rcModesOpen)}
-                    title={stickUnlocked ? '' : $t('control.rcLockHint')}>
-              <span class="cc-fold-chevron" class:open={rcModesOpen} aria-hidden="true">▸</span>
-              <span class="cc-fold-label">{$t('control.rcModes')}</span>
-              {#if !stickUnlocked}<span class="cc-warn">{$t('control.noRcLink')}</span>{/if}
-            </button>
-            {#if rcModesOpen}
+            <!-- The stick-flown modes: closed by default, because they need an RC source. -->
+            <Foldout title={$t('control.rcModes')} bind:open={rcModesOpen}>
+              {#snippet trailing()}
+                {#if !stickUnlocked}<span class="cc-warn" title={$t('control.rcLockHint')}>{$t('control.noRcLink')}</span>{/if}
+              {/snippet}
               <div class="cc-modegrid">
                 {#each stickModes as m}
                   <Button variant="mode" active={activeKey === m.key} disabled={!stickUnlocked} onclick={() => pickMode(m)}>{m.name}</Button>
                 {/each}
               </div>
-            {/if}
+            </Foldout>
           {/if}
         </section>
 
@@ -495,8 +493,6 @@
     align-items: center;
     gap: 8px;
   }
-  /* 26 px + the stepper's 1 px borders = the 28 px Button beside it. */
-  .cc-adjust :global(.ns-input) { min-height: 26px; }
   /* Let the button take the remaining width next to the fixed-size stepper. */
   .cc-adjust :global(button) { flex: 1; }
 
@@ -505,7 +501,7 @@
     gap: 6px;
   }
 
-  /* Make the Guided mode-toggle button as tall as the hold-to-confirm actions. */
+  /* Taller than the 32 px flight controls on purpose: in constant use, and it doubles as a status. */
   .cc-guided-btn :global(button) {
     min-height: 38px;
     font-size: 13px;
@@ -533,8 +529,8 @@
   }
   /* A hold-to-confirm mode in the quick grid: Button metrics, the active mode outlined. */
   .cc-confirm :global(.htc) {
-    min-height: 28px;
-    height: 28px;
+    min-height: var(--ctl-h);
+    height: var(--ctl-h);
     padding: 0 10px;
     border-radius: 4px;
     font-size: 12px;
@@ -552,28 +548,6 @@
     padding: 0 6px;
     overflow: hidden;
   }
-  /* Fold-out bar: a full-width, finger-sized divider that opens the stick-flown modes. */
-  .cc-fold {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 34px;
-    padding: 0 10px;
-    border: 1px solid #333;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.04);
-    color: #c8c8c8;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-  }
-  .cc-fold:hover { border-color: #37a8db; color: #fff; }
-  .cc-fold-chevron { display: inline-block; width: 16px; font-size: 20px; line-height: 1; text-align: center; color: #949494; transition: transform 0.15s; }
-  .cc-fold-chevron.open { transform: rotate(90deg); }
-  .cc-fold-label { flex: 1; }
   .cc-warn { color: #d4a017; font-weight: 400; }
 
   .cc-setwp {
@@ -582,7 +556,6 @@
     align-items: stretch;
   }
   .cc-setwp .cc-select { flex: 1; }
-  .cc-setwp :global(.kbtn) { height: 30px; }
   .cc-setwp.disabled { opacity: 0.5; }
   .cc-setwp-hint {
     font-size: 10.5px;
@@ -591,7 +564,7 @@
   }
   .cc-select {
     width: 100%;
-    height: 30px;
+    height: var(--ctl-h);
     padding: 0 8px;
     background: #2e2e2e;
     color: #e0e0e0;
