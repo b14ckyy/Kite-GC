@@ -16,7 +16,6 @@
   let { flights, levels, rowTitle = '', emptyText, onopen }: {
     flights: FlightSummary[];
     levels: Level[];
-    /** Tooltip of a row. */
     rowTitle?: string;
     emptyText: string;
     onopen: (id: number) => void;
@@ -26,7 +25,7 @@
 
   type Group = { key: string; label: string; count: number; groups: Group[]; flights: FlightSummary[] };
 
-  const newestFirst = $derived([...flights].sort((a, b) => (b.start_time ?? '').localeCompare(a.start_time ?? '')));
+  const newestFirst = $derived([...flights].sort((a, b) => (a.start_time < b.start_time ? 1 : a.start_time > b.start_time ? -1 : 0)));
 
   function labelOf(f: FlightSummary, level: Level): string {
     return level === 'location'
@@ -45,7 +44,7 @@
       else byLabel.set(label, [f]);
     }
     return [...byLabel].map(([label, members]) => {
-      const key = `${path}/${label}`;
+      const key = `${path}\u0000${label}`;
       const last = depth === levels.length - 1;
       return { key, label, count: members.length, groups: last ? [] : group(members, depth + 1, key), flights: last ? members : [] };
     });
@@ -67,8 +66,8 @@
     expanded = next;
   }
 
-  /** The list scrolls by itself only while the surrounding scroll area shows all of it (or the list
-   *  fills that area); until then a wheel turn or a finger drag over it moves the surrounding area. */
+  /** The list takes wheel and finger only while the scroll area shows all of it, fills it, or is
+   *  scrolled to its end; until then they move the area. */
   function scrollWhenInView(node: HTMLElement) {
     let host: HTMLElement | null = node.parentElement;
     while (host && !/(auto|scroll)/.test(getComputedStyle(host).overflowY)) host = host.parentElement;
@@ -79,7 +78,8 @@
       const view = area.getBoundingClientRect();
       const inView = box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
       const fills = box.top <= view.top && box.bottom >= view.bottom;
-      node.classList.toggle('lf-held', !inView && !fills);
+      const atEnd = area.scrollHeight - area.clientHeight - area.scrollTop <= 2 && box.bottom <= view.bottom + 1;
+      node.classList.toggle('lf-held', !inView && !fills && !atEnd);
     };
     check();
     area.addEventListener('scroll', check, { passive: true });
@@ -133,7 +133,7 @@
     letter-spacing: 0.5px;
   }
   .lf-none { padding: 4px 0; font-size: 12px; color: #777; }
-  /* Eight flight rows (45 px + 4 px gap) show, the rest scrolls inside. */
+  /* About eight flight rows show, the rest scrolls inside. */
   .lf-all {
     max-height: 392px;
     overflow-y: auto;

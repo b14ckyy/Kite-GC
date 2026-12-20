@@ -6,7 +6,7 @@
 <script lang="ts" module>
   import type { FlightSummary } from '$lib/stores/flightlogTypes';
 
-  /** Source and link marks in front of a flight's date: ◈ imported log, ◉ log + live, 🔗 linked. */
+  /** Marks before a flight's title: ◈ imported log, ◉ log + live, 🔗 linked partner. */
   export function flightListMarker(f: FlightSummary): string {
     let marker = '';
     if (f.source === 'blackbox') marker = '◈ ';
@@ -17,8 +17,7 @@
 </script>
 
 <script lang="ts">
-  // A flight as one clickable row in the look of the logbook tree's rows, led by its location: for the
-  // lists of linked flights (vehicle, battery and mission pages).
+  // A linked flight as one clickable row, led by its location.
   import { t } from 'svelte-i18n';
   import { formatDurationSec, formatFlightDateTime, flightTzLabel } from '$lib/stores/flightlog';
 

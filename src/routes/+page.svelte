@@ -3943,8 +3943,7 @@
     return () => document.removeEventListener('click', onClick, true);
   });
 
-  // Jump to a flight in the Logbook when requested (e.g. from the Mission Manager's
-  // "flights with this mission" list).
+  // Jump to a flight in the Logbook when a library page or flight link asks for it.
   $effect(() => {
     const id = $requestOpenFlightId;
     if (id == null) return;

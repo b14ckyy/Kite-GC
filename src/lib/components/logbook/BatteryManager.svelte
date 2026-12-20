@@ -533,7 +533,7 @@
   });
 
   function fmtDateTime(value: string | null): string { return value ? new Date(value).toLocaleString() : '—'; }
-  /** The linked flight that started at this time; none when the date comes from a manual entry. */
+  /** first/last used are MIN/MAX(start_time) of these same flights: one matches once both have loaded. */
   function flightAt(value: string | null): number | null {
     const at = value ? Date.parse(value) : NaN;
     if (Number.isNaN(at)) return null;
