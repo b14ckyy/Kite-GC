@@ -91,6 +91,32 @@ function compareByThirdThenTime(
   return new Date(b.start_time).getTime() - new Date(a.start_time).getTime();
 }
 
+/** Of a linked live + log pair only the earlier record, when both are in `flights`: the pair is one
+ *  flight wherever flights are listed or counted. */
+export function withoutPairPartners(flights: FlightSummary[]): FlightSummary[] {
+  const ids = new Set(flights.map((f) => f.id));
+  return flights.filter((f) => !(f.linked_flight_id && f.linked_flight_id < f.id && ids.has(f.linked_flight_id)));
+}
+
+/** The listed record (`withoutPairPartners`) of the flight in `flights` that started at `value`, an ISO
+ *  time of either record of a pair: the totals take a pair's log record, the lists show its earlier one. */
+export function listedFlightAt(flights: FlightSummary[], value: string | null): number | null {
+  const at = value ? Date.parse(value) : NaN;
+  if (Number.isNaN(at)) return null;
+  const hit = flights.find((f) => Math.abs(Date.parse(f.start_time ?? '') - at) < 1000);
+  if (!hit) return null;
+  return withoutPairPartners(flights).some((f) => f.id === hit.id) ? hit.id : hit.linked_flight_id;
+}
+
+const LOG_PROTOCOLS = ['BLACKBOX', 'DATAFLASH', 'ULOG'];
+
+/** Whether `flight`, not `partner`, is the record of their linked pair the lifetime totals count
+ *  (`once_per_pair` in db.rs): the log, and of two of a kind the earlier one. */
+export function countsForPair(flight: { id: number; protocol: string }, partner: { id: number; protocol: string }): boolean {
+  const [log, partnerLog] = [flight, partner].map((f) => LOG_PROTOCOLS.includes(f.protocol));
+  return log !== partnerLog ? log : flight.id < partner.id;
+}
+
 export function buildFlightTree(flights: FlightSummary[], mode: LogbookSortMode): FlightTree {
   const dimensions = getModeDimensions(mode);
   const [topDim, secondDim, thirdDim] = dimensions;

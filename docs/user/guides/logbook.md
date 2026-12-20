@@ -142,15 +142,22 @@ rest and then lists which logs failed and why. Imported telemetry logs (`.tlog` 
 treated as telemetry recordings and **split into separate flights on the arm / disarm markers** in the
 log, the same way a live recording is.
 
+A `.kflight` shows how many of its flights are done while it is imported. A flight the logbook
+already holds is skipped — the same aircraft name, the same start time (a few seconds apart for a log) and the same kind (recorded
+live or imported from a log) — so a file can be imported again, or over a database that came from
+the same logbook, without doubling anything. The result names how many flights were imported and how
+many were skipped.
+
 PX4 ULog note: PX4 doesn't log a throttle *output*, so a replayed `.ulg` flight shows the FC's
 **thrust setpoint** as the throttle value.
 
 !!! note "On Android, iPhone and iPad"
-    The mobile app imports **`.kflight`**, **`.tlog`** and **`.rawmsp`** files only. Onboard logs —
-    INAV Blackbox, ArduPilot Dataflash, PX4 ULog — are imported on a desktop install and moved over as
-    `.kflight`. The mobile database keeps no original log files (an imported `.kflight` brings the
-    flight, its track and its records, but not the stored original), so **HI-RES** replay and the
-    original-log export are desktop features, and so is the **Open** button.
+    **Import** takes the same formats as on the desktop, picked in the system's file picker: from the
+    Download folder, or from a USB stick or a flight controller in mass-storage mode where the
+    system's picker offers them. The picker shows every file; Kite checks the name and lists a file
+    it cannot import. The mobile database keeps no original log files: a flight imported there (or
+    brought over in a `.kflight`) has its track and records but not the stored original, so it has
+    no **HI-RES** replay and no original-log export. The **Open** button is a desktop feature.
 
 ## Selecting several flights
 

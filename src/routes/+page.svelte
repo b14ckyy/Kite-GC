@@ -32,7 +32,9 @@
   import LogPlayer from "$lib/components/logbook/LogPlayer.svelte";
   import HiresParseModal from "$lib/components/logbook/HiresParseModal.svelte";
   import CompactDbModal from "$lib/components/logbook/CompactDbModal.svelte";
-  import { stripLogNumber } from "$lib/helpers/flightlogHelpers";
+  import ErrorToast from "$lib/components/ErrorToast.svelte";
+  import { forgetLinkedFlightsView } from "$lib/components/logbook/LinkedFlights.svelte";
+  import { countsForPair, stripLogNumber } from "$lib/helpers/flightlogHelpers";
   import RawTelemetryModal from "$lib/components/RawTelemetryModal.svelte";
   import PhoneBottomChips from "$lib/components/phone/PhoneBottomChips.svelte";
   import PhoneDebugButton from "$lib/components/phone/PhoneDebugButton.svelte";
@@ -45,7 +47,7 @@
   import { checkDbBackupPrompt, runPendingDbUpgrade, formatBackupSize, type DbSchemaState, type DbUpgradeOutcome } from "$lib/controllers/dbBackupPrompt";
   import { planDbFolderSwitch, askAboutPreviousDb, type DbFolderPlan } from "$lib/controllers/dbFolderSwitch";
   import { rehashAglMissions } from "$lib/helpers/missionLibrary";
-  import { exportDatabase, importDatabase, exportAllFlights, removeOriginalLogs, withExportProgress, type DbTransferUi } from "$lib/controllers/dbTransfer";
+  import { exportDatabase, importDatabase, exportAllFlights, removeOriginalLogs, withExportProgress, withImportProgress, type DbTransferUi } from "$lib/controllers/dbTransfer";
   import { offerVideoExport, offerVideoImport, offerVideoDelete } from "$lib/controllers/flightVideoTransfer";
   import { importMissionFile } from "$lib/helpers/missionFile";
   import { exportFile, sharesExports, flightFileStem, clearExportCache, setExportErrorReporter } from "$lib/helpers/exportFile";
@@ -157,6 +159,8 @@
   import {
     getDefaultFlightlogPath,
     getDefaultRawLogPath,
+    pickedFileName,
+    releasePickedFile,
     type BlackboxImportProgress,
     type Flight,
     type FlightSummary,
@@ -523,6 +527,11 @@
   let errorMsg = $state("");
   let navPanelOpen = $state(false);
   let activeTab = $state("uav-info");
+  // A library page's flight list keeps its fold state only within one panel.
+  $effect(() => {
+    void activeTab;
+    forgetLinkedFlightsView();
+  });
   /** The active panel is slid out of view (state intact) — re-click of its rail button. */
   let panelHidden = $state(false);
   // Telemetry Relay dropdown (under the connection bar).
@@ -1475,7 +1484,7 @@
     const onDown = (e: PointerEvent) => {
       if (!logbookHasFlightOnMap || logbookMinimized) return;
       const target = e.target as Element | null;
-      if (target?.closest('.logbook-host, .dialog-backdrop')) return;
+      if (target?.closest('.logbook-host, .dialog-backdrop, .error-toast')) return;
       minimizeLogbook();
       // Only on this collapse: a card brought back by hand stays through the next tap on the map.
       hideLogbookOverPlayer();
@@ -1755,7 +1764,7 @@
 
   // Set when the flight DB was written by a NEWER Kite (`db-newer:` marker): the logbook shows a "restore a
   // backup or update" notice, stays disabled and never touches the file; cleared on a successful load. The
-  // popup fires once per session and only on that mismatch — other DB errors keep the generic error bar.
+  // popup fires once per session and only on that mismatch — other DB errors keep the generic error toast.
   let logbookDbIncompatible = $state<string | null>(null);
   let dbNewerPopupShown = false;
 
@@ -2101,10 +2110,10 @@
     }
   }
 
-  /** Route one log file to the right importer by extension. Single source of truth for the
-   *  one-button import and drag-drop. New formats (e.g. radio CSV later) just add a branch. */
-  async function dispatchImport(filePath: string) {
-    const ext = filePath.split('.').pop()?.toLowerCase() ?? '';
+  /** Route one log file to the right importer by the extension of its real name (`fileName`; a mobile
+   *  document URI need not contain it). Single source of truth for the import button and drag-drop. */
+  async function dispatchImport(filePath: string, fileName: string) {
+    const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
     if (ext === 'bin') {
       await performArdupilotImport(filePath, false); // ArduPilot DataFlash
     } else if (ext === 'ulg') {
@@ -2114,14 +2123,14 @@
     } else if (ext === 'rawmsp' || ext === 'tlog') {
       await performRawImport(filePath); // raw serial log (ADR-049)
     } else {
-      await performBlackboxImport(filePath); // INAV Blackbox text (.txt/.bbl/.bfl)
+      await performBlackboxImport(filePath, fileName); // INAV Blackbox text (.txt/.bbl/.bfl)
     }
   }
 
   /** A Configurator flash download holds one log per arm/disarm cycle, and `blackbox_decode --stdout`
    *  refuses it without `--index`: import every log as its own flight (a single-log file passes no index).
    *  Failures are collected and reported with the count at the end. */
-  async function performBlackboxImport(filePath: string) {
+  async function performBlackboxImport(filePath: string, fileName: string) {
     const logCount = await logbookCtrl.countBlackboxLogs(filePath);
     if (logCount <= 1) {
       await performImport(filePath, undefined, false);
@@ -2148,7 +2157,7 @@
     const lines = [$t('logbook.multiLogSummary', { values: { imported, total: logCount } })];
     if (skipped > 0) lines.push($t('logbook.multiLogSkipped', { values: { count: skipped } }));
     lines.push('', $t('logbook.multiLogFailedHeader', { values: { count: failures.length } }), ...failures);
-    await showInfo($t('logbook.multiLogSummaryTitle', { values: { file: baseName(filePath) } }), lines.join('\n'));
+    await showInfo($t('logbook.multiLogSummaryTitle', { values: { file: fileName } }), lines.join('\n'));
   }
 
   /** One failed log of a multi-log file for a summary, numbered once through the locale. */
@@ -2167,7 +2176,8 @@
   }
 
   async function performKflightImport(filePath: string) {
-    const result = await logbookCtrl.importFromKflight(filePath, flightLogDbPath);
+    const result = await withImportProgress(dbTransferUi, () =>
+      logbookCtrl.importFromKflight(filePath, flightLogDbPath));
     void rehashAglMissions(flightLogDbPath).catch(() => {});
     await loadLogbook();
     let msg = $t('logbook.importKflightResult', {
@@ -2187,6 +2197,7 @@
   /** Only the legacy switch (`KITE_BLACKBOX_LEGACY=1`) needs the external `blackbox_decode`; offer to fetch
    *  it when missing, with progress on the import bar. Returns true when the import can go ahead. */
   async function ensureBlackboxDecoder(): Promise<boolean> {
+    if (isMobile) return true; // the legacy switch is a desktop environment variable
     try {
       if (!(await blackboxLegacyMode())) return true;
     } catch {
@@ -2220,42 +2231,38 @@
    *  .tlog, ArduPilot .bin, PX4 .ulg) they are parsed in-process by the Rust backend; only the legacy
    *  switch (`KITE_BLACKBOX_LEGACY=1`) sends them through the external `blackbox_decode`. */
   const BLACKBOX_EXTS = /\.(txt|bbl|bfl)$/i;
-  /** Extensions offered in the picker / accepted from a drop. Mobile drops the onboard logs (blackbox, .bin,
-   *  .ulg — tens to hundreds of MB; ANDROID_SUPPORT.md §4) and keeps .kflight/.rawmsp/.tlog. The gate is
-   *  the frontend's alone: the backend would decode them on mobile too. */
-  const IMPORT_EXTS = isMobile
-    ? ['kflight', 'rawmsp', 'tlog']
-    : ['txt', 'bbl', 'bfl', 'bin', 'ulg', 'kflight', 'rawmsp', 'tlog'];
+  /** Extensions offered in the desktop picker / accepted from a drop or a mobile pick. */
+  const IMPORT_EXTS = ['txt', 'bbl', 'bfl', 'bin', 'ulg', 'kflight', 'rawmsp', 'tlog'];
+  const isImportable = (name: string) => new RegExp(`\\.(${IMPORT_EXTS.join('|')})$`, 'i').test(name);
 
   /** Import a batch of files, isolating each so one bad/corrupt/non-log file doesn't abort the rest;
    *  failures (with the per-importer reason) are collected and surfaced together. */
   async function importFiles(files: string[]) {
-    // Second line of defence for mobile: a blackbox file can still arrive by a drop or a picker that ignores
-    // the filter, and nothing behind this point stops it.
-    if (isMobile) {
-      const rejected = files.filter((f) => BLACKBOX_EXTS.test(f));
-      files = files.filter((f) => !BLACKBOX_EXTS.test(f));
-      if (rejected.length > 0) {
-        errorMsg = $t('logbook.blackboxUnsupportedMobile', {
-          values: { files: rejected.map(baseName).join(', ') },
-        });
-      }
-      if (files.length === 0) return;
-    }
+    // Routed by the real name: a mobile document URI need not contain it.
+    const picked = isMobile
+      ? await Promise.all(files.map(async (path) => ({ path, name: await pickedFileName(path).catch(() => baseName(path)) })))
+      : files.map((path) => ({ path, name: baseName(path) }));
+    const failures: string[] = [];
+    const importable = picked.filter((p) => {
+      // The mobile picker cannot filter by these extensions, so anything can arrive.
+      if (!isMobile || isImportable(p.name)) return true;
+      failures.push(`${p.name}: ${$t('logbook.importUnsupportedFile', { values: { formats: IMPORT_EXTS.map((e) => `.${e}`).join(' ') } })}`);
+      return false;
+    });
     // INAV blackbox text logs (.txt/.bbl/.bfl): in legacy mode they need blackbox_decode — ensure it
-    // once before the batch (a no-op with the built-in decoder).
-    if (files.some((f) => BLACKBOX_EXTS.test(f)) && !(await ensureBlackboxDecoder())) {
+    // once before the batch (a no-op with the built-in decoder and on mobile).
+    if (importable.some((p) => BLACKBOX_EXTS.test(p.name)) && !(await ensureBlackboxDecoder())) {
       return;
     }
     blackboxImporting = true;
-    const failures: string[] = [];
-    for (const filePath of files) {
+    for (const { path, name } of importable) {
       try {
-        await dispatchImport(filePath);
+        await dispatchImport(path, name);
       } catch (e) {
-        failures.push(`${baseName(filePath)}: ${String(e)}`);
+        failures.push(`${name}: ${String(e)}`);
       }
     }
+    if (isMobile) for (const p of picked) void releasePickedFile(p.path).catch(() => {});
     blackboxImporting = false;
     blackboxImportProgress = null;
     if (failures.length > 0) {
@@ -2263,14 +2270,16 @@
     }
   }
 
-  /** One import action: pick any supported log file(s); the importer is chosen per file by extension. */
+  /** One import action: pick any supported log file(s); the importer is chosen per file by extension.
+   *  Mobile pickers get no filter: they map extensions to MIME types, and the log formats have none,
+   *  so a filter with `txt` would hide `.bbl` / `.tlog` (the name is checked after the pick instead). */
   async function importFlightLog() {
     if (blackboxImporting) return;
     let files: string[];
     try {
       const selected = await open({
         multiple: true,
-        filters: [
+        filters: isMobile ? undefined : [
           {
             name: $t('logbook.allLogsFilter'),
             extensions: anyCase(IMPORT_EXTS),
@@ -2296,7 +2305,7 @@
 
     console.log('[IMPORT] importDroppedFiles called with', paths.length, 'files');
 
-    const supported = paths.filter((p) => new RegExp(`\\.(${IMPORT_EXTS.join('|')})$`, 'i').test(p));
+    const supported = paths.filter(isImportable);
     if (supported.length === 0) return;
     await importFiles(supported);
   }
@@ -2954,8 +2963,9 @@
 
     // Not when only the live half of a pair goes: the flight stays, as its blackbox half.
     const removeVideos = value === 'live' ? null : await offerVideoDelete(dbTransferUi, idsToDelete, flightLogDbPath);
+    const skips = consolidateBattery ? await consolidationSkips(idsToDelete) : null;
     for (const id of idsToDelete) {
-      if (consolidateBattery) await consolidateBatteryUsage(id);
+      if (skips) await consolidateBatteryUsage(id, skips[id]);
       await logbookCtrl.removeFlight(id, flightLogDbPath);
     }
     await removeVideos?.();
@@ -2964,14 +2974,39 @@
     await loadLogbook();
   }
 
-  /** Add a flight's battery usage to its pack's lifetime totals — done before the flight is deleted. */
-  async function consolidateBatteryUsage(flightId: number) {
+  const serialsOf = (list: string | null | undefined) => (list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+  /** Per flight of `ids` the packs it must not add in `consolidateBatteryUsage`; taken before the first
+   *  delete, which ends the partner's link. A pack named by both records of a linked pair gets the pair
+   *  once: only when both go, and from the record its lifetime counts (`countsForPair`). */
+  async function consolidationSkips(ids: number[]): Promise<Record<number, Set<string>>> {
+    const skips: Record<number, Set<string>> = {};
+    for (const id of ids) {
+      const f = await getFlight(id, flightLogDbPath).catch(() => null);
+      if (!f?.linked_flight_id || !f.battery_serial) continue;
+      const own = serialsOf(f.battery_serial);
+      // An unreadable partner: rather nothing added than the flight twice.
+      const partner = await getFlight(f.linked_flight_id, flightLogDbPath).catch(() => null);
+      if (!partner) {
+        skips[id] = new Set(own);
+      } else if (!ids.includes(partner.id) || !countsForPair(f, partner)) {
+        const theirs = serialsOf(partner.battery_serial);
+        skips[id] = new Set(own.filter((s) => theirs.includes(s)));
+      }
+    }
+    return skips;
+  }
+
+  /** Add a flight's battery usage to its packs' lifetime totals, except the packs in `skip` — done before
+   *  the flight is deleted. */
+  async function consolidateBatteryUsage(flightId: number, skip?: Set<string>) {
     const f = await getFlight(flightId, flightLogDbPath).catch(() => null);
     if (!f?.battery_serial) return;
     const mah = f.battery_used_mah ?? 0;
     // A flight on several packs lists their serials comma-separated; each pack gets the whole flight,
     // as the packs' own totals count it.
-    for (const serial of f.battery_serial.split(',').map((s) => s.trim()).filter(Boolean)) {
+    for (const serial of serialsOf(f.battery_serial)) {
+      if (skip?.has(serial)) continue;
       const pack = await batteryDbFindBySerial(serial, flightLogDbPath).catch(() => null);
       if (!pack) continue;
       const cycles = pack.capacity_mah ? mah / pack.capacity_mah : 0;
@@ -3002,9 +3037,10 @@
       // The open flight goes when it is deleted — or its partner, whose track and link it still shows.
       const partner = selectedFlight?.linked_flight_id ?? null;
       if (selectedFlightId != null && (ids.includes(selectedFlightId) || (partner != null && ids.includes(partner)))) forgetSelectedFlight();
+      const skips = consolidateBattery ? await consolidationSkips(ids) : null;
       for (const [i, id] of ids.entries()) {
         progress(i);
-        if (consolidateBattery) await consolidateBatteryUsage(id);
+        if (skips) await consolidateBatteryUsage(id, skips[id]);
         await logbookCtrl.removeFlight(id, flightLogDbPath);
       }
     } catch (e) {
@@ -3941,8 +3977,7 @@
     return () => document.removeEventListener('click', onClick, true);
   });
 
-  // Jump to a flight in the Logbook when requested (e.g. from the Mission Manager's
-  // "flights with this mission" list).
+  // Jump to a flight in the Logbook when a library page or flight link asks for it.
   $effect(() => {
     const id = $requestOpenFlightId;
     if (id == null) return;
@@ -4629,14 +4664,6 @@
     <DebugPanelCmp onclose={() => debugOpen = false} />
   {/if}
 
-  <!-- ======= ERROR BAR ======= -->
-  {#if errorMsg}
-    <div class="error-bar">
-      <span>{errorMsg}</span>
-      <button class="error-dismiss" onclick={() => (errorMsg = "")}>✕</button>
-    </div>
-  {/if}
-
   <!-- ======= STATUS BAR ======= -->
   {#if !phoneUi}
   <div class="zone-status-bar">
@@ -4855,6 +4882,8 @@
     <EndFlightDialog bind:this={endFlightDialog} {interfaceSettings} />
     <RecoveryPrompt bind:this={recoveryPrompt} />
     <DisconnectArmedDialog bind:this={disconnectArmedDialog} />
+    <!-- In this layer, or an open panel (the phone's full-width logbook) covers the message. -->
+    <ErrorToast message={errorMsg} onclose={() => (errorMsg = "")} />
     </div><!-- .panels-inert -->
     {#if dbCompacting}
       <CompactDbModal />
@@ -5452,28 +5481,7 @@
        the free band beside an open panel, as it does on the desktop. */
     --toast-band-left: calc(62px + var(--safe-left, 0px));
   }
-  /* BOTTOM band: between the chip row (+ Debug) and the map-control column (38 + 8 + 8 from the
-     map area's right edge). The error bar sits in the chip row itself, centred and capped to the
-     band instead of spanning the screen; a long message ellipsizes, the ✕ stays. */
-  :global(html.is-phone) .error-bar {
-    left: calc(var(--phone-bottom-w, 0px) + var(--phone-debug-w, 0px) + 8px);
-    right: calc(var(--phone-panel-w, 0px) - var(--phone-shift, 0px) + 54px);
-    bottom: calc(8px + var(--safe-bottom, 0px) + var(--phone-bar-lift, 0px));
-    margin-inline: auto;
-    width: max-content;
-    max-width: calc(100% - var(--phone-bottom-w, 0px) - var(--phone-debug-w, 0px) - var(--phone-panel-w, 0px) + var(--phone-shift, 0px) - 62px);
-    box-sizing: border-box;
-    gap: 8px;
-    border-radius: 6px;
-    transition: right 0.3s ease;
-  }
-  :global(html.is-phone) .error-bar > span {
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /* The resume banner goes one row up (the chip row may hold the error bar at the same time — a
+  /* The resume banner goes one row up (the chip row may hold the error toast at the same time — a
      failed reconnect attempt while waiting for one), centred between the nav rail and the map
      controls and capped to that gap. */
   :global(html.is-phone) .resume-banner {
@@ -5529,31 +5537,6 @@
     :global(html.is-mobile) .panel-bottom-wrap > :global(.widget-panel) {
       width: 100%;
     }
-  }
-
-  /* --- Error Bar --- */
-  .error-bar {
-    position: absolute;
-    bottom: 24px;
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 6px 12px;
-    background: #d40000;
-    color: #fff;
-    font-size: 12px;
-    z-index: 300;
-  }
-
-  .error-dismiss {
-    background: none;
-    border: none;
-    color: #fff;
-    font-size: 14px;
-    cursor: pointer;
-    padding: 0 4px;
   }
 
 </style>

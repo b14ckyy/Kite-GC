@@ -19,7 +19,7 @@
   import { settings } from '$lib/stores/settings';
   import {
     batteryDbList, batteryDbCreate, batteryDbUpdate, batteryDbDelete,
-    batteryDbFindBySerial, batteryDbAddUsage, batteryDbAggregate, batteryDbFlights,
+    batteryDbFindBySerial, batteryDbAddUsage, batteryDbAggregate, batteryDbFlights, vehicleDbList,
     batteryDbSetBaseline, batteryFileWrite, batteryFileRead,
     formatDurationSec,
   } from '$lib/stores/flightlog';
@@ -31,6 +31,8 @@
   import { requestOpenFlightId } from '$lib/stores/missionManager';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import LinkedFlights from './LinkedFlights.svelte';
+  import { listedFlightAt, withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
 
@@ -41,6 +43,8 @@
   let batteries = $state<BatteryPack[]>([]);
   let aggregate = $state<BatteryAggregate | null>(null);
   let linkedFlights = $state<FlightSummary[]>([]);
+  /** Library vehicles by id: the aircraft level of the flight list groups by them. */
+  let vehicleNames = $state(new Map<number, string>());
   // Tracks which groups are OPEN (empty = all collapsed → groups start collapsed on first open,
   // consistent with the Flight Logbook tree).
   let open = $state<Set<string>>(new Set());
@@ -230,6 +234,7 @@
     try {
       aggregate = await batteryDbAggregate(b.serial, dbPath());
       linkedFlights = await batteryDbFlights(b.serial, dbPath());
+      vehicleNames = new Map((await vehicleDbList(dbPath())).map((v) => [v.id, v.name]));
     } catch {
       aggregate = null;
       linkedFlights = [];
@@ -342,7 +347,7 @@
   async function deleteBattery() {
     if (!selected) return;
     const b = selected;
-    const count = linkedFlights.length;
+    const count = withoutPairPartners(linkedFlights).length;
     // Delete dialog doubles as the status changer: Retire / Mark Damaged (non-destructive) or Delete.
     const ans = await confirmDialog.show({
       title: $t('batteryMgr.deleteTitle'),
@@ -532,6 +537,8 @@
   });
 
   function fmtDateTime(value: string | null): string { return value ? new Date(value).toLocaleString() : '—'; }
+  /** first/last used are MIN/MAX(start_time) of these same flights: one matches once both have loaded. */
+  const flightAt = (value: string | null) => listedFlightAt(linkedFlights, value);
   function chemLabel(c: string | null): string { return c ? $t(`batteryMgr.chem.${c}`) : '—'; }
   function statusLabel(s: string): string { return $t(`batteryMgr.statusVal.${s}`); }
 
@@ -570,6 +577,16 @@
     })();
   });
 </script>
+
+{#snippet usedAt(value: string | null)}
+  {@const flightId = flightAt(value)}
+  <span class="fc-value used-at">
+    {fmtDateTime(value)}
+    {#if flightId != null}
+      <Button variant="standard" icon="open" onclick={() => openFlight(flightId)} title={$t('batteryMgr.openFlight')} />
+    {/if}
+  </span>
+{/snippet}
 
 <!-- Toolbar (main column): group/sort row · search · button row (Back · New / Import). -->
 {#snippet toolbar()}
@@ -727,8 +744,8 @@
           <span class="fc-label">{$t('batteryMgr.flightTime')}</span><span class="fc-value">{formatDurationSec(lifetime.totalSeconds)}</span>
           <span class="fc-label">{$t('batteryMgr.totalMah')}</span><span class="fc-value">{lifetime.totalMah} mAh</span>
           <span class="fc-label">{$t('batteryMgr.charges')}</span><span class="fc-value">{lifetime.charges}</span>
-          <span class="fc-label">{$t('batteryMgr.firstUsed')}</span><span class="fc-value">{fmtDateTime(lifetime.firstUsed)}</span>
-          <span class="fc-label">{$t('batteryMgr.lastUsed')}</span><span class="fc-value">{fmtDateTime(lifetime.lastUsed)}</span>
+          <span class="fc-label">{$t('batteryMgr.firstUsed')}</span>{@render usedAt(lifetime.firstUsed)}
+          <span class="fc-label">{$t('batteryMgr.lastUsed')}</span>{@render usedAt(lifetime.lastUsed)}
         </div>
       {/if}
 
@@ -740,14 +757,15 @@
           <Button variant="standard" icon="add" onclick={startUsage}>{$t('batteryMgr.addUsage')}</Button>
           <Button variant="danger" icon="delete" onclick={deleteBattery} title={$t('batteryMgr.delete')} />
         </div>
-        <div class="section-heading">{$t('batteryMgr.linkedFlights')} ({linkedFlights.length})</div>
-        {#each linkedFlights as f (f.id)}
-          <button class="flight-row" onclick={() => openFlight(f.id)} title={$t('batteryMgr.openFlight')}>
-            <span class="flight-name">{f.craft_name || $t('batteryMgr.unnamed')}</span>
-            <span class="flight-meta">{fmtDateTime(f.start_time)} · {formatDurationSec(f.duration_sec)}</span>
-          </button>
-        {/each}
-        {#if linkedFlights.length === 0}<div class="flight-none">{$t('batteryMgr.noFlights')}</div>{/if}
+        <LinkedFlights
+          flights={linkedFlights}
+          levels={['location', 'craft']}
+          stateKey={`battery:${selected.id}`}
+          craftLabel={(f) => (f.vehicle_id != null ? vehicleNames.get(f.vehicle_id) ?? null : null)}
+          rowTitle={$t('batteryMgr.openFlight')}
+          emptyText={$t('batteryMgr.noFlights')}
+          onopen={openFlight}
+        />
       </div>
     </div>
   {/if}
@@ -1010,14 +1028,10 @@
 
   .fc-info-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: 12px; }
   .fc-label { color: #949494; }
+  .used-at { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .fc-value { color: #e0e0e0; font-weight: 600; overflow-wrap: anywhere; }
 
   .det-flights { border-top: 1px solid #333; padding-top: 8px; }
-  .flight-row { width: 100%; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #e0e0e0; padding: 4px 6px; background: none; border: none; border-radius: 4px; cursor: pointer; text-align: left; }
-  .flight-row:hover { background: rgba(55, 168, 219, 0.15); }
-  .flight-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .flight-meta { color: #888; flex-shrink: 0; }
-  .flight-none { color: #777; font-size: 12px; padding: 4px 0; }
 
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   .fld { display: block; }

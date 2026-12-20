@@ -25,6 +25,7 @@
   } from '$lib/stores/flightlog';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import { flightListMarker } from './FlightRow.svelte';
   import { convertDistance, formatConverted } from '$lib/utils/units';
   import { longPress } from '$lib/actions/longPress';
   import FlightDetail from './FlightDetail.svelte';
@@ -329,14 +330,6 @@
     return { update(s: boolean) { if (s) node.scrollIntoView({ block: 'nearest' }); } };
   }
 
-  function flightListMarker(f: FlightSummary): string {
-    let marker = '';
-    if (f.source === 'blackbox') marker = '◈ ';
-    else if (f.source === 'both') marker = '◉ ';
-    if (f.linked_flight_id) marker += '🔗 ';
-    return marker;
-  }
-
   // Per-group aggregate distance (unit-aware), for the tree-header stats.
   function fmtGroupDist(m: number): string {
     const c = convertDistance(m, interfaceSettings.distanceUnit);
@@ -370,9 +363,7 @@
           {$t('logbook.openLog')}
         </Button>
       {/if}
-      <!-- Import is for every platform: .kflight / .rawmsp / .tlog / .bin parse in-process. Only the
-           INAV blackbox formats need the external decoder, and the picker drops those on mobile (see
-           IMPORT_EXTS in +page.svelte) rather than hiding the whole button. -->
+      <!-- Every format imports on every platform (parsed in-process; see IMPORT_EXTS in +page.svelte). -->
       <Button variant="data" icon="import" disabled={blackboxImporting || !!dbIncompatible} onclick={onImport}>
         {blackboxImporting ? $t('logbook.importing') : $t('logbook.import')}
       </Button>

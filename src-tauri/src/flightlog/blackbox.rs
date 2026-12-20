@@ -304,7 +304,7 @@ where
     report(96, "archive", "Archiving original Blackbox file...");
     // Only this log's bytes (a flash download holds every flight); the slice is cut exactly where
     // blackbox_decode splits, so it is a valid standalone log.
-    db::insert_blackbox_file(
+    db::archive_original(
         conn,
         flight_id,
         &file_path
