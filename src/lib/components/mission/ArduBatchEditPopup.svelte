@@ -198,7 +198,7 @@
 
 {#if $arduBatchEdit}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="batch-popup" bind:this={popupEl} bind:offsetWidth={popW} bind:offsetHeight={popH} style="left:{pos.x}px; top:{pos.y}px;">
+  <div class="batch-popup ctl-flight" bind:this={popupEl} bind:offsetWidth={popW} bind:offsetHeight={popH} style="left:{pos.x}px; top:{pos.y}px;">
     <div class="bp-header">
       <span class="bp-title">{$t('mission.batchEdit')} · {selWps.length}</span>
       <button class="bp-x" onclick={closeArduBatchEdit} title={$t('video.close')}>✕</button>
@@ -306,13 +306,15 @@
     flex-shrink: 0;
   }
   .bp-toggle {
+    box-sizing: border-box;
+    height: var(--ctl-h);
     flex-shrink: 0;
     min-width: 46px;
     background: #333;
     color: #cfe8f5;
     border: 1px solid rgba(55, 168, 219, 0.4);
     border-radius: 4px;
-    padding: 4px 6px;
+    padding: 0 6px;
     font-size: 11px;
     cursor: pointer;
   }
@@ -340,11 +342,13 @@
     border-top: 1px solid #444;
   }
   .bp-apply {
+    box-sizing: border-box;
+    height: var(--ctl-h);
     background: rgba(55, 168, 219, 0.18);
     color: #cfe8f5;
     border: 1px solid rgba(55, 168, 219, 0.5);
     border-radius: 5px;
-    padding: 5px 14px;
+    padding: 0 14px;
     font-weight: 600;
     cursor: pointer;
   }

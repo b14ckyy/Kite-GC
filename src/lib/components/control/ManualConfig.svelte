@@ -208,9 +208,10 @@
   .mc-hint { color: #949494; font-size: 11px; font-style: italic; }
   .mc-stick { display: flex; align-items: center; gap: 6px; }
   .mc-name { color: #cfcfcf; font-size: 11px; width: 64px; flex: none; }
+  /* The standard select (28 px, the Settings look). */
   .mc-input {
-    flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px; background: #2a2a2a; color: #e0e0e0;
-    border: 1px solid #444; border-radius: 4px;
+    flex: 1; min-width: 0; height: 28px; padding: 0 8px; font-size: 12px; background: #434343; color: #e0e0e0;
+    border: 1px solid #555; border-radius: 4px;
   }
   .mc-learn {
     flex: none; padding: 4px 10px; font-size: 11px; border-radius: 4px; cursor: pointer;

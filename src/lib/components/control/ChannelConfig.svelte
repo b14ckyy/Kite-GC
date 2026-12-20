@@ -456,9 +456,10 @@
   .cc-label { color: #949494; font-size: 11px; }
   .cc-pct { color: #cfcfcf; }
   .cc-source { display: flex; gap: 6px; }
+  /* The standard select / input (28 px, the Settings look). */
   .cc-input {
-    flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px; background: #2a2a2a; color: #e0e0e0;
-    border: 1px solid #444; border-radius: 4px;
+    flex: 1; min-width: 0; height: 28px; padding: 0 8px; font-size: 12px; background: #434343; color: #e0e0e0;
+    border: 1px solid #555; border-radius: 4px;
   }
   .cc-field input[type='range'] { width: 100%; accent-color: #37a8db; }
   .cc-field input[type='checkbox'] { accent-color: #37a8db; }

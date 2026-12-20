@@ -85,6 +85,10 @@
          map search): an icon's drawing fills 75 % of the button (each SVG's viewBox is cropped to its
          drawing). The buttons keep their size. */
       :root { --map-btn-icon: 28.5px; }
+
+      /* Flight-control size: a container that steers the vehicle or sets flight parameters carries this
+         class; Button md, NumberStepper, HoldToConfirm, ArmSlider, Foldout and its own fields read --ctl-h. */
+      .ctl-flight { --ctl-h: 32px; }
       html.kite-low-power { --glass-blur: none; --panel-blur: none; }
     </style>
     <title>Tauri + SvelteKit + Typescript App</title>

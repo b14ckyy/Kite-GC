@@ -5,7 +5,8 @@
 
 <!-- MapSearch — "go to a place / coordinates" + "to my location" for 2D and 3D: a line beside a magnifier, a
      short hit list, a jump. Search on Enter/magnifier only, never while typing (Nominatim's usage policy);
-     coordinates parse offline (controllers/mapSearch.ts). Variants: 'toolbar' (list drops) / 'phone' (list rises). -->
+     coordinates parse offline (controllers/mapSearch.ts). Variants: 'toolbar' (a bubble below the button, hung into
+     the panels layer) / 'phone' (a line to the left, the list rises). -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -22,6 +23,7 @@
   let hits = $state<PlaceHit[]>([]);
   let rootEl = $state<HTMLDivElement | null>(null);
   let inputEl = $state<HTMLInputElement | null>(null);
+  let panelEl = $state<HTMLDivElement | null>(null);
   /** Bumped by every search, locate and close: an answer that arrives later belongs to nothing. */
   let seq = 0;
 
@@ -45,6 +47,28 @@
     if (panelRight > 0 && free > 0) rootEl.style.setProperty('--ms-line-max', `${Math.max(140, Math.round(free))}px`);
     else rootEl.style.removeProperty('--ms-line-max');
   }
+
+  /** The title bar's layer stacks below the panels: its bubble moves into the panels layer, placed from the
+   *  button's rect in that layer's logical px. */
+  function floatBelowButton(node: HTMLDivElement) {
+    const layer = document.querySelector<HTMLElement>('.ui-scale.panels-layer');
+    if (variant !== 'toolbar' || !layer) return;
+    const place = () => {
+      const btn = rootEl?.getBoundingClientRect();
+      const box = layer.getBoundingClientRect();
+      if (!btn || !layer.offsetWidth) return;
+      const scale = box.width / layer.offsetWidth;
+      node.style.top = `${(btn.bottom - box.top) / scale + 6}px`;
+      node.style.right = `${(box.right - btn.right) / scale}px`;
+    };
+    layer.appendChild(node);
+    place();
+    window.addEventListener('resize', place);
+    return { destroy: () => window.removeEventListener('resize', place) };
+  }
+
+  const inside = (target: EventTarget | null) =>
+    target instanceof Node && (!!rootEl?.contains(target) || !!panelEl?.contains(target));
 
   async function openLine() {
     fitBesidePanel();
@@ -130,10 +154,10 @@
   $effect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (rootEl && e.target instanceof Node && !rootEl.contains(e.target)) close();
+      if (!inside(e.target)) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && rootEl && e.target instanceof Node && rootEl.contains(e.target)) close();
+      if (e.key === 'Escape' && inside(e.target)) close();
     };
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
@@ -149,7 +173,7 @@
 
 <div class="map-search v-{variant}" class:open bind:this={rootEl}>
   {#if open}
-    <div class="ms-panel">
+    <div class="ms-panel v-{variant}" bind:this={panelEl} use:floatBelowButton>
       <div class="ms-line">
         <button class="ms-btn" onclick={locate} title={$t('mapSearch.myLocation')} aria-label={$t('mapSearch.myLocation')}>
           <!-- location target: ring, centre dot, four ticks -->
@@ -208,14 +232,11 @@
     flex: none;
   }
 
-  /* Opens to the left of the magnifier, over whatever lies there (a transient popover, so the
-     title bar's collapse measurement and the map column never re-flow for it). */
+  /* A transient popover: the title bar's collapse measurement and the map column never re-flow for it. */
   .ms-panel {
     position: absolute;
-    right: calc(100% + 6px);
     display: flex;
     gap: 6px;
-    z-index: 5;
   }
   .ms-line {
     display: flex;
@@ -302,16 +323,17 @@
     text-align: right;
   }
 
-  /* ── Title bar (desktop / tablet): the toolbar control look, 28 px; the list hangs below the bar. */
-  .v-toolbar .ms-panel {
-    top: 0;
+  /* ── Title bar (desktop / tablet): the toolbar toggle look, 28 px; line and hits in a bubble below the
+     button, like the Links popover. */
+  .ms-panel.v-toolbar {
+    z-index: 1200;
     flex-direction: column;
     width: min(320px, 55vw);
-  }
-  /* The bar's own ground around the line, so the indicators it covers do not peek through. */
-  .v-toolbar .ms-line {
-    background: #2e2e2e;
-    box-shadow: 0 0 0 6px #2e2e2e;
+    padding: 8px;
+    background: #2b2b2b;
+    border: 1px solid #555;
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
   .v-toolbar .ms-btn {
     width: 28px;
@@ -331,10 +353,9 @@
     border-color: #37a8db;
     color: #37a8db;
   }
-  /* Icons fill 75 % of the button, like the map buttons (--map-btn-icon). */
   .v-toolbar .ms-btn svg {
-    width: 21px;
-    height: 21px;
+    width: 16px;
+    height: 16px;
   }
   .v-toolbar .ms-input {
     height: 28px;
@@ -345,14 +366,19 @@
     font-size: 12px;
   }
   .v-toolbar .ms-input:focus { border-color: #37a8db; }
-  /* Clear of the bar's lower edge (its accent border included). */
+  /* Inside the bubble: no frame of its own. */
   .v-toolbar .ms-drop {
-    margin-top: 12px;
     max-height: min(60vh, 320px);
+    background: none;
+    border: none;
+    box-shadow: none;
   }
+  .v-toolbar .ms-status { padding: 2px 2px 0; }
 
   /* ── Phone: the map's glass buttons (38 px, as the corner controls); the list rises above. ── */
-  .v-phone .ms-panel {
+  .ms-panel.v-phone {
+    right: calc(100% + 6px);
+    z-index: 5;
     bottom: 0;
     flex-direction: column-reverse;
     width: min(340px, var(--ms-line-max, 60vw));

@@ -396,20 +396,19 @@
   </div>
 {/snippet}
 
-<!-- Main toolbar: sort/group select, search, then the button row. In the flight-detail (advanced)
-     view the export group moves to the detail column's toolbar; otherwise it stays here. -->
+{#snippet sortSelect()}
+  <select class="setting-select" bind:value={logbookSortMode} title={$t('logbook.sortMode')} aria-label={$t('logbook.sortMode')}>
+    <option value="aircraft-location-date">{$t('logbook.sortAircraftLocationDate')}</option>
+    <option value="location-date-aircraft">{$t('logbook.sortLocationDateAircraft')}</option>
+    <option value="date-location-aircraft">{$t('logbook.sortDateLocationAircraft')}</option>
+    <option value="aircraft-date-location">{$t('logbook.sortAircraftDateLocation')}</option>
+  </select>
+{/snippet}
+
+<!-- Main toolbar: search, then the button row. In the flight-detail (advanced) view the export group
+     moves to the detail column's toolbar; otherwise it stays here. -->
 {#snippet mainToolbar()}
   <div class="lbv2-toolstack">
-    <div class="setting-row">
-      <span class="setting-label">{$t('logbook.sortMode')}</span>
-      <select class="setting-select" bind:value={logbookSortMode}>
-        <option value="aircraft-location-date">{$t('logbook.sortAircraftLocationDate')}</option>
-        <option value="location-date-aircraft">{$t('logbook.sortLocationDateAircraft')}</option>
-        <option value="date-location-aircraft">{$t('logbook.sortDateLocationAircraft')}</option>
-        <option value="aircraft-date-location">{$t('logbook.sortAircraftDateLocation')}</option>
-      </select>
-    </div>
-
     <div class="setting-row">
       <input
         type="text"
@@ -646,6 +645,7 @@
     <PanelShell
       {variant}
       title={fileModeTitle}
+      headerActions={variant === 'info' ? undefined : sortSelect}
       body={variant === 'info' ? infoBody : mainBody}
       toolbar={variant === 'info' ? undefined : mainToolbar}
       detail={flightDetailColumn ? flightDetail : undefined}
@@ -758,11 +758,6 @@
     gap: 6px;
   }
 
-  .setting-label {
-    font-size: 12px;
-    color: #e0e0e0;
-  }
-
   /* Form controls match the md button height (28px) so toolbars align cleanly (no vertical jog). */
   .setting-select {
     height: 28px;
@@ -801,7 +796,7 @@
     grid-template-columns: 14px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 6px;
-    padding: 5px 7px;
+    padding: 7px 7px;
   }
 
   .logbook-tree-toggle:hover {
@@ -915,7 +910,7 @@
     background: #383838;
     color: #ddd;
     margin-bottom: 4px;
-    padding: 6px;
+    padding: 8px 6px;
     cursor: pointer;
   }
 

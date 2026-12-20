@@ -4,13 +4,15 @@
 -->
 
 <script lang="ts">
-  // THROWAWAY Phase-0 scaffolding (see docs/active/PANEL_FRAMEWORK.md): renders PanelShell with
-  // placeholder content so the empty framework layouts + live variant transitions can be
-  // validated before any real wiring. Removed once panels are migrated.
+  // Dev-only sample panel: the shell variants and the standard controls at their standard heights
+  // (general 28 px, flight control 32 px, inline), to look at beside a real panel.
   import PanelShell, { type PanelVariant } from './PanelShell.svelte';
   import Button from './Button.svelte';
   import SegmentedToggle from './SegmentedToggle.svelte';
   import Toggle from './Toggle.svelte';
+  import Foldout from './Foldout.svelte';
+  import HoldToConfirm from './HoldToConfirm.svelte';
+  import NumberStepper from '$lib/components/NumberStepper.svelte';
 
   let { initial = 'compact', label = 'Panel' }:
     { initial?: PanelVariant; label?: string } = $props();
@@ -25,6 +27,8 @@
 
   let segVal = $state('rec'); // segmented-toggle demo
   let togVal = $state(true); // toggle demo
+  let numVal = $state(50);
+  let wide = $state(false);
 </script>
 
 <!-- Floating test switcher (outside the panel so it doesn't affect the panel's width). -->
@@ -35,6 +39,12 @@
 </div>
 
 <PanelShell {variant} title={label} detailTitle="Detail region">
+  {#snippet headerActions()}
+    {#if variant !== 'info'}
+      <Button icon="settings" title="Settings" />
+      <Button icon={wide ? 'chevronLeft' : 'chevronRight'} title="Expand / collapse" onclick={() => (wide = !wide)} />
+    {/if}
+  {/snippet}
   {#snippet toolbar()}
     {#if variant !== 'info'}<div class="pg-ph pg-ph-row">toolbar — title · buttons · search</div>{/if}
   {/snippet}
@@ -48,23 +58,46 @@
         <div class="pg-irow"><span>Type</span><span>Airplane</span></div>
       </div>
     {:else}
-      <div class="pg-note">Button types</div>
+      <div class="pg-note">General, 28 px</div>
       <div class="pg-gallery">
         <Button variant="standard" icon="edit">Standard</Button>
         <Button variant="mode" active>Mode A</Button>
         <Button variant="mode">Mode B</Button>
         <SegmentedToggle options={[{ value: 'rec', label: 'Recording' }, { value: 'bbx', label: 'Blackbox' }]} value={segVal} onchange={(v) => (segVal = v)} />
         <Button variant="data" icon="download">FC Download</Button>
-        <Button variant="data" icon="upload">FC Upload</Button>
         <Button variant="warning" icon="warning">Warning</Button>
         <Button variant="danger" icon="delete">Delete</Button>
-        <Button variant="standard" size="sm">small</Button>
-        <Button variant="compact">inline chip</Button>
+        <Button variant="danger" icon="delete" title="Delete (list row)" />
         <Button variant="standard" disabled>Disabled</Button>
+        <select class="pg-select"><option>Select</option><option>Other</option></select>
+        <input class="pg-select" type="text" placeholder="Text input" />
+        <NumberStepper bind:value={numVal} min={0} max={100} />
         <Toggle checked={togVal} onchange={(c) => (togVal = c)} title="Toggle" />
         <Toggle checked={true} disabled title="Toggle (disabled)" />
       </div>
-      <div class="pg-note" style="margin-top:10px">Placeholder content</div>
+      <Foldout title="Fold-out, 30 px (neighbours + 2)">
+        <div class="pg-line">fold-out content</div>
+      </Foldout>
+
+      <div class="pg-note pg-gap">Flight control, 32 px (container class ctl-flight)</div>
+      <div class="ctl-flight">
+        <div class="pg-gallery">
+          <Button variant="standard">Change Alt</Button>
+          <Button variant="mode" active>Loiter</Button>
+          <NumberStepper bind:value={numVal} min={0} max={100} />
+          <HoldToConfirm variant="warning" onconfirm={() => {}}>Hold: RTL</HoldToConfirm>
+        </div>
+        <Foldout title="Fold-out, 34 px">
+          <div class="pg-line">fold-out content</div>
+        </Foldout>
+      </div>
+
+      <div class="pg-note pg-gap">Inline (inside a text row) and dense rows</div>
+      <div class="pg-gallery">
+        <span class="pg-inline">Battery <Button variant="compact" icon="edit" title="Edit (selection list or linked entry)" /> <Button variant="compact" icon="link">Link</Button> <Button variant="warning" size="inline" icon="close" title="Unlink" /> <Button variant="danger" size="inline" icon="delete">Raw File</Button></span>
+        <Button variant="standard" size="sm">dense row, sm 24</Button>
+      </div>
+      <div class="pg-note pg-gap">Placeholder content</div>
       {#each Array(8) as _, i}<div class="pg-line">placeholder row {i + 1}</div>{/each}
     {/if}
   {/snippet}
@@ -133,7 +166,13 @@
     background: #353535; border: 1px solid #444; border-radius: 4px;
   }
   .pg-tag { font-size: 10px; color: #8aa; }
-  .pg-gallery { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pg-gallery { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .pg-gap { margin-top: 12px; }
+  .pg-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #e0e0e0; }
+  .pg-select {
+    height: 28px; padding: 0 8px; font: inherit; font-size: 12px; color: #e0e0e0;
+    background: #434343; border: 1px solid #555; border-radius: 4px;
+  }
 
   /* Info: short label : value rows (no-wrap → the panel sizes to content, capped at 360). */
   .pg-info { display: flex; flex-direction: column; gap: 6px; }

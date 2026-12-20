@@ -5,7 +5,7 @@
 
 <script lang="ts" module>
   export type ButtonVariant = 'standard' | 'mode' | 'data' | 'danger' | 'warning' | 'compact';
-  export type ButtonSize = 'sm' | 'md';
+  export type ButtonSize = 'sm' | 'md' | 'inline';
 
   // Inner markup only: iconSvg() wraps it in a 24x24 stroke <svg> with currentColor.
   const ICONS = {
@@ -28,10 +28,14 @@
     library: '<rect x="4" y="4" width="14" height="16" rx="1.5"/><path d="M8 4v16"/><path d="M11 8.5h4M11 12h4"/>',
     map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/>',
     folder: '<path d="M4 6h5l2 2h9v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6Z"/>',
-    link: '<path d="M9.5 12a3 3 0 0 1 3-3h3a3 3 0 0 1 0 6h-1.5"/><path d="M14.5 12a3 3 0 0 1-3 3h-3a3 3 0 0 1 0-6H10"/>',
+    bluetooth: '<path d="M7 7l10 10-5 5V2l5 5L7 17"/>',
+    link: '<g transform="rotate(-45 12 12)"><path d="M10 12a4 4 0 0 1 4-4h4a4 4 0 0 1 0 8h-2"/><path d="M14 12a4 4 0 0 1-4 4H6a4 4 0 0 1 0-8h2"/></g>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
     home: '<path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>',
     drone: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M7.8 7.8l8.4 8.4M16.2 7.8l-8.4 8.4"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/>',
+    settings: '<path fill="currentColor" stroke="none" fill-rule="evenodd" clip-rule="evenodd" d="M19.52 9.26 22.31 10 22.31 14 19.52 14.74 18.13 17.14 18.89 19.92 15.42 21.93 13.39 19.88 10.61 19.88 8.58 21.93 5.11 19.92 5.87 17.14 4.48 14.74 1.69 14 1.69 10 4.48 9.26 5.87 6.86 5.11 4.08 8.58 2.07 10.61 4.12 13.39 4.12 15.42 2.07 18.89 4.08 18.13 6.86ZM12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5Z"/>',
+    chevronLeft: '<path d="M15 5l-7 7 7 7"/>',
+    chevronRight: '<path d="M9 5l7 7-7 7"/>',
   };
   export type ButtonIcon = keyof typeof ICONS;
 
@@ -111,8 +115,10 @@
 
   /* Fixed height so buttons align regardless of icon / label. min-height too: a `full` button in a
      column flex container has flex-basis 0 and would shrink to its text. */
-  .kbtn-md { font-size: 12px; height: 28px; min-height: 28px; padding: 0 10px; }
+  .kbtn-md { font-size: 12px; height: var(--ctl-h, 28px); min-height: var(--ctl-h, 28px); padding: 0 10px; }
   .kbtn-sm { font-size: 11px; height: 24px; min-height: 24px; padding: 0 8px; }
+  /* The compact variant's box for another variant inside a text row (a destructive inline button). */
+  .kbtn-inline { font-size: 11px; font-weight: 600; line-height: 18px; height: 20px; min-height: 20px; padding: 0 8px; }
 
   /* ── Standard (neutral, the usual action) ───────────────── */
   .kbtn-standard {
@@ -178,11 +184,14 @@
   }
 
   /* ── Compact (slim inline / auto-generated link chips) ──── */
+  /* The line box fills the 18 px inside the border exactly: a fractional rest puts the label a pixel off
+     centre depending on where the row lands. */
   .kbtn-compact {
     height: 20px;
     min-height: 20px;
     padding: 0 8px;
     font-size: 11px;
+    line-height: 18px;
     font-weight: 600;
     background: rgba(55, 168, 219, 0.12);
     border-color: rgba(55, 168, 219, 0.35);

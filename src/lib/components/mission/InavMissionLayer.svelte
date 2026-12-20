@@ -346,7 +346,7 @@
     const geoTypes: WpAction[] = [WpAction.Waypoint, WpAction.PosholdUnlim, WpAction.PosholdTime, WpAction.SetPoi, WpAction.Land];
     const typeOptions = geoTypes.map(v => `<option value="${v}" ${v === wp.action ? 'selected' : ''}>${$t(WP_ACTION_KEYS[v])}</option>`).join('');
 
-    let html = `<div class="wp-editor-popup">`;
+    let html = `<div class="wp-editor-popup ctl-flight">`;
     html += `<div class="wpe-header">${$t('missionLayer.wpHeader', { values: { number: displayNum } })} <span class="wpe-type-name">${$t(WP_ACTION_KEYS[wp.action])}</span></div>`;
     html += `<div class="wpe-row"><label>${$t('missionLayer.type')}</label><select data-field="action">${typeOptions}</select></div>`;
     html += `<div class="wpe-row"><label>${$t('missionLayer.alt')}</label>${numInputHtml('altitude', altVal, 1, undefined, undefined, undefined, altC.unit)}<button data-field="altToggle" class="wpe-toggle">${altType}</button></div>`;
@@ -1130,16 +1130,15 @@
   :global(.wpe-remove:hover) { background: #c0392b !important; color: #fff !important; }
   :global(.wp-editor-popup select) { color-scheme: dark; }
 
-  /* One control look for the whole editor — the height and colours of the steppers and of the panels'
-     form fields, so every control is a touch target. Placed last: it overrides the rules above. */
-  :global(.wp-editor-popup) { --wpe-h: 30px; }
+  /* One control look for the whole editor: the flight-control height (--ctl-h) and the panels' field
+     colours. Placed last: it overrides the rules above. */
   :global(.wp-editor-popup select),
   :global(.wp-editor-popup .wpe-toggle),
   :global(.wp-editor-popup .wpe-actions button),
   :global(.wp-editor-popup .wpe-adv-toggle),
   :global(.wp-editor-popup .wpe-row input:not(.ns-input)) {
     box-sizing: border-box;
-    height: var(--wpe-h);
+    height: var(--ctl-h);
     background-color: #434343;
     border: 1px solid #555;
     border-radius: 4px;
@@ -1160,6 +1159,6 @@
   :global(.wp-editor-popup .wpe-actions button:hover:not(:disabled)),
   :global(.wp-editor-popup .wpe-adv-toggle:hover) { background-color: rgba(55, 168, 219, 0.18); border-color: rgba(55, 168, 219, 0.5); }
   :global(.wp-editor-popup .wpe-adv-toggle) { display: block; width: 100%; margin-top: 6px; padding: 0 8px; text-align: left; color: #9fd4ee; cursor: pointer; }
-  :global(.wp-editor-popup .wpe-mod-remove) { box-sizing: border-box; width: var(--wpe-h); height: var(--wpe-h); display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 4px; }
-  :global(.wp-editor-popup .wpe-ua-btn) { min-width: 30px; height: 26px; border-radius: 4px; }
+  :global(.wp-editor-popup .wpe-mod-remove) { box-sizing: border-box; width: var(--ctl-h); height: var(--ctl-h); display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 4px; }
+  :global(.wp-editor-popup .wpe-ua-btn) { box-sizing: border-box; min-width: 30px; height: var(--ctl-h); border-radius: 4px; }
 </style>

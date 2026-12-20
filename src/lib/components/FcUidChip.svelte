@@ -9,6 +9,7 @@
   import { t } from 'svelte-i18n';
   import { copyToClipboard } from '$lib/helpers/clipboard';
   import { shortFcUid } from '$lib/helpers/fcUid';
+  import { iconSvg } from '$lib/components/panel/Button.svelte';
 
   let { uid }: { uid: string } = $props();
 
@@ -28,11 +29,7 @@
 <span class="uid-chip">
   <span class="uid-text" title={uid}>{short}</span>
   <button class="uid-copy" class:copied onclick={copy} title={copied ? $t('fcUid.copied') : $t('fcUid.copy')} aria-label={$t('fcUid.copy')}>
-    {#if copied}
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    {:else}
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 5.5V3.7A1.2 1.2 0 0 0 9.3 2.5H3.7A1.2 1.2 0 0 0 2.5 3.7v5.6a1.2 1.2 0 0 0 1.2 1.2h1.8" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
-    {/if}
+    {@html iconSvg(copied ? 'check' : 'copy')}
   </button>
 </span>
 
@@ -51,23 +48,33 @@
     white-space: nowrap;
   }
 
+  /* Inline button height (as the compact Button), grey and wider instead; the negative margin keeps the row
+     as tall as its text neighbours. */
   .uid-copy {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 36px;
+    height: 20px;
+    margin: -2px 0;
     padding: 0;
-    background: none;
-    border: 1px solid transparent;
-    border-radius: 3px;
-    color: #949494;
+    background: #434343;
+    border: 1px solid #555;
+    border-radius: 4px;
+    color: #ccc;
     cursor: pointer;
     flex-shrink: 0;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .uid-copy :global(svg) {
+    width: 13px;
+    height: 13px;
+    display: block;
   }
   .uid-copy:hover {
-    color: #37a8db;
-    border-color: rgba(55, 168, 219, 0.4);
+    background: rgba(55, 168, 219, 0.18);
+    border-color: rgba(55, 168, 219, 0.5);
+    color: #e0e0e0;
   }
   .uid-copy.copied {
     color: #59aa29;

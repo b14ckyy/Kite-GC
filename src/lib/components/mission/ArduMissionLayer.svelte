@@ -206,7 +206,7 @@
     const def = cmdDef(wp.command);
     const displayNum = idx + 1;
 
-    let html = `<div class="wp-editor-popup wp-editor-popup-ardu">`;
+    let html = `<div class="wp-editor-popup wp-editor-popup-ardu ctl-flight">`;
     html += `<div class="wpe-header"><span class="wpe-num">WP${displayNum}</span>${primaryCmdSelectHtml(wp.command, vehicle)}</div>`;
     html += `<div class="wpe-canonical-line"><span class="wpe-canonical">${cmdRawName(wp.command)}</span></div>`;
 
