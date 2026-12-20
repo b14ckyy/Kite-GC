@@ -610,8 +610,13 @@ pub struct DetachedChrome {
     pub chrome: Vec<[f64; 4]>,
 }
 
-/// `<Videos>/KiteGC` — where recordings go unless the user chose a folder.
+/// A portable copy writes nothing into the user profile, its recordings included.
 fn default_record_dir() -> std::path::PathBuf {
+    if crate::commands::flightlog::portable_mode() {
+        if let Some(exe_dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())) {
+            return exe_dir.join("data").join("Videos");
+        }
+    }
     dirs::video_dir().or_else(dirs::home_dir).unwrap_or_default().join("KiteGC")
 }
 

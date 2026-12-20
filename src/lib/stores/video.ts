@@ -95,7 +95,7 @@ export interface VideoState {
   rtspNativeClient: boolean;
   /** Record the native RTSP stream to a file from arming to disarming (desktop). Persisted. */
   recordEnabled: boolean;
-  /** Folder for the recordings; empty = the default (`<Videos>/KiteGC`). Persisted. */
+  /** Folder for the recordings; empty = the default (`video_record_default_dir`). Persisted. */
   recordDir: string;
   /** Active RTSP reader once live (native engine client vs ffmpeg fallback); runtime-only. */
   rtspEngine: RtspEngine;
