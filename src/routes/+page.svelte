@@ -32,6 +32,7 @@
   import LogPlayer from "$lib/components/logbook/LogPlayer.svelte";
   import HiresParseModal from "$lib/components/logbook/HiresParseModal.svelte";
   import CompactDbModal from "$lib/components/logbook/CompactDbModal.svelte";
+  import ErrorToast from "$lib/components/ErrorToast.svelte";
   import { stripLogNumber } from "$lib/helpers/flightlogHelpers";
   import RawTelemetryModal from "$lib/components/RawTelemetryModal.svelte";
   import PhoneBottomChips from "$lib/components/phone/PhoneBottomChips.svelte";
@@ -1477,7 +1478,7 @@
     const onDown = (e: PointerEvent) => {
       if (!logbookHasFlightOnMap || logbookMinimized) return;
       const target = e.target as Element | null;
-      if (target?.closest('.logbook-host, .dialog-backdrop, .error-bar')) return;
+      if (target?.closest('.logbook-host, .dialog-backdrop, .error-toast')) return;
       minimizeLogbook();
       // Only on this collapse: a card brought back by hand stays through the next tap on the map.
       hideLogbookOverPlayer();
@@ -1757,7 +1758,7 @@
 
   // Set when the flight DB was written by a NEWER Kite (`db-newer:` marker): the logbook shows a "restore a
   // backup or update" notice, stays disabled and never touches the file; cleared on a successful load. The
-  // popup fires once per session and only on that mismatch — other DB errors keep the generic error bar.
+  // popup fires once per session and only on that mismatch — other DB errors keep the generic error toast.
   let logbookDbIncompatible = $state<string | null>(null);
   let dbNewerPopupShown = false;
 
@@ -4849,12 +4850,7 @@
     <RecoveryPrompt bind:this={recoveryPrompt} />
     <DisconnectArmedDialog bind:this={disconnectArmedDialog} />
     <!-- In this layer, or an open panel (the phone's full-width logbook) covers the message. -->
-    {#if errorMsg}
-      <div class="error-bar">
-        <span>{errorMsg}</span>
-        <button class="error-dismiss" onclick={() => (errorMsg = "")}>✕</button>
-      </div>
-    {/if}
+    <ErrorToast message={errorMsg} onclose={() => (errorMsg = "")} />
     </div><!-- .panels-inert -->
     {#if dbCompacting}
       <CompactDbModal />
@@ -5452,28 +5448,7 @@
        the free band beside an open panel, as it does on the desktop. */
     --toast-band-left: calc(62px + var(--safe-left, 0px));
   }
-  /* BOTTOM band: between the chip row (+ Debug) and the map-control column (38 + 8 + 8 from the
-     map area's right edge). The error bar sits in the chip row itself, centred and capped to the
-     band instead of spanning the screen; a long message ellipsizes, the ✕ stays. */
-  :global(html.is-phone) .error-bar {
-    left: calc(var(--phone-bottom-w, 0px) + var(--phone-debug-w, 0px) + 8px);
-    right: calc(var(--phone-panel-w, 0px) - var(--phone-shift, 0px) + 54px);
-    bottom: calc(8px + var(--safe-bottom, 0px) + var(--phone-bar-lift, 0px));
-    margin-inline: auto;
-    width: max-content;
-    max-width: calc(100% - var(--phone-bottom-w, 0px) - var(--phone-debug-w, 0px) - var(--phone-panel-w, 0px) + var(--phone-shift, 0px) - 62px);
-    box-sizing: border-box;
-    gap: 8px;
-    border-radius: 6px;
-    transition: right 0.3s ease;
-  }
-  :global(html.is-phone) .error-bar > span {
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /* The resume banner goes one row up (the chip row may hold the error bar at the same time — a
+  /* The resume banner goes one row up (the chip row may hold the error toast at the same time — a
      failed reconnect attempt while waiting for one), centred between the nav rail and the map
      controls and capped to that gap. */
   :global(html.is-phone) .resume-banner {
@@ -5529,31 +5504,6 @@
     :global(html.is-mobile) .panel-bottom-wrap > :global(.widget-panel) {
       width: 100%;
     }
-  }
-
-  /* --- Error Bar --- */
-  .error-bar {
-    position: absolute;
-    bottom: 24px;
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 6px 12px;
-    background: #d40000;
-    color: #fff;
-    font-size: 12px;
-    z-index: 300;
-  }
-
-  .error-dismiss {
-    background: none;
-    border: none;
-    color: #fff;
-    font-size: 14px;
-    cursor: pointer;
-    padding: 0 4px;
   }
 
 </style>

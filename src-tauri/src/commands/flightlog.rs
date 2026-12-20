@@ -1196,6 +1196,53 @@ pub fn flightlog_blackbox_log_count(file_path: String) -> Result<u32, String> {
     crate::user_file::with_picked_file(&file_path, crate::flightlog::blackbox::count_logs)
 }
 
+/// `with_picked_file` for an import: a failure is written to the log, as the error toast is the only
+/// other place it shows. Debug level adds the start of the file.
+fn with_import_file<T, F>(picked: &str, f: F) -> Result<T, String>
+where
+    F: FnOnce(&std::path::Path) -> Result<T, String>,
+{
+    let logged = std::cell::Cell::new(false);
+    let report = |err: &String, read_from: Option<&std::path::Path>| {
+        if logged.replace(true) {
+            return;
+        }
+        let name = crate::user_file::picked_name(picked);
+        log::warn!("[import] {name} not imported: {err} (picked: {picked})");
+        if let Some(head) = read_from.filter(|_| log::log_enabled!(log::Level::Debug)).and_then(file_head) {
+            log::debug!("[import] {name} starts with:\n{head}");
+        }
+    };
+    crate::user_file::with_picked_file(picked, |p| f(p).inspect_err(|e| report(e, Some(p))))
+        .inspect_err(|e| report(e, None))
+}
+
+/// The start of a log file for the debug log: the text header of an INAV Blackbox log (its `H ` lines),
+/// else the first bytes as hex (DataFlash and ULog are binary from the first byte).
+fn file_head(path: &std::path::Path) -> Option<String> {
+    use std::io::Read;
+    const TEXT_MAX: usize = 8192;
+    let mut buf = vec![0u8; TEXT_MAX];
+    let n = std::fs::File::open(path).ok()?.read(&mut buf).ok()?;
+    buf.truncate(n);
+    if !buf.starts_with(b"H ") {
+        let hex: Vec<String> = buf.iter().take(64).map(|b| format!("{b:02x}")).collect();
+        return Some(format!("{} ({n} bytes read)", hex.join(" ")));
+    }
+    // Header lines only: the frames after them are binary.
+    let mut end = 0;
+    while buf[end..].starts_with(b"H ") {
+        match buf[end..].iter().position(|&b| b == b'\n') {
+            Some(len) => end += len + 1,
+            None => {
+                end = buf.len();
+                break;
+            }
+        }
+    }
+    Some(String::from_utf8_lossy(&buf[..end]).chars().map(|c| if c.is_control() && c != '\n' { '?' } else { c }).collect())
+}
+
 /// A picked document is imported from a scratch copy: the flight's note names the file, not the copy.
 fn name_scratch_note(
     conn: &rusqlite::Connection,
@@ -1242,7 +1289,7 @@ pub async fn flightlog_import_blackbox(
 
         emit_progress(0, "start", "Preparing Blackbox import...");
         let conn = open_db(&db_path_for_import)?;
-        crate::user_file::with_picked_file(&file_path, |p| {
+        with_import_file(&file_path, |p| {
             let status = crate::flightlog::blackbox::import_blackbox_log_with_progress(
                 &conn,
                 p,
@@ -1354,7 +1401,7 @@ pub async fn flightlog_import_raw(
         };
         emit_progress(0, "start", "Preparing raw-log import...");
         let conn = open_db(&db_path)?;
-        crate::user_file::with_picked_file(&file_path, |p| {
+        with_import_file(&file_path, |p| {
             crate::flightlog::raw_import::import_raw_log_with_progress(&conn, p, emit_progress)
         })
     })
@@ -1486,7 +1533,7 @@ pub fn flightlog_import_kflight(
     db_path: Option<String>,
 ) -> Result<exchange::ImportResult, String> {
     let conn = open_db(&db_path.unwrap_or_default())?;
-    crate::user_file::with_picked_file(&file_path, |p| exchange::import_flights(&conn, p))
+    with_import_file(&file_path, |p| exchange::import_flights(&conn, p))
 }
 
 /// Progress of a recording copy: event `flightlog-video-copy-progress` in bytes, one per percent.
@@ -1766,7 +1813,7 @@ pub async fn flightlog_import_ardupilot(
 
         emit_progress(0, "start", "Preparing ArduPilot import...");
         let conn = open_db(&db_path_for_import)?;
-        crate::user_file::with_picked_file(&file_path, |p| {
+        with_import_file(&file_path, |p| {
             let status = ardupilot::import_ardupilot_log_with_progress(&conn, p, force_import, emit_progress)?;
             name_scratch_note(&conn, &status, p, &file_path);
             Ok(status)
@@ -1836,7 +1883,7 @@ pub async fn flightlog_import_ulog(
 
         emit_progress(0, "start", "Preparing PX4 ULog import...");
         let conn = open_db(&db_path_for_import)?;
-        crate::user_file::with_picked_file(&file_path, |p| {
+        with_import_file(&file_path, |p| {
             let status =
                 crate::flightlog::ulog::import_ulog_log_with_progress(&conn, p, force_import, emit_progress)?;
             name_scratch_note(&conn, &status, p, &file_path);
@@ -2406,6 +2453,20 @@ mod tests {
             commit_pending_in(&state, Some("L1:S1")).unwrap_err().contains("No pending recording session to commit"),
             "the frontend's nothing-to-save text is unchanged",
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn file_head_is_the_text_header_or_hex() {
+        let dir = std::env::temp_dir().join(format!("kite-head-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bbl = dir.join("a.bbl");
+        std::fs::write(&bbl, b"H Product:Blackbox\nH Data version:2\n\x00\xd8\x13binary").unwrap();
+        assert_eq!(super::file_head(&bbl).unwrap(), "H Product:Blackbox\nH Data version:2\n");
+        let bin = dir.join("a.bin");
+        std::fs::write(&bin, [0xa3u8, 0x95, 0x80]).unwrap();
+        assert_eq!(super::file_head(&bin).unwrap(), "a3 95 80 (3 bytes read)");
+        assert!(super::file_head(&dir.join("missing")).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -150,7 +150,7 @@
   $effect(() => {
     if (barH !== filledH) barH = filledH;
   });
-  // Published on the root: the error bar and the resume banner move up by the lift while a tile is on the
+  // Published on the root: the error toast and the resume banner move up by the lift while a tile is on the
   // bottom edge (or in edit mode); the chip row, the Debug button and the credit stay.
   $effect(() => {
     const lift = anyFilled || editing ? Math.max(filledH, editing ? Math.max(sideH, centreH) : 0) + PHONE_BOTTOM_GAP : 0;
