@@ -4,24 +4,33 @@
 -->
 
 <script lang="ts">
-  // The app's error message: a toast at the lower edge that goes by itself. Rendered in the panels
-  // layer, so an open panel does not cover it; the phone layout places it (`+page.svelte`).
+  // The app's error message, a toast at the lower edge that closes itself after 30 s. Lives in the
+  // panels layer (+page.svelte), so an open panel does not cover it.
   import { t } from 'svelte-i18n';
 
   let { message, onclose }: { message: string; onclose: () => void } = $props();
 
   const STAY_MS = 30_000;
 
-  // A new text starts the time again.
+  let hovered = $state(false);
+  let visible = $state(!document.hidden);
   $effect(() => {
-    if (!message) return;
+    const onVisibility = () => (visible = !document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  });
+
+  // Counts only while it can be read: not under the pointer, not while the app is hidden. Restarts on a
+  // changed text; the same text set again is no state change and keeps the running timer.
+  $effect(() => {
+    if (!message || hovered || !visible) return;
     const timer = setTimeout(onclose, STAY_MS);
     return () => clearTimeout(timer);
   });
 </script>
 
 {#if message}
-  <div class="error-toast" role="alert">
+  <div class="error-toast" role="alert" onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)}>
     <span class="et-text">{message}</span>
     <button class="et-close" onclick={onclose} title={$t('window.close')} aria-label={$t('window.close')}>✕</button>
   </div>
@@ -52,7 +61,7 @@
   .et-text {
     flex: 1;
     min-width: 0;
-    max-height: 40vh;
+    max-height: calc(40vh / var(--ui-scale, 1));
     overflow-y: auto;
     white-space: pre-line;
     overflow-wrap: anywhere;
