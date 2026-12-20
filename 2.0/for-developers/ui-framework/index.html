@@ -1960,7 +1960,12 @@ reference while building UI.</p>
 </tbody>
 </table>
 <ul>
-<li>Sizes: <code>sm</code> / <code>md</code>. <code>disabled</code> supported. Content is a snippet (<code>{#snippet}</code> / children).</li>
+<li>Sizes: <code>sm</code> / <code>md</code> / <code>inline</code>. <code>disabled</code> supported. Content is a snippet (<code>{#snippet}</code> / children).</li>
+<li><strong>Heights are a rule, not a choice:</strong> general controls (buttons, selects, text inputs, steppers) are
+  <strong>28 px</strong> (<code>md</code>); everything that steers the flight or sets flight parameters is <strong>32 px</strong> — put the
+  class <code>ctl-flight</code> on the container and the kit's controls follow (<code>--ctl-h</code>); buttons inside a text
+  row use <code>variant="compact"</code>; <code>sm</code> (24 px) is for dense rows only. A fold-out head (<code>panel/Foldout.svelte</code>)
+  is 2 px higher than the buttons around it.</li>
 <li><strong>Icons</strong> come from a named registry in <code>Button.svelte</code> (<code>icon="export"</code>, …) or an inline SVG string;
   they're monochrome via <code>currentColor</code>, so they follow the button's text colour. Add new glyphs to the
   registry rather than embedding ad-hoc SVGs.</li>
