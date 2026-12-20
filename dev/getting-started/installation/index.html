@@ -2118,8 +2118,8 @@ follows later. See <a href="../mobile/">Kite on Android, iPhone and iPad</a>.</p
   launcher / Applications, uninstaller) and keeps its data in your user profile.</li>
 <li><strong>Portable</strong> (Windows and Linux) — the ZIP holds the executable <strong>and</strong> an empty file named
   <strong><code>.portable</code></strong>. With that file next to the executable Kite keeps <strong>everything</strong> — flight database,
-  raw logs, downloaded helper tools — in a <code>data/</code> folder beside it and writes nothing to your user
-  profile. Good for a USB stick or a folder you move between PCs.</li>
+  raw logs, video recordings, RC control profiles, downloaded helper tools — in a <code>data/</code> folder
+  beside it and writes nothing to your user profile. Good for a USB stick or a folder you move between PCs.</li>
 </ul>
 <p>Delete the <code>.portable</code> file to turn a portable copy into a normal install (your data stays in
 <code>data/</code>); add one next to the executable to do the opposite. On macOS the app always runs as a normal
@@ -2151,6 +2151,20 @@ install.</p>
 <td><code>~/Documents/KiteGC/</code> (XDG)</td>
 <td><code>~/Documents/KiteGC/</code></td>
 <td><code>&lt;app&gt;/data/</code></td>
+</tr>
+<tr>
+<td>Video recordings (default location)</td>
+<td><code>Videos\KiteGC\</code></td>
+<td><code>~/Videos/KiteGC/</code> (XDG)</td>
+<td><code>~/Movies/KiteGC/</code></td>
+<td><code>&lt;app&gt;/data/Videos/</code></td>
+</tr>
+<tr>
+<td><a href="../../guides/rc-control/">RC control profiles</a></td>
+<td><code>Documents\KiteGC\HID-Profiles\</code></td>
+<td><code>~/Documents/KiteGC/HID-Profiles/</code> (XDG)</td>
+<td><code>~/Documents/KiteGC/HID-Profiles/</code></td>
+<td><code>&lt;app&gt;/data/HID-Profiles/</code></td>
 </tr>
 <tr>
 <td>Downloaded helper tools</td>
