@@ -19,6 +19,7 @@
   import { t } from 'svelte-i18n';
   import type { FlightSummary } from '$lib/stores/flightlogTypes';
   import Foldout from '$lib/components/panel/Foldout.svelte';
+  import { withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import FlightRow from './FlightRow.svelte';
 
   type Level = 'location' | 'craft';
@@ -39,11 +40,7 @@
 
   type Group = { key: string; label: string; count: number; groups: Group[]; flights: FlightSummary[] };
 
-  // As in the logbook tree: of a linked live + log pair only the earlier record shows, when both are here.
-  const shown = $derived.by(() => {
-    const ids = new Set(flights.map((f) => f.id));
-    return flights.filter((f) => !(f.linked_flight_id && f.linked_flight_id < f.id && ids.has(f.linked_flight_id)));
-  });
+  const shown = $derived(withoutPairPartners(flights));
   const newestFirst = $derived([...shown].sort((a, b) => (a.start_time < b.start_time ? 1 : a.start_time > b.start_time ? -1 : 0)));
 
   function labelOf(f: FlightSummary, level: Level): string {

@@ -2963,7 +2963,7 @@
 
     // Not when only the live half of a pair goes: the flight stays, as its blackbox half.
     const removeVideos = value === 'live' ? null : await offerVideoDelete(dbTransferUi, idsToDelete, flightLogDbPath);
-    for (const id of idsToDelete) {
+    for (const id of laterRecordFirst(idsToDelete)) {
       if (consolidateBattery) await consolidateBatteryUsage(id);
       await logbookCtrl.removeFlight(id, flightLogDbPath);
     }
@@ -2973,14 +2973,25 @@
     await loadLogbook();
   }
 
-  /** Add a flight's battery usage to its pack's lifetime totals — done before the flight is deleted. */
+  /** Delete order for `consolidateBatteryUsage`: of a linked pair the later record first, so the usage
+   *  that reaches the pack is the earlier record's — the one its lifetime counts. */
+  const laterRecordFirst = (ids: number[]) => [...ids].sort((a, b) => b - a);
+
+  /** Add a flight's battery usage to its pack's lifetime totals — done before the flight is deleted. A
+   *  pack named by both records of a linked pair gets the pair once: the record deleted first adds
+   *  nothing for it, its partner (unlinked by that delete) adds the usage when it goes too. */
   async function consolidateBatteryUsage(flightId: number) {
     const f = await getFlight(flightId, flightLogDbPath).catch(() => null);
     if (!f?.battery_serial) return;
     const mah = f.battery_used_mah ?? 0;
+    const serialsOf = (list: string | null | undefined) => (list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const partner = f.linked_flight_id ? await getFlight(f.linked_flight_id, flightLogDbPath).catch(() => undefined) : null;
+    if (partner === undefined) return;
+    const onPartner = new Set(serialsOf(partner?.battery_serial));
     // A flight on several packs lists their serials comma-separated; each pack gets the whole flight,
     // as the packs' own totals count it.
-    for (const serial of f.battery_serial.split(',').map((s) => s.trim()).filter(Boolean)) {
+    for (const serial of serialsOf(f.battery_serial)) {
+      if (onPartner.has(serial)) continue;
       const pack = await batteryDbFindBySerial(serial, flightLogDbPath).catch(() => null);
       if (!pack) continue;
       const cycles = pack.capacity_mah ? mah / pack.capacity_mah : 0;
@@ -3011,7 +3022,7 @@
       // The open flight goes when it is deleted — or its partner, whose track and link it still shows.
       const partner = selectedFlight?.linked_flight_id ?? null;
       if (selectedFlightId != null && (ids.includes(selectedFlightId) || (partner != null && ids.includes(partner)))) forgetSelectedFlight();
-      for (const [i, id] of ids.entries()) {
+      for (const [i, id] of laterRecordFirst(ids).entries()) {
         progress(i);
         if (consolidateBattery) await consolidateBatteryUsage(id);
         await logbookCtrl.removeFlight(id, flightLogDbPath);

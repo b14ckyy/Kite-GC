@@ -91,6 +91,13 @@ function compareByThirdThenTime(
   return new Date(b.start_time).getTime() - new Date(a.start_time).getTime();
 }
 
+/** Of a linked live + log pair only the earlier record, when both are in `flights`: the pair is one
+ *  flight wherever flights are listed or counted. */
+export function withoutPairPartners(flights: FlightSummary[]): FlightSummary[] {
+  const ids = new Set(flights.map((f) => f.id));
+  return flights.filter((f) => !(f.linked_flight_id && f.linked_flight_id < f.id && ids.has(f.linked_flight_id)));
+}
+
 export function buildFlightTree(flights: FlightSummary[], mode: LogbookSortMode): FlightTree {
   const dimensions = getModeDimensions(mode);
   const [topDim, secondDim, thirdDim] = dimensions;

@@ -49,6 +49,7 @@
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
   import LinkedFlights from '$lib/components/logbook/LinkedFlights.svelte';
+  import { withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MissionPreviewMap from '$lib/components/mission/MissionPreviewMap.svelte';
 
@@ -334,7 +335,7 @@
   }
 
   async function deleteMission(m: LibraryMission) {
-    const count = linkedFlights.length;
+    const count = withoutPairPartners(linkedFlights).length;
     const ans = await confirmDialog.show({
       title: $t('missionMgr.deleteTitle'),
       message: count > 0

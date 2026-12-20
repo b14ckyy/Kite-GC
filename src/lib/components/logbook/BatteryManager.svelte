@@ -32,6 +32,7 @@
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
   import LinkedFlights from './LinkedFlights.svelte';
+  import { withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
 
@@ -346,7 +347,7 @@
   async function deleteBattery() {
     if (!selected) return;
     const b = selected;
-    const count = linkedFlights.length;
+    const count = withoutPairPartners(linkedFlights).length;
     // Delete dialog doubles as the status changer: Retire / Mark Damaged (non-destructive) or Delete.
     const ans = await confirmDialog.show({
       title: $t('batteryMgr.deleteTitle'),
@@ -540,7 +541,7 @@
   function flightAt(value: string | null): number | null {
     const at = value ? Date.parse(value) : NaN;
     if (Number.isNaN(at)) return null;
-    return linkedFlights.find((f) => Math.abs(Date.parse(f.start_time ?? '') - at) < 1000)?.id ?? null;
+    return withoutPairPartners(linkedFlights).find((f) => Math.abs(Date.parse(f.start_time ?? '') - at) < 1000)?.id ?? null;
   }
   function chemLabel(c: string | null): string { return c ? $t(`batteryMgr.chem.${c}`) : '—'; }
   function statusLabel(s: string): string { return $t(`batteryMgr.statusVal.${s}`); }

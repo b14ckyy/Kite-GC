@@ -2886,6 +2886,16 @@ pub fn set_battery_baseline(
     Ok(())
 }
 
+/// SQL condition on `flights`: not the later record of a linked live + log pair whose earlier record
+/// (alias `p`) passes `partner_filter` too. The pair is one flight and counts once, as the record the
+/// logbook shows.
+fn once_per_pair(partner_filter: &str) -> String {
+    format!(
+        "NOT EXISTS (SELECT 1 FROM flights p
+                     WHERE p.id = flights.linked_flight_id AND p.id < flights.id AND {partner_filter})"
+    )
+}
+
 /// Aggregate the flights linked to a serial (the dynamic part of the lifetime; combined with the
 /// pack's `base_*` baseline on the frontend).
 pub fn battery_aggregate(conn: &Connection, serial: &str) -> SqlResult<BatteryAggregate> {
@@ -2893,9 +2903,12 @@ pub fn battery_aggregate(conn: &Connection, serial: &str) -> SqlResult<BatteryAg
         // A flight may link several packs (comma-separated list); match this serial as one token of
         // that list. Stored values are canonical (alnum tokens, comma-joined, no spaces), so wrapping
         // both sides in commas makes this an exact per-token match (and still matches a lone serial).
-        "SELECT COUNT(*), COALESCE(SUM(duration_sec), 0), COALESCE(SUM(battery_used_mah), 0),
-                MIN(start_time), MAX(start_time)
-         FROM flights WHERE (',' || battery_serial || ',') LIKE ('%,' || ?1 || ',%')",
+        &format!(
+            "SELECT COUNT(*), COALESCE(SUM(duration_sec), 0), COALESCE(SUM(battery_used_mah), 0),
+                    MIN(start_time), MAX(start_time)
+             FROM flights WHERE (',' || battery_serial || ',') LIKE ('%,' || ?1 || ',%') AND {}",
+            once_per_pair("(',' || p.battery_serial || ',') LIKE ('%,' || ?1 || ',%')")
+        ),
         params![serial],
         |row| {
             Ok(BatteryAggregate {
@@ -3349,10 +3362,13 @@ pub fn set_vehicle_baseline(
 /// Aggregate the flights linked to a vehicle (`flights.vehicle_id`): totals + the per-flight records
 /// (max flight time / distance / altitude, each with the achieving flight id).
 pub fn vehicle_aggregate(conn: &Connection, vehicle_id: i64) -> SqlResult<VehicleAggregate> {
+    let own = format!("vehicle_id = ?1 AND {}", once_per_pair("p.vehicle_id = ?1"));
     let mut agg = conn.query_row(
-        "SELECT COUNT(*), COALESCE(SUM(duration_sec), 0), COALESCE(SUM(total_distance_m), 0),
-                MIN(start_time), MAX(start_time)
-         FROM flights WHERE vehicle_id = ?1",
+        &format!(
+            "SELECT COUNT(*), COALESCE(SUM(duration_sec), 0), COALESCE(SUM(total_distance_m), 0),
+                    MIN(start_time), MAX(start_time)
+             FROM flights WHERE {own}"
+        ),
         params![vehicle_id],
         |row| {
             Ok(VehicleAggregate {
@@ -3366,12 +3382,13 @@ pub fn vehicle_aggregate(conn: &Connection, vehicle_id: i64) -> SqlResult<Vehicl
         },
     )?;
 
-    // Records: the single best flight per metric (argmax), each as (flight_id, value).
     if let Some((id, v)) = conn
         .query_row(
-            "SELECT id, duration_sec FROM flights
-             WHERE vehicle_id = ?1 AND duration_sec IS NOT NULL
-             ORDER BY duration_sec DESC LIMIT 1",
+            &format!(
+                "SELECT id, duration_sec FROM flights
+                 WHERE {own} AND duration_sec IS NOT NULL
+                 ORDER BY duration_sec DESC LIMIT 1"
+            ),
             params![vehicle_id],
             |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
         )
@@ -3382,9 +3399,11 @@ pub fn vehicle_aggregate(conn: &Connection, vehicle_id: i64) -> SqlResult<Vehicl
     }
     if let Some((id, v)) = conn
         .query_row(
-            "SELECT id, total_distance_m FROM flights
-             WHERE vehicle_id = ?1 AND total_distance_m IS NOT NULL
-             ORDER BY total_distance_m DESC LIMIT 1",
+            &format!(
+                "SELECT id, total_distance_m FROM flights
+                 WHERE {own} AND total_distance_m IS NOT NULL
+                 ORDER BY total_distance_m DESC LIMIT 1"
+            ),
             params![vehicle_id],
             |row| Ok((row.get::<_, i64>(0)?, row.get::<_, f64>(1)?)),
         )
@@ -3395,9 +3414,11 @@ pub fn vehicle_aggregate(conn: &Connection, vehicle_id: i64) -> SqlResult<Vehicl
     }
     if let Some((id, v)) = conn
         .query_row(
-            "SELECT id, max_alt_m FROM flights
-             WHERE vehicle_id = ?1 AND max_alt_m IS NOT NULL
-             ORDER BY max_alt_m DESC LIMIT 1",
+            &format!(
+                "SELECT id, max_alt_m FROM flights
+                 WHERE {own} AND max_alt_m IS NOT NULL
+                 ORDER BY max_alt_m DESC LIMIT 1"
+            ),
             params![vehicle_id],
             |row| Ok((row.get::<_, i64>(0)?, row.get::<_, f64>(1)?)),
         )
@@ -5496,6 +5517,50 @@ mod tests {
         assert_eq!(vehicle_aggregate(&conn, old).unwrap().flight_count, 0);
         assert!(transfer_vehicle_flights(&conn, new, 9_999).is_err(), "unknown target (FK)");
         assert_eq!(vehicle_of(&conn, a), Some(new));
+    }
+
+    /// A linked live + log pair is one flight in a vehicle's and a pack's lifetime, counted as its
+    /// earlier record. Each record counts where the partner is not part of the same total.
+    #[test]
+    fn a_linked_pair_counts_once_in_the_lifetime_statistics() {
+        let conn = test_db();
+        let wing = vehicle(&conn, "Wing", Some("Wing"), None, "2026-01-01 10:00:00");
+        let other = vehicle(&conn, "Other", None, None, "2026-01-01 10:00:00");
+        let live = insert_flight(&conn, &flight("Wing", None)).unwrap();
+        let log = insert_flight(&conn, &flight("Wing", None)).unwrap();
+        let solo = insert_flight(&conn, &flight("Wing", None)).unwrap();
+        let set = |id: i64, sec: i64, dist: f64, alt: f64, mah: i64, serial: &str| {
+            conn.execute(
+                "UPDATE flights SET duration_sec = ?2, total_distance_m = ?3, max_alt_m = ?4,
+                        battery_used_mah = ?5, battery_serial = ?6 WHERE id = ?1",
+                params![id, sec, dist, alt, mah, serial],
+            )
+            .unwrap();
+        };
+        set(live, 100, 1000.0, 50.0, 500, "A1");
+        set(log, 110, 1100.0, 60.0, 520, "A1,B2");
+        set(solo, 90, 900.0, 40.0, 400, "A1");
+        link_flights(&conn, live, log).unwrap();
+
+        let v = vehicle_aggregate(&conn, wing).unwrap();
+        assert_eq!((v.flight_count, v.sum_duration_sec, v.sum_distance_m as i64), (2, 190, 1900));
+        assert_eq!((v.max_flight_time_flight_id, v.max_flight_time_sec), (Some(live), Some(100)));
+        assert_eq!((v.max_distance_flight_id, v.max_altitude_flight_id), (Some(live), Some(live)));
+        let a1 = battery_aggregate(&conn, "A1").unwrap();
+        assert_eq!((a1.flight_count, a1.sum_duration_sec, a1.sum_mah), (2, 190, 900));
+        let b2 = battery_aggregate(&conn, "B2").unwrap();
+        assert_eq!((b2.flight_count, b2.sum_mah), (1, 520), "only the later record carries this pack");
+
+        conn.execute("UPDATE flights SET vehicle_id = ?1 WHERE id = ?2", params![other, live]).unwrap();
+        let v = vehicle_aggregate(&conn, wing).unwrap();
+        assert_eq!((v.flight_count, v.sum_duration_sec), (2, 200), "the partner belongs to another vehicle");
+        assert_eq!(v.max_flight_time_flight_id, Some(log));
+        assert_eq!(vehicle_aggregate(&conn, other).unwrap().flight_count, 1);
+
+        conn.execute("UPDATE flights SET vehicle_id = ?1 WHERE id = ?2", params![wing, live]).unwrap();
+        unlink_flight(&conn, live).unwrap();
+        assert_eq!(vehicle_aggregate(&conn, wing).unwrap().flight_count, 3);
+        assert_eq!(battery_aggregate(&conn, "A1").unwrap().flight_count, 3);
     }
 
     /// Link-by-identity: craft name (trimmed, case-insensitive) and/or FC id; `only_unlinked` leaves
