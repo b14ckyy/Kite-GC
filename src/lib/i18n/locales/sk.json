@@ -1459,7 +1459,6 @@
     "multiLogSkipped": "{count, plural, one {Preskočený # duplikát.} few {Preskočené # duplikáty.} other {Preskočených # duplikátov.}}",
     "multiLogFailedHeader": "{count, plural, one {Tento záznam sa nepodarilo importovať:} few {Tieto záznamy sa nepodarilo importovať:} other {Tieto záznamy sa nepodarilo importovať:}}",
     "multiLogFailedItem": "Záznam {n}: {reason}",
-    "blackboxUnsupportedMobile": "Záznamy Blackbox (.txt/.bbl/.bfl) sa na tomto zariadení neimportujú. Importujte ich v Kite na počítači a lety preneste ako .kflight. Preskočené: {files}",
     "decoderMissingTitle": "blackbox_decode sa nenašiel",
     "decoderMissingMsg": "Záznamy INAV Blackbox potrebujú externý nástroj „blackbox_decode“, ktorý nie je nainštalovaný. Stiahnuť ho automaticky z oficiálnych vydaní iNavFlight?",
     "decoderDownload": "Stiahnuť",

@@ -680,6 +680,16 @@ export async function importBlackboxLog(
   });
 }
 
+/** The file name of a picked source as the user sees it: an Android document URI need not contain it. */
+export async function pickedFileName(path: string): Promise<string> {
+  return invoke<string>('file_display_name', { path });
+}
+
+/** A picked file's import is done: iOS drops the picker's copy in the app's temp folder (no-op elsewhere). */
+export async function releasePickedFile(path: string): Promise<void> {
+  await invoke('picked_file_release', { path });
+}
+
 /** Number of flight logs inside a Blackbox file (a flash download holds one per arm/disarm cycle). */
 export async function blackboxLogCount(filePath: string): Promise<number> {
   return invoke<number>('flightlog_blackbox_log_count', { filePath });

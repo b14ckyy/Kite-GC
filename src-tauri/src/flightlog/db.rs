@@ -4272,6 +4272,36 @@ pub fn delete_blackbox_file(conn: &Connection, flight_id: i64) -> SqlResult<Opti
     Ok(filename)
 }
 
+/// False on Android / iOS: a mobile database never stores original logs (size), so flights imported
+/// there have no original-log export and no HI-RES replay.
+pub(crate) const KEEPS_ORIGINAL_LOGS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Store a log importer's original file with its flight, where this platform keeps originals.
+pub fn archive_original(
+    conn: &Connection,
+    flight_id: i64,
+    original_filename: &str,
+    log_index: u32,
+    file_data: &[u8],
+) -> SqlResult<()> {
+    archive_original_if(KEEPS_ORIGINAL_LOGS, conn, flight_id, original_filename, log_index, file_data)
+}
+
+fn archive_original_if(
+    keep: bool,
+    conn: &Connection,
+    flight_id: i64,
+    original_filename: &str,
+    log_index: u32,
+    file_data: &[u8],
+) -> SqlResult<()> {
+    if !keep {
+        log::info!("[flightlog] original log of flight {flight_id} not stored on this platform");
+        return Ok(());
+    }
+    insert_blackbox_file(conn, flight_id, original_filename, log_index, file_data)
+}
+
 pub fn insert_blackbox_file(
     conn: &Connection,
     flight_id: i64,
@@ -6156,6 +6186,31 @@ mod tests {
         assert_eq!(source_of(&conn, log_3), unlinked("blackbox"));
         assert!(delete_flight(&conn, live_4).unwrap());
         assert_eq!(source_of(&conn, log_4), unlinked("blackbox"));
+    }
+
+    /// A log flight imported where originals are not kept: no file, still a `blackbox` flight through a
+    /// link round trip, and a second import of the same log is still caught as a duplicate.
+    #[test]
+    fn a_log_flight_without_its_original_stays_a_log_flight() {
+        let conn = test_db();
+        let bbx = Flight { source: "blackbox".into(), protocol: "BLACKBOX".into(), ..flight("Wing", None) };
+        let log = insert_flight(&conn, &bbx).unwrap();
+        archive_original_if(false, &conn, log, "LOG00001.TXT", 0, b"txt").unwrap();
+        assert!(blackbox_file_info(&conn, log).unwrap().is_none());
+        assert!(get_blackbox_file(&conn, log).unwrap().is_none());
+
+        let live = insert_flight(&conn, &flight("Wing", None)).unwrap();
+        link_flights(&conn, live, log).unwrap();
+        assert_eq!(source_of(&conn, log), linked("blackbox", live));
+        conn.execute("UPDATE flights SET source_before_link = NULL", []).unwrap();
+        unlink_flight(&conn, live).unwrap();
+        assert_eq!(source_of(&conn, log), unlinked("blackbox"));
+
+        let dup = find_duplicate_flight(&conn, "Wing", bbx.start_time + chrono::Duration::seconds(3)).unwrap();
+        assert_eq!(dup.map(|f| f.id), Some(log));
+
+        archive_original_if(true, &conn, log, "LOG00001.TXT", 0, b"txt").unwrap();
+        assert_eq!(blackbox_file_info(&conn, log).unwrap(), Some(("LOG00001.TXT".to_string(), 3)));
     }
 
     /// `delete_flight` on a file database hands the freed pages back (in the background): the freelist

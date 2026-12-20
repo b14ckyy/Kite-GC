@@ -1459,7 +1459,6 @@
     "multiLogSkipped": "已跳过 {count} 个重复项。",
     "multiLogFailedHeader": "{count, plural, other {以下日志无法导入：}}",
     "multiLogFailedItem": "日志 {n}：{reason}",
-    "blackboxUnsupportedMobile": "此设备上不导入黑盒子日志 (.txt/.bbl/.bfl)。请在电脑上的 Kite 中导入，再以 .kflight 格式转移飞行记录。已跳过：{files}",
     "decoderMissingTitle": "未找到 blackbox_decode",
     "decoderMissingMsg": "INAV黑盒子日志需要外部工具 'blackbox_decode'，但未安装。是否从官方iNavFlight发布版自动下载？",
     "decoderDownload": "下载",
