@@ -656,9 +656,9 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Vehicle and battery lifetime: a linked flight pair counted twice.** A flight recorded live
       and also imported from its log is in the logbook as a linked pair. A vehicle's flight count,
       time and distance included it twice, and so did a battery pack's count, time and energy when
-      both records named the pack. The pair now counts once, also when a pack is exported with its
-      flights consolidated or a deleted flight's usage is consolidated into the pack. Totals
-      already consolidated into a pack's baseline are not corrected. [#402]
+      both records named the pack. The pair now counts once, with the values of its log, also when
+      a pack is exported with its flights consolidated or a deleted flight's usage is consolidated
+      into the pack. Totals already consolidated into a pack's baseline are not corrected. [#402]
     - **Importing a `.kflight` twice no longer doubles flights.** Only flights that came from a log
       were recognised as already present; flights recorded live were added again with every import.
       The import now also shows how many of the file's flights are done while it runs. [#401]

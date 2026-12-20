@@ -104,9 +104,9 @@ those).
 
 Each vehicle then shows its **lifetime totals** (flight count, time, distance) and the **list of linked
 flights**, jump-to-able from the build sheet. A flight that is in the logbook as a linked pair — recorded
-live and imported from its log — counts once in the totals and the records. A **`.kflight`** export does
-not carry the link (the library is local); importing it recognises the vehicle again in the receiving
-library.
+live and imported from its log — counts once in the totals and the records, with the values of the log
+(a live recording can lack what the link did not carry). A **`.kflight`** export does not carry the
+link (the library is local); importing it recognises the vehicle again in the receiving library.
 
 ## INAV extras
 

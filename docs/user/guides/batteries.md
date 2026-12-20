@@ -39,7 +39,8 @@ opens with every value copied except the serial, and the copy starts with no usa
 
 Each pack accumulates **lifetime totals** — flight count, flight time, energy drawn (mAh) and
 charge / cycle counts — built from the flights linked to it. A flight that is in the logbook twice,
-recorded live and imported from its log and linked as a pair, counts once. You can also:
+recorded live and imported from its log and linked as a pair, counts once, with the values of the log.
+You can also:
 
 - **Add usage** — enter manual deltas (e.g. bench cycles, or flights from before you used Kite).
 - **Baseline** — set a starting point so the totals reflect the pack's whole life.
