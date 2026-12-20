@@ -2244,15 +2244,21 @@ own logbook entry. A log in the file that cannot be read does not stop the other
 rest and then lists which logs failed and why. Imported telemetry logs (<code>.tlog</code> / <code>.rawmsp</code>) are
 treated as telemetry recordings and <strong>split into separate flights on the arm / disarm markers</strong> in the
 log, the same way a live recording is.</p>
+<p>A <code>.kflight</code> shows how many of its flights are done while it is imported. A flight the logbook
+already holds is skipped — the same aircraft name, the same start time (a few seconds apart for a log) and the same kind (recorded
+live or imported from a log) — so a file can be imported again, or over a database that came from
+the same logbook, without doubling anything. The result names how many flights were imported and how
+many were skipped.</p>
 <p>PX4 ULog note: PX4 doesn't log a throttle <em>output</em>, so a replayed <code>.ulg</code> flight shows the FC's
 <strong>thrust setpoint</strong> as the throttle value.</p>
 <div class="admonition note">
 <p class="admonition-title">On Android, iPhone and iPad</p>
-<p>The mobile app imports <strong><code>.kflight</code></strong>, <strong><code>.tlog</code></strong> and <strong><code>.rawmsp</code></strong> files only. Onboard logs —
-INAV Blackbox, ArduPilot Dataflash, PX4 ULog — are imported on a desktop install and moved over as
-<code>.kflight</code>. The mobile database keeps no original log files (an imported <code>.kflight</code> brings the
-flight, its track and its records, but not the stored original), so <strong>HI-RES</strong> replay and the
-original-log export are desktop features, and so is the <strong>Open</strong> button.</p>
+<p><strong>Import</strong> takes the same formats as on the desktop, picked in the system's file picker: from the
+Download folder, or from a USB stick or a flight controller in mass-storage mode where the
+system's picker offers them. The picker shows every file; Kite checks the name and lists a file
+it cannot import. The mobile database keeps no original log files: a flight imported there (or
+brought over in a <code>.kflight</code>) has its track and records but not the stored original, so it has
+no <strong>HI-RES</strong> replay and no original-log export. The <strong>Open</strong> button is a desktop feature.</p>
 </div>
 <h2 id="selecting-several-flights">Selecting several flights<a class="headerlink" href="#selecting-several-flights" title="Permanent link">&para;</a></h2>
 <p>Press <strong>Select</strong> next to the search field. The panel shows only the list, and every flight and every

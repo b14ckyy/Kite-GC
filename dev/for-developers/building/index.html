@@ -2431,14 +2431,9 @@ up itself, so only the bare <code>cargo check</code> needs it. (On Windows the p
 <td>The backend is per-OS (WGI / evdev / IOKit); Android has none, so no device is ever listed.</td>
 </tr>
 <tr>
-<td>Log import (.kflight / .rawmsp / .tlog)</td>
+<td>Log import (all formats)</td>
 <td>✅ works</td>
-<td>Parsed in-process. A <code>.kflight</code> brings the flight, its track and its records; the archived original log files inside it (INAV blackbox, ArduPilot dataflash) are left behind — the mobile database never stores originals. ArduPilot <code>.bin</code> and PX4 <code>.ulg</code> import are desktop-only.</td>
-</tr>
-<tr>
-<td>Blackbox import (.txt / .bbl / .bfl)</td>
-<td>❌ desktop-only</td>
-<td>Not offered, like ArduPilot <code>.bin</code> and PX4 <code>.ulg</code> — the mobile database keeps no original log files. Import on a desktop and bring flights over as <code>.kflight</code>.</td>
+<td>Parsed in-process, like on desktop. The picked <code>content://</code> document is copied into app-private scratch under its display name (the importers take format, craft name and file time from it) and removed after the import (<code>user_file::with_picked_file</code>). The mobile database never stores original log files — neither from a log import nor from a <code>.kflight</code> — so those flights have no HI-RES replay and no original-log export.</td>
 </tr>
 <tr>
 <td>Video: camera / OTG capture device</td>

@@ -1929,6 +1929,9 @@ a file.</p>
 voltage / energy, lifetime totals and linked flights (right).</p>
 </figcaption>
 </figure>
+<p>The pack's page lists the <strong>last five flights</strong>; <strong>All flights</strong> below folds out the whole list, grouped
+by location and then by aircraft, newest on top. A click on a flight opens it in the Logbook, and so does
+the arrow button behind <em>First used</em> and <em>Last used</em>.</p>
 <h2 id="the-pack-record">The pack record<a class="headerlink" href="#the-pack-record" title="Permanent link">&para;</a></h2>
 <p>Each pack stores:</p>
 <ul>
@@ -1944,7 +1947,9 @@ voltage / energy, lifetime totals and linked flights (right).</p>
 opens with every value copied except the serial, and the copy starts with no usage and as active.</p>
 <h2 id="lifetime-tracking">Lifetime tracking<a class="headerlink" href="#lifetime-tracking" title="Permanent link">&para;</a></h2>
 <p>Each pack accumulates <strong>lifetime totals</strong> — flight count, flight time, energy drawn (mAh) and
-charge / cycle counts — built from the flights linked to it. You can also:</p>
+charge / cycle counts — built from the flights linked to it. A flight that is in the logbook twice,
+recorded live and imported from its log and linked as a pair, counts once, with the values of the log.
+You can also:</p>
 <ul>
 <li><strong>Add usage</strong> — enter manual deltas (e.g. bench cycles, or flights from before you used Kite).</li>
 <li><strong>Baseline</strong> — set a starting point so the totals reflect the pack's whole life.</li>
@@ -1956,7 +1961,8 @@ telemetry in <strong><a href="../telemetry-and-display/">Telemetry &amp; display
 flights</strong> and rolls their energy into its lifetime totals. The <strong>post-flight summary</strong> is where you
 record the pack(s) you flew and the energy used; you can also edit the link later from the flight detail.</p>
 <p>When you delete a flight you can choose to <strong>consolidate</strong> its battery usage into the pack's lifetime
-totals first, so the history isn't lost.</p>
+totals first, so the history isn't lost. Deleting one record of a linked pair whose records both name
+the pack adds nothing — the other record still carries the flight.</p>
 <h2 id="import-export">Import &amp; export<a class="headerlink" href="#import-export" title="Permanent link">&para;</a></h2>
 <p>Move a pack between installs (or back it up) with a <strong><code>.kbatt</code></strong> file. On <strong>export</strong> you can either keep
 just the baseline or <strong>consolidate</strong> the linked flights into it; on <strong>import</strong> you get a preview, and if
