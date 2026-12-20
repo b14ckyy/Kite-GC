@@ -146,11 +146,12 @@ PX4 ULog note: PX4 doesn't log a throttle *output*, so a replayed `.ulg` flight 
 **thrust setpoint** as the throttle value.
 
 !!! note "On Android, iPhone and iPad"
-    The mobile app imports **`.kflight`**, **`.tlog`** and **`.rawmsp`** files only. Onboard logs —
-    INAV Blackbox, ArduPilot Dataflash, PX4 ULog — are imported on a desktop install and moved over as
-    `.kflight`. The mobile database keeps no original log files (an imported `.kflight` brings the
-    flight, its track and its records, but not the stored original), so **HI-RES** replay and the
-    original-log export are desktop features, and so is the **Open** button.
+    **Import** takes the same formats as on the desktop, picked in the system's file picker: from the
+    Download folder, or from a USB stick or a flight controller in mass-storage mode where the
+    system's picker offers them. The picker shows every file; Kite checks the name and lists a file
+    it cannot import. The mobile database keeps no original log files: a flight imported there (or
+    brought over in a `.kflight`) has its track and records but not the stored original, so it has
+    no **HI-RES** replay and no original-log export. The **Open** button is a desktop feature.
 
 ## Selecting several flights
 
