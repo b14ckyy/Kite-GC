@@ -133,7 +133,8 @@ abbreviation; FormationFlight carries the relative altitude and link quality).
   from your **GCS location**.
 - Contacts **fade with age** and drop off after their time-out.
 - Selecting a row highlights that contact on the map (and vice-versa). A second click on the selected row
-  centres the map on the contact while the map is in free mode; the row then loses its frame and stays highlighted.
+  centres the map on the contact while the map is in free mode; the row then loses its frame and stays highlighted. The
+  selection stays, so you can keep following the contact; click its marker on the map to clear it.
 
 ## On the map
 
