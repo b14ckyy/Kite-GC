@@ -18,11 +18,22 @@ pub struct AeroFetchResult {
     /// Countries the data was taken from.
     pub countries: Vec<String>,
     pub issue: Option<AeroIssue>,
+    /// `AeroCache::revision` the data was taken at.
+    pub revision: u64,
 }
 
-/// Aero layers around the reference and an optional second centre (the union). Served from RAM when every
-/// country layer is fresh; otherwise loads (disk, then OpenAIP) one call at a time and reports progress as
-/// `aero-progress`.
+/// `aero-interim` event: what the device already holds for a request whose download is still to run.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct AeroInterim {
+    request_id: u32,
+    revision: u64,
+    data: AeroData,
+}
+
+/// Aero layers around the reference and an optional second centre (the union). Served from RAM or disk
+/// when every country layer is fresh; otherwise it downloads from OpenAIP one call at a time with
+/// `aero-progress` events, after handing out the older data as `aero-interim`.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn aero_fetch(
@@ -34,6 +45,7 @@ pub async fn aero_fetch(
     layers: Vec<String>,
     extra_lat: Option<f64>,
     extra_lon: Option<f64>,
+    request_id: u32,
     app: AppHandle,
 ) -> Result<AeroFetchResult, String> {
     let mut wanted: Vec<Layer> = Vec::new();
@@ -68,29 +80,39 @@ pub async fn aero_fetch(
         let ram = store.ram.lock().map_err(|e| e.to_string())?;
         let countries = ram.countries();
         let data = ram.filter(&countries, &wanted, &centres, radius_km);
-        return Ok(AeroFetchResult { data, countries, issue: Some(AeroIssue::NoCountry) });
+        return Ok(AeroFetchResult { data, countries, issue: Some(AeroIssue::NoCountry), revision: ram.revision() });
     }
-    let ready = store.ram.lock().map_err(|e| e.to_string())?.all_fresh(&countries, &wanted, now_ms());
-    let issue = if ready {
-        None
-    } else {
-        aero::load(store, cache::default_dir(), &api_key, &countries, &wanted, |p: AeroProgress| {
-            let _ = app.emit("aero-progress", p);
-        })
-        .await
-    };
-    let ram = store.ram.lock().map_err(|e| e.to_string())?;
-    let mut countries = countries;
     // A centre off the coast also sees the countries loaded earlier, as above.
-    if off_coast {
-        for c in ram.countries() {
-            if !countries.contains(&c) {
-                countries.push(c);
+    let snapshot = |ram: &aero::AeroCache| {
+        let mut countries = countries.clone();
+        if off_coast {
+            for c in ram.countries() {
+                if !countries.contains(&c) {
+                    countries.push(c);
+                }
             }
         }
+        let data = ram.filter(&countries, &wanted, &centres, radius_km);
+        (data, countries, ram.revision())
+    };
+    let all_fresh = || store.ram.lock().map(|ram| ram.all_fresh(&countries, &wanted, now_ms())).map_err(|e| e.to_string());
+    let mut issue = None;
+    if !all_fresh()? {
+        aero::load_from_disk(store, cache::default_dir(), &countries, &wanted).await;
+        if !all_fresh()? {
+            let (data, _, revision) = snapshot(&*store.ram.lock().map_err(|e| e.to_string())?);
+            // An empty answer would take the data of the previous reference off the maps.
+            if !data.is_empty() {
+                let _ = app.emit("aero-interim", AeroInterim { request_id, revision, data });
+            }
+            issue = aero::load(store, cache::default_dir(), &api_key, &countries, &wanted, |p: AeroProgress| {
+                let _ = app.emit("aero-progress", p);
+            })
+            .await;
+        }
     }
-    let data = ram.filter(&countries, &wanted, &centres, radius_km);
-    Ok(AeroFetchResult { data, countries, issue })
+    let (data, countries, revision) = snapshot(&*store.ram.lock().map_err(|e| e.to_string())?);
+    Ok(AeroFetchResult { data, countries, issue, revision })
 }
 
 #[tauri::command]
@@ -107,9 +129,10 @@ pub async fn aero_cache_clear(state: State<'_, AppState>) -> Result<(), String> 
     store.cancel.store(true, Ordering::Relaxed);
     let _guard = store.load.lock().await;
     store.cancel.store(false, Ordering::Relaxed);
-    store.ram.lock().map_err(|e| e.to_string())?.clear();
     let dir = cache::default_dir();
     let removed = tauri::async_runtime::spawn_blocking(move || cache::clear(&dir)).await.map_err(|e| e.to_string())?;
+    // After the files: a disk read still running then either lands before this or is refused by it.
+    store.ram.lock().map_err(|e| e.to_string())?.clear();
     log::info!("[aero] cache cleared ({removed} files)");
     Ok(())
 }

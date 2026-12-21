@@ -72,6 +72,14 @@ interface AeroFetchResult {
   data: AeroData;
   countries: string[];
   issue: AeroIssue | null;
+  /** Equal revisions of one request carry the same data. */
+  revision: number;
+}
+/** `aero-interim` event: the data the device already holds, sent before the download of a request starts. */
+interface AeroInterim {
+  requestId: number;
+  revision: number;
+  data: AeroData;
 }
 export interface AeroStatus {
   loading: AeroProgress | null;
@@ -174,10 +182,15 @@ export const aeroDebug3d = writable<AeroDebug3d>({
   candidates: 0, drawn: 0, capped: 0, selected: 'none', orbitRangeCapM: 0, orbitViewRemembered: false,
 });
 
-let progressListener: Promise<unknown> | null = null;
+let eventListeners: Promise<unknown> | null = null;
+const requestCentres = new Map<number, { centre: AeroCentre; extra: AeroCentre | null }>();
 let inFlight = 0;
-let lastSeq = 0;
+// `aero-interim` reaches every page load of the app: a random start keeps a reloaded page's ids apart.
+let lastSeq = Math.floor(Math.random() * 1_000_000) * 1000;
 let appliedSeq = 0;
+// Newest request whose interim was applied: an older request's answer must not replace it.
+let interimSeq = 0;
+let interimRevision = -1;
 
 /** Fetch the requested layers around a reference, plus around `extra` when given (the union). A first
  *  load of a country can take minutes; a call that resolves after a newer one is dropped, so the map
@@ -187,22 +200,36 @@ export async function fetchAero(
   extra: AeroCentre | null = null,
 ): Promise<void> {
   // Events and the command's answer travel separately; a straggler must not revive a finished load.
-  progressListener ??= listen<AeroProgress>('aero-progress', (e) => {
-    if (inFlight > 0) aeroStatus.update((s) => ({ ...s, loading: e.payload }));
-  }).catch((e) => { progressListener = null; console.warn('aero-progress listen failed:', e); });
-  await progressListener;
+  eventListeners ??= Promise.all([
+    listen<AeroProgress>('aero-progress', (e) => {
+      if (inFlight > 0) aeroStatus.update((s) => ({ ...s, loading: e.payload }));
+    }),
+    listen<AeroInterim>('aero-interim', (e) => {
+      const id = e.payload.requestId;
+      if (!requestCentres.has(id) || id <= appliedSeq || id <= interimSeq) return;
+      interimSeq = id;
+      interimRevision = e.payload.revision;
+      const c = requestCentres.get(id);
+      if (import.meta.env.DEV && c) aeroDebugFetch.update((d) => ({ ...d, applied: c }));
+      aeroData.set(e.payload.data);
+    }),
+  ]).catch((e) => { eventListeners = null; console.warn('aero event listen failed:', e); });
+  await eventListeners;
   const seq = ++lastSeq;
   inFlight++;
   const centres = { centre: { lat, lon }, extra };
+  requestCentres.set(seq, centres);
   if (import.meta.env.DEV) aeroDebugFetch.update((d) => ({ ...d, requested: centres }));
   try {
     const r = await invoke<AeroFetchResult>('aero_fetch', {
       provider, apiKey, lat, lon, radiusKm, layers, extraLat: extra?.lat ?? null, extraLon: extra?.lon ?? null,
+      requestId: seq,
     });
-    if (seq > appliedSeq) {
+    if (seq > appliedSeq && seq >= interimSeq) {
       appliedSeq = seq;
       if (import.meta.env.DEV) aeroDebugFetch.update((d) => ({ ...d, applied: centres }));
-      aeroData.set(r.data);
+      // A failed download answers with what the interim event already put on the maps.
+      if (seq !== interimSeq || r.revision !== interimRevision) aeroData.set(r.data);
       aeroStatus.update((s) => ({ ...s, issue: r.issue }));
       if (r.issue === 'offline' || r.issue === 'rateLimited' || r.issue === 'failed') {
         setTimeout(() => { if (seq === lastSeq) aeroRetry.update((n) => n + 1); }, RETRY_AFTER_MS);
@@ -216,6 +243,7 @@ export async function fetchAero(
       aeroStatus.update((s) => ({ ...s, issue: 'failed' }));
     }
   } finally {
+    requestCentres.delete(seq);
     if (--inFlight === 0) aeroStatus.update((s) => ({ ...s, loading: null }));
   }
 }
