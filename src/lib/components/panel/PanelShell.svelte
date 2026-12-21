@@ -310,7 +310,7 @@
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
-    min-height: 26px;
+    min-height: 28px;
   }
   /* A traffic alert whose banner lies behind this panel: the title bar carries its colour. */
   .ps-alert-warning .ps-head,
@@ -348,6 +348,12 @@
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
+  }
+  /* The detail header carries whole action rows: on a narrow column they wrap instead of overflowing. */
+  .ps-col-detail > .ps-head > .ps-head-actions {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .ps-toolbar {

@@ -610,6 +610,16 @@ inside the box of the feature release they belong to, so the notes for one relea
       step larger, and lists and detail rows use small in-line buttons. Fold-out sections share
       one bar, and the tabs and switches of the Radar panel and undo / redo of the mission panels
       sit in the title row. [#396]
+    - **Dialogs with long content keep their buttons in view** — the vehicle and battery forms,
+      the custom online providers, End Flight and About have a fixed title, a framed field that
+      scrolls, and a button row below it that never scrolls away. Their fields have the standard
+      look of the panels. [#405]
+    - **Logbook, vehicle and battery details: the actions sit above the detail** — the exports and
+      the delete button of a flight, and Edit, Duplicate, Export and Delete of a vehicle or a pack,
+      are in the row above the detail box, which got taller for it. The battery sort picker sits
+      beside the panel title like the logbook's. [#405]
+    - **One thin scrollbar everywhere**, and a focused text field or dropdown shows the blue frame
+      of the other controls instead of the browser's dark ring. [#405]
     - **Error messages are a toast** at the bottom of the window: the text wraps instead of being
       cut after one line, and the message closes after 30 seconds or with its ✕. A failed log
       import is also written to the diagnostics log. [#399]
@@ -1190,3 +1200,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#401]: https://github.com/b14ckyy/Kite-GC/pull/401
 [#402]: https://github.com/b14ckyy/Kite-GC/pull/402
 [#404]: https://github.com/b14ckyy/Kite-GC/pull/404
+[#405]: https://github.com/b14ckyy/Kite-GC/pull/405

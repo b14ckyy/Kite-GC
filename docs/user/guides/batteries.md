@@ -42,7 +42,7 @@ charge / cycle counts — built from the flights linked to it. A flight that is 
 recorded live and imported from its log and linked as a pair, counts once, with the values of the log.
 You can also:
 
-- **Add usage** — enter manual deltas (e.g. bench cycles, or flights from before you used Kite).
+- **+ Usage** (above the pack's details) — enter manual deltas (e.g. bench cycles, or flights from before you used Kite).
 - **Baseline** — set a starting point so the totals reflect the pack's whole life.
 
 ## Linking to flights

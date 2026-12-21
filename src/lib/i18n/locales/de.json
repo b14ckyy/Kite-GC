@@ -2019,7 +2019,7 @@
     "edit": "Bearbeiten",
     "duplicate": "Duplizieren",
     "delete": "Löschen",
-    "addUsage": "Nutzung hinzufügen",
+    "addUsage": "Nutzung",
     "addUsageTitle": "Nutzung hinzufügen",
     "addUsageHint": "Verbrauch zu den persistenten Summen dieses Akkus addieren (z. B. frühere Zyklen). Werte werden addiert, nie überschrieben.",
     "import": "Importieren",
