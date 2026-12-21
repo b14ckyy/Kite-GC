@@ -20,9 +20,11 @@ pub struct AeroFetchResult {
     pub issue: Option<AeroIssue>,
 }
 
-/// Aero layers around the reference. Served from RAM when every country layer is fresh; otherwise
-/// loads (disk, then OpenAIP) one call at a time and reports progress as `aero-progress`.
+/// Aero layers around the reference and an optional second centre (the union). Served from RAM when every
+/// country layer is fresh; otherwise loads (disk, then OpenAIP) one call at a time and reports progress as
+/// `aero-progress`.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn aero_fetch(
     provider: String,
     api_key: String,
@@ -30,6 +32,8 @@ pub async fn aero_fetch(
     lon: f64,
     radius_km: f64,
     layers: Vec<String>,
+    extra_lat: Option<f64>,
+    extra_lon: Option<f64>,
     app: AppHandle,
 ) -> Result<AeroFetchResult, String> {
     let mut wanted: Vec<Layer> = Vec::new();
@@ -45,10 +49,15 @@ pub async fn aero_fetch(
         return Err(format!("unknown aero provider: {provider}"));
     }
     // A 2D map panned around the world hands over longitudes beyond ±180.
-    let lon = (lon + 180.0).rem_euclid(360.0) - 180.0;
+    let wrap = |lon: f64| (lon + 180.0).rem_euclid(360.0) - 180.0;
+    let mut centres = vec![(lat, wrap(lon))];
+    if let (Some(elat), Some(elon)) = (extra_lat, extra_lon) {
+        centres.push((elat, wrap(elon)));
+    }
+    let probe = centres.clone();
     // The timezone finder is built on first use, which takes a moment.
-    let countries = tauri::async_runtime::spawn_blocking(move || {
-        country::countries_near(lat, lon, country::NEIGHBOUR_RADIUS_KM)
+    let (countries, off_coast) = tauri::async_runtime::spawn_blocking(move || {
+        country::countries_near_any(&probe, country::NEIGHBOUR_RADIUS_KM)
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -58,7 +67,7 @@ pub async fn aero_fetch(
     if countries.is_empty() {
         let ram = store.ram.lock().map_err(|e| e.to_string())?;
         let countries = ram.countries();
-        let data = ram.filter(&countries, &wanted, lat, lon, radius_km);
+        let data = ram.filter(&countries, &wanted, &centres, radius_km);
         return Ok(AeroFetchResult { data, countries, issue: Some(AeroIssue::NoCountry) });
     }
     let ready = store.ram.lock().map_err(|e| e.to_string())?.all_fresh(&countries, &wanted, now_ms());
@@ -70,7 +79,17 @@ pub async fn aero_fetch(
         })
         .await
     };
-    let data = store.ram.lock().map_err(|e| e.to_string())?.filter(&countries, &wanted, lat, lon, radius_km);
+    let ram = store.ram.lock().map_err(|e| e.to_string())?;
+    let mut countries = countries;
+    // A centre off the coast also sees the countries loaded earlier, as above.
+    if off_coast {
+        for c in ram.countries() {
+            if !countries.contains(&c) {
+                countries.push(c);
+            }
+        }
+    }
+    let data = ram.filter(&countries, &wanted, &centres, radius_km);
     Ok(AeroFetchResult { data, countries, issue })
 }
 

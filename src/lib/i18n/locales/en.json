@@ -606,6 +606,8 @@
     "layerAirports": "Airports",
     "layerRc": "RC fields",
     "layerAirfields": "Airfields",
+    "icaoClass": "Class {cls}",
+    "uavInside": "The aircraft is inside this airspace",
     "loading": "Loading OpenAIP data: {country} · {layer} …",
     "loadingPage": "Loading OpenAIP data: {country} · {layer} · page {page} of {pages}",
     "issueKeyRejected": "OpenAIP rejected the API key. Check it in Settings → Map.",

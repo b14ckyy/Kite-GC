@@ -6,6 +6,7 @@
 // later the 3D view + legend). See docs/active/AIRSPACE_MANAGER.md.
 
 import type { Airspace, AeroPoint } from '$lib/stores/airspace';
+import { haversineDistance } from '$lib/utils/geo';
 
 export interface AirspacePathStyle {
   color: string;
@@ -34,16 +35,18 @@ export function airspaceStyle(a: Airspace): AirspacePathStyle {
 
 // White outline applied to all child shapes (stroke/paint-order inherit through the SVG).
 const OUTLINE = 'paint-order:stroke;stroke:#fff;stroke-width:1.6;stroke-linejoin:round;';
-const OBST_WRAP = 'display:flex;align-items:center;justify-content:center;width:18px;height:18px;';
+/** Box of an obstacle icon on the 2D map, px: twice the badges, or the dark silhouette is lost on a satellite map. */
+export const OBSTACLE_ICON_PX = 36;
+const OBST_WRAP = `display:flex;align-items:center;justify-content:center;width:${OBSTACLE_ICON_PX}px;height:${OBSTACLE_ICON_PX}px;`;
 
 const WIND_TURBINE_SVG =
-  `<svg viewBox="0 0 24 24" width="17" height="17" fill="#161616" style="${OUTLINE}">` +
+  `<svg viewBox="0 0 24 24" width="34" height="34" fill="#161616" style="${OUTLINE}">` +
   '<rect x="11.2" y="10" width="1.6" height="12"/>' +
   '<g transform="translate(12 8.5)"><circle r="1.8"/>' +
   '<path d="M0 0 L0 -8 L1.7 -2 Z"/><path d="M0 0 L7 4 L2 1 Z"/><path d="M0 0 L-7 4 L-2 1 Z"/></g></svg>';
 // Simple lattice mast/tower silhouette (chimney, building, tower, generic obstacle).
 const TOWER_SVG =
-  `<svg viewBox="0 0 16 16" width="15" height="15" fill="#161616" style="${OUTLINE}">` +
+  `<svg viewBox="0 0 16 16" width="30" height="30" fill="#161616" style="${OUTLINE}">` +
   '<path d="M8 1.5 L11 14 L5 14 Z"/></svg>';
 
 const STAR_PATH = 'M12 2l2 7 7 3-7 1-2 8-2-8-7-1 7-3z'; // OpenAIP-style airport star glyph
@@ -116,6 +119,50 @@ export function airspaceContainsPoint(a: Airspace, lat: number, lon: number): bo
   return false;
 }
 
+/** Inside the outline and between the limits: a limit over ground is held against `altAglM`, the others (FL
+ *  included) against MSL; a height that is not known does not rule it out, nor does a missing ceiling. */
+export function airspaceContainsAt(
+  a: Airspace, lat: number, lon: number, altMslM: number | null, altAglM: number | null,
+): boolean {
+  if (!airspaceContainsPoint(a, lat, lon)) return false;
+  const alt = (datum: string) => (datum === 'gnd' ? altAglM : altMslM);
+  const floor = alt(a.lower.datum);
+  if (a.lower.valueM > 0 && floor != null && floor < a.lower.valueM) return false;
+  const ceiling = alt(a.upper.datum);
+  return a.upper.valueM <= 0 || ceiling == null || ceiling <= a.upper.valueM;
+}
+
+/** Distance (m) from a point to the nearest edge of the airspace's outline, also from inside. The edge is
+ *  found in local equirectangular metres, the distance to it measured on the sphere. */
+export function airspaceBoundaryM(a: Airspace, lat: number, lon: number): number {
+  const mLat = 111320;
+  const mLon = Math.max(1, 111320 * Math.cos((lat * Math.PI) / 180));
+  const x = (vlon: number) => ((((vlon - lon) % 360) + 540) % 360 - 180) * mLon;
+  let best = Number.POSITIVE_INFINITY, bx = 0, by = 0;
+  for (const ring of a.outlines) {
+    if (ring.length === 0) continue;
+    const last = ring[ring.length - 1];
+    let ax = x(last[0]), ay = (last[1] - lat) * mLat;
+    for (const [vlon, vlat] of ring) {
+      const cx = x(vlon), cy = (vlat - lat) * mLat;
+      const ex = cx - ax, ey = cy - ay, len2 = ex * ex + ey * ey;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / len2)) : 0;
+      const px = ax + t * ex, py = ay + t * ey, d2 = px * px + py * py;
+      if (d2 < best) { best = d2; bx = px; by = py; }
+      ax = cx; ay = cy;
+    }
+  }
+  return best === Number.POSITIVE_INFINITY ? best : haversineDistance(lat, lon, lat + by / mLat, lon + bx / mLon);
+}
+
+// Types that cover everything and restrict nothing: airways, ACC / VFR / FIS sectors, and "Other" without a class.
+const NO_HINT_TYPES = new Set([15, 27, 32, 33]);
+/** Whether being inside this airspace is worth a hint to the pilot. */
+export function airspaceGivesHint(a: Airspace): boolean {
+  if (isAirspaceHidden(a) || NO_HINT_TYPES.has(a.typeId)) return false;
+  return a.typeId !== 0 || CLASSIFIED_ICAO.has(a.icaoClassName);
+}
+
 // ── Click-list relevance ─────────────────────────────────────────────
 // Unclassified airspace (FIR/UIR, FIS/ACC sectors, classless airways) is effectively free-to-use for
 // UAVs — pure clutter when a *classified* airspace covers the same spot. Drop it in that case, but
@@ -134,20 +181,46 @@ export function isAirspaceHidden(a: Airspace): boolean {
 }
 
 // ── Zoom-density management ─────────────────────────────────────────
-// Each feature appears only at/above a minimum 2D (Leaflet) zoom, by importance/size — so zoomed out
-// you see only the big/important features and detail fills in as you zoom in (à la the OpenAIP map).
-// Leaflet zoom ≈ 2 world · 6 country · 8 region · 11 area · 13 local. Tunable. See AIRSPACE_MANAGER.md.
+// Each feature appears from a minimum Leaflet zoom (≈ 2 world · 6 country · 8 region · 11 area · 13 local);
+// a large airspace above the ground drops out again once it dwarfs the view (Map.svelte updateAirspace).
 
 // Airspaces grouped into importance tiers by OpenAIP `type`.
 const AIRSPACE_TIER_A = new Set([1, 2, 3, 4, 7, 12, 26, 36]); // Prohibited/Restricted/Danger/CTR/TMA/ADIZ/CTA/MCTR
 const AIRSPACE_TIER_B = new Set([5, 6, 13, 14, 17, 18, 19, 23, 24, 25]); // RMZ/TMZ/ATZ/MATZ/Alert/Warning/Protected/TIZ/TIA/MTA
 
+// A floor above the ground but within a UAV's reach (raw metres, any datum) puts an airspace in the
+// overview whatever its type; one from the ground keeps its type's tier.
+const AIRSPACE_LOW_FLOOR_M = 1000;
+
 export function airspaceMinZoom(a: Airspace): number {
   const t = a.typeId;
   if (t === 10 || t === 11) return 6; // FIR / UIR — huge
   if (AIRSPACE_TIER_A.has(t)) return 7;
+  if (a.lower.valueM > 0 && a.lower.valueM <= AIRSPACE_LOW_FLOOR_M) return 7;
   if (AIRSPACE_TIER_B.has(t)) return 9;
-  return 11; // gliding / sporting / VFR-FIS sectors / airways / etc.
+  return 11; // gliding / sporting / VFR-FIS sectors / airways / etc. from the ground or a high floor
+}
+
+/** Airspaces that hold their zoom rule at any size: the ones that reach the ground, and the no-fly types. */
+export function airspaceKeepsZoomRule(a: Airspace): boolean {
+  return a.lower.valueM <= 0 || a.typeId === 1 || a.typeId === 2 || a.typeId === 3;
+}
+
+const extentKm = new WeakMap<Airspace, number>();
+/** Longer side of the airspace's bounding box, km. */
+export function airspaceExtentKm(a: Airspace): number {
+  const known = extentKm.get(a);
+  if (known != null) return known;
+  let s = 90, n = -90, w = 180, e = -180;
+  for (const ring of a.outlines) for (const [lon, lat] of ring) {
+    if (lat < s) s = lat;
+    if (lat > n) n = lat;
+    if (lon < w) w = lon;
+    if (lon > e) e = lon;
+  }
+  const km = Math.max((n - s) * 111.32, (e - w) * 111.32 * Math.cos((((s + n) / 2) * Math.PI) / 180));
+  extentKm.set(a, km);
+  return km;
 }
 
 export function airportMinZoom(p: AeroPoint): number {

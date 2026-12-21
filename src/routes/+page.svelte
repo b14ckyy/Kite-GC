@@ -14,7 +14,7 @@
   import { tickSnapshot } from "$lib/helpers/telemetryTick.svelte";
   import { isAndroid, isMobile, isTablet, isPhone as isPhoneDevice, hasSerialPorts, hasVideo, hasRcControl, logPlayerWidth, deviceProfile } from "$lib/platform";
   import { isDebugMode } from "$lib/stores/debug";
-  import { telemetry } from "$lib/stores/telemetry";
+  import { telemetry, altReference, groundAnchor, resolveTrueMsl, gpsInject } from "$lib/stores/telemetry";
   import { startRadarListeners, configureRadar, setRadarCenter, setRadarNode } from "$lib/stores/radarTracking";
   import { effectiveLink } from "$lib/helpers/radarPorts";
   import { startRadarAlerts, radarAlerts } from "$lib/controllers/radarAlerts";
@@ -94,7 +94,7 @@
   import SettingsPanel from "$lib/components/SettingsPanel.svelte";
   import { ensureUserLocation, requestUserLocation, userGeoLocation } from "$lib/helpers/userLocation";
   import { gcsLocation, gcsAccuracyM } from "$lib/stores/gcsLocation";
-  import { fetchAero, resetAero, aeroRetry } from "$lib/stores/airspace";
+  import { fetchAero, resetAero, aeroRetry, aeroDebugUav, aeroSelected } from "$lib/stores/airspace";
   import { PlaybackController } from '$lib/controllers/playbackController';
   import { refreshSerialPorts, connectFC, disconnectFC, startBleScan, stopBleScan, startBleDeviceListener, stopBleDeviceListener, clearBleDevices, disconnectLink, recoverBackendLinks } from '$lib/controllers/connectionController';
   import * as logbookCtrl from '$lib/controllers/logbookController';
@@ -1226,13 +1226,15 @@
     const c = get(settings).map.center;
     return { lat: c[0], lon: c[1], radiusKm: cfgKm };
   }
+  // The Debug Monitor's injected position stands in for a connected aircraft (dev builds and --debug releases).
+  const uavPositionLive = $derived(connStatus === 'connected' || $gpsInject.active);
   let radarRefHeld: { lat: number; lon: number } | null = null;
   /** Distance/bearing reference for all tracked vehicles: the connected UAV (valid fix), else the GCS
    *  marker (null when OFF). In ~11 m steps and the SAME object in between: every map consumer rebuilds
    *  its contact markers when the reference changes. */
   const radarReference = $derived.by<{ lat: number; lon: number } | null>(() => {
     const t = $telemetry;
-    if (connStatus === 'connected' && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
+    if (uavPositionLive && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
       const lat = Math.round(t.lat * 1e4) / 1e4;
       const lon = Math.round(t.lon * 1e4) / 1e4;
       if (!radarRefHeld || radarRefHeld.lat !== lat || radarRefHeld.lon !== lon) radarRefHeld = { lat, lon };
@@ -1240,10 +1242,41 @@
     }
     return $gcsLocation;
   });
+  // Terrain under the aircraft in ~500 m cells: a limit over ground is held against MSL minus this.
+  const uavCellLat = $derived(uavPositionLive && $telemetry.fixType >= 2 && isValidGpsCoordinate($telemetry.lat, $telemetry.lon) ? Math.round($telemetry.lat * 200) / 200 : null);
+  const uavCellLon = $derived(uavCellLat == null ? null : Math.round($telemetry.lon * 200) / 200);
+  let uavGroundM = $state<number | null>(null);
+  $effect(() => {
+    const lat = uavCellLat, lon = uavCellLon;
+    if (lat == null || lon == null || !airspaceSettings.enabled) { uavGroundM = null; return; }
+    let cancelled = false;
+    invoke<number | null>('terrain_elevation', { lat, lon })
+      .then((e) => { if (!cancelled) uavGroundM = e; })
+      .catch(() => { if (!cancelled) uavGroundM = null; });
+    return () => { cancelled = true; };
+  });
+  let airspaceUavHeld: { lat: number; lon: number; altMslM: number | null; altAglM: number | null } | null = null;
+  /** The connected aircraft for the Airspace Manager's "inside" hint, in ~11 m / 10 m steps and the same
+   *  object in between; null without a fix. */
+  const airspaceUav = $derived.by(() => {
+    const t = $telemetry;
+    if (!uavPositionLive || !isValidGpsCoordinate(t.lat, t.lon) || t.fixType < 2) return null;
+    const step = (v: number) => Math.round(v / 10) * 10;
+    const msl = resolveTrueMsl(t.altMsl, $altReference, $groundAnchor);
+    // Without terrain data the height over the take-off point stands in; an injected position has none.
+    const agl = msl != null && uavGroundM != null ? step(msl - uavGroundM) : connStatus === 'connected' ? step(t.altitude) : null;
+    const next = { lat: Math.round(t.lat * 1e4) / 1e4, lon: Math.round(t.lon * 1e4) / 1e4, altMslM: msl == null ? null : step(msl), altAglM: agl };
+    const h = airspaceUavHeld;
+    if (!h || h.lat !== next.lat || h.lon !== next.lon || h.altMslM !== next.altMslM || h.altAglM !== next.altAglM) airspaceUavHeld = next;
+    return airspaceUavHeld;
+  });
+  $effect(() => {
+    if (import.meta.env.DEV) aeroDebugUav.set(airspaceUav ? { ...airspaceUav, groundM: uavGroundM, aglFromTerrain: airspaceUav.altMslM != null && uavGroundM != null } : null);
+  });
   /** The same reference unstepped, for the contact list: a formation peer at 30 m needs the exact point. */
   const radarReferenceExact = $derived.by<{ lat: number; lon: number } | null>(() => {
     const t = $telemetry;
-    if (connStatus === 'connected' && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) return { lat: t.lat, lon: t.lon };
+    if (uavPositionLive && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) return { lat: t.lat, lon: t.lon };
     return $gcsLocation;
   });
   /** GCS ground level (m MSL) from terrain data at the GCS location — used as the colour-scale
@@ -1251,7 +1284,7 @@
   let gcsGroundAltM = $state<number | null>(null);
   $effect(() => {
     const g = $gcsLocation;
-    if (connStatus === 'connected' || !g) { gcsGroundAltM = null; return; }
+    if (uavPositionLive || !g) { gcsGroundAltM = null; return; }
     let cancelled = false;
     invoke<number | null>('terrain_elevation', { lat: g.lat, lon: g.lon })
       .then((e) => { if (!cancelled) gcsGroundAltM = e; })
@@ -1262,7 +1295,7 @@
    *  altitude when connected with a fix, else the GCS ground level (null → absolute colours). */
   const radarRefAltM = $derived.by<number | null>(() => {
     const t = $telemetry;
-    if (connStatus === 'connected' && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
+    if (uavPositionLive && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
       return Math.round(t.altMsl / 5) * 5;
     }
     return gcsGroundAltM;
@@ -1328,23 +1361,44 @@
   // Re-aim the online query centre when the 2D/3D view mode flips.
   $effect(() => { void mapViewMode; updateRadarCenter(); });
 
-  // Airspace Manager: aero layers around the reference (UAV/GCS, else the map centre) while enabled;
-  // re-requested when the rounded centre, provider or key changes, or the store asks for a retry.
+  // The 2D map centre becomes a second aero fetch centre this far from the reference, and only from the
+  // zoom the 2D map starts drawing airspaces at (no country loads for a zoomed-out pan).
+  const AERO_EXTRA_MIN_KM = 50;
+  const AERO_EXTRA_MIN_ZOOM = 7;
+  // In fetch-key steps: a pan re-runs the fetch effect only when one of these changes.
+  const aeroMapLat = $derived(Math.round($settings.map.center[0] * 10) / 10);
+  const aeroMapLon = $derived(Math.round($settings.map.center[1] * 10) / 10);
+  const aeroMapZoomed = $derived($settings.map.zoom >= AERO_EXTRA_MIN_ZOOM);
+
+  // Airspace Manager: aero layers around the reference (UAV/GCS, else the map centre) plus the map centre
+  // when it is far from the reference, while enabled; re-requested when a rounded centre, provider or key
+  // changes, or the store asks for a retry.
   let lastAeroFetchKey = '';
+  let aeroFreeCentre: { lat: number; lon: number } | null = null;
   $effect(() => {
     const a = airspaceSettings;
     const ref = radarReference; // re-fetch when the UAV/GCS reference moves
+    const mapCentre = { lat: aeroMapLat, lon: aeroMapLon };
+    // A selected airspace keeps the centre it was loaded for: its fit may zoom out past the gate.
+    const mapZoomed = aeroMapZoomed || $aeroSelected != null;
     if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) {
       if (lastAeroFetchKey) resetAero();
       lastAeroFetchKey = '';
       return;
     }
-    const c = ref ?? { lat: get(settings).map.center[0], lon: get(settings).map.center[1] };
-    const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}|${$aeroRetry}`;
+    // Without a reference the centre follows the map from the same zoom on.
+    if (!ref && (mapZoomed || !aeroFreeCentre)) aeroFreeCentre = mapCentre;
+    const c = ref ?? aeroFreeCentre ?? mapCentre;
+    // A camera that follows the aircraft, and the 3D view, leave the stored 2D centre where the user last put it.
+    const mapIsUsers = map2dViewMode === 'free' && mapViewMode === '2d';
+    const extra = ref && mapIsUsers && mapZoomed && haversineDistance(ref.lat, ref.lon, mapCentre.lat, mapCentre.lon) > AERO_EXTRA_MIN_KM * 1000
+      ? mapCentre : null;
+    const extraKey = extra ? `${extra.lat.toFixed(1)},${extra.lon.toFixed(1)}` : '-';
+    const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}|${extraKey}|${$aeroRetry}`;
     if (key === lastAeroFetchKey) return;
     lastAeroFetchKey = key;
     // 200 km airspace radius (few polygons); obstacles/airports/RC are capped to a short range backend-side.
-    void fetchAero(a.provider, a.apiKey, c.lat, c.lon, 200, ['airspaces', 'obstacles', 'airports', 'rc']);
+    void fetchAero(a.provider, a.apiKey, c.lat, c.lon, 200, ['airspaces', 'obstacles', 'airports', 'rc'], extra);
   });
   // Re-push the radar config when ADS-B-via-MSP support changes (connect/disconnect an INAV 8.0+ FC),
   // so the scheduler's MSP-ADSB polling flag tracks it. Guarded against the initial duplicate.
@@ -4853,7 +4907,7 @@
           <!-- Re-init the panel on connect/disconnect + when the FC's geozone/fence capability resolves
                (loaded async after connect) so an already-open panel reflects the new FC without a tab switch. -->
           {#key `${$connection.status}-${geozonesAvailable}-${fenceAvailable}-${rallyAvailable}`}
-            <AirspaceManagerPanel reference={radarReference} distanceUnit={interfaceSettings.distanceUnit} />
+            <AirspaceManagerPanel reference={radarReference} uav={airspaceUav} mapFollows={mapViewMode === '2d' && map2dViewMode !== 'free'} distanceUnit={interfaceSettings.distanceUnit} />
           {/key}
         {:else if activeTab === 'video'}
           <VideoPanel dbPath={flightLogDbPath} transferUi={dbTransferUi} />
