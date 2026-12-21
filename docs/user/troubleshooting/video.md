@@ -62,8 +62,8 @@ Before chasing the network: over RTSP Kite supports **H.264 and MJPEG** everywhe
 **HEVC/H.265** only where the **Kite RTSP client** decodes (Android and iPad always; Windows, Linux
 and macOS with the *Native RTSP client* on, the default — Windows additionally needs the "HEVC Video
 Extensions") — plus macOS on the classic path, whose browser engine plays HEVC itself. A
-stream in an unsupported codec — HEVC elsewhere, VP8, VP9 or AV1 — can fail in exactly this way on
-the classic path: it retries forever instead of reporting a codec problem, because from Kite's side
+stream in a codec the classic path cannot play on your system — HEVC elsewhere, and often VP8, VP9
+or AV1 — can fail in exactly this way there: it retries forever instead of reporting a codec problem, because from Kite's side
 an unplayable stream and an unreachable one look much alike. The Native RTSP client and, for HEVC,
 the classic direct path stop with a codec error instead (see
 [An RTSP stream won't start](#an-rtsp-stream-wont-start)).

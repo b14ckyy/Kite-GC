@@ -82,7 +82,8 @@ stream Kite cannot play at all stops with a message instead — see
 ### Recording the RTSP stream (desktop)
 
 Switch on **Record the video stream** and Kite saves the video of every flight as a file: from arming
-to disarming, including the last seconds before you armed.
+to disarming, including the last seconds before you armed. Recording needs a connected aircraft;
+without a link nothing is recorded.
 
 | | |
 |---|---|
@@ -91,7 +92,8 @@ to disarming, including the last seconds before you armed.
 | **Folder** | the **Recording folder**: by default `KiteGC` in your videos folder, `data/Videos` for a [portable copy](../getting-started/installation.md#installed-vs-portable-mode). **Choose folder** changes it |
 | **File name** | vehicle name and local time, e.g. `Wing_2026-11-20_14-05-31.mkv` |
 
-While a recording runs, a line below the recording folder shows the file and its size.
+While a recording runs, a line below the recording folder shows the file and its size. If writing
+fails, it reads *Recording failed:* followed by the error.
 
 **MJPEG streams are not recorded.** At a useful bitrate for 720p to 1080p, an MJPEG recording takes
 10 to 20 GB per hour.
@@ -101,15 +103,21 @@ recording under **Video**, and the files move into a folder of their own, `Fligh
 **Show folder** in the flight details opens it.
 
 - **Renaming and sorting is fine.** Kite finds a recording again under another name or in a
-  subfolder, as long as it stays below the recording folder.
+  subfolder (up to six levels deep), as long as it stays below the recording folder. A file Kite
+  cannot find is shown struck through in the flight details.
 - **Do not convert or re-save a file** with another program: it loses the link to its flight.
 - **A dropout splits the file.** When the stream reconnects during a flight, the recording goes on in
   a new file (`…_part2.mkv`). A new file also starts just below 4 GB. See the
   [FAQ](../faq.md#why-does-one-flight-have-several-video-files).
 - **Nothing is lost when Kite closes or crashes mid-flight.** What was written stays and joins the
   flight when that is saved after the next start; after a crash the last seconds can be missing.
-- **Clean up unlinked recordings…** lists the recordings no flight is linked to — typically of
-  flights you deleted — and removes them when you confirm.
+- **Clean up unlinked recordings…** (shown while recording is switched on) lists the recordings no
+  flight is linked to — typically of flights you deleted — and removes them when you confirm. It
+  leaves alone a recording that is still being written and every file Kite did not write.
+
+    !!! warning "Several flight databases, one recording folder"
+        The clean-up only knows the flights of the database that is open. Recordings that belong to
+        flights in another database count as unlinked and would be removed.
 - **To another computer:** export the flights as `.kflight` and let Kite copy the recordings along.
   See [Logbook → Exporting](logbook.md#exporting).
 
@@ -135,11 +143,12 @@ The same feed can show in several places at once.
 - **Floating window** — a frame over the map. Move it with the handle in its bottom-left corner,
   resize it with the grip at the top right. Dropped into the bottom-left corner of the screen, it
   docks beside the bottom widgets. The **camera button** hides the window and brings it back; the
-  stream keeps running meanwhile.
+  stream keeps running meanwhile. While a Video widget is active, **Start** leaves the window hidden.
 - **Detached window** (desktop, Native RTSP client) — the floating window as a window of its own, for
   a second monitor. Hold the pointer over the floating window and click the **unplug button** at its
   top left. The detached window stays on top of other applications and has buttons for fullscreen
-  and for the way back into Kite. Kite remembers where it stood.
+  and for the way back into Kite. Kite remembers where it stood. It cannot show the map, so the
+  [swap](#map-video-swap) does not work there.
 - **On a phone** — instead of the floating window, a **docked window** sits at the bottom right of
   the map. The marker in its corner switches between two sizes, the camera button hides it. While a
   dropped stream is being retried the button turns **amber**; tap it to open the Video panel.

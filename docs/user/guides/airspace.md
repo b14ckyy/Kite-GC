@@ -60,7 +60,9 @@ On the 3D map the free camera flies to the entry. The orbit camera stays on the 
 towards it, and returns to its former view when you clear the selection.
 
 **An amber entry** at the top of the list is an airspace your aircraft is inside, sideways and in
-height. It is a hint, not an alert: Kite cannot know whether you are cleared to be there.
+height. A limit given above ground is compared with the aircraft's height over the terrain below it,
+or over the take-off point where Kite has no terrain data. It is a hint, not an alert: Kite cannot
+know whether you are cleared to be there.
 
 **A click on the 2D map** lists every airspace at that point, lowest first. Click one of them to
 highlight it.
@@ -100,7 +102,8 @@ view.
 The last two rows appear while a flight controller that has them is connected.
 
 **On the 3D map** airspaces are drawn as volumes from floor to ceiling, within about 10 km of the
-aircraft; with the free camera, around the point you look at, and further out as you zoom out.
+aircraft; with the free camera, around the point you look at, and further out as you zoom out. The
+airspace you are inside is drawn as well, unless it is very large.
 Obstacles become columns as high as the obstacle: orange for a published height, yellow for an
 estimated one.
 
