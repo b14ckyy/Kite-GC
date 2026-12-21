@@ -1708,6 +1708,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dialogs-paneldialogsvelte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dialogs — panel/Dialog.svelte
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#safety-gesture-controls" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1848,6 +1859,17 @@
     <span class="md-ellipsis">
       
         Panel frame — panel/PanelShell.svelte
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dialogs-paneldialogsvelte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dialogs — panel/Dialog.svelte
       
     </span>
   </a>
@@ -2001,6 +2023,27 @@ clamping, sensible rounding and the dark-theme styling. Props: <code>value</code
 scroll/bounding of the content field and the live variant transition — callers only fill the snippet
 slots. Variants: <code>info</code> · <code>compact</code> · <code>wide-compact</code> · <code>advanced</code> · <code>fullscreen</code>. It lives inside the
 <code>.ui-scale</code> wrapper, so it scales with <code>--ui-scale</code> automatically.</p>
+<h2 id="dialogs-paneldialogsvelte">Dialogs — <code>panel/Dialog.svelte</code><a class="headerlink" href="#dialogs-paneldialogsvelte" title="Permanent link">&para;</a></h2>
+<p>The shell for modal dialogs with content that can get long. The title stays fixed, the body is the only
+part that scrolls (inside a framed field like a panel's, or without frame via <code>framed={false}</code> when the
+body brings its own framed list), and the <code>buttons</code> snippet is a fixed row at the bottom that never
+scrolls away. A <code>&lt;span class="kdlg-spacer"&gt;</code> in the row pushes the buttons before it to the left.
+<code>onclose</code> is called on Escape and, with <code>closeOnBackdrop</code>, on a backdrop click; without <code>onclose</code> the
+dialog only closes through its buttons. The width is a px number capped at the window, the height at
+90 % of it; the safe-area padding comes from the global dialog rule in <code>src/app.html</code>, whose class lists
+include <code>.kdlg-backdrop</code> / <code>.kdlg-box</code>. The box takes the focus when it opens unless a field inside
+took it. <code>zIndex</code> defaults to the layer of <code>ConfirmDialog</code>: a dialog that opens a confirm on top of
+itself passes a lower one. Declare a dialog outside a <code>PanelShell</code>: the shell's blur would trap the
+fixed backdrop.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>&lt;Dialog title={$t('batteryMgr.editTitle')} width={540} onclose={cancel}&gt;
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  …form…
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  {#snippet buttons()}
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    &lt;Button onclick={cancel}&gt;{$t('batteryMgr.cancel')}&lt;/Button&gt;
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    &lt;span class="kdlg-spacer"&gt;&lt;/span&gt;
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    &lt;Button variant="data" icon="save" onclick={save}&gt;{$t('batteryMgr.save')}&lt;/Button&gt;
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>  {/snippet}
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>&lt;/Dialog&gt;
+</code></pre></div>
 <h2 id="safety-gesture-controls">Safety-gesture controls<a class="headerlink" href="#safety-gesture-controls" title="Permanent link">&para;</a></h2>
 <p>For destructive or arming actions, use the deliberate-gesture controls instead of a plain button:</p>
 <ul>
