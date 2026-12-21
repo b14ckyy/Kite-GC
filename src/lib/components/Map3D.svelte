@@ -511,7 +511,7 @@
   const airspace3dPrimitives: Cesium.Primitive[] = [];
   let airspaceD3 = false;          // tracks the airspace 3D toggle (settings-watch rebuild trigger)
   let airspace3dGen = 0;           // race guard for the async terrain sample
-  const AIRSPACE_3D_LATERAL_M = 15000;  // render airspaces with a boundary within this lateral distance
+  const AIRSPACE_3D_LATERAL_M = 10000;  // render airspaces with a boundary within this lateral distance
   const AIRSPACE_3D_MAX_EXTENT_KM = 80; // "inside" only renders airspaces up to this size (skip CTAs/upper air)
   const AIRSPACE_3D_MAX = 60;           // cap rendered volumes (the nearest win)
   const AIRSPACE_3D_HULL_ALPHA = 0.12, AIRSPACE_3D_SEL_HULL_ALPHA = 0.2;
