@@ -113,8 +113,8 @@ Kite writes a plain-text log you can hand back when something won't connect.
 2. Set **Log Level** to **Debug (verbose)** to capture the full connection sequence (the Bluetooth
    diagnostics are recorded even at the default **Warnings** level).
 3. Reproduce the failed connection.
-4. Click **Log File → Open Folder** and grab the log (on Android **Share log file**, pick the day, share it
-   to mail or a messenger).
+4. Click **Log File → Open Folder** and grab the log (on Android, iPhone and iPad **Share log file**, pick
+   the day, share it to mail or a messenger).
 
 The log lives in your app-data folder:
 
@@ -125,15 +125,17 @@ The log lives in your app-data folder:
 | **macOS** | `~/Library/Application Support/kite-gc/` |
 | **Portable** | `data\` (next to the executable) |
 | **Android** | App-private storage — no file manager or USB connection can reach it. Use **Settings → Diagnostics → Share log file**: pick the day, share it to mail or a messenger. |
+| **iPhone / iPad** | The app's sandbox (`Library/Application Support/kite-gc/`) — the Files app cannot reach it. Use **Settings → Diagnostics → Share log file**: pick the day, share it to mail or a messenger. |
 
 Kite writes **one file per day** — `kite-gc-YYYY-MM-DD.log` — appending each session under a header block
 and keeping the last **30 days** (older files are pruned on startup), so a failure you only notice after
-restarting Kite isn't lost. **Log File → Open Folder** takes you straight there; on Android **Share log file**
-lists the same day files, newest first, so you can pick yesterday's.
+restarting Kite isn't lost. **Log File → Open Folder** takes you straight there; on Android, iPhone and
+iPad **Share log file** lists the same day files, newest first, so you can pick yesterday's. Unexpected
+errors in Kite's interface itself are written to the same log (unless **Log Level** is **Off**).
 
 A log file stops at **50 MB**. Should a day's file ever reach that, it is kept as it is and the log
 continues in a second file for that day, `kite-gc-YYYY-MM-DD-2.log` (shown as the date with **(2)** in
-the Android list). That second file starts over each time it reaches 50 MB too, so it always holds the
+the **Share log file** list). That second file starts over each time it reaches 50 MB too, so it always holds the
 latest lines. A log that large means something repeats without end — send both files with your report:
 the first shows how it began.
 

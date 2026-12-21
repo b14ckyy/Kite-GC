@@ -103,7 +103,8 @@ flights flown with the new FC ID are already in the logbook without a vehicle (i
 those).
 
 Each vehicle then shows its **lifetime totals** (flight count, time, distance) and the **list of linked
-flights**, jump-to-able from the build sheet. A flight that is in the logbook as a linked pair — recorded
+flights**, jump-to-able from the build sheet. A flight that is in the logbook as a
+[linked pair](logbook.md#linked-flights-live-recording-and-onboard-log) — recorded
 live and imported from its log — counts once in the totals and the records, with the values of the log
 (a live recording can lack what the link did not carry). A **`.kflight`** export does not carry the
 link (the library is local); importing it recognises the vehicle again in the receiving library.

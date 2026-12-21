@@ -96,7 +96,7 @@ Each tool, at a glance — expand for a quick description and the link to its fu
 
     ![The Terrain analysis panel](../assets/guides/safety/terrain_analysis.png)
 
-    *Details: [Missions](../guides/missions.md).*
+    *Details: [Terrain analysis](../guides/terrain-analysis.md).*
 
 ??? note "Logbook"
     Your flight history: automatic recordings with replay, plus import of INAV blackbox, ArduPilot
@@ -122,7 +122,7 @@ Each tool, at a glance — expand for a quick description and the link to its fu
 
     ![The Airspace Manager panel](../assets/guides/airspace/airspace_nearby.png)
 
-    *Details: [Safety](../guides/safety.md).*
+    *Details: [Airspace](../guides/airspace.md) · [Safety](../guides/safety.md).*
 
 ??? note "Video"
     Set up and watch a live RTSP video feed alongside (or behind) the map, with one-click map ⇄ video
@@ -281,7 +281,7 @@ open. A small cluster of buttons sits in one **corner of the map** (5):
   you'll switch *to*.)
 - **Follow mode** — cycles **Free → Follow → Heading-up**: free panning, keep the aircraft centred, or
   centre *and* rotate the map to the aircraft's heading.
-- **Zoom + / −** — zoom the map (the mouse wheel works too).
+- **Zoom + / −** — zoom the map (the mouse wheel works too). Hold a button to keep zooming.
 
 The 3D view has more of its own controls — see the **[3D map guide](../guides/map-3d.md)**.
 
@@ -293,6 +293,12 @@ The thin strip along the very **bottom**:
   version and port (e.g. *INAV 8.0.0 on COM7*). When the aircraft stops sending while the link stays
   open, the dot turns amber and blinks, and the text reads **Reconnecting…** until data arrives again.
 - **Right** — the **arming state** (ARMED / DISARMED) while connected.
+
+When something goes wrong — a failed connection, an import that did not work — Kite shows the error in a
+**red box at the bottom edge**, above the status bar. Long text wraps, and a list scrolls inside the
+box. It closes after **30 seconds** or with its **✕**; the 30 seconds do not run while the pointer rests
+on it or while Kite is in the background. Messages from the flight controller appear in a separate
+banner at the top of the map — see **[System messages](../guides/telemetry-and-display.md#system-messages)**.
 
 ## Kite on a phone
 

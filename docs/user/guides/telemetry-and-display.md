@@ -5,7 +5,8 @@ set of flight instruments, with the aircraft's status along the top. This guide 
 part shows and how to arrange it to your liking.
 
 Everything here works the same way on a **live** link and during **[log replay](logbook.md)** — the
-widgets and map are driven by the same telemetry stream either way.
+widgets and map are driven by the same telemetry stream either way. The one exception is the
+[raw telemetry](#raw-telemetry) popup, which is there only while you are connected.
 
 ## The moving map
 
@@ -67,12 +68,37 @@ The centre of the top bar is a live health summary of the connected craft:
 - **Arming indicator** — whether the aircraft is **ARMED** or **DISARMED**.
 - **Sensor-health tiles** — gyro, accelerometer, mag, baro, GPS, and rangefinder / airspeed when
   fitted. **Green** = OK, **amber** = warning, **red** = fault. Tiles only appear for sensors your
-  craft actually reports, so the row adapts to the airframe.
+  craft actually reports, so the row adapts to the airframe. The **GPS** tile also turns amber while
+  the fix is below 3D. When the autopilot reports **two GPS receivers**, it stays amber until both
+  have a 3D fix, and its tooltip lists **GPS1** and **GPS2**, each with its fix and satellite count.
 - **Battery** — the primary pack's voltage and charge. See the **Battery** widget below for the full
   read-out, and **[Batteries](batteries.md)** for the pack library.
 
 The same arming state is repeated at the far right of the **status bar** (the thin strip along the very
 bottom), alongside the connection dot, firmware variant, version and port.
+
+## System messages
+
+Text messages from the flight controller (ArduPilot / PX4 — INAV has no such message source) appear in
+a banner at the top of the map, centred below the top bar and beside an open panel rather than over
+it. Kite's own notices use the same banner — a geozone or geofence breach it detects while the aircraft
+is armed, for example. Each line starts with a severity icon in its colour: **⚠** error, **▲** warning,
+**ⓘ** info, **⋯** debug. The banner shows about five lines and scrolls to the newest.
+
+- A line disappears **20 seconds** after it arrived; the banner fades out with the last one.
+- When the same text arrives again while it is still on screen, the line is not repeated: a **×N**
+  counter at its end counts the repeats, and its 20 seconds start over.
+- A **tone** marks a new line: a soft single note for info, a two-note fall for a warning, a low double
+  tone for an error. Warnings and errors sound on every repeat, info only the first time, debug never.
+  There is no separate sound switch — the tones follow the lines that are shown.
+- Which severities are shown is set with **System Messages** in
+  **[Settings → Alerts](../reference/settings.md#alerts)** (default *Warnings*; *Off* shows none).
+
+A **red line pinned at the top** of the banner is a Kite notice, not a flight-controller message:
+**Telemetry lost — no data for …** with a running timer, while a connected link has gone silent. It
+ignores the System Messages setting, sounds an alarm of three falling notes that repeats every minute,
+and stays until data returns or you disconnect — see
+**[Reconnecting](connecting.md#reconnecting)**.
 
 ## Widgets & the docks
 

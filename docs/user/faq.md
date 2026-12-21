@@ -114,6 +114,33 @@ and macOS the window stays on top. See the
 **[platform notes](guides/video.md#platform-notes-what-to-expect-per-operating-system)** in the
 Video guide.
 
+### Why does one flight have several video files?
+
+Kite writes the stream to the file as it arrives and never rewrites a file afterwards. A recording
+therefore continues in a new file (`…_part2.mkv`) whenever it cannot go on in the old one:
+
+- **The stream dropped and reconnected** during the flight.
+- **The file reached just under 4 GB**, so that a FAT32 drive works as the recording folder.
+- **Kite was closed or crashed** mid-flight and the flight was continued after the restart.
+
+The logbook treats the parts as one recording: the replay plays them one after the other, and they
+share the flight's folder. Joining them into a single `.mkv` afterwards is being looked into for a
+future update. See
+**[Video → Recording the RTSP stream](guides/video.md#recording-the-rtsp-stream-desktop)**.
+
+## RC control
+
+### My FrSky radio does not reconnect over Bluetooth on Linux
+
+The first connection to a radio works. A second one soon after it, or a change from one radio to
+another and back, can fail (the line stays on *Connecting* or *Searching*) or deliver channels that
+stutter. We saw this on our Linux test systems; it does not have to happen on yours. It comes from the
+Linux Bluetooth stack, not from Kite, and an app cannot change it. Windows is not affected.
+
+What helps: switch the computer's Bluetooth off and on, or leave the radio switched off for about a
+minute, then let Kite connect again. See
+**[RC control → A FrSky radio over Bluetooth](guides/rc-control.md#a-frsky-radio-over-bluetooth)**.
+
 ## Flight controller setup
 
 ### Can Kite edit flight controller parameters?

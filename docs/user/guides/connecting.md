@@ -143,7 +143,8 @@ forwarding to your PC.
 1. **Transport** → **TCP** or **UDP**.
 2. **Host** — the IP address to reach (e.g. the bridge's LAN address). Left empty, the field shows a
    faded `localhost` and Kite connects to **this device** itself (`127.0.0.1`), which is what a local
-   simulator needs.
+   simulator needs. On **TCP** the host must be an IP address — a host name does not work there
+   (except `localhost`); **UDP** also takes a host name.
 3. **Port** — the network port.
 
 Kite fills in the usual default and swaps it when you change either the protocol or the transport:
@@ -201,6 +202,10 @@ Recognised profiles: **CC2541-based**, **Nordic NRF (NUS)**, **SpeedyBee Type 1*
 you can still try to connect; the profile is matched during the connection. Known profiles are listed
 first, then sorted by signal strength.
 
+With the **Telemetry** protocol, a BLE device needs none of these profiles: Kite subscribes to every
+characteristic that sends notifications on the device's own (non-standard) services. That is how a
+radio whose Bluetooth is set to telemetry — a FrSky radio on ETHOS, for example — is connected.
+
 !!! note "Why some adapters appear late"
     Many BLE serial adapters don't advertise their service UUID until after a connection is opened, so
     Kite scans without a UUID filter and matches the profile on connect. Give the list a moment to
@@ -230,6 +235,25 @@ Because nothing is transmitted:
 - **RC control is unavailable** in this mode (no uplink to send channels), so its tab is hidden while
   passively connected.
 - The detected sub-protocol is shown in the connection status box once it locks.
+
+**ArduPilot passthrough.** An ArduPilot flight controller can send its telemetry as passthrough
+packets inside SmartPort or CRSF. Kite decodes them: the real ArduPilot flight mode, the armed state,
+the EKF status, the status messages and the current waypoint. The status box then shows **MAVLink**
+next to the carrier protocol.
+
+**Altitude reference.** Kite reads the altitude of SmartPort and MAVLink as above sea level; LTM and
+CRSF carry it relative to the arming point. On those two, Kite takes the terrain height under the aircraft as the
+reference when it arms on the ground (with a GPS fix). Without that reference — connected after the
+arm, or armed in the air — **Live AGL** shows N/A and the 3D map uses the altitude as received. Two
+cases count as above sea level after all:
+
+- A CRSF stream with the 3-byte barometer frame (INAV with `crsf_use_legacy_baro_packet` off,
+  ArduPilot): its GPS frame carries the altitude above sea level. The 4-byte barometer frame (PX4,
+  ELRS receivers with a barometer) gives the vertical speed and says nothing about the altitude.
+- At the arm, the vehicle stands still and its altitude is within 20 m of the terrain height (PX4
+  over CRSF, INAV without a barometer).
+
+The recorded flight keeps the reference it was flown with.
 
 Passive telemetry works over any transport. On **Serial**, set the **baud rate to match your telemetry
 source** (e.g. SmartPort and CRSF have their own rates) — it isn't auto-detected.
@@ -279,10 +303,22 @@ the app holds — see **[Raw telemetry](telemetry-and-display.md#raw-telemetry)*
 Kite remembers your last **protocol, transport, port/host, baud, and BLE device**, so reconnecting is
 usually a single click on **Connect**. To drop the link, click **Disconnect**.
 
+If the aircraft is **armed and a flight is being recorded**, **Disconnect** does not drop the link at
+once: **Disconnect while recording?** shows the flight's duration so far and asks what to do with the
+recording — **Stay Connected** (nothing happens), **Discard** (asks once more, then deletes the
+recording), **Save Incomplete** (stores the flight as it is in the logbook) or **Continue on
+Reconnect** (keeps the recording open; **Recording paused — connect to the aircraft to continue the
+recovered flight.** stays on screen until you connect again; is the aircraft still armed then, the
+flight goes on in the same recording, otherwise it ends there with the usual end-of-flight summary).
+The dialog needs a choice — a click beside it or Escape does not close it. This is for changing the
+port or switching to another link mid-flight.
+
 A link that **goes quiet** is not dropped: when the aircraft has sent nothing for three seconds on an
 MSP or MAVLink link, the status bar switches to **Reconnecting…** (amber dot), Kite keeps the link
 open, and the display returns to normal as soon as data arrives again — a radio dropout heals on its
-own. Once a link that had delivered data is silent for five seconds, a red **Telemetry lost** line is pinned above the system messages,
+own. A passive SmartPort, CRSF or LTM link shows **Reconnecting…** after five seconds without data
+from the flight controller, even while the receiver keeps sending its own link data. Once a link that
+had delivered data is silent for five seconds, a red **Telemetry lost** line is pinned above the system messages,
 with a timer counting up and an alarm tone that repeats every minute; on the phone the dot of the
 **🔗** button turns amber. The line stays until data returns or you disconnect, whatever
 **System Messages** is set to. The same holds when a **TCP or Bluetooth connection breaks** — the

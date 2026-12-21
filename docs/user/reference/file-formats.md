@@ -60,12 +60,21 @@ See **[Flight logbook](../guides/logbook.md)**.
 - **Next to the database** — `flights.pre-migration-backup.db`, the full backup Kite writes before an
   update upgrades the database format (only the latest is kept). See
   **[Flight logbook](../guides/logbook.md#the-database-updates-and-the-automatic-backup)**.
+  After you open another database and choose **Backup** for the previous one, its copy
+  `flights.backup-<date>-<time>.db` lies in the new database folder.
+- **Database export** — a `.db` file wherever you saved it (**Settings → Data → Export database**).
+- **Video recordings** (desktop) — in the **Recording folder** of the Video panel: by default a
+  `KiteGC` folder in your Videos folder (your home folder where the system has none), `data/Videos`
+  for a portable copy. Recordings linked to a flight move to `Flights/<name>/` below it. A `.kflight`
+  export can copy them into a `<file>_video` folder next to the file. See
+  **[Video → Recording](../guides/video.md#recording-the-rtsp-stream-desktop)**.
 - **Work files** — always in Kite's own data folder, whatever database folder is set: the temporary
   files of a running recording (`sessions/`), the decode of a flight in **HI-RES** replay
   (`hires-cache/`, emptied when you close the flight) and logs opened without importing them
   (`scratch/`).
 - **Caches** — 2D map tiles and terrain are cached on disk (under Settings → Map → Cache); these are the
-  files that make the 2D map usable offline.
+  files that make the 2D map usable offline. The Airspace Manager's OpenAIP data is cached the same
+  way (**Airspace Data** in that section; `aero-cache/` in Kite's own data folder).
 - **Custom maps** (desktop) — your own map tiles in the custom map location, one `Z/X/Y` folder per
   map, plus a small `.kite-coverage.json` index Kite writes into each map folder. See
   **[Custom maps from a folder](../guides/custom-maps.md#custom-maps-from-a-folder)**.

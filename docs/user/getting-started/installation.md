@@ -56,6 +56,8 @@ It needs **macOS 13 (Ventura) or newer** — on macOS 11 or 12 the app installs 
 
 ### Android
 
+Kite needs **Android 7.0 or newer**.
+
 To install an `.apk` by hand, download it on the device and open it; Android asks once to allow
 installs from that browser or file manager. Data lives in the app's private storage; **Settings →
 Data** exports the flight database as a file and can move the raw logs to a shared folder.
@@ -67,7 +69,7 @@ Layouts, connections and what differs from the desktop:
 
 The app is a public beta on **TestFlight**: install Apple's TestFlight app, then open the
 [invitation link](https://testflight.apple.com/join/nHHaavXa) on the device. The App Store version
-follows later. See [Kite on Android, iPhone and iPad](mobile.md).
+follows later. It needs **iOS / iPadOS 16 or newer**. See [Kite on Android, iPhone and iPad](mobile.md).
 
 ## Installed vs portable mode
 
@@ -93,6 +95,7 @@ In a normal install Kite follows each OS's conventions; in portable mode everyth
 | Raw logs (`.tlog`, raw-MSP) | `Documents\KiteGC\` | `~/Documents/KiteGC/` (XDG) | `~/Documents/KiteGC/` | `<app>/data/` |
 | Video recordings (default location) | `Videos\KiteGC\` | `~/Videos/KiteGC/` (XDG) | `~/Movies/KiteGC/` | `<app>/data/Videos/` |
 | [RC control profiles](../guides/rc-control.md) | `Documents\KiteGC\HID-Profiles\` | `~/Documents/KiteGC/HID-Profiles/` (XDG) | `~/Documents/KiteGC/HID-Profiles/` | `<app>/data/HID-Profiles/` |
+| Airspace data, terrain cache, replay work files (`aero-cache`, `terrain`, `sessions`, `hires-cache`, `scratch`) | `%APPDATA%\kite-gc\` | `~/.local/share/kite-gc/` | `~/Library/Application Support/kite-gc/` | `<app>/data/` |
 | Downloaded helper tools | `%APPDATA%\kite-gc\bin\` | `~/.local/share/kite-gc/bin/` | `~/Library/Application Support/kite-gc/bin/` | `<app>/data/bin/` |
 | [Custom maps](../guides/custom-maps.md#the-map-folder) (default location) | `%APPDATA%\kite-gc\custom_maps\` | `~/.local/share/kite-gc/custom_maps/` | `~/Library/Application Support/kite-gc/custom_maps/` | `<app>/data/custom_maps/` |
 | Preferences & layout (settings, widget/panel layout) | web-view storage in your user profile | web-view storage in your user profile | web-view storage in your user profile | `<app>/data/` |
@@ -100,8 +103,8 @@ In a normal install Kite follows each OS's conventions; in portable mode everyth
 
 **Preferences and layout** live in the web view's local storage (WebView2 on Windows, WebKitGTK on
 Linux, WKWebView on macOS). Portable mode redirects that storage into `data/`, so a portable copy
-carries its settings with it. One exception: on Windows, portable mode does not restore the window
-size and position, because that path cannot be redirected.
+carries its settings with it. One exception: a portable copy does not restore the window size and
+position, because that path cannot be redirected.
 
 !!! note "Custom locations"
     The **database folder** and the **raw-log folder** are independent and can each be pointed
@@ -117,6 +120,7 @@ with the size of the window in pixels. The 3D view and a larger screen need more
 |---|---|---|
 | **Android** | 1 GB | 2 GB |
 | **Desktop** (Windows, Linux, macOS) | 2 GB | 4 GB |
+| **Raspberry Pi 4 / 5** | a model with 4 GB | a model with 8 GB |
 
 "Free" means available to Kite while it runs, on top of the system and your other apps. The recommended
 values also cover 4K and ultrawide screens with headroom.

@@ -11,6 +11,12 @@ GCS can never keep stale sticks flying.
     configuration first, test on the bench, and keep a way to recover (a physical transmitter, or the
     FC's failsafe). Kite adds guards, but **you** are flying.
 
+    Test RC control through Kite thoroughly on the ground before you rely on it. Whether it runs stably
+    depends on things Kite cannot control: the computer going to standby (see **Stay awake without
+    connection** under [Settings → Interface → UI](../reference/settings.md#ui)), the controller's
+    drivers, how Windows manages WebView2 (the browser engine Kite runs in), and the USB or Bluetooth
+    connections of the controller and the telemetry link.
+
 Open it from the **RC** tool on the navigation rail. It's available once you enable RC control in
 **Settings**, is not offered on phones and tablets, and is hidden on passive-telemetry links (there's no uplink to send on) and on an INAV
 flight controller reached over MAVLink (**MSP/MAV**, see
@@ -91,29 +97,24 @@ Things to know:
   gives an app no way to answer the pairing, so the module is not usable there for now.
 - Tested on Windows and Linux with a FrSky X20RS on ETHOS 26.2 and with a RadioMaster TX16S on EdgeTX
   carrying the older FrSky module.
-- **Linux: reconnecting and changing radios.** The first connection to a radio works. After it, Linux
-  keeps slower connection settings for that radio, and with them a second connection soon after the
-  first usually fails (the radio is found, the line stays on *Connecting* or *Searching*) or the
-  channels stutter with gaps of half a second. That also hits a change from one radio to another and
-  back. To get a clean connection again, switch the computer's Bluetooth off and on (or leave the radio
-  switched off for about a minute), then let Kite connect. This comes from the Linux Bluetooth stack
-  and cannot be changed from within an app; Windows is not affected.
+- **Linux:** a second connection to a radio soon after the first can fail or stutter. See the
+  [FAQ](../faq.md#my-frsky-radio-does-not-reconnect-over-bluetooth-on-linux).
 
 ### Channel mapping
 
 Each RC channel is driven by a **method** fed from your controller's inputs (axes **A**, buttons **B**,
 hat directions **H**). Use **Learn** to bind an input by just moving/pressing it. The methods:
 
-| Method | Inputs | What it does |
-|---|---|---|
-| **Axis Passthrough** | 1 axis | direct stick → channel (invert, deadband) |
-| **Axis Analog Adjust** | 1 axis | the axis sets a *rate of change* (e.g. throttle, gimbal) |
-| **Axis Dual Source** | 2 axes | one adds, one subtracts (absolute or adjust) |
-| **Button Hold** | 1 button | high while held, low released |
-| **Button Toggle** | 1 button | cycle 2–6 positions (optional hold-to-toggle, anti-accidental) |
-| **Button Step** | 2 buttons | discrete +/− steps |
-| **Button Adjust** | 2 buttons | ramp +/− while held |
-| **Button Set** | up to 6 buttons | each button latches the channel to its own fixed value |
+| Method | Inputs | What it does | Example |
+|---|---|---|---|
+| **Axis Passthrough** | 1 axis | direct stick → channel (invert, deadband) | the sticks of an RC radio |
+| **Axis Analog Adjust** | 1 axis | the axis sets a *rate of change* | throttle on a gamepad stick that springs back to centre; a gimbal |
+| **Axis Dual Source** | 2 axes | one adds, one subtracts (absolute or adjust) | rudder on a gamepad's two analog triggers |
+| **Button Hold** | 1 button | high while held, low released | |
+| **Button Toggle** | 1 button | cycle 2–6 positions (optional hold-to-toggle, anti-accidental) | |
+| **Button Step** | 2 buttons | discrete +/− steps | |
+| **Button Adjust** | 2 buttons | ramp +/− while held | |
+| **Button Set** | up to 6 buttons | each button latches the channel to its own fixed value | |
 
 Expo is left to the firmware. Each channel can have a display name shown in the live monitor.
 
@@ -137,7 +138,11 @@ arming light) as the reminder; click it to jump straight back to the panel and r
 
 - **Deadman** — the GCS continuously heartbeats the latest frame; if it stops (controller unplugged, UI
   frozen, link dropped, or you release control) Kite **stops streaming immediately** and never repeats the
-  last sticks. The FC then does whatever its failsafe is configured to do.
+  last sticks. The FC then does whatever its failsafe is configured to do. A session belongs to the
+  device it was started with: when that device leaves the list, control ends even if another
+  controller is still connected.
+- **No device, no control** — while no input device is selected, the panel shows *Connect a joystick
+  or transmitter (USB / gamepad mode).* instead of the **Take control** button.
 - **Seed on connect** — when you engage, Kite seeds each **button-driven** and **adjust** channel from
   the FC's current values so they don't jump. **Passthrough (direct-axis) channels are *not* seeded** — a
   stick that isn't physically centred can still jump to its real position the moment you take control, so

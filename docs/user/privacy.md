@@ -48,7 +48,7 @@ service by the app.
 | **Terrain cache** | Elevation tiles for areas you planned or flew in, kept so terrain features work offline | App data folder of the OS |
 | **Airspace data** | The OpenAIP airspaces, obstacles, airports and RC fields of the countries around you, as downloaded (`aero-cache/`). Downloaded again after 7 days; Settings → Map → Cache → *Airspace Data* → *Clear* deletes it | App data folder of the OS |
 | **Last known position** | A coarse (city-level) position, used to time the automatic night mode on the next start | Settings |
-| **Diagnostic log** | Technical events (port names, firmware strings, connection state, errors) — no coordinates and no personal data. Level and location under Settings → Diagnostics; *Off* stops writing it | App log folder of the OS |
+| **Diagnostic log** | Technical events (port names, firmware strings, connection state, errors, including errors of the app's interface) — no coordinates and no personal data. Level and location under Settings → Diagnostics; *Off* stops writing it | App log folder of the OS |
 
 The exact locations and file formats are listed under
 [Reference → File formats](reference/file-formats.md) and
@@ -67,14 +67,15 @@ These transfers happen only because you trigger them, and you choose the recipie
   (`.mission`, `.waypoints`). Kite writes the file where you tell it to; on Android and iOS it
   hands the file to the system share sheet.
 - **Diagnostic log** — Settings → Diagnostics → *Open Folder* shows you the log file, and on Android
-  *Share log file* passes it to the app you pick (mail, messenger, cloud drive). Attaching it to a bug
+  and iOS *Share log file* passes it to the app you pick (mail, messenger, cloud drive). Attaching it to a bug
   report is your step; nothing is uploaded by Kite itself.
 - **Reporting a problem** — the About dialog and the docs link to GitHub. Anything you post there is
   governed by [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies).
 - **Telemetry and video on your network** — telemetry forwarding, the video relay and the Telemetry API
   send live data to other devices *only after you enable them* under Settings, and only to the addresses
   you configure. The Telemetry API listens on the local machine only unless you switch *Reachable on the
-  network* on.
+  network* on; it has no password, so on the network any device that connects to it can read the
+  telemetry, including the ground-station position.
 - **Helper programs** — when you press *Download* for a helper on the desktop, Kite fetches it from its
   publisher's GitHub releases: MediaMTX for RTSP video from bluenviron/mediamtx, and ffmpeg from
   BtbN/FFmpeg-Builds; Kite 1.x also the Blackbox decoder from iNavFlight/blackbox-tools (later versions
@@ -131,7 +132,7 @@ feature. Denying a permission disables that feature and nothing else.
 
 | Permission | Used for | Platforms that ask |
 | --- | --- | --- |
-| **Location** | Placing the ground-station marker on the map, the reference point for the radar, and the sunset timing of the automatic night mode. The position is used on the device only: it is not written to the flight log and not sent anywhere; a coarse last-known value stays in the settings | Android, iOS, macOS, Windows (system dialog); Linux has no permission system |
+| **Location** | Placing the ground-station marker on the map, the reference point for the radar, and the sunset timing of the automatic night mode. The position is not written to the flight log and not sent to any online service; a coarse last-known value stays in the settings. With the **Telemetry API** switched on, the ground-station marker's position (with *Continuous*, the device location) is part of the telemetry it serves — to programs on the same device, or on your network with *Reachable on the network* on | Android, iOS, macOS, Windows (system dialog); Linux has no permission system |
 | **Camera** | The *Camera (device)* video source: showing an FPV feed from a capture device or built-in camera. The image is displayed only; Kite does not record it | Android, iOS, macOS, Windows |
 | **Microphone** | Declared together with the camera for the capture source. Kite does not record or transmit audio | Android |
 | **Bluetooth** | Connecting to a flight controller or telemetry link over BLE or Bluetooth SPP. On Android 12+ the scan is declared *never for location* — it cannot be used to derive your position | Android, iOS, macOS |

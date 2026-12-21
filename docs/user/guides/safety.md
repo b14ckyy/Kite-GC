@@ -60,7 +60,8 @@ Throughout Kite, the colours are consistent: **inclusion = blue**, **exclusion =
 
 Geozones are INAV's onboard airspace fences (firmware **8.0+**). Edit them from the **Airspace** tool;
 they show as the **Geozones** layer (toggle it in the panel, default on — and they're always shown while
-you're editing a mission).
+you're editing a mission). Geozones work over a direct MSP link and over INAV's MSP-over-MAVLink link
+(**MSP/MAV**, see [Connecting](connecting.md#inav-over-mavlink-mspmav)).
 
 What a geozone carries:
 
@@ -91,6 +92,11 @@ geozones only take effect after a restart, so the link drops and reconnects. Kit
 first (valid shapes, vertex/zone limits, sensible altitude band) and fixes polygon winding for you. If
 the write fails (a link hiccup, a timeout, a zone the FC refuses), the error is shown under the Save
 button — the zones on the FC may then not match the panel.
+
+On an **MSP/MAV** link the connection usually survives the restart, so Kite watches the flight
+controller go quiet and answer again instead. If it cannot see that, the panel shows *Saved to the FC,
+but the restart was not confirmed — power-cycle the FC to activate the zones*. On a slow MSP/MAV link
+Kite does not watch the restart (see [Connecting](connecting.md#inav-over-mavlink-mspmav)).
 
 ### ArduPilot / PX4 — Geofence
 
@@ -144,6 +150,8 @@ Home Manager**.
 - **Display** works on any connected INAV — safe homes and their guard rings are downloaded on every
   connect and drawn on the map.
 - **Editing + autoland configuration** needs **INAV 7.1+** (validated through 9.1; newer shows a hint).
+- Both work over a direct MSP link and over an **MSP/MAV** link (see
+  [Connecting](connecting.md#inav-over-mavlink-mspmav)).
 
 ![The Safe Home Manager](../assets/guides/safety/safe_home_manager.png)
 /// caption

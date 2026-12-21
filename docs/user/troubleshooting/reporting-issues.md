@@ -30,8 +30,9 @@ The more of this you provide, the quicker it can be diagnosed:
    4. → the app shows X instead of Y
    ```
 4. **Your environment:**
-    - **Kite version** (shown in the top bar, and under **About** in Settings).
-    - **Operating system** and version (Windows / Linux / macOS, and which).
+    - **Kite version** (under **About** in Settings; on the desktop also in the top bar when the
+      window is wide enough).
+    - **Operating system** and version (Windows / Linux / macOS / Android / iOS / iPadOS, and which).
     - **Autopilot and firmware version** — INAV / ArduPilot / PX4 and the exact version.
     - **Connection type** — USB serial, Bluetooth (SPP / BLE), TCP or UDP.
 5. **Screenshots or a short screen recording** — especially for anything visual (map, widgets, 3D).
@@ -43,8 +44,8 @@ The log usually pinpoints the cause. To capture a good one:
 
 1. Open **Settings → Diagnostics** and set **Log Level** to **Debug (verbose)**.
 2. **Reproduce** the problem.
-3. Click **Open Folder** and attach the log file to the issue (on Android **Share log file** → pick the
-   day → send it to mail or a messenger, then attach it).
+3. Click **Open Folder** and attach the log file to the issue (on Android, iPhone and iPad **Share log
+   file** → pick the day → send it to mail or a messenger, then attach it).
 
 The log locations and what the file contains (port names and firmware strings, but no personal data) are
 listed under **[Connection → Getting a diagnostic log](connection.md#getting-a-diagnostic-log)**.

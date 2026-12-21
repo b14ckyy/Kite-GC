@@ -7,7 +7,7 @@ This section is for people who want to **build Kite from source**, understand ho
 - **[Architecture overview](architecture.md)** — the tech stack and how the backend, frontend and
   protocol layers fit together.
 - **[Building from source](building.md)** — prerequisites and the build/run workflow on Windows,
-  Linux and macOS.
+  Linux and macOS, and for Android and iOS / iPadOS.
 - **[UI framework & theme](ui-framework.md)** — the shared UI building blocks and the dark theme
   every panel uses.
 - **[Contributing](contributing.md)** — the branching model, coding conventions, the i18n and
@@ -15,7 +15,7 @@ This section is for people who want to **build Kite from source**, understand ho
 
 ## At a glance
 
-- **Desktop app** built with **[Tauri 2.0](https://tauri.app/)** — a **Rust** backend with a
+- **Desktop and mobile app** built with **[Tauri 2.0](https://tauri.app/)** — a **Rust** backend with a
   **[Svelte 5](https://svelte.dev/) / SvelteKit / TypeScript** frontend rendered in the system WebView.
 - **Maps:** [Leaflet](https://leafletjs.com/) (2D) and [CesiumJS](https://cesium.com/platform/cesiumjs/)
   (3D globe).
@@ -23,8 +23,8 @@ This section is for people who want to **build Kite from source**, understand ho
   telemetry decoding.
 - **Storage:** a local SQLite database (via `rusqlite`) for the flight log, vehicle and battery
   libraries.
-- **Platforms:** Windows (primary), Linux (x86 / ARM) and macOS (universal). Android and
-  iOS / iPadOS ports live on `development` for a release after 1.0.
+- **Platforms:** Windows (primary), Linux (x86 / ARM) and macOS (universal); from 2.0 on also
+  Android and iOS / iPadOS.
 
 ## Source code
 

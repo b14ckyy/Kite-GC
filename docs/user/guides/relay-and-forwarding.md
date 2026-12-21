@@ -49,6 +49,11 @@ Each relay is configured like a mini connection bar:
     A relay has to use a **different** device than your primary connection — you can't relay back out the
     same serial port the aircraft is on. Pick another COM port, a BLE device, or a network target.
 
+    The same goes for UDP: a relay aimed at a UDP port that Kite itself listens on for telemetry, on
+    this computer or at the broadcast address `255.255.255.255`, is refused with a message saying so.
+    Datagrams from Kite's own relays that reach one of its UDP links anyway (a subnet broadcast, for
+    example) are dropped, so nothing is relayed twice. A relay sends at most one frame set every 10 ms.
+
 You can run **several relays at once** (e.g. LTM to a tracker *and* MAVLink to a tablet). Relay configs
 are **saved** between sessions and **auto-start** with your primary connection whenever their output
 device is available — there's no separate Start button.

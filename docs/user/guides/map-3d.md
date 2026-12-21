@@ -70,6 +70,9 @@ player shows/hides it.
 The **camera** button in the corner cycles through four modes (the icon shows the current one):
 
 - **Free** — fully manual: drag to rotate, right-drag/scroll to pan, tilt and zoom anywhere.
+  **Double-click an object** — an aircraft or a radar contact, for example — and the camera tracks
+  it. A click elsewhere or a double-click on empty ground lets go of it and flies the camera back to
+  where it was before; the **camera** button first lets go of the object (without the flight back).
 - **Follow** (chase) — the camera rides **behind** the aircraft and follows its heading. **Scroll** to
   change the chase distance; **drag vertically** to change the chase pitch. Motion is smoothed.
 - **Orbit** — locks onto the aircraft and lets you **orbit** around it freely.

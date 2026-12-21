@@ -43,9 +43,18 @@ If a stream won't come up:
   same machine.
 - **Match the transport.** Some servers are **UDP-only** (they reject TCP clients) — set the connection's
   **Transport** to **UDP** in the Video panel. Conversely, if UDP is blocked on your network, try **TCP**.
-  **Auto** lets the engine negotiate, and falls back to an ffmpeg reader for servers that refuse every
-  forced transport. The setting applies to the direct path; on the image path ffmpeg negotiates the
-  transport itself and reads both.
+  With the **Native RTSP client**, **Auto** tries UDP first and switches to TCP when no packets arrive.
+  On the classic direct path, **Auto** lets the engine negotiate, and falls back to an ffmpeg reader
+  for servers that refuse every forced transport. On the image path ffmpeg negotiates the transport
+  itself and reads both.
+- **Read the error.** Kite stops instead of reconnecting when retrying cannot help:
+    - *"That is not an RTSP address — it has to start with rtsp:// (or rtsps://)."* — fix the URL.
+    - *"The server refuses unicast streaming (RTSP 461) …"* (Native RTSP client) — the server only
+      offers multicast; check its unicast / multicast setting.
+    - *"No supported video track for this path — the stream offers …"* (Native RTSP client) — the
+      stream's codec is not supported; see below.
+    - *"This stream's codec cannot be carried over WebRTC (e.g. HEVC). Enable the native RTSP client
+      instead."* (classic direct path) — switch the **Native RTSP client** on.
 
 ## The stream keeps showing "Reconnecting…" — check the codec first
 
@@ -53,9 +62,11 @@ Before chasing the network: over RTSP Kite supports **H.264 and MJPEG** everywhe
 **HEVC/H.265** only where the **Kite RTSP client** decodes (Android and iPad always; Windows, Linux
 and macOS with the *Native RTSP client* on, the default — Windows additionally needs the "HEVC Video
 Extensions") — plus macOS on the classic path, whose browser engine plays HEVC itself. A
-stream in an unsupported codec — HEVC elsewhere, VP8, VP9 or AV1 — typically fails in exactly this
-way: it retries forever instead of reporting a codec problem, because from Kite's side an unplayable
-stream and an unreachable one look much alike.
+stream in an unsupported codec — HEVC elsewhere, VP8, VP9 or AV1 — can fail in exactly this way on
+the classic path: it retries forever instead of reporting a codec problem, because from Kite's side
+an unplayable stream and an unreachable one look much alike. The Native RTSP client and, for HEVC,
+the classic direct path stop with a codec error instead (see
+[An RTSP stream won't start](#an-rtsp-stream-wont-start)).
 
 If another player shows your stream fine while Kite only reconnects, the codec is the first thing to
 check at the source. Switching it to **H.264** is the quickest test. (Codec support is limited by
@@ -130,7 +141,8 @@ help:
 
 ## A specific RTSP server gives a black screen
 
-Some servers (notably the **OBS RTSP server**) reject the engine's native reader. Kite automatically
+This section applies to the classic path (**Native RTSP client** switched off). Some servers (notably
+the **OBS RTSP server**) reject the engine's native reader. Kite automatically
 retries such sources through an **ffmpeg fallback** reader — but that needs **ffmpeg**, which is a
 separate optional download:
 
@@ -256,6 +268,41 @@ reason Kite's Linux downloads are built for newer systems (see
 **[Installation](../getting-started/installation.md)**). Debian 13, Raspberry Pi OS Trixie and Ubuntu
 24.04 carry 2.52, where the engine settles back to idle. **Upgrading the distribution is the fix** —
 reinstalling Kite, or building it yourself, cannot change which engine your system provides.
+
+## Raspberry Pi 5: an HEVC stream freezes and stays dead until a reboot
+
+**What you see:** the picture freezes after a dropout, or right after the stream starts. Stopping
+and starting the stream does not bring it back, and no other program on the Pi can play HEVC either,
+until the Pi is rebooted.
+
+**Cause:** a fault in the Pi 5's HEVC decoder driver in Linux kernels **before 6.18.48**: a picture
+that was lost on the way makes the decoder hang.
+
+**Fix:** update the system and reboot.
+
+```bash
+sudo apt update && sudo apt full-upgrade
+sudo reboot
+uname -r        # 6.18.48 or newer
+```
+
+A current Raspberry Pi OS (Trixie) brings a kernel with the fix through this normal update.
+
+For a smooth picture on the Pi 5:
+
+- **Send HEVC, not H.264.** The Pi 5 decodes only HEVC in hardware.
+- **Set a short keyframe interval** at the encoder (1 s): after a lost packet Kite holds the picture
+  until the next keyframe.
+- **Use a Pi 5 with at least 4 GB of RAM.** The 2 GB model is not enough for Kite.
+
+## Raspberry Pi 4: what to expect
+
+Video can work on a Raspberry Pi 4, with limits:
+
+- **H.264 only.** That is the codec Kite decodes in hardware on the Pi 4.
+- **No promise of a smooth picture.** Its processor is much weaker than the Pi 5's, and the map and
+  the interface need it too. A smaller or slower stream (480p, 30 fps) helps.
+- **At least 4 GB of RAM**, as on the Pi 5. The 2 GB model is not enough.
 
 ## Raspberry Pi: garbled or black window right after start
 

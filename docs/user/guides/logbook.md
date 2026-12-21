@@ -8,8 +8,10 @@ Open it from the **Logbook** tool on the navigation rail.
 
 ## Recording happens automatically
 
-While you're connected with **flight logging enabled** (Settings), Kite records telemetry in the
-background and splits it into flights by **arm → disarm**. When a flight ends you get a short
+While you're connected with **flight logging enabled**
+([Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook)), Kite records telemetry in the
+background and splits it into flights by **arm → disarm**. A re-arm within 5 seconds of a disarm
+continues the same flight instead of starting a new one. When a flight ends you get a short
 **post-flight summary** where you can:
 
 - **Save or discard** the flight,
@@ -47,6 +49,9 @@ The detail panel shows everything about the selected flight:
 - **Vehicle** — the **[Vehicle library](vehicles.md)** entry the flight belongs to (a click opens it).
   The edit button opens a list to pick another vehicle or none, with **Add vehicle** beside it, which
   creates the vehicle pre-filled from the flight and links the flight to it.
+- **Type** — the platform type of the flight; the pencil changes it.
+- **FC ID** — the flight controller's unique ID, shown when the flight recorded one (see
+  **[Vehicles](vehicles.md#linking-flights)**).
 - **Battery** — the linked pack(s), each as its own chip (open it in the Battery Manager, or shown as
   *not in library*); edit to add or change serials. See **[Batteries](batteries.md)**.
 - **Mission** — the linked mission, openable in the Mission Manager.
@@ -54,7 +59,8 @@ The detail panel shows everything about the selected flight:
   them; the edit button again closes them without saving.
 - **Notes** and **pilot** — editable.
 - **Source & stored log** — where the flight came from (live recording or an import) and, when an
-  onboard log file was kept, an inline control to export or delete it. Behind the source stands
+  onboard log file was kept, an inline **Raw File** button that deletes it (the export is the
+  **Blackbox** button above the details, see [Exporting](#exporting)). Behind the source stands
   what the flight takes in the database: **≈ size** is an estimate of its recorded data, and
   **File size** is the stored original log on top of that. A linked pair shows the live recording
   and the imported log each with its own size.
@@ -66,26 +72,43 @@ The logbook view: the flight list (left) and the selected flight's details (righ
 
 ## Replaying a flight
 
-**Disconnect**, then select a flight and press play: Kite replays the recorded telemetry through the
+While no aircraft is connected, select a flight and press play: Kite replays the recorded telemetry through the
 **same instruments and map** as a live flight. The player gives you **play / pause**, a **timeline**
 scrubber and **playback speed**, and the flown **track** can be coloured by flight mode, altitude, speed
 or signal. If the flight has a linked mission, it's drawn alongside the track. 3D replay works too — see
 the **[3D map](map-3d.md)**.
+
+The controls in detail:
+
+- **Seek buttons** — back to the start (`|<`), and jumps of ±10 s, ±1 min and ±5 min around play / pause.
+- **Speed** — one button cycles through 0.25× / 0.5× / 1× / 2× / 4× / 10×.
+- **Track colouring** — the selector below the timeline, with a legend beside it: the flight modes
+  flown, the range of altitude or speed in your units, or the range of the signal value.
+- **3D model** — the selector at the bottom right picks the aircraft model on the map: **Auto (type)**
+  follows the flight's platform type, or choose **Quad**, **Tricopter**, **Plane**, **VTOL** or
+  **Generic**.
+- **MISSION** — shown when a mission is on the map; shows or hides it.
+- **REC / BBX** — the source of a [linked pair](#linked-flights-live-recording-and-onboard-log):
+  **REC** replays the live recording, **BBX** the imported onboard log. For a single flight only its
+  own source is selectable.
+- **Clock** — beside the title, the time of day in the log (flight start plus elapsed time).
+
+For a flight from an onboard log (INAV Blackbox, ArduPilot Dataflash, PX4 ULog), a **stick overlay**
+beside the player shows the recorded stick positions. Live recordings, `.tlog` and `.rawmsp` carry no
+RC channels, so they have none.
 
 ![Replaying a flight](../assets/guides/logbook/logbook_replay.png)
 /// caption
 Replaying a recorded flight — the player (play / pause, timeline, speed) drives the same instruments and map.
 ///
 
-While playback **runs**, the player folds into a slim strip under the top bar — craft and type,
-elapsed time, progress, total — so it hides as little of the picture as possible. Move the mouse
-into the area the full player occupies (or tap it on a touch screen) and it unfolds; leave the area
-(or tap anywhere else) and it folds again. While playback is **paused** the full player always stays
-open, so changing the speed, the track colouring or scrubbing never fights a folding panel. A map
-drag that ends in that area doesn't unfold it — only releasing the button there does. Clicking or
-tapping anywhere outside the Logbook panel collapses it to its info card, giving the map the room.
-On a small screen, where even the info card would lie over the replay player, the panel parks itself
-completely at that moment; its icon brings the info card back, and it then stays until you park it.
+!!! example "SCREENSHOT PLACEHOLDER"
+    **File:** `assets/guides/logbook/logbook_replay.png` (replaces existing) · **Shows:** replay player over the map · **State:** paused replay of a linked pair from an INAV Blackbox (REC / BBX both selectable, BBX active), 10 Hz / HI-RES switch, MISSION toggle, times below the buttons, track colouring with legend, 3D model selector, stick overlay beside the player · **Window:** desktop
+
+While playback **runs**, the player folds into a slim strip under the top bar that shows the
+progress. Hover over it, or tap it, to get the full player back; while playback is **paused** the
+full player stays open. A click on the map collapses the Logbook panel to its info card to make
+room for the replay.
 
 ### High-resolution replay
 
@@ -111,8 +134,9 @@ parses them into a temporary store and replays them exactly like logbook flights
 player, HI-RES included. Files dropped later join the same list, and a flash download with several
 logs lists them all. The Logbook panel shows those flights with their details **read-only**; nothing
 is linked, edited or checked for duplicates, the location name is looked up but no weather (weather
-is only fetched for live recordings). A file dropped **onto the Logbook panel itself** is imported
-as before.
+is only fetched for live recordings). **Track** exports the path of such a flight all the same (see
+[Exporting](#exporting)). A file dropped **onto the Logbook panel itself** is imported as before.
+Opening and dropping logs both need **Enable Flight Logbook** switched on in Settings.
 
 Liked what you saw? In the detail view, **Import** runs the normal import of just that flight —
 duplicate check and linking included — and drops it from the temporary list, while **Dismiss**
@@ -140,7 +164,8 @@ flights** — one per arm / disarm cycle. Kite detects that and offers to import
 own logbook entry. A log in the file that cannot be read does not stop the others: Kite imports the
 rest and then lists which logs failed and why. Imported telemetry logs (`.tlog` / `.rawmsp`) are
 treated as telemetry recordings and **split into separate flights on the arm / disarm markers** in the
-log, the same way a live recording is.
+log, the same way a live recording is. A `.tlog` recorded on a link shared by several vehicles
+imports only the first autopilot in it.
 
 A `.kflight` shows how many of its flights are done while it is imported. A flight the logbook
 already holds is skipped — the same aircraft name, the same start time (a few seconds apart for a log) and the same kind (recorded
@@ -159,6 +184,21 @@ PX4 ULog note: PX4 doesn't log a throttle *output*, so a replayed `.ulg` flight 
     brought over in a `.kflight`) has its track and records but not the stored original, so it has
     no **HI-RES** replay and no original-log export. The **Open** button is a desktop feature.
 
+### Linked flights: live recording and onboard log
+
+A flight can be in the logbook twice: once as Kite's **live recording**, once as the **onboard
+log** you import afterwards (INAV Blackbox, ArduPilot Dataflash, PX4 ULog). Kite notices this at the
+import — same craft name, start within a minute — and offers to **link** the two.
+
+A linked pair is **one flight** in the logbook:
+
+- one entry in the flight list, marked 🔗;
+- one flight in the lifetime totals of its vehicle and batteries;
+- two sources to replay: **REC** (the live recording) and **BBX** (the onboard log), switched in
+  the player.
+
+A link cannot be undone in the app.
+
 ## Selecting several flights
 
 Press **Select** next to the search field. The panel shows only the list, and every flight and every
@@ -168,38 +208,44 @@ ticks. They stay when you change the search, so you can collect flights over sev
 **Done** leaves the mode and drops the ticks. A long press on a flight (touch) or **Ctrl/⌘-click**
 (desktop) starts the same mode with that flight ticked.
 
-- **.kflight** exports the ticked flights into one file. A linked partner flight goes with its
-  flight, ticked or not.
-- **Delete** removes the ticked flights after a confirmation — exactly those: a linked partner
-  that is not ticked stays. The confirmation offers to add the battery usage of the deleted
-  flights to the lifetime totals of their batteries first. When the flights have video recordings
-  that no other flight uses, Kite then asks whether to delete those files too (desktop); they go
-  to the recycle bin / trash where there is one, after the flights are deleted. The same question
-  follows the delete button of a single flight — except when only the live half of a linked pair
-  is deleted, because the flight stays.
+- **.kflight** exports the ticked flights into one file. A
+  [linked pair](#linked-flights-live-recording-and-onboard-log) is exported with both its sources.
+- **Delete** removes the ticked flights after a confirmation. Of a linked pair it removes the
+  listed record only; the other one stays as a flight of its own. To delete a pair completely,
+  open it and use its delete button, which offers **Delete Both**.
+
+    The confirmation offers to add the battery usage of the deleted flights to the lifetime totals
+    of their batteries first. When the flights have video recordings that no other flight uses,
+    Kite then asks whether to delete those files too (desktop); they go to the recycle bin / trash
+    where there is one.
 
 ## Exporting
 
-- **`.kflight`** — export the open flight, or several at once (see
-  [Selecting several flights](#selecting-several-flights)), as Kite's portable flight file, to
-  move them to another install. The file carries the mission a flight is linked to and the weather
-  recorded with it; on import the mission is added to the Mission Manager's library, or the flight
-  is linked to the entry that is already there. A file written by a **newer** Kite version is still
-  imported: Kite takes over what it knows and tells you that not all data could be imported.
+A flight can leave the logbook in three forms:
 
-    **Video recordings** are not inside the file. When an exported flight has recordings in the
-    recording folder, Kite asks after the export whether to copy them as well; they go into a folder
-    named after the file with `_video` added (`Flights_3.kflight` → `Flights_3_video`), next to it.
-    Keep the two together. When you import such a file, Kite looks into that folder and asks whether
-    to import the recordings of the flights in your logbook into your own recording folder; with
-    them there the replay shows the video. A recording that is in your recording folder already is
-    linked again by itself, and the import says so. Both questions can be declined, and both are
-    desktop only.
-- **Original log file** — re-export the onboard log stored with the flight: an INAV Blackbox
-  (`.bbl` / `.txt`), ArduPilot Dataflash (`.bin`) or PX4 ULog (`.ulg`). For a flight that came out of a multi-flight
-  `.bbl`, this is that flight's own log, not the whole download. Imported `.tlog` / `.rawmsp` telemetry is parsed
-  straight in (not kept as a file), so there's nothing to re-export for those.
-- **Track** — export a flight's path as **KMZ / KML** (Google Earth), **GPX** or **CSV**.
+| Export | What you get | Use it for |
+|---|---|---|
+| **`.kflight`** | Kite's own flight file: the open flight, or [several at once](#selecting-several-flights) | moving flights to another Kite install |
+| **Blackbox** (desktop) | the original onboard log stored with the flight: `.bbl` / `.txt`, `.bin` or `.ulg` | analysis in the firmware's own tools |
+| **Track** | the flown path as **KMZ / KML**, **GPX** or **CSV** | Google Earth and other map tools |
+
+**`.kflight`** carries the mission a flight is linked to and the weather recorded with it. On import
+the mission goes into the Mission Manager's library, or the flight is linked to the entry that is
+already there. A file from a **newer** Kite version is imported as far as this version understands
+it, and Kite says so.
+
+**Video recordings** are not inside a `.kflight` file (desktop only):
+
+- **Export:** when a flight has recordings, Kite asks whether to copy them along. They go into a
+  folder beside the file, named after it with `_video` added (`Flights_3.kflight` →
+  `Flights_3_video`). Keep the two together.
+- **Import:** Kite looks into that folder and asks whether to copy the recordings into your own
+  recording folder, so the replay shows the video. A recording that is already there is linked
+  again by itself.
+
+**Blackbox** exports the log of this flight only, also when it came out of a download with several
+flights. Imported `.tlog` / `.rawmsp` telemetry is not kept as a file, so those flights have no
+original to export.
 
 The proposed file name of a single flight is its vehicle name and location where known, followed by the
 flight's date and local time — `Flight_<number>` stands in when neither is known.

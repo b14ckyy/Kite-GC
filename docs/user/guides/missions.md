@@ -15,7 +15,9 @@ The planner always targets one stack at a time:
   automatically. You can't switch it by hand while connected.
 - **Offline** — pick the stack yourself with the INAV / ArduPilot / PX4 selector so you can plan before
   you fly. For **ArduPilot** there's also a **vehicle-type** dropdown (Plane / Copter / QuadPlane /
-  Rover / Boat / Sub), which tunes the available commands and icons.
+  Rover / Boat / Sub), which tunes the available commands and icons. A `.plan` file, a `.kmission` or
+  a library mission that names a vehicle type switches this dropdown to it (not while connected — the
+  flight controller decides then).
 
 If you connect to a different stack while a plan is loaded, Kite asks before discarding it.
 
@@ -35,10 +37,13 @@ Whatever the stack, a mission is an ordered list of items that fall into two kin
 How each stack names them:
 
 - **INAV** — main: *Waypoint*, *PosHold*, *Land*, *Set POI*; modifiers: *Jump* (loop back N times),
-  *RTH* (return to home), *Set Heading*.
+  *RTH* (return to home), *Set Heading*. The editor's *Add modifier* list also offers **Fly By
+  Home**: it inserts a waypoint with the FBH flag at the [launch point](#on-the-map), and the editor
+  shows it in its own section (type Waypoint, PosHold or Land, and altitude).
 - **ArduPilot / PX4** — the items are MAVLink commands: the **navigation** commands (take-off, waypoint,
   loiter, land, RTL…) are the main steps, and **DO_ / CONDITION_** commands are the modifiers. Commands
-  that don't apply to the selected vehicle type get a soft **⚠** warning — never blocked, just flagged.
+  that don't apply to the selected vehicle type get a soft **⚠** warning. They are never blocked, but
+  **FC Upload** asks first (*Upload with unsupported commands?*, with their number).
 
 The split is the same on all three, and it's what shapes the list and the map (below).
 
@@ -53,7 +58,8 @@ The split is the same on all three, and it's what shapes the list and the map (b
   counts mission items.
 - A **Jump** is drawn as a repeat badge (**↺N**) linking back to its target.
 - A **Jump the flight controller would not arm with** — its target does not exist, is not a
-  waypoint, PosHold-time or Land, or is its own waypoint or the one next to it — is marked: the
+  waypoint, PosHold-time or Land, or is its own waypoint or the one next to it, or the jump is the
+  first entry of the mission — is marked: the
   waypoint it hangs on gets a dashed red ring, its row in the list a **⚠**. **FC Upload** and
   **EEPROM Save** stay locked until it is corrected; saving to a file or the library still works,
   so a jump can name a waypoint you place later.
@@ -63,6 +69,17 @@ The split is the same on all three, and it's what shapes the list and the map (b
 Waypoints appear as **numbered teardrop markers** joined by the route line, with type-specific icons
 (loiter circles for holds, a take-off / land marker, a Set-POI/ROI eye, a home marker, and so on). The
 numbers on the map match the list.
+
+**INAV launch point.** An orange **L** marker is the launch / home reference of an INAV plan. Kite
+places it at the flight controller's home, else at the first waypoint, else at the map centre; drag it
+to where you launch. REL altitudes are converted to and from AGL against it, and the terrain clearance
+of a REL mission starts from it. The dashed line of an **RTH** modifier ends at it, and a Fly By Home
+waypoint is placed on it. While the flight controller reports its home, the green **H** home marker
+takes its place.
+
+Loading a mission — from the flight controller, a file or the library — or switching the mission tab
+frames it in the part of the 2D map that panels and widgets leave free, unless the map follows the
+aircraft or a replay is running.
 
 ### Mission summary (footer)
 
@@ -123,7 +140,10 @@ Each waypoint carries an altitude against a **reference**:
 
 ## Building a mission
 
-- **Add** points by clicking on the map; **drag** a marker to move it; **reorder** in the list.
+- **Add** points by clicking on the map, or click on a leg of the route to **insert** a waypoint
+  there; **drag** a marker to move it. **Reorder** with the **▲ / ▼** buttons of the waypoint editor;
+  on ArduPilot / PX4 you can also drag a row in the list — the waypoint moves together with its
+  modifiers.
 - **Edit** a point (type, altitude, parameters) from its popup or the list. The popup's number fields
   are the same **+ / −** fields as everywhere in Kite: click into one and the mouse wheel steps it.
   The **trash can** buttons remove the waypoint or one of its modifiers; a tap on the map closes the
@@ -156,6 +176,8 @@ Each waypoint carries an altitude against a **reference**:
       ArduPilot / PX4 **`DO_` command** (speed change, camera trigger, servo, relay, …) — the same set
       as the single-waypoint editor's *Add modifier*. **Delete** the whole selection in one undoable step from the toolbar.
     - Works the same on **INAV, ArduPilot and PX4**.
+    - **ArduPilot / PX4 only:** **Ctrl/⌘+A** selects every waypoint, and dragging one selected marker
+      moves the whole selection. **Ctrl/⌘+drag** on the 2D map draws a selection box.
 - **Undo / redo** (**Ctrl+Z** / **Ctrl+Y**, or **Ctrl+Shift+Z** to redo) and **clear** are available
   while editing.
 - **Survey patterns** — generate an area scan instead of placing every leg by hand (see
@@ -295,8 +317,18 @@ flights still link to a mission you're removing. Saving **de-duplicates by conte
 unchanged plan won't pile up copies. There are **two export buttons**: **`.kmission`**, Kite's own
 file with everything the entry holds (name, notes, target system, planned home, vehicle class) for
 moving it to another Kite install, and the flight stack's own format (`.mission` / `.waypoints`) with
-the waypoints only, for other tools. **Import** takes both. Importing a mission the library already has adds
+the waypoints only, for other tools. **Import** takes both, and QGroundControl `.plan` files. For a
+`.mission`, `.waypoints` or `.plan` file it asks whether to **Load to map only** or **Import to
+library** (which loads it on the map too). Importing a mission the library already has adds
 nothing.
+
+Click a mission to open its details: a preview, its **Name** and **Notes** (edit them and press **Save
+name & notes**), the waypoint count, distance, altitudes, location, and the flights linked to it — click
+one to open it in the Logbook. **Load to Map**, the two export buttons and the delete button sit at the
+top of these details; a mission is deleted from there. With missions of more than one flight stack in
+the library, a format filter next to **Import** shows one stack at a time. While an aircraft is
+connected, a mission for another flight stack cannot be loaded (*Connected to a different autopilot —
+disconnect to load this mission*).
 
 Dropping files onto the window follows one rule: **`.kmission` files are always imported into the
 library** — several at once if you like — while `.mission`, `.waypoints` and `.plan` files are only
@@ -308,6 +340,9 @@ flight stack. If the drop also contains a plain mission file, that one gets the 
 /// caption
 The Mission Manager — your saved missions, grouped by location, ready to load to the map, export or delete.
 ///
+
+!!! example "SCREENSHOT PLACEHOLDER"
+    **File:** `assets/guides/missions/mission_manager.png` (replaces existing) · **Shows:** Mission Manager with an entry opened · **State:** detail toolbar with **Load to Map**, the two export buttons (`.mission` / `.waypoints` and `.kmission`) and the delete button; Name / Notes with **Save name & notes**; a linked flight in the list · **Window:** desktop
 
 ## Multiple missions (INAV)
 

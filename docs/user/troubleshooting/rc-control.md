@@ -28,8 +28,6 @@ classic **XInput** interface instead — automatically, nothing to set. Dependin
 1.5 seconds after it appears or with the first stick movement or button press after that, for example
 with an Xbox controller connected over Bluetooth. Pads that already work are not affected.
 
-- **Is Kite the active window?** On Windows a game controller only reports input while the Kite
-  window is in the foreground.
 - **Sticks feel inverted after an update?** The pad may now be read through the other interface —
   re-learn the mapping in the RC panel (**Learn**).
 - **Still nothing?** Set **Settings → Diagnostics → Log Level** to **Debug (verbose)**, plug the pad in,

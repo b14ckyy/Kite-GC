@@ -10,6 +10,11 @@ Packs are grouped (by cell count and capacity) and **searchable** (serial, label
 connector, chemistry). Pick one to open its detail; the toolbar creates a new pack and imports one from
 a file.
 
+Beside the title, **Group by** picks **Cell count → Capacity**, **Capacity → Cell count** or **Flat**,
+and ▲ / ▼ sets the direction. In grouped views the packs inside a group are sorted by serial; **Flat**
+adds a picker to sort by **Serial**, **Cells** or **Capacity**. Packs with the status *storage* are
+collected in a **Storage** group, retired and damaged ones in **Retired & Damaged**, both at the end.
+
 ![The battery library list and a pack's detail](../assets/guides/batteries/battery_manager.png)
 /// caption
 The battery library: the grouped pack list (left) and the selected pack's detail — spec, computed
@@ -39,7 +44,8 @@ opens with every value copied except the serial, and the copy starts with no usa
 
 Each pack accumulates **lifetime totals** — flight count, flight time, energy drawn (mAh) and
 charge / cycle counts — built from the flights linked to it. A flight that is in the logbook twice,
-recorded live and imported from its log and linked as a pair, counts once, with the values of the log.
+recorded live and imported from its log and
+[linked as a pair](logbook.md#linked-flights-live-recording-and-onboard-log), counts once, with the values of the log.
 You can also:
 
 - **+ Usage** (above the pack's details) — enter manual deltas (e.g. bench cycles, or flights from before you used Kite).

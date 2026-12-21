@@ -11,6 +11,7 @@ the full guide.
 | | Android | iPhone / iPad |
 |---|---|---|
 | **Download** | An `.apk` from the Releases page, installed by hand (sideload) | Public beta on [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App Store version follows later |
+| **Needs** | Android 7.0 or newer | iOS / iPadOS 16 or newer |
 | **Details** | [Installation → Android](installation.md#android) | [Installation → iPhone and iPad](installation.md#iphone-and-ipad) |
 
 ## Layout: phone or tablet
@@ -24,6 +25,11 @@ the full guide.
   the panels keep it), and **High-Resolution 3D** starts switched off. See
   **[Power Saving](../reference/settings.md#display)** and
   **[High-Resolution 3D](../reference/settings.md#3d-view)** in the Settings reference.
+- **Android:** Kite runs full screen in landscape, phones and tablets alike (it turns with the device
+  between the two landscape sides). The system bars are hidden; swipe in from the edge to bring them
+  back for a moment. Kite's text ignores the system font size — use **Settings → Interface → UI → UI
+  Scale** instead. The back gesture or button closes Kite only when pressed twice within two seconds
+  (*Press back again to close Kite*), so a stray swipe while panning the map does not end the link.
 
 ## Connecting
 
@@ -104,6 +110,6 @@ See **[Video](../guides/video.md)**, especially its platform notes.
   instead of a save dialog — an export on a mobile device is mostly a hand-over to another device or
   person. From Android 14 the sheet has a **Save to device** action; on older versions share to a file
   manager app to keep the file locally. iPhone and iPad still use the save dialog.
-- **Diagnostic log on Android:** the log folder is app-private, so **Settings → Diagnostics → Share log
+- **Diagnostic log:** the log folder is app-private, so **Settings → Diagnostics → Share log
   file** replaces *Open Folder* — pick the day and hand it to mail or a messenger. See
   **[Reporting a problem](../troubleshooting/reporting-issues.md)**.

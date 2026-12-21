@@ -63,8 +63,9 @@ Run the static checks — the project leans on them heavily:
 just check    # svelte-check + TypeScript + cargo check
 ```
 
-CI runs the same checks (plus clippy) on Linux, Windows and macOS for every push to `development`,
-`master` and the release branches, and for every PR targeting them. **PRs should be green before review.**
+CI runs the same checks (plus clippy and `cargo test`) on Linux, Windows and macOS, and a `cargo check`
+for the iOS and Android targets, for every push to `development`, `master` and the release branches,
+and for every PR targeting them. **PRs should be green before review.**
 
 For a **bug-fix PR**, add the **regression marker** to the description — one line, in exactly one of
 these two forms (the PR template has a slot for it):
@@ -142,9 +143,11 @@ Kite Ground Control is licensed under **[GPL-3.0-or-later](https://www.gnu.org/l
 - Every source file carries an SPDX header:
   ```
   // SPDX-License-Identifier: GPL-3.0-or-later
-  // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
+  // Copyright (C) 2026 Your Name
   ```
-  Add it to any new source file you create.
+  Add it to any new source file you create, with **your own name** in the copyright line (the
+  maintainer's files carry `Marc Hoffmann (b14ckyy)`). Use the comment syntax of the file type
+  (`#` in Python and shell scripts).
 - By submitting a contribution you agree it is licensed under the project's GPL-3.0-or-later terms.
 
 !!! note
