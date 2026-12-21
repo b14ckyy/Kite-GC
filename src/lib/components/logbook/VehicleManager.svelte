@@ -43,6 +43,7 @@
   import ConfirmDialog, { type DialogOptions } from '$lib/components/ConfirmDialog.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
+  import Dialog from '$lib/components/panel/Dialog.svelte';
 
   let { onBack }: { onBack: () => void } = $props();
 
@@ -789,11 +790,12 @@
   {/if}
 {/snippet}
 
-<!-- Detail (right) column toolbar: Export flush right. -->
-{#snippet detailToolbar()}
-  <div class="vmv-detail-actions">
-    <Button variant="data" icon="export" onclick={exportVehicle} title={$t('vehicleMgr.export')} />
-  </div>
+<!-- Same order as the logbook's detail header: the export beside the delete, the delete last. -->
+{#snippet detailActions()}
+  <Button variant="standard" icon="edit" onclick={startEdit}>{$t('vehicleMgr.edit')}</Button>
+  <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('vehicleMgr.duplicate')}</Button>
+  <Button variant="data" icon="export" onclick={exportVehicle} title={$t('vehicleMgr.export')} />
+  <Button variant="danger" icon="delete" onclick={deleteVehicle} title={$t('vehicleMgr.delete')} />
 {/snippet}
 
 {#snippet detail()}
@@ -900,11 +902,6 @@
       {/if}
 
       <div class="det-flights">
-        <div class="vmv-veh-actions">
-          <Button variant="standard" icon="edit" onclick={startEdit}>{$t('vehicleMgr.edit')}</Button>
-          <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('vehicleMgr.duplicate')}</Button>
-          <Button variant="danger" icon="delete" onclick={deleteVehicle} title={$t('vehicleMgr.delete')} />
-        </div>
         <LinkedFlights
           flights={linkedFlights}
           levels={['location']}
@@ -919,73 +916,60 @@
 {/snippet}
 
 <div class="vmv">
-  <PanelShell {variant} title={$t('vehicleMgr.toVehicles')} {toolbar} {body} {detailToolbar} {detail} />
+  <PanelShell {variant} title={$t('vehicleMgr.toVehicles')} {toolbar} {body} {detailActions} {detail} />
 </div>
 
 {#if editing}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={cancelEdit}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      {@render editForm()}
-    </div>
-  </div>
+  <Dialog title={isCreate ? $t('vehicleMgr.newTitle') : $t('vehicleMgr.editTitle')} width={600} zIndex={1000} onclose={cancelEdit}>
+    {@render editForm()}
+    {#snippet buttons()}
+      <Button variant="standard" onclick={cancelEdit}>{$t('vehicleMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      <Button variant="data" icon="save" onclick={saveForm}>{$t('vehicleMgr.save')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 {#if importFile}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={cancelImport}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      <div class="section-heading">{$t('vehicleMgr.importTitle')}</div>
-      <div class="vmv-image-frame vmv-image-frame-sm">
-        {#if importFile.vehicle.image}
-          <img class="vmv-image" src={importFile.vehicle.image} alt={importFile.vehicle.name} />
-        {:else}
-          <div class="vmv-image-placeholder"><span>🛩️</span></div>
-        {/if}
-      </div>
-      <div class="fc-info-grid">
-        <span class="fc-label">{$t('vehicleMgr.name')}</span><span class="fc-value">{importFile.vehicle.name}</span>
-        <span class="fc-label">{$t('vehicleMgr.type')}</span><span class="fc-value">{typeLabel(importFile.vehicle.vehicle_type)}</span>
-        <span class="fc-label">{$t('vehicleMgr.craftName')}</span><span class="fc-value">{importFile.vehicle.craft_name || '—'}</span>
-        {#if importFile.vehicle.model}<span class="fc-label">{$t('vehicleMgr.model')}</span><span class="fc-value">{importFile.vehicle.model}</span>{/if}
-      </div>
-      <div class="form-actions">
-        <Button variant="standard" onclick={cancelImport}>{$t('vehicleMgr.cancel')}</Button>
-        <Button variant="data" icon="import" disabled={importBusy || !importFile.vehicle.name.trim()} onclick={applyImport}>{$t('vehicleMgr.importDo')}</Button>
-      </div>
+  <Dialog title={$t('vehicleMgr.importTitle')} width={600} zIndex={1000} onclose={cancelImport}>
+    <div class="vmv-image-frame vmv-image-frame-sm">
+      {#if importFile.vehicle.image}
+        <img class="vmv-image" src={importFile.vehicle.image} alt={importFile.vehicle.name} />
+      {:else}
+        <div class="vmv-image-placeholder"><span>🛩️</span></div>
+      {/if}
     </div>
-  </div>
+    <div class="fc-info-grid">
+      <span class="fc-label">{$t('vehicleMgr.name')}</span><span class="fc-value">{importFile.vehicle.name}</span>
+      <span class="fc-label">{$t('vehicleMgr.type')}</span><span class="fc-value">{typeLabel(importFile.vehicle.vehicle_type)}</span>
+      <span class="fc-label">{$t('vehicleMgr.craftName')}</span><span class="fc-value">{importFile.vehicle.craft_name || '—'}</span>
+      {#if importFile.vehicle.model}<span class="fc-label">{$t('vehicleMgr.model')}</span><span class="fc-value">{importFile.vehicle.model}</span>{/if}
+    </div>
+    {#snippet buttons()}
+      <Button variant="standard" onclick={cancelImport}>{$t('vehicleMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      <Button variant="data" icon="import" disabled={importBusy || !importFile?.vehicle.name.trim()} onclick={applyImport}>{$t('vehicleMgr.importDo')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 <!-- Delete a vehicle with linked flights: transfer them, or delete without a transfer. -->
 {#if deleteAsk}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={() => { if (!deleteBusy) deleteAsk = null; }}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      <div class="section-heading">{$t('vehicleMgr.deleteTitle')}: {deleteAsk.vehicle.name}</div>
-      <div class="vmv-delete-msg">{$t('vehicleMgr.deleteMsgLinked', { values: { count: deleteAsk.count } })}</div>
-      <label class="fld"><span class="fld-label">{$t('vehicleMgr.deleteTransferTo')}</span>
-        <select class="fld-input" bind:value={transferTo} disabled={deleteBusy || transferTargets.length === 0}>
-          <option value={null}>{transferTargets.length ? $t('vehicleMgr.deleteTransferPick') : $t('vehicleMgr.deleteTransferNoTarget')}</option>
-          {#each transferTargets as x (x.id)}<option value={x.id}>{vehiclePickLabel(x)}</option>{/each}
-        </select>
-      </label>
-      <div class="vmv-delete-actions">
-        <Button variant="standard" disabled={deleteBusy} onclick={() => (deleteAsk = null)}>{$t('vehicleMgr.cancel')}</Button>
-        <Button variant="danger" icon="delete" disabled={deleteBusy} onclick={() => { const a = deleteAsk; if (a) void doDelete(a.vehicle, null); }}>{$t('vehicleMgr.deleteNoTransfer')}</Button>
-        <Button variant="data" disabled={deleteBusy || transferTo == null} onclick={confirmDeleteWithTransfer}>{$t('vehicleMgr.deleteTransferYes')}</Button>
-      </div>
-    </div>
-  </div>
+  <Dialog title={`${$t('vehicleMgr.deleteTitle')}: ${deleteAsk.vehicle.name}`} width={600} zIndex={1000} onclose={() => { if (!deleteBusy) deleteAsk = null; }}>
+    <div class="vmv-delete-msg">{$t('vehicleMgr.deleteMsgLinked', { values: { count: deleteAsk.count } })}</div>
+    <label class="fld"><span class="fld-label">{$t('vehicleMgr.deleteTransferTo')}</span>
+      <select class="fld-input" bind:value={transferTo} disabled={deleteBusy || transferTargets.length === 0}>
+        <option value={null}>{transferTargets.length ? $t('vehicleMgr.deleteTransferPick') : $t('vehicleMgr.deleteTransferNoTarget')}</option>
+        {#each transferTargets as x (x.id)}<option value={x.id}>{vehiclePickLabel(x)}</option>{/each}
+      </select>
+    </label>
+    {#snippet buttons()}
+      <Button variant="standard" disabled={deleteBusy} onclick={() => (deleteAsk = null)}>{$t('vehicleMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      <Button variant="danger" icon="delete" disabled={deleteBusy} onclick={() => { const a = deleteAsk; if (a) void doDelete(a.vehicle, null); }}>{$t('vehicleMgr.deleteNoTransfer')}</Button>
+      <Button variant="data" disabled={deleteBusy || transferTo == null} onclick={confirmDeleteWithTransfer}>{$t('vehicleMgr.deleteTransferYes')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 {#if statusMessage}<div class="veh-status">{statusMessage}</div>{/if}
@@ -1034,8 +1018,6 @@
 {/snippet}
 
 {#snippet editForm()}
-  <div class="section-heading">{isCreate ? $t('vehicleMgr.newTitle') : $t('vehicleMgr.editTitle')}</div>
-
   <div class="vmv-image-edit">
     <div class="vmv-image-frame vmv-image-frame-sm">
       {#if form.image}
@@ -1231,11 +1213,6 @@
     <textarea class="fld-input fld-area" rows="2" bind:value={form.notes}
       oninput={(e) => autoResize(e.target as HTMLTextAreaElement)} use:notesAutoSize={form.notes ?? ''}></textarea>
   </label>
-
-  <div class="form-actions">
-    <Button variant="standard" onclick={cancelEdit}>{$t('vehicleMgr.cancel')}</Button>
-    <Button variant="data" icon="save" onclick={saveForm}>{$t('vehicleMgr.save')}</Button>
-  </div>
 {/snippet}
 
 <style>
@@ -1243,7 +1220,6 @@
   .vmv-toolbtns { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
   .tb-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .tb-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  .vmv-detail-actions { display: flex; flex: 1; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 
   .setting-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
   .setting-input { height: 28px; padding: 0 8px; background: #434343; border: 1px solid #555; border-radius: 4px; color: #e0e0e0; font-size: 12px; }
@@ -1278,7 +1254,6 @@
   .veh-sep { margin: 0 5px; color: #666; }
 
   .vmv-delete-msg { font-size: 12px; color: #bbb; line-height: 1.5; margin-bottom: 10px; }
-  .vmv-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 12px; }
   .veh-badge-sm { font-size: 9px; color: #e0b050; border: 1px solid rgba(224, 176, 80, 0.4); border-radius: 999px; padding: 0 5px; text-transform: uppercase; }
 
   .vmv-detail { display: flex; flex-direction: column; gap: 6px; }
@@ -1304,8 +1279,6 @@
     border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45;
   }
 
-  .vmv-veh-actions { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-
   .fc-info-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: 12px; }
   .fc-label { color: #949494; }
   .fc-value { color: #e0e0e0; font-weight: 600; overflow-wrap: anywhere; }
@@ -1330,11 +1303,9 @@
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   .fld { display: block; }
   .fld-label { display: block; font-size: 11px; font-weight: 600; color: #949494; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
-  .fld-input { box-sizing: border-box; width: 100%; padding: 5px 7px; font-size: 12px; color: #e0e0e0; background: #1f1f1f; border: 1px solid #444; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  .fld-input { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; font-size: 12px; color: #e0e0e0; background: #434343; border: 1px solid #555; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
   .fld-input:focus { outline: none; border-color: #37a8db; }
-  .fld-area { resize: vertical; }
-  .form-actions { display: flex; gap: 6px; padding-top: 8px; }
-  .form-actions > :global(:first-child) { margin-right: auto; }
+  .fld-area { height: auto; padding: 5px 8px; resize: vertical; }
 
   .vmv-craft-fld { grid-column: 1 / -1; }
   .vmv-craft-row { display: flex; gap: 6px; align-items: stretch; }
@@ -1363,9 +1334,6 @@
     color: #e0e0e0; font-size: 12px; font-family: inherit; text-align: left; cursor: pointer;
   }
   .vmv-sensor-opt:hover { background: rgba(55, 168, 219, 0.18); }
-
-  .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-  .modal-card { background: #2e2e2e; border: 1px solid rgba(55, 168, 219, 0.35); border-radius: 8px; padding: 14px; width: min(600px, 100%); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
 
   .veh-status { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1001; padding: 6px 12px; font-size: 11px; color: #f39c12; background: rgba(0, 0, 0, 0.8); border-radius: 6px; }
   /* Phone: centre on the map area — a screen-centred pill runs under the widget column. */

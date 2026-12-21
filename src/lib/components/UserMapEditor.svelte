@@ -4,9 +4,8 @@
 -->
 
 <script lang="ts">
-  // Form of one user online map (Settings → Custom Online Provider → Add / Edit): name, URL template, max zoom,
-  // attribution, plus a Test that loads one tile through the normal tile loader. Validation runs on
-  // Save / Test; the template rules live in helpers/tileTemplate.ts.
+  // Form of one user online map (Settings → Custom Online Provider → Add / Edit). Validation runs on
+  // Save / Test; the template rules live in helpers/tileTemplate.ts. Save and Cancel sit in the dialog's row.
   import { onMount } from 'svelte';
   import { isMobile } from '$lib/platform';
   import { t } from 'svelte-i18n';
@@ -20,14 +19,12 @@
     initial = null,
     takenNames = [],
     onSave,
-    onCancel,
   }: {
     /** The map to edit; null = a new one. */
     initial?: UserMapSpec | null;
     /** Names of the OTHER user maps — a name may be used once (case-insensitive). */
     takenNames?: string[];
     onSave: (spec: Omit<UserMapSpec, 'id'> & { id?: string }) => void;
-    onCancel: () => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -92,7 +89,7 @@
     return Math.max(1, Math.min(22, Math.round(maxZoom) || 19));
   }
 
-  function save() {
+  export function save() {
     triedSave = true;
     if (nameProblem || urlProblem) return;
     onSave({ id: initial?.id, name: name.trim(), url: url.trim(), maxZoom: zoomClamped(), attribution: attribution.trim(), tileSize });
@@ -178,7 +175,7 @@
   </label>
 
   <div class="um-test">
-    <Button variant="standard" size="sm" icon="refresh" disabled={testing} onclick={test}>
+    <Button variant="standard" icon="refresh" disabled={testing} onclick={test}>
       {testing ? $t('settings.userMaps.testing') : $t('settings.userMaps.test')}
     </Button>
     {#if testResult}
@@ -191,11 +188,6 @@
         <span class="um-err">{$t('settings.userMaps.testFailed', { values: { tile: `${testResult.z}/${testResult.x}/${testResult.y}`, error: testResult.error } })}</span>
       {/if}
     {/if}
-  </div>
-
-  <div class="um-buttons">
-    <Button variant="standard" size="sm" onclick={onCancel}>{$t('settings.userMaps.cancel')}</Button>
-    <Button variant="data" size="sm" icon="save" onclick={save}>{$t('settings.userMaps.save')}</Button>
   </div>
 </div>
 
@@ -221,5 +213,4 @@
   .um-test { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
   .um-ok { font-size: 11px; color: #59aa29; }
   .um-err { font-size: 11px; color: #d40000; word-break: break-word; }
-  .um-buttons { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 </style>

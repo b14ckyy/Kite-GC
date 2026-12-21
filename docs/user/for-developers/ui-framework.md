@@ -76,6 +76,31 @@ scroll/bounding of the content field and the live variant transition — callers
 slots. Variants: `info` · `compact` · `wide-compact` · `advanced` · `fullscreen`. It lives inside the
 `.ui-scale` wrapper, so it scales with `--ui-scale` automatically.
 
+## Dialogs — `panel/Dialog.svelte`
+
+The shell for modal dialogs with content that can get long. The title stays fixed, the body is the only
+part that scrolls (inside a framed field like a panel's, or without frame via `framed={false}` when the
+body brings its own framed list), and the `buttons` snippet is a fixed row at the bottom that never
+scrolls away. A `<span class="kdlg-spacer">` in the row pushes the buttons before it to the left.
+`onclose` is called on Escape and, with `closeOnBackdrop`, on a backdrop click; without `onclose` the
+dialog only closes through its buttons. The width is a px number capped at the window, the height at
+90 % of it; the safe-area padding comes from the global dialog rule in `src/app.html`, whose class lists
+include `.kdlg-backdrop` / `.kdlg-box`. The box takes the focus when it opens unless a field inside
+took it. `zIndex` defaults to the layer of `ConfirmDialog`: a dialog that opens a confirm on top of
+itself passes a lower one. Declare a dialog outside a `PanelShell`: the shell's blur would trap the
+fixed backdrop.
+
+```svelte
+<Dialog title={$t('batteryMgr.editTitle')} width={540} onclose={cancel}>
+  …form…
+  {#snippet buttons()}
+    <Button onclick={cancel}>{$t('batteryMgr.cancel')}</Button>
+    <span class="kdlg-spacer"></span>
+    <Button variant="data" icon="save" onclick={save}>{$t('batteryMgr.save')}</Button>
+  {/snippet}
+</Dialog>
+```
+
 ## Safety-gesture controls
 
 For destructive or arming actions, use the deliberate-gesture controls instead of a plain button:

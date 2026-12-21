@@ -12,6 +12,7 @@
   import Toggle from './Toggle.svelte';
   import Foldout from './Foldout.svelte';
   import HoldToConfirm from './HoldToConfirm.svelte';
+  import Dialog from './Dialog.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
 
   let { initial = 'compact', label = 'Panel' }:
@@ -29,6 +30,7 @@
   let togVal = $state(true); // toggle demo
   let numVal = $state(50);
   let wide = $state(false);
+  let dialog = $state<'framed' | 'plain' | null>(null);
 </script>
 
 <!-- Floating test switcher (outside the panel so it doesn't affect the panel's width). -->
@@ -97,6 +99,11 @@
         <span class="pg-inline">Battery <Button variant="compact" icon="edit" title="Edit (selection list or linked entry)" /> <Button variant="compact" icon="link">Link</Button> <Button variant="warning" size="inline" icon="close" title="Unlink" /> <Button variant="danger" size="inline" icon="delete">Raw File</Button></span>
         <Button variant="standard" size="sm">dense row, sm 24</Button>
       </div>
+      <div class="pg-note pg-gap">Dialogs (panel/Dialog.svelte)</div>
+      <div class="pg-gallery">
+        <Button variant="standard" onclick={() => (dialog = 'framed')}>Dialog, framed</Button>
+        <Button variant="standard" onclick={() => (dialog = 'plain')}>Dialog, framed=false</Button>
+      </div>
       <div class="pg-note pg-gap">Placeholder content</div>
       {#each Array(8) as _, i}<div class="pg-line">placeholder row {i + 1}</div>{/each}
     {/if}
@@ -131,6 +138,17 @@
     {#each Array(8) as _, i}<div class="pg-line">param {i + 1}</div>{/each}
   {/snippet}
 </PanelShell>
+
+<!-- Outside the shell: its blur would be the containing block of the fixed backdrop. -->
+{#if dialog}
+  <Dialog title={dialog === 'framed' ? 'Dialog, framed' : 'Dialog, framed=false'} width={420} framed={dialog === 'framed'} onclose={() => (dialog = null)} closeOnBackdrop>
+    {#each Array(30) as _, i}<div class="pg-line">dialog body row {i + 1}</div>{/each}
+    {#snippet buttons()}
+      <Button variant="standard" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button variant="data" icon="save" onclick={() => (dialog = null)}>Save</Button>
+    {/snippet}
+  </Dialog>
+{/if}
 
 <style>
   .pg-switcher {

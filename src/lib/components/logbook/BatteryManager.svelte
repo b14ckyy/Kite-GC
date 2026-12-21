@@ -11,7 +11,6 @@
 -->
 <script lang="ts">
   import { t } from 'svelte-i18n';
-  import { escapeKey } from '$lib/actions/escapeKey';
   import { get } from 'svelte/store';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
@@ -31,6 +30,7 @@
   import { requestOpenFlightId } from '$lib/stores/missionManager';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import Dialog from '$lib/components/panel/Dialog.svelte';
   import LinkedFlights from './LinkedFlights.svelte';
   import { listedFlightAt, withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -588,30 +588,27 @@
   </span>
 {/snippet}
 
-<!-- Toolbar (main column): group/sort row · search · button row (Back · New / Import). -->
+<!-- Beside the title, where the logbook keeps its sort picker. -->
+{#snippet sortControls()}
+  {#if $batteryGroupMode === 'flat'}
+    <select class="setting-select" bind:value={$batterySortField} title={$t('batteryMgr.sortField')} aria-label={$t('batteryMgr.sortField')}>
+      <option value="serial">{$t('batteryMgr.serial')}</option>
+      <option value="cell">{$t('batteryMgr.cells')}</option>
+      <option value="capacity">{$t('batteryMgr.capacity')}</option>
+    </select>
+  {/if}
+  <select class="setting-select" bind:value={$batteryGroupMode} title={$t('batteryMgr.groupMode')} aria-label={$t('batteryMgr.groupMode')}>
+    <option value="cell-capacity">{$t('batteryMgr.groupCellCap')}</option>
+    <option value="capacity-cell">{$t('batteryMgr.groupCapCell')}</option>
+    <option value="flat">{$t('batteryMgr.groupFlat')}</option>
+  </select>
+  <Button variant="standard" title={$t('batteryMgr.sortDir')} onclick={() => batteryLeafAsc.update((v) => !v)}>
+    {$batteryLeafAsc ? '▲' : '▼'}
+  </Button>
+{/snippet}
+
 {#snippet toolbar()}
   <div class="bmv2-toolstack">
-    <div class="setting-row">
-      <span class="setting-label">{$t('batteryMgr.groupMode')}</span>
-      <div class="bmv2-order">
-        {#if $batteryGroupMode === 'flat'}
-          <select class="setting-select" bind:value={$batterySortField} title={$t('batteryMgr.sortField')}>
-            <option value="serial">{$t('batteryMgr.serial')}</option>
-            <option value="cell">{$t('batteryMgr.cells')}</option>
-            <option value="capacity">{$t('batteryMgr.capacity')}</option>
-          </select>
-        {/if}
-        <select class="setting-select" bind:value={$batteryGroupMode}>
-          <option value="cell-capacity">{$t('batteryMgr.groupCellCap')}</option>
-          <option value="capacity-cell">{$t('batteryMgr.groupCapCell')}</option>
-          <option value="flat">{$t('batteryMgr.groupFlat')}</option>
-        </select>
-        <Button variant="standard" title={$t('batteryMgr.sortDir')} onclick={() => batteryLeafAsc.update((v) => !v)}>
-          {$batteryLeafAsc ? '▲' : '▼'}
-        </Button>
-      </div>
-    </div>
-
     <div class="setting-row">
       <input
         type="text"
@@ -700,14 +697,15 @@
   {/if}
 {/snippet}
 
-<!-- Detail (right) column toolbar: Export flush right (mirrors the flight view's export toolbar). -->
-{#snippet detailToolbar()}
-  <div class="bmv2-detail-actions">
-    <Button variant="data" icon="export" onclick={exportBattery} title={$t('batteryMgr.export')} />
-  </div>
+<!-- Same order as the logbook's detail header: the export beside the delete, the delete last. -->
+{#snippet detailActions()}
+  <Button variant="standard" icon="edit" onclick={startEdit}>{$t('batteryMgr.edit')}</Button>
+  <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('batteryMgr.duplicate')}</Button>
+  <Button variant="standard" icon="add" title={$t('batteryMgr.addUsageTitle')} onclick={startUsage}>{$t('batteryMgr.addUsage')}</Button>
+  <Button variant="data" icon="export" onclick={exportBattery} title={$t('batteryMgr.export')} />
+  <Button variant="danger" icon="delete" onclick={deleteBattery} title={$t('batteryMgr.delete')} />
 {/snippet}
 
-<!-- Detail (right) column field: identity · lifetime · linked flights. -->
 {#snippet detail()}
   {#if selected}
     {@const b = selected}
@@ -750,13 +748,6 @@
       {/if}
 
       <div class="det-flights">
-        <!-- Pack actions above the flight list (spread left→right) so they stay put as the list grows. -->
-        <div class="bmv2-pack-actions">
-          <Button variant="standard" icon="edit" onclick={startEdit}>{$t('batteryMgr.edit')}</Button>
-          <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('batteryMgr.duplicate')}</Button>
-          <Button variant="standard" icon="add" onclick={startUsage}>{$t('batteryMgr.addUsage')}</Button>
-          <Button variant="danger" icon="delete" onclick={deleteBattery} title={$t('batteryMgr.delete')} />
-        </div>
         <LinkedFlights
           flights={linkedFlights}
           levels={['location', 'craft']}
@@ -772,92 +763,84 @@
 {/snippet}
 
 <div class="bmv2">
-  <PanelShell {variant} title={$t('batteryMgr.toBatteries')} {toolbar} {body} {detailToolbar} {detail} />
+  <PanelShell {variant} title={$t('batteryMgr.toBatteries')} headerActions={sortControls} {toolbar} {body} {detailActions} {detail} />
 </div>
 
 <!-- Create / edit modal (works without a selection → used by "New"). -->
 {#if editing}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={cancelEdit}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      {@render editForm()}
-    </div>
-  </div>
+  <Dialog title={isCreate ? $t('batteryMgr.newTitle') : $t('batteryMgr.editTitle')} width={540} zIndex={1000} onclose={cancelEdit}>
+    {@render editForm()}
+    {#snippet buttons()}
+      <Button variant="standard" onclick={cancelEdit}>{$t('batteryMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      <Button variant="data" icon="save" onclick={saveForm}>{$t('batteryMgr.save')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 {#if showUsage}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={cancelUsage}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      {@render usageForm()}
-    </div>
-  </div>
+  <Dialog title={$t('batteryMgr.addUsageTitle')} width={540} zIndex={1000} onclose={cancelUsage}>
+    {@render usageForm()}
+    {#snippet buttons()}
+      <Button variant="standard" onclick={cancelUsage}>{$t('batteryMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      <Button variant="data" icon="add" onclick={saveUsage}>{$t('batteryMgr.uAdd')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 {#if importFile}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={cancelImport}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      <div class="section-heading">{$t('batteryMgr.importTitle')}</div>
-      {#if importFile.consolidated}
-        <div class="usage-hint">{$t('batteryMgr.importConsolidatedInfo', { values: { count: String(importFile.flight_count) } })}</div>
-      {:else}
-        <div class="usage-hint">{$t('batteryMgr.importBaseInfo')}</div>
-      {/if}
+  <Dialog title={$t('batteryMgr.importTitle')} width={540} zIndex={1000} onclose={cancelImport}>
+    {#if importFile.consolidated}
+      <div class="usage-hint">{$t('batteryMgr.importConsolidatedInfo', { values: { count: String(importFile.flight_count) } })}</div>
+    {:else}
+      <div class="usage-hint">{$t('batteryMgr.importBaseInfo')}</div>
+    {/if}
 
-      <div class="fld">
-        <span class="fld-label">{$t('batteryMgr.serial')}{importSerialEditable ? ' *' : ''}</span>
-        <input
-          class="fld-input"
-          type="text"
-          value={importSerial}
-          readonly={!importSerialEditable}
-          autocapitalize="characters"
-          autocomplete="off"
-          spellcheck="false"
-          oninput={(e) => (importSerial = normalizeSerial(e.currentTarget.value))}
-        />
-      </div>
-      {#if importSerialEditable}
-        <div class="usage-hint">
-          {importConflict ? $t('batteryMgr.importSerialExists') : $t('batteryMgr.importSerialFree')}
-        </div>
-      {/if}
-
-      <div class="fc-info-grid">
-        <span class="fc-label">{$t('batteryMgr.label')}</span><span class="fc-value">{importFile.pack.label || '—'}</span>
-        <span class="fc-label">{$t('batteryMgr.chemistry')}</span><span class="fc-value">{chemLabel(importFile.pack.chemistry)}</span>
-        <span class="fc-label">{$t('batteryMgr.cells')}</span><span class="fc-value">{importFile.pack.cell_count != null ? `${importFile.pack.cell_count}S` : '—'}</span>
-        <span class="fc-label">{$t('batteryMgr.capacity')}</span><span class="fc-value">{importFile.pack.capacity_mah != null ? `${importFile.pack.capacity_mah} mAh` : '—'}</span>
-        <span class="fc-label">{$t('batteryMgr.manufacturer')}</span><span class="fc-value">{[importFile.pack.manufacturer, importFile.pack.model].filter(Boolean).join(' ') || '—'}</span>
-        <span class="fc-label">{$t('batteryMgr.connector')}</span><span class="fc-value">{importFile.pack.connector || '—'}</span>
-        <span class="fc-label">{$t('batteryMgr.status')}</span><span class="fc-value">{statusLabel(importFile.pack.status)}</span>
-        <span class="fc-label">{$t('batteryMgr.cycles')}</span><span class="fc-value">{importFile.base_cycles.toFixed(1)}</span>
-        <span class="fc-label">{$t('batteryMgr.flightTime')}</span><span class="fc-value">{formatDurationSec(importFile.base_flight_seconds)}</span>
-        <span class="fc-label">{$t('batteryMgr.totalMah')}</span><span class="fc-value">{importFile.base_mah} mAh</span>
-        <span class="fc-label">{$t('batteryMgr.charges')}</span><span class="fc-value">{importFile.base_charges}</span>
-      </div>
-
-      <div class="form-actions">
-        <Button variant="standard" onclick={cancelImport}>{$t('batteryMgr.cancel')}</Button>
-        {#if importSerialEditable && importConflict}
-          <Button variant="standard" disabled={importBusy} onclick={() => applyImport('consolidate')}>{$t('batteryMgr.importConsolidate')}</Button>
-          <Button variant="danger" disabled={importBusy} onclick={() => applyImport('overwrite')}>{$t('batteryMgr.importOverwrite')}</Button>
-        {:else}
-          <Button variant="data" icon="import" disabled={importBusy || !importSerial.trim()} onclick={() => applyImport('new')}>{$t('batteryMgr.importDo')}</Button>
-        {/if}
-      </div>
+    <div class="fld">
+      <span class="fld-label">{$t('batteryMgr.serial')}{importSerialEditable ? ' *' : ''}</span>
+      <input
+        class="fld-input"
+        type="text"
+        value={importSerial}
+        readonly={!importSerialEditable}
+        autocapitalize="characters"
+        autocomplete="off"
+        spellcheck="false"
+        oninput={(e) => (importSerial = normalizeSerial(e.currentTarget.value))}
+      />
     </div>
-  </div>
+    {#if importSerialEditable}
+      <div class="usage-hint">
+        {importConflict ? $t('batteryMgr.importSerialExists') : $t('batteryMgr.importSerialFree')}
+      </div>
+    {/if}
+
+    <div class="fc-info-grid">
+      <span class="fc-label">{$t('batteryMgr.label')}</span><span class="fc-value">{importFile.pack.label || '—'}</span>
+      <span class="fc-label">{$t('batteryMgr.chemistry')}</span><span class="fc-value">{chemLabel(importFile.pack.chemistry)}</span>
+      <span class="fc-label">{$t('batteryMgr.cells')}</span><span class="fc-value">{importFile.pack.cell_count != null ? `${importFile.pack.cell_count}S` : '—'}</span>
+      <span class="fc-label">{$t('batteryMgr.capacity')}</span><span class="fc-value">{importFile.pack.capacity_mah != null ? `${importFile.pack.capacity_mah} mAh` : '—'}</span>
+      <span class="fc-label">{$t('batteryMgr.manufacturer')}</span><span class="fc-value">{[importFile.pack.manufacturer, importFile.pack.model].filter(Boolean).join(' ') || '—'}</span>
+      <span class="fc-label">{$t('batteryMgr.connector')}</span><span class="fc-value">{importFile.pack.connector || '—'}</span>
+      <span class="fc-label">{$t('batteryMgr.status')}</span><span class="fc-value">{statusLabel(importFile.pack.status)}</span>
+      <span class="fc-label">{$t('batteryMgr.cycles')}</span><span class="fc-value">{importFile.base_cycles.toFixed(1)}</span>
+      <span class="fc-label">{$t('batteryMgr.flightTime')}</span><span class="fc-value">{formatDurationSec(importFile.base_flight_seconds)}</span>
+      <span class="fc-label">{$t('batteryMgr.totalMah')}</span><span class="fc-value">{importFile.base_mah} mAh</span>
+      <span class="fc-label">{$t('batteryMgr.charges')}</span><span class="fc-value">{importFile.base_charges}</span>
+    </div>
+
+    {#snippet buttons()}
+      <Button variant="standard" onclick={cancelImport}>{$t('batteryMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      {#if importSerialEditable && importConflict}
+        <Button variant="standard" disabled={importBusy} onclick={() => applyImport('consolidate')}>{$t('batteryMgr.importConsolidate')}</Button>
+        <Button variant="danger" disabled={importBusy} onclick={() => applyImport('overwrite')}>{$t('batteryMgr.importOverwrite')}</Button>
+      {:else}
+        <Button variant="data" icon="import" disabled={importBusy || !importSerial.trim()} onclick={() => applyImport('new')}>{$t('batteryMgr.importDo')}</Button>
+      {/if}
+    {/snippet}
+  </Dialog>
 {/if}
 
 {#if statusMessage}<div class="bat-status">{statusMessage}</div>{/if}
@@ -878,7 +861,6 @@
 {/snippet}
 
 {#snippet editForm()}
-  <div class="section-heading">{isCreate ? $t('batteryMgr.newTitle') : $t('batteryMgr.editTitle')}</div>
   <div class="form-grid">
     <label class="fld"><span class="fld-label">{$t('batteryMgr.serial')} *</span>
       <input
@@ -938,14 +920,9 @@
     <textarea class="fld-input fld-area" rows="2" bind:value={form.notes}
       oninput={(e) => autoResize(e.target as HTMLTextAreaElement)} use:notesAutoSize={form.notes ?? ''}></textarea>
   </label>
-  <div class="form-actions">
-    <Button variant="standard" onclick={cancelEdit}>{$t('batteryMgr.cancel')}</Button>
-    <Button variant="data" icon="save" onclick={saveForm}>{$t('batteryMgr.save')}</Button>
-  </div>
 {/snippet}
 
 {#snippet usageForm()}
-  <div class="section-heading">{$t('batteryMgr.addUsageTitle')}</div>
   <div class="usage-hint">{$t('batteryMgr.addUsageHint')}</div>
   <div class="form-grid">
     <div class="fld"><span class="fld-label">{$t('batteryMgr.uCycles')}</span>
@@ -961,27 +938,18 @@
       <NumberStepper bind:value={usage.charges} min={0} step={1} decimals={0} allowEmpty placeholder="0" />
     </div>
   </div>
-  <div class="form-actions">
-    <Button variant="standard" onclick={cancelUsage}>{$t('batteryMgr.cancel')}</Button>
-    <Button variant="data" icon="add" onclick={saveUsage}>{$t('batteryMgr.uAdd')}</Button>
-  </div>
 {/snippet}
 
 <style>
   /* Toolbar rows: stacked full-width (the shell toolbar slot is a flex row). */
   .bmv2-toolstack { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-  .bmv2-order { display: flex; align-items: center; gap: 6px; }
   .bmv2-toolbtns { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
   .tb-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .tb-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
-  /* Detail actions flush right (mirrors the flight view's export toolbar). */
-  .bmv2-detail-actions { display: flex; flex: 1; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
-
   .setting-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
-  .setting-label { font-size: 12px; color: #e0e0e0; }
   /* Form controls match the md button height (28px) so toolbars align cleanly (no vertical jog). */
-  .setting-select { height: 28px; padding: 0 8px; background: #434343; border: 1px solid #555; border-radius: 4px; color: #e0e0e0; font-size: 12px; }
+  .setting-select { height: 28px; padding: 0 8px; background: #434343; border: 1px solid #555; border-radius: 4px; color: #e0e0e0; font-size: 12px; min-width: 70px; }
   .setting-input { height: 28px; padding: 0 8px; background: #434343; border: 1px solid #555; border-radius: 4px; color: #e0e0e0; font-size: 12px; }
   .bmv2-search { flex: 1; min-width: 0; }
   .bmv2-search-clear { background: none; border: none; color: #777; cursor: pointer; font-size: 13px; padding: 2px 4px; line-height: 1; flex-shrink: 0; }
@@ -1023,9 +991,6 @@
     border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45;
   }
 
-  /* Pack actions above the flight list (spread left→right). */
-  .bmv2-pack-actions { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-
   .fc-info-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: 12px; }
   .fc-label { color: #949494; }
   .used-at { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -1036,17 +1001,12 @@
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   .fld { display: block; }
   .fld-label { display: block; font-size: 11px; font-weight: 600; color: #949494; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
-  .fld-input { box-sizing: border-box; width: 100%; padding: 5px 7px; font-size: 12px; color: #e0e0e0; background: #1f1f1f; border: 1px solid #444; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  .fld-input { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; font-size: 12px; color: #e0e0e0; background: #434343; border: 1px solid #555; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
   .fld-input:focus { outline: none; border-color: #37a8db; }
   .fld-input:disabled { opacity: 0.6; }
-  .fld-area { resize: vertical; }
-  .form-actions { display: flex; gap: 6px; padding-top: 8px; }
-  .form-actions > :global(:first-child) { margin-right: auto; }
+  .fld-area { height: auto; padding: 5px 8px; resize: vertical; }
 
   .usage-hint { font-size: 11px; color: #949494; margin-bottom: 6px; }
-
-  .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-  .modal-card { background: #2e2e2e; border: 1px solid rgba(55, 168, 219, 0.35); border-radius: 8px; padding: 14px; width: min(540px, 100%); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
 
   .bat-status { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1001; padding: 6px 12px; font-size: 11px; color: #f39c12; background: rgba(0, 0, 0, 0.8); border-radius: 6px; }
   /* Phone: centre on the map area — a screen-centred pill runs under the widget column. */

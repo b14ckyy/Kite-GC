@@ -315,8 +315,6 @@
     gap: 4px;
     overflow-y: auto;
     min-height: 0;
-    scrollbar-width: thin;
-    scrollbar-color: #555 transparent;
   }
   .gc-row {
     padding: 5px 8px;

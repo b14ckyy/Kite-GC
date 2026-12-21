@@ -91,8 +91,6 @@
     gap: 1px;
     max-height: 108px; /* ~5 lines, then it scrolls to the newest */
     overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: #555 transparent;
   }
   .msg-lines::-webkit-scrollbar { width: 6px; }
   .msg-lines::-webkit-scrollbar-thumb { background: #555; border-radius: 3px; }

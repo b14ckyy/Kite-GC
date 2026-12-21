@@ -1991,7 +1991,7 @@
     "unknownCap": "mAh inconnu",
     "edit": "Modifier",
     "delete": "Supprimer",
-    "addUsage": "Ajouter un usage",
+    "addUsage": "Usage",
     "addUsageTitle": "Ajouter un usage",
     "addUsageHint": "Ajoute de la consommation aux totaux persistants de cette batterie (p. ex. cycles d'établi antérieurs). Les valeurs sont ajoutées, jamais écrasées.",
     "import": "Importer",

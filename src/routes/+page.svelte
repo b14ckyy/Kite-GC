@@ -1484,7 +1484,7 @@
     const onDown = (e: PointerEvent) => {
       if (!logbookHasFlightOnMap || logbookMinimized) return;
       const target = e.target as Element | null;
-      if (target?.closest('.logbook-host, .dialog-backdrop, .error-toast')) return;
+      if (target?.closest('.logbook-host, .dialog-backdrop, .kdlg-backdrop, .error-toast')) return;
       minimizeLogbook();
       // Only on this collapse: a card brought back by hand stays through the next tap on the map.
       hideLogbookOverPlayer();
@@ -1618,6 +1618,17 @@
       settings.patch({ navPanelOpen: true });
       setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
     }
+  }
+
+  // selectTab would hide the Video panel when it is the one already showing.
+  function showVideoPanel() {
+    if (navPanelOpen && !panelHidden && !terrainOpen && activeTab === 'video') return;
+    if (activeTab === 'video' && !terrainOpen) {
+      panelHidden = false;
+      if (!navPanelOpen) toggleNavPanel();
+      return;
+    }
+    selectTab('video');
   }
 
   /** Folder picker for the storage-location settings. Desktop: a real path. Android: the SAF tree picker;
@@ -3313,12 +3324,12 @@
     patchPhoneWidgets(next);
   }
   // Phone map search: the top-most button of the map's corner column — above the 2D/3D and follow
-  // buttons, and above the docked video's toggle while PhoneVideoDock shows it (a live source, the
+  // buttons, and above the docked video's toggle while PhoneVideoDock shows it (a live or retried source, the
   // video not in a widget tile). Not while the map is the docked frame's mini map: no jump goes there.
   const PHONE_CTL_STEP_PX = 46; // 38 px button + 8 px gap, as the corner column
   const phoneSearchShown = $derived(phoneUi && !mapInFrame);
   const phoneSearchBottomPx = $derived(
-    8 + PHONE_CTL_STEP_PX * (hasVideo && $videoState.status === 'live' && !phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed') ? 3 : 2),
+    8 + PHONE_CTL_STEP_PX * (hasVideo && ($videoState.status === 'live' || $videoState.reconnecting) && !phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed') ? 3 : 2),
   );
 
   // The video store needs it: Start then leaves the floating window parked — the tile is the picture.
@@ -4429,6 +4440,7 @@
     width={dockW}
     height={dockH}
     widgetActive={phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed')}
+    onopenpanel={showVideoPanel}
   />
   {/if}
   {#if phoneSearchShown}
