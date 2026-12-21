@@ -19,6 +19,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     writes one backup next to it before migrating (`flights.pre-migration-backup.db`) — but the
     migrated database cannot be opened by Kite 1.0 any more, so there is no way back except that
     backup. A step that closes the door behind you is a major version.
+    (More than 800 lines of changelog would have made the case on their own.)
 
     **Highlights**
 
@@ -203,6 +204,28 @@ inside the box of the feature release they belong to, so the notes for one relea
         [RC control → A FrSky radio over Bluetooth](guides/rc-control.md#a-frsky-radio-over-bluetooth).
         [#348]
 
+    ??? info "Kite looks better than ever — one standard for panels, dialogs and lists"
+        Panels, dialogs and lists now share one set of controls. Buttons and fields have one
+        height; the ones that command the aircraft (Vehicle Control, the waypoint editors, the
+        guided target) are a step larger, and lists and detail rows use small in-line buttons.
+        Fold-out sections share one bar, and the tabs and switches of the Radar panel and undo /
+        redo of the mission panels sit in the title row. [#301] · [#396]
+
+        **Dialogs keep their buttons in view.** A dialog with long content has a fixed title, a
+        framed field that scrolls and a button row that never scrolls away, and every dialog stays
+        inside the window. A click beside a dialog that asks for a decision or holds input no
+        longer dismisses it. [#300] · [#330] · [#405]
+
+        **Actions sit above the detail.** In the logbook and in the vehicle and battery lists,
+        the exports, Edit, Duplicate and Delete are in one row above the detail box. [#405]
+
+        **The small things:** one thin scrollbar everywhere, one blue focus frame on every field
+        and dropdown, and error messages as a toast that wraps its text instead of cutting it
+        after one line. [#399] · [#405]
+
+        The rules behind it are written down for contributors:
+        [Design principles](for-developers/ui-framework.md#design-principles).
+
     ??? info "Kite updates itself"
         The update notice shows the **release notes** in the dialog, and next to *Open Release Page*
         there is **Update and Restart**: Kite downloads the new version, installs it and starts
@@ -225,8 +248,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       Wi-Fi links, a touch layout and shared storage folders (Google Play or APK download).
       [#79]
     - **iPhone & iPad support** — native iOS/iPadOS build with phone and tablet layouts, Bluetooth
-      LE and Wi-Fi MAVLink (public beta on TestFlight, the App Store follows later). Contributed by
-      Sebastian Kumor. [#16]
+      LE and Wi-Fi (TCP / UDP) links (public beta on TestFlight, the App Store follows later).
+      Contributed by Sebastian Kumor. [#16]
     - **Android on 32-bit ARM** — beside the arm64 APK there is one for 32-bit ARM devices
       (`armv7`), and the Play Store version carries both. It has not run on such a device yet.
       [#340]
@@ -296,20 +319,11 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Android: exports go to the share sheet** — flights, tracks, missions, vehicles and batteries
       are handed to the system share sheet instead of a save dialog (Android 14 and later also offer
       *Save to device* there). See [Logbook](guides/logbook.md#exporting). [#315]
-    - **Readable file names for exported flights** — vehicle, location, date and time instead of
-      the flight number, on every platform. [#315]
     - **Database upgrade you can see** — while Kite backs up and upgrades the flight database it
       shows a notice instead of an empty logbook; afterwards it names the size of the backup and asks
       whether to delete it (to the recycle bin on desktop), keep it, or be reminded in 14 days.
       Choosing a database folder with an older database asks before upgrading it. See
       [Logbook](guides/logbook.md#the-database-updates-and-the-automatic-backup). [#313]
-    - **The flight database moves with its folder** — changing the database folder on Windows,
-      Linux and macOS now asks whether to move the database there. A database already in the new
-      folder can be opened or overwritten, and the previous one backed up into the new folder, kept
-      or deleted. Kite's work files (running recordings, the HI-RES replay cache, logs opened
-      without importing) now always stay in its own data folder, so a database on a slow, removable
-      or network drive does not slow them down.
-      See [Logbook](guides/logbook.md#changing-the-database-folder). [#325]
     - **Export database, Import database, Export all flights** — Settings → Data saves the whole
       flight database as one file and writes every flight into one `.kflight`, on every platform;
       Android and iOS can import a database file again, which is the way to keep a logbook across
@@ -335,27 +349,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       a panel ends above it and follows its size, instead of lying over the picture; a panel
       narrower than the gap to the widget tiles runs down to the status bar. Where the window is
       too low for that, the panel overlays the video as before. [#330]
-    - **Panels get out of the way on small screens** — a panel that covers a large part of the map
-      parks itself when you start an action that goes on on the map (place or edit a waypoint,
-      start a survey pattern, load a library mission, add or show a zone, a fence or a rally point,
-      set a safehome, switch Guided on), and the Logbook parks itself where
-      its info card would cover the replay player. A tap on the icon brings it back. [#330]
-    - **Alerts and windows are layered the right way round** — a traffic alert no longer lies
-      over an open panel's controls; where the panel hides it, the panel's title bar takes the
-      alert's colour. The raw-telemetry window and the HI-RES progress window now open in front
-      of the panels and dim them. [#330]
-    - **Waypoint editor** — its remove buttons show a trash can instead of an X, and an editor too
-      tall for the map docks at the right edge and scrolls instead of growing out of the screen. [#330]
-    - **Missions: a click in the waypoint list shows the waypoint on the map** — the map centres on
-      it, or shows the whole mission when none of it is in view. A selected waypoint also holds a
-      follow camera, so the map stays on it until you deselect it.
-      See [Missions](guides/missions.md#building-a-mission). [#330]
-    - **Control panel: Takeoff and AUTO swap places** (ArduPilot, PX4) — once the vehicle flies, or
-      when the mission begins with a takeoff waypoint, the mission mode sits under the mode readout
-      and the takeoff moves to the other modes. From the ground it is a **Hold to AUTO**.
-      See [Vehicle control](guides/vehicle-control.md#takeoff-return-and-landing). [#330]
-    - **Dialogs close through their buttons** — a click beside a dialog that asks for a decision
-      or holds input no longer dismisses it (and with it what you typed); Escape still cancels. [#330]
     - **Replay shows the guided target** (ArduPilot, PX4) — a flight recorded by Kite, or imported from
       a `.tlog`, keeps the target the flight controller reported; in replay the Fly Here marker is back
       wherever the aircraft flew in its guided mode.
@@ -421,6 +414,14 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Local radar devices over the network** — an ADS-B receiver and the FormationFlight module
       connect over TCP or UDP as well as over a serial port. See
       [Radar & ADS-B](guides/radar-and-adsb.md#connecting-a-local-device). [#261]
+    - **ArduPilot and PX4: the mission on the aircraft is offered when you connect.** INAV
+      already asked whether to download the flight controller's mission; on ArduPilot and PX4
+      nothing happened and the mission had to be fetched by hand. Where the firmware reports
+      the mission size with the telemetry, Kite now asks once per connection, without an extra
+      request to the aircraft. [#344]
+    - **PX4: the RC panel shows `COM_RC_IN_MODE`** — with a one-click fix when the parameter
+      blocks joystick input (desktop). See [RC control](guides/rc-control.md). Contributed by
+      dldnjsxo95. [#195] · [#205]
 
     *Connection and data*
 
@@ -462,11 +463,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       forecast model, too coarse to follow the aircraft. Two new switches under Settings → Data →
       Flight Logbook, both on by default: **Record Weather with Flights** and **Auto-Detect Flight
       Location** (the place-name lookup). See [Privacy](privacy.md). [#316]
-    - **Terrain Analysis: Map is a tracking strip** — the chart takes the whole height of the
-      strip; beside it are only Map, Follow, reset and the legend. See
-      [Terrain analysis](guides/terrain-analysis.md#map-view-the-chart-on-the-map). [#301] · [#396]
-    - **Vehicle Control: larger buttons and fields** — everything that commands the aircraft has
-      one height, a step above the other panels. [#301] · [#396]
     - **Telemetry lost notice** — when a link that had delivered data is silent for five seconds, a red
       line is pinned above the system messages with a running timer and an alarm tone that repeats
       every minute, until data returns or you disconnect. See
@@ -536,22 +532,23 @@ inside the box of the feature release they belong to, so the notes for one relea
       new position or turn instead of on every telemetry message, which costs noticeably fewer
       frames on tablets and phones. The flown part now takes 15 % of the width instead of a third,
       so more of the terrain ahead is visible. [#298]
-    - **Widgets on phones and tablets update together, ten times a second.** Every telemetry
-      message used to redraw its widgets on its own, and each redraw repaints the whole widget
-      row. One shared update step keeps the map and the panels smoother; the desktop is unchanged. [#298]
     - **The video tile makes room when it has nothing to show.** In the widget docks the Video
       widget takes no space while video is off (unless it is the dock's only widget), and on
       Android — for an RTSP stream on the native client — also while the floating video window
       is shown; it comes back by itself, and edit mode always shows it for placing. A mini map
       in the floating window moves into the video tile when the window is put away; in that
       Android case it returns to the window when the window is shown again. [#298]
-    - **Android: the floating video window keeps its picture while you drag it.** It used to go
-      black until the finger stood still. [#298]
     - **The aircraft model no longer fills a mini map.** On the 2D map its span is capped at a
       quarter of the visible map height, so a map shown in the floating window or a widget tile
       keeps its content readable. [#298]
     - **A larger floating video window** — it can be resized up to 40 % of the app window's height
       instead of 30 %. [#298]
+    - **Waypoint editor** — its remove buttons show a trash can instead of an X, and an editor too
+      tall for the map docks at the right edge and scrolls instead of growing out of the screen. [#330]
+    - **Missions: a click in the waypoint list shows the waypoint on the map** — the map centres on
+      it, or shows the whole mission when none of it is in view. A selected waypoint also holds a
+      follow camera, so the map stays on it until you deselect it.
+      See [Missions](guides/missions.md#building-a-mission). [#330]
 
     *Logbook and replay*
 
@@ -577,6 +574,15 @@ inside the box of the feature release they belong to, so the notes for one relea
       flights** folds out the whole list grouped by location (for a battery by location and
       aircraft). A row opens the flight, and so do the buttons beside first use, last use and the
       records. See [Vehicles](guides/vehicles.md) and [Batteries](guides/batteries.md). [#400]
+    - **Readable file names for exported flights** — vehicle, location, date and time instead of
+      the flight number, on every platform. [#315]
+    - **The flight database moves with its folder** — changing the database folder on Windows,
+      Linux and macOS now asks whether to move the database there. A database already in the new
+      folder can be opened or overwritten, and the previous one backed up into the new folder, kept
+      or deleted. Kite's work files (running recordings, the HI-RES replay cache, logs opened
+      without importing) now always stay in its own data folder, so a database on a slow, removable
+      or network drive does not slow them down.
+      See [Logbook](guides/logbook.md#changing-the-database-folder). [#325]
 
     *Vehicles and control*
 
@@ -592,6 +598,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       SmartRTL and Auto RTL need a hold too. [#242] · [#258]
     - **System messages default to *Warning*, and a new *Debug* level** shows the texts a flight
       controller sends at its debug severity; they no longer appear as info messages. [#186]
+    - **Control panel: Takeoff and AUTO swap places** (ArduPilot, PX4) — once the vehicle flies, or
+      when the mission begins with a takeoff waypoint, the mission mode sits under the mode readout
+      and the takeoff moves to the other modes. From the ground it is a **Hold to AUTO**.
+      See [Vehicle control](guides/vehicle-control.md#takeoff-return-and-landing). [#330]
 
     *Connection and data*
 
@@ -604,6 +614,19 @@ inside the box of the feature release they belong to, so the notes for one relea
       [#271]
     - **Errors of the user interface are written to the diagnostics log file** as well, so a
       report from a release build is complete. [#193]
+    - **TCP links: a broken connection is re-established instead of ending the session.** When
+      the TCP connection to a Wi-Fi bridge or a simulator broke (the other end restarted or
+      closed it), Kite disconnected, cleared the map and asked what to do with the recording.
+      Kite now connects to the same address again in the background and carries on; meanwhile
+      the link shows as stalled, like a radio dropout. Over TCP and UDP the connection only
+      ends when the computer has no network left to reach the address, or when a TCP
+      connection breaks before any data arrived. [#358]
+    - **Bluetooth LE: a dropped link is re-established on every platform.** On Windows, Linux
+      and macOS Kite already reconnected to a Bluetooth module that was out of range or
+      restarted. On Android, iPhone and iPad, and for a listen-only telemetry link on every
+      platform, the connection ended instead. Now the link comes back by itself everywhere and
+      shows as stalled meanwhile; it only ends when Bluetooth is switched off or no longer
+      allowed. [#359]
 
     *Interface*
 
@@ -615,7 +638,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       that command the aircraft (Vehicle Control, the waypoint editors, the guided target) are a
       step larger, and lists and detail rows use small in-line buttons. Fold-out sections share
       one bar, and the tabs and switches of the Radar panel and undo / redo of the mission panels
-      sit in the title row. [#396]
+      sit in the title row. [#301] · [#396]
     - **Dialogs with long content keep their buttons in view** — the vehicle and battery forms,
       the custom online providers, End Flight and About have a fixed title, a framed field that
       scrolls, and a button row below it that never scrolls away. Their fields have the standard
@@ -679,19 +702,20 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Live AGL: the projected flight line is smoother**, and the compass and horizon have the
       frosted-glass look of the other widgets. [#101]
     - **The second battery widget is labelled "BAT 2".** [#237]
-    - **TCP links: a broken connection is re-established instead of ending the session.** When
-      the TCP connection to a Wi-Fi bridge or a simulator broke (the other end restarted or
-      closed it), Kite disconnected, cleared the map and asked what to do with the recording.
-      Kite now connects to the same address again in the background and carries on; meanwhile
-      the link shows as stalled, like a radio dropout. Over TCP and UDP the connection only
-      ends when the computer has no network left to reach the address, or when a TCP
-      connection breaks before any data arrived. [#358]
-    - **Bluetooth LE: a dropped link is re-established on every platform.** On Windows, Linux
-      and macOS Kite already reconnected to a Bluetooth module that was out of range or
-      restarted. On Android, iPhone and iPad, and for a listen-only telemetry link on every
-      platform, the connection ended instead. Now the link comes back by itself everywhere and
-      shows as stalled meanwhile; it only ends when Bluetooth is switched off or no longer
-      allowed. [#359]
+    - **Terrain Analysis: Map is a tracking strip** — the chart takes the whole height of the
+      strip; beside it are only Map, Follow, reset and the legend. See
+      [Terrain analysis](guides/terrain-analysis.md#map-view-the-chart-on-the-map). [#301] · [#396]
+    - **Alerts and windows are layered the right way round** — a traffic alert no longer lies
+      over an open panel's controls; where the panel hides it, the panel's title bar takes the
+      alert's colour. The raw-telemetry window and the HI-RES progress window now open in front
+      of the panels and dim them. [#330]
+    - **Dialogs close through their buttons** — a click beside a dialog that asks for a decision
+      or holds input no longer dismisses it (and with it what you typed); Escape still cancels. [#330]
+    - **Panels get out of the way on small screens** — a panel that covers a large part of the map
+      parks itself when you start an action that goes on on the map (place or edit a waypoint,
+      start a survey pattern, load a library mission, add or show a zone, a fence or a rally point,
+      set a safehome, switch Guided on), and the Logbook parks itself where
+      its info card would cover the replay player. A tap on the icon brings it back. [#330]
 
     **Fixed**
 
@@ -738,11 +762,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       figure as the flight altitude. LTM now carries the altitude above home. CRSF follows INAV's
       current layout: the GPS frame stays above sea level, and the barometer-altitude frame carries
       the altitude above home and the vertical speed (it replaces the separate vario frame). [#339]
-    - **ArduPilot and PX4: the mission on the aircraft is offered when you connect.** INAV
-      already asked whether to download the flight controller's mission; on ArduPilot and PX4
-      nothing happened and the mission had to be fetched by hand. Where the firmware reports
-      the mission size with the telemetry, Kite now asks once per connection, without an extra
-      request to the aircraft. [#344]
     - **Telemetry mode: a lost link no longer stays "connected".** When the source of a passive
       telemetry link went away — the radio's Bluetooth dropped, the TCP side closed — Kite kept
       showing "connected", and on Android the background notification and the screen hold stayed.
@@ -752,7 +771,9 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **INAV missions: removing a tab kept the wrong badges.** After removing one of several
       missions, the tabs behind it lost their DB / FILE badge and showed "Modified" although
       nothing in them had changed. The badges now move with their mission, also through undo. [#339]
-    - **Replay: the altitude reference of a flight is handled more robustly.** [#320]
+    - **Replay: a linked Blackbox track lost the height of a rooftop or tower start.** For a flight
+      recorded over CRSF or LTM and switched to its linked Blackbox log, the track was anchored on the
+      terrain at the start point instead of the log's own altitude. [#320]
     - **Map: waypoint markers could blink out for a moment** when the aircraft moved on to the next
       waypoint — seen on a tablet under load. The active waypoint is now marked in place. [#326]
     - **Missions: waypoints could not be set on a repeated copy of the world map** — with the view
@@ -761,19 +782,14 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Missions: the waypoint editor was pulled away by a follow camera** — with the map following
       the aircraft, opening a waypoint's editor moved the map to the waypoint and the next position
       update took it back to the aircraft. The map now stays on the waypoint while it is selected. [#330]
-    - **Replay of imported ArduPilot and PX4 logs showed the wrong GPS fix type** — a plain 3D fix
+    - **Replay of imported ArduPilot logs showed the wrong GPS fix type** — a plain 3D fix
       read as "3D DGPS". Logs imported from now on are right; re-import an older one to correct
       it. [#322]
-    - **Android: text followed the system font size, the boxes around it did not** — with a larger
-      system font, labels ran out of their buttons and digits overlapped the units in number fields;
-      with a smaller one everything was smaller than designed. Text now keeps its size. [#301]
     - **Full-width buttons were too flat** where they stood alone in a column (Set Home Here and
       Download Mission in Vehicle Control, Add Source and Add Local Source in the radar settings). [#301]
     - **Dialogs taller than the window were cut off** at the top and the bottom, with their buttons
       out of reach — on a phone, in a small window or at a high UI scale. Every dialog now stays
       inside the window and scrolls, and its buttons stay in view. [#300]
-    - **Phone: the link button stayed green on a silent link.** Its dot is amber now while the link
-      is connected without data. [#300]
     - **3D map without a Cesium Ion token: the mission appeared 15 seconds late.** Without a token
       there is no world terrain, and every drawing of the mission waited for it: after the first
       switch to 3D, and after each change to a waypoint. The mission is now drawn at once, also
@@ -793,10 +809,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       in the last ten seconds instead of only the last one. Contributed by dldnjsxo95.
       [#194] · [#204]
     - **PX4: take-off and land headed for 0°N 0°E, missions with unset yaw or action items did
-      not upload, and integer parameters were read and written wrongly.** The desktop RC panel
-      also shows `COM_RC_IN_MODE` with a one-click fix when it blocks joystick input, and a
-      geofence or rally save lists the parameters Kite could not write as a warning instead of
-      failing. For ArduPilot too: mission, fence and rally transfers pass through a routing relay
+      not upload, and integer parameters were read and written wrongly.** A geofence or
+      rally save lists the parameters Kite could not write as a warning instead of failing. For ArduPilot too: mission, fence and rally transfers pass through a routing relay
       such as Mission Planner's MAVLink mirror. Contributed by dldnjsxo95. [#195] · [#205]
     - **Windows: an Xbox-class gamepad that was listed but delivered no input** is now read
       through XInput. If the sticks feel inverted after this, re-learn the mapping in the RC
