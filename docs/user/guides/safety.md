@@ -1,36 +1,38 @@
 # Safety
 
-Kite groups the features that keep an aircraft out of trouble — **terrain clearance**, **no-fly /
-keep-in areas**, and **automatic landing / return** — into one place in this guide. Most of them are
-*editors* for settings that live on the flight controller itself: Kite reads them, lets you change them
-on the map, and writes them back. The FC does the actual enforcing in flight.
+This page covers the features that keep an aircraft out of trouble: **terrain clearance**, **keep-in /
+keep-out areas** and **automatic landing / return**. Most of them are *editors* for settings that live
+on the flight controller: Kite reads them, lets you change them on the map and writes them back. The
+flight controller does the enforcing in flight.
 
-Which tools you get depends on the connected stack, because the three firmwares model safety quite
-differently:
+- **Geozones, geofence and rally points** are edited in the **Airspace** tool. It is on the navigation
+  rail while a flight controller that has them is connected, or while the
+  [Airspace Manager](airspace.md) is switched on.
+- **Safe homes and autoland** are edited in the **Safe Home Manager**, opened from the **Mission** tool.
+- **Terrain clearance** is the **Terrain** tool, always on the rail.
+
+!!! warning "These are previews, not the last word"
+    Kite's checks help you catch mistakes before you fly, but the flight controller is what actually
+    enforces fences, geozones and landings. Always confirm the configuration on the FC and test
+    conservatively.
+
+What you get depends on the flight stack, because the three firmwares model safety differently:
 
 | Capability | INAV | ArduPilot / PX4 |
 |---|---|---|
-| Keep-in / keep-out areas | **Geozones** (per-zone altitude band + action) | **Geofence** (geometry only; one global action) |
-| Divert / return locations | (uses safe homes) | **Rally points** |
-| Automatic landing | **Safe Home + fixed-wing autoland** (per-site editor) | via flight mode (Land / RTL) |
-| Terrain clearance preview | ✓ | ✓ |
-| Terrain correction (follow / check) | ✓ | ✓ |
+| Keep-in / keep-out areas | **Geozones** | **Geofence** |
+| Divert / return locations | safe homes | **Rally points** |
+| Automatic landing | **Safe Home + fixed-wing autoland**, per-site editor | through a flight mode (Land / RTL) |
+| Terrain clearance preview and correction | ✓ | ✓ |
 | Plan-vs-airspace check | ✓ | ✓ |
-
-The rest of this page walks through each.
 
 ---
 
 ## Terrain clearance
 
-Before any of the airspace tools, the simplest safety check is **"will I hit the ground?"** The
-**Terrain** tool (navigation rail) plots the elevation of the ground beneath a route or a flown track
-so you can sanity-check your above-ground clearance.
-
-- **Waypoints mode** profiles your *planned* mission; **Track** mode profiles a live or loaded flight.
-- It draws your **flight path** against the sampled **terrain**, with a **clearance floor** line; any
-  stretch that drops **below the floor** is highlighted.
-- It reports **min clearance**, **max climb** and distance, in **MSL** or **AGL**.
+The simplest safety check is **"will I hit the ground?"** The **Terrain** tool plots the ground beneath
+a planned route or a flown track against your path and flags every stretch below your **clearance
+floor**.
 
 ![Terrain analysis — flight path over the sampled ground profile](../assets/guides/safety/terrain_analysis.png)
 /// caption
@@ -38,43 +40,65 @@ The Terrain tool: your route (or track) plotted over the ground beneath it, with
 any below-clearance stretches flagged.
 ///
 
-!!! note "Needs elevation data"
-    Terrain sampling needs the online terrain source; out of coverage or fully offline it reports
-    *terrain data unavailable*. This is a planning aid — it does not command the aircraft.
-
-The same tool can also **correct waypoint altitudes** to hold your clearance target (Terrain Follow /
-Clearance Check), analyse the **radio link** against the terrain, and profile a **flown track**. See the
-dedicated **[Terrain & RF analysis](terrain-analysis.md)** guide for the full feature.
+It is a planning aid that needs elevation data and never commands the aircraft. It can also **correct
+waypoint altitudes** to hold your clearance target and analyse the **radio link** against the terrain;
+see **[Terrain & RF analysis](terrain-analysis.md)**.
 
 ---
 
 ## Keep-in & keep-out areas
 
 Both firmware families let you define areas the aircraft should stay inside (**inclusion / flight
-zones**) or out of (**exclusion / no-fly zones**). Kite edits them on the map and uploads them, but the
-two models differ enough to be worth understanding.
+zones**) or out of (**exclusion / no-fly zones**). Kite edits them on the map and uploads them. The
+colours are the same throughout Kite: **inclusion = blue**, **exclusion = amber**.
 
-Throughout Kite, the colours are consistent: **inclusion = blue**, **exclusion = amber**.
+The two models differ in where the limits live:
+
+| | INAV geozones | ArduPilot / PX4 geofence |
+|---|---|---|
+| Shapes | circle, polygon | circle, polygon; ArduPilot adds an optional return point |
+| Altitude limits | per zone: a lower and an upper altitude | global parameters for the whole fence |
+| Breach action | per zone | one global action |
+| Saving | writes, stores and **reboots** the FC | no reboot |
+
+So with INAV, different areas can have different ceilings and reactions; on the MAVLink side a fence is
+*geometry plus one global rule*. If you fly both, plan around that.
+
+**Editing works the same for both:**
+
+1. Open the **Airspace** tool and its settings view (gear button). The editors of the connected flight
+   controller sit at the top; with the Airspace Manager switched off, the panel opens in this view.
+2. Add a **Circle** or **Polygon**.
+3. Switch on **Edit on map**, then drag the handles, click an edge to insert a vertex, or type exact
+   coordinates in the popup.
+4. Set the zone's details in the panel (below), then **Save to FC**. **Revert** drops unsaved changes.
 
 ### INAV — Geozones
 
-Geozones are INAV's onboard airspace fences (firmware **8.0+**). Edit them from the **Airspace** tool;
-they show as the **Geozones** layer (toggle it in the panel, default on — and they're always shown while
-you're editing a mission).
+Geozones are INAV's onboard airspace fences, from firmware **8.0**. They show as the **Geozones** map
+layer (on by default, and always shown while you edit a mission). They work over a direct MSP link and
+over INAV's MSP-over-MAVLink link (**MSP/MAV**, see
+[Connecting](connecting.md#inav-over-mavlink-mspmav)).
 
-What a geozone carries:
+| Setting | Values |
+|---|---|
+| **Type** | **Inclusive (FZ)**: flight zone, keep in · **Exclusive (NFZ)**: no-fly zone, keep out |
+| **Lower altitude**, **Upper altitude** | the zone's altitude band; upper `0` = no limit |
+| **Reference** | **AGL** (above launch) or **AMSL** |
+| **Action** | what the FC does at the boundary: **None**, **Avoid**, **Position hold** or **RTH** |
 
-- **Shape** — **circle** or **polygon**.
-- **Type** — **Inclusive** (flight zone, keep in) or **Exclusive** (no-fly zone, keep out).
-- **Altitude band** — a per-zone **lower** and **upper** altitude (upper `0` = no limit), referenced to
-  **AGL** (above launch) or **AMSL**.
-- **Breach action** — what the FC does at the boundary: **None**, **Avoid**, **Position hold** or
-  **RTH**. The map even reflects the action in the line: dashed/thin for *None*, solid for *Avoid*,
-  solid-thick for *Position hold / RTH*, with a translucent fill on enforcing zones.
+On the map the **colour** shows the type and the **line** the action. A zone the FC enforces is
+also filled:
 
-In flight INAV enforces these itself — it steers around no-fly zones autonomously in self-levelling
-modes and even **plans an RTH path that avoids them**. Up to **63 zones** (sharing a pool of 126
-vertices) fit on the FC.
+| Action | Line | **Inclusive** (blue) | **Exclusive** (amber) |
+|---|---|---|---|
+| **None** | thin, dashed | outline only | outline only |
+| **Avoid** | thin, solid | outline only | filled |
+| **Position hold** | thick, solid | outline only | filled |
+| **RTH** | thick, solid | filled | filled |
+
+INAV enforces the zones itself: it steers around no-fly zones in self-levelling modes and plans an RTH
+path that avoids them. Up to **63 zones**, sharing a pool of **126 vertices**, fit on the FC.
 
 ![The Geozones editor and zones on the map](../assets/guides/safety/geozones.png)
 /// caption
@@ -82,68 +106,67 @@ Geozones in the Airspace Manager: the zone list (type, altitude band, action) an
 amber exclusion areas on the map.
 ///
 
-Editing is **map-first**, just like the mission planner: add a circle or polygon, drag its handles,
-click an edge to insert a vertex, or type exact coordinates in the popup. The panel sets the type,
-altitude band, reference and action. Editing is **locked while armed**.
+**Editing is locked while armed**, because geozones only change with a reboot.
 
-**Saving** writes every zone to the FC, stores it to EEPROM and **reboots** the flight controller —
-geozones only take effect after a restart, so the link drops and reconnects. Kite checks your zones
-first (valid shapes, vertex/zone limits, sensible altitude band) and fixes polygon winding for you. If
-the write fails (a link hiccup, a timeout, a zone the FC refuses), the error is shown under the Save
-button — the zones on the FC may then not match the panel.
+**Saving** checks the zones first (valid shapes, zone and vertex limits, a sensible altitude band), then
+writes every zone to the FC, stores it to EEPROM and **reboots** the flight controller: geozones only
+take effect after a restart.
+
+- **Direct link:** the link drops and reconnects.
+- **MSP/MAV link:** the connection usually survives the restart, so Kite watches the flight controller
+  go quiet and answer again. If it cannot see that, the panel shows *Saved to the FC, but the restart
+  was not confirmed — power-cycle the FC to activate the zones*. On a slow MSP/MAV link Kite does not
+  watch the restart (see [Connecting](connecting.md#inav-over-mavlink-mspmav)).
+- **If the write fails** (a link hiccup, a timeout, a zone the FC refuses), the error is shown under the
+  save button, and the zones on the FC may then not match the panel.
 
 ### ArduPilot / PX4 — Geofence
 
-ArduPilot and PX4 expose a geofence over MAVLink. Edit it from the same **Airspace** tool (**Geofence**
-layer). The geometry concept is the same — **inclusion / exclusion** × **polygon / circle**, plus an
-optional **return point** (ArduPilot) — and the on-map editing reuses the geozone UX exactly (drag
-handles, vertex insert, coordinate popup, armed-lock).
+ArduPilot and PX4 expose a geofence over MAVLink: **Inclusion (keep in)** or **Exclusion (keep out)**,
+circle or polygon, shown as the **Geofence** layer. Kite reads and writes the core global parameters in
+the panel's **Fence parameters** block, with the right names for the connected autopilot:
 
-The difference is in the model: on ArduPilot/PX4 the **altitude limits and the breach action are not
-part of each zone** — they're a single set of **global parameters** that apply to the whole fence. Kite
-reads and writes the core ones in the panel's **Fence parameters** block, choosing the right names for
-the connected autopilot:
+- **ArduPilot**: fence enable, breach action, max altitude, home radius, min altitude and margin.
+- **PX4**: fence action, max horizontal and max vertical distance.
 
-- **ArduPilot** — fence **enable**, **breach action**, **max altitude**, **home radius** (and min
-  altitude / margin).
-- **PX4** — fence **action**, **max horizontal** and **max vertical** distance.
+**Saving** uploads the fence and writes the fence parameters you changed; no reboot is needed.
+Parameters Kite could not write are listed as a warning under the save button; the zones are on the
+vehicle by then. A fence or rally-point save that fails outright shows its error in the same place.
 
-Saving uploads the fence and writes the fence parameters you changed; no reboot is needed. Parameters Kite
-could not write are listed as a warning under the Save button after the save — the zones themselves are
-on the vehicle by then. A fence or rally-point save that fails outright shows its error in the same
-place.
-
-!!! tip "Two ways to express the same idea"
-    INAV carries each zone's **altitude band** and **breach action** with the zone itself, so different
-    areas can have different ceilings and reactions — a finer-grained model than the single global action
-    ArduPilot and PX4 apply across the whole fence. If you fly both, plan around that: on the MAVLink
-    side a fence is *geometry plus one global rule*.
+**The geofence and rally points stay editable while armed**, so a vehicle that a fence or rally setup
+keeps in a loiter can be freed in flight.
 
 ### Rally points (ArduPilot / PX4)
 
-ArduPilot and PX4 also support **rally points** — alternate return/divert locations the FC can use
-instead of home (e.g. for RTL). Kite edits them on the same **Airspace** panel: green **R** markers you
-drag on the map, each with a lat/lon and altitude, plus the rally parameters (use limit, include home).
-They load on connect and upload on save. INAV has no separate rally concept — it returns to home or to a
-**safe home** (below).
+**Rally points** are alternate return / divert locations the flight controller can use instead of home,
+for example for RTL. Kite edits them in the same panel: green **R** markers you drag on the map, each
+with a position and an altitude, plus the rally parameters **Use limit** and **Include home**. They load
+on connect and upload on save.
+
+INAV has no rally points: it returns to home or to a [safe home](#automatic-landing-safe-home-autoland-inav).
 
 ---
 
 ## Automatic landing — Safe Home & Autoland (INAV)
 
-This is an INAV-only system, and one of its more sophisticated ones. A **safe home** is a stored
-landing site (lat/lon); for fixed wings, INAV (**7.1+**) can fly a complete **wind-aware automatic
-landing** there on RTH — loiter, downwind, base, final, glide and flare. Kite gives you the editor for
-both. (On ArduPilot and PX4 it works differently: multirotors and VTOLs land automatically on a Land /
-RTL command, while fixed wings autoland only as part of a preloaded mission — so there's no separate
-per-site landing editor like this one.)
+A **safe home** is a stored landing site. For fixed wings, INAV (**7.1+**) can fly a complete
+**wind-aware automatic landing** there on RTH: loiter, downwind, base, final, glide and flare. Kite is
+the editor for both.
+
+On ArduPilot and PX4 this works differently: multirotors and VTOLs land automatically on a Land / RTL
+command, and fixed wings autoland only as part of a preloaded mission, so there is no per-site landing
+editor.
 
 Open it from the **Mission** tool: the INAV mission panel has a **home** button that opens the **Safe
 Home Manager**.
 
-- **Display** works on any connected INAV — safe homes and their guard rings are downloaded on every
-  connect and drawn on the map.
-- **Editing + autoland configuration** needs **INAV 7.1+** (validated through 9.1; newer shows a hint).
+| | Needs |
+|---|---|
+| **Display**: safe homes and their guard rings, downloaded on every connect and drawn on the map | any connected INAV |
+| **Editing and the autoland configuration** | **INAV 7.1+**; validated through 9.1, a newer version shows a hint |
+
+Both work over a direct MSP link and over an **MSP/MAV** link (see
+[Connecting](connecting.md#inav-over-mavlink-mspmav)).
 
 ![The Safe Home Manager](../assets/guides/safety/safe_home_manager.png)
 /// caption
@@ -151,72 +174,64 @@ The Safe Home Manager: the collapsible autoland configuration on top and the eig
 below, each with its own approach settings.
 ///
 
-### The safe-home slots
+### Setting up a safe home
 
-Up to **eight** slots. Each holds a **position** (set it by dragging on the map, typing coordinates, or
-**Set here** to drop it at the map centre) and, when autoland is available, a per-site **approach**:
+There are **eight** slots. Set a slot's **position** by dragging it on the map, typing coordinates, or
+with **Set here** (the map centre). When autoland is available, each slot also has its own
+**approach**:
 
-- **Approach / land altitude** — the pattern entry height and the touchdown height.
-- **Approach turn** — left or right circuit.
-- **Heading 1 / 2** — the allowed landing directions. Each can be **bidirectional** (the opposite
-  heading is allowed too) or marked **exclusive** (that direction only); `0` disables it. INAV picks the
-  one most into wind.
-- **Sea-level reference** — interpret this site's altitudes as **AMSL** instead of relative; toggling it
-  re-converts the values using the terrain elevation at the point.
+| Setting | What it sets |
+|---|---|
+| **Approach alt** / **Land alt** | the height of the pattern entry and of the touchdown |
+| **Approach turn** | a **Left** or **Right** circuit |
+| **Heading 1** / **Heading 2** | the allowed landing directions. Each allows the opposite heading too, unless marked **Excl.** (that direction only); `0` disables it. INAV picks the one most into wind |
+| **Altitudes are sea-level (AMSL)** | this site's altitudes are AMSL instead of relative; switching it converts the values with the terrain elevation at the point |
 
-A per-slot **Clear** empties a slot. Use the toolbar's **Show on map** toggle to hide/show the overlay.
+**Clear safehome** empties a slot. **Show on map** in the toolbar hides or shows the overlay.
 
 ### The autoland configuration
 
-The collapsible **Autoland Config** box holds the global approach parameters: **approach length**,
-**pitch-to-throttle modifier**, **glide altitude / pitch**, and — only if the aircraft has a
-**rangefinder** — **flare altitude / pitch** (no rangefinder, no flare phase).
+The collapsible **Autoland Config** box holds the global approach parameters: **Approach length**,
+**Pitch-to-Throttle Modifier**, **Glide alt** and **Glide pitch**, and, only if the aircraft has a
+**rangefinder**, **Flare alt** and **Flare pitch** (without a rangefinder there is no flare phase).
 
 ### On the map
 
-For each enabled safe home Kite draws:
+For each enabled safe home Kite draws, on the 2D and the 3D map:
 
-- the **safe-home marker** (a green/grey "H" teardrop),
-- a **green max-distance ring** (the `safehome_max_distance` guard) — shown **only while disarmed**,
-- a **yellow loiter ring** at the approach altitude, and
-- the **approach path** itself, drawn as a real descent in 3D: level downwind, a ~⅓ step-down on base,
-  then a linear final to the ground at the touchdown point (blue downwind/base, orange final).
-
-This renders on **both** the 2D and 3D maps.
+- the **safe-home marker** (a green / grey "H"),
+- a **green max-distance ring** (the `safehome_max_distance` guard), **only while disarmed**,
+- a **yellow loiter ring** at the approach altitude,
+- the **approach path** as a real descent: level downwind, a step down on base, then a straight final
+  to the touchdown point (downwind and base blue, final orange).
 
 ### Saving
 
-Edits build up in a working copy — nothing is live until you press **Save to FC**, which writes the
-whole package (safe homes + approaches + autoland settings) to the FC and saves it to EEPROM in one go.
-**Revert** drops your unsaved changes.
+Edits build up in a working copy: nothing is live until **Save to FC**, which writes the whole package
+(safe homes, approaches and autoland settings) to the FC and saves it to EEPROM in one go. **Revert**
+drops your unsaved changes.
 
 ---
 
 ## Plan-vs-airspace check
 
-When you have geozones (INAV) or a geofence (ArduPilot/PX4) set, Kite checks your **planned mission**
-against them automatically and flags trouble — these are **hints, never a blocker**:
+With geozones (INAV) or a geofence (ArduPilot / PX4) set, Kite checks your **planned mission** against
+them automatically. These are **hints, never a blocker**:
 
-- A warning bar above the waypoint list (e.g. *launch/home is inside a no-fly zone*, *mission path may
-  cross a no-fly zone*, *mission path leaves the inclusion zone*).
-- The **offending legs are drawn red** on both the 2D and 3D maps.
+- a warning bar above the waypoint list, for example *Launch/Home is inside a No-Flight-Zone*, *Mission
+  path may cross a No-Flight-Zone*, *Mission path leaves the inclusion zone*;
+- the **offending legs drawn red** on the 2D and 3D maps.
 
-The check is **altitude-aware**: a leg that passes *over* a zone's ceiling, or *under* an exclusion
-zone, isn't flagged. Inclusion zones are only enforced when your launch/home actually sits inside one
-(matching how INAV behaves).
+The check is **altitude-aware**: a leg that passes *over* a zone's ceiling or *under* an exclusion zone
+is not flagged. Inclusion zones are only checked when your launch / home sits inside one, as INAV does.
 
 ![A mission flagged against a no-fly zone](../assets/guides/safety/mission_check.png)
 /// caption
 The plan-vs-airspace check: a warning bar and red legs where the route would breach a zone.
 ///
 
-!!! warning "These are previews, not the last word"
-    Kite's checks help you catch mistakes before you fly, but the flight controller is what actually
-    enforces fences, geozones and landings. Always confirm the configuration on the FC and test
-    conservatively.
-
 ## Where to go next
 
 - Plan a route that respects all this: **[Missions](missions.md)**.
 - See the approach and zones in 3D: **[3D map](map-3d.md)**.
-- Aeronautical airspace (airports, obstacles) lives in the same panel: **[Radar & ADS-B](radar-and-adsb.md)**.
+- Aeronautical airspace (airports, obstacles) lives in the same panel: **[Airspace Manager](airspace.md)**.
