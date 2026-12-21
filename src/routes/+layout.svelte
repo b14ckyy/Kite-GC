@@ -10,6 +10,8 @@
   import { settings } from '$lib/stores/settings';
   import { get } from 'svelte/store';
   import { invoke } from '@tauri-apps/api/core';
+  import { isIOS } from '$lib/platform';
+  import { installViewportGuard } from '$lib/helpers/viewportGuard';
 
   // Initialize i18n with the persisted locale (or browser default)
   const saved = get(settings);
@@ -46,8 +48,10 @@ ${detail.stack ?? ''}` : String(detail);
     window.addEventListener('wheel', onWheel, { passive: false, capture: true });
     window.addEventListener('keydown', onKey, { capture: true });
     for (const name of gestureEvents) window.addEventListener(name, onGesture, { passive: false });
+    const removeViewportGuard = isIOS ? installViewportGuard() : null;
 
     return () => {
+      removeViewportGuard?.();
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);
       window.removeEventListener('wheel', onWheel, { capture: true });
