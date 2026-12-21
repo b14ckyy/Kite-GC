@@ -12,6 +12,7 @@
   import Button from '$lib/components/panel/Button.svelte';
   import {
     aeroData, aeroStatus, aeroSelected, focusAero, selectAirspace, AERO_POINT_ZOOM,
+    aeroCacheStats, refreshAeroCacheStats, clearAeroCache,
     type AeroLayerKey, type AeroProgress, type Airspace,
   } from '$lib/stores/airspace';
   import {
@@ -63,6 +64,12 @@
   const airspaceEnabled = $derived($settings.airspace.enabled);
   let settingsView = $state(false);
   const showSettings = $derived(!airspaceEnabled || settingsView);
+  $effect(() => { if (showSettings) void refreshAeroCacheStats(); });
+  const storedCountries = $derived($aeroCacheStats?.countries ?? []);
+  function fmtSize(bytes: number): string {
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+    return `${(bytes / 1024 ** 2).toFixed(bytes > 0 && bytes < 1024 ** 2 ? 1 : 0)} MB`;
+  }
   const variant = $derived(showSettings ? ('compact' as const) : ('info' as const));
 
   const LAYERS: { key: AeroLayerKey; label: () => string }[] = [
@@ -853,6 +860,14 @@
           </label>
         </div>
       {/if}
+      <div class="am-ranges">
+        <div class="am-range">
+          <span class="am-range-label" title={storedCountries.join(', ')}>
+            {$t('airspace.storedData')}: {fmtSize($aeroCacheStats?.diskBytes ?? 0)} · {$t('airspace.storedCountries', { values: { n: storedCountries.length } })}
+          </span>
+          <Button variant="standard" size="sm" onclick={clearAeroCache} disabled={!$aeroCacheStats?.diskFiles} title={$t('airspace.storedDataClearTip')}>{$t('settings.clear')}</Button>
+        </div>
+      </div>
     </div>
   </div>
 {/snippet}
