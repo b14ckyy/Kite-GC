@@ -1328,6 +1328,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -2011,7 +2039,7 @@
 
 
 <h1 id="privacy-policy">Privacy policy<a class="headerlink" href="#privacy-policy" title="Permanent link">&para;</a></h1>
-<p><em>Effective: 2026-09-06 (Kite 1.0.0 and later) · Applies to Kite Ground Control on Windows, macOS, Linux,
+<p><em>Effective: 2026-12-21 (Kite 1.0.0 and later) · Applies to Kite Ground Control on Windows, macOS, Linux,
 Android and iOS. Not every feature named here exists on every platform or version; where a feature is
 absent, the connection it would make is absent too.</em></p>
 <p>Kite Ground Control ("Kite") is a ground-control station for RC aircraft and drones. It is free and
@@ -2092,7 +2120,7 @@ service by the app.</p>
 </tr>
 <tr>
 <td><strong>Diagnostic log</strong></td>
-<td>Technical events (port names, firmware strings, connection state, errors) — no coordinates and no personal data. Level and location under Settings → Diagnostics; <em>Off</em> stops writing it</td>
+<td>Technical events (port names, firmware strings, connection state, errors, including errors of the app's interface) — no coordinates and no personal data. Level and location under Settings → Data → Diagnostics; <em>Off</em> stops writing it</td>
 <td>App log folder of the OS</td>
 </tr>
 </tbody>
@@ -2110,15 +2138,16 @@ exported.</p>
 <li><strong>Exports</strong> — flight logs (<code>.kflight</code>), vehicle (<code>.kvehicle</code>) and battery (<code>.kbatt</code>) files, missions
   (<code>.mission</code>, <code>.waypoints</code>). Kite writes the file where you tell it to; on Android and iOS it
   hands the file to the system share sheet.</li>
-<li><strong>Diagnostic log</strong> — Settings → Diagnostics → <em>Open Folder</em> shows you the log file, and on Android
-  <em>Share log file</em> passes it to the app you pick (mail, messenger, cloud drive). Attaching it to a bug
+<li><strong>Diagnostic log</strong> — Settings → Data → Diagnostics → <em>Open Folder</em> shows you the log file, and on Android
+  and iOS <em>Share log file</em> passes it to the app you pick (mail, messenger, cloud drive). Attaching it to a bug
   report is your step; nothing is uploaded by Kite itself.</li>
 <li><strong>Reporting a problem</strong> — the About dialog and the docs link to GitHub. Anything you post there is
   governed by <a href="https://docs.github.com/site-policy/privacy-policies">GitHub's privacy statement</a>.</li>
 <li><strong>Telemetry and video on your network</strong> — telemetry forwarding, the video relay and the Telemetry API
   send live data to other devices <em>only after you enable them</em> under Settings, and only to the addresses
   you configure. The Telemetry API listens on the local machine only unless you switch <em>Reachable on the
-  network</em> on.</li>
+  network</em> on; it has no password, so on the network any device that connects to it can read the
+  telemetry, including the ground-station position.</li>
 <li><strong>Helper programs</strong> — when you press <em>Download</em> for a helper on the desktop, Kite fetches it from its
   publisher's GitHub releases: MediaMTX for RTSP video from bluenviron/mediamtx, and ffmpeg from
   BtbN/FFmpeg-Builds; Kite 1.x also the Blackbox decoder from iNavFlight/blackbox-tools (later versions
@@ -2247,7 +2276,7 @@ feature. Denying a permission disables that feature and nothing else.</p>
 <tbody>
 <tr>
 <td><strong>Location</strong></td>
-<td>Placing the ground-station marker on the map, the reference point for the radar, and the sunset timing of the automatic night mode. The position is used on the device only: it is not written to the flight log and not sent anywhere; a coarse last-known value stays in the settings</td>
+<td>Placing the ground-station marker on the map, the reference point for the radar, and the sunset timing of the automatic night mode. The position is not written to the flight log and not sent to any online service; a coarse last-known value stays in the settings. With the <strong>Telemetry API</strong> switched on, the ground-station marker's position (with <em>Continuous</em>, the device location) is part of the telemetry it serves — to programs on the same device, or on your network with <em>Reachable on the network</em> on</td>
 <td>Android, iOS, macOS, Windows (system dialog); Linux has no permission system</td>
 </tr>
 <tr>

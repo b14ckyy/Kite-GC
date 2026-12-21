@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://b14ckyy.github.io/Kite-GC/2.0/troubleshooting/reporting-issues/">
       
       
-        <link rel="prev" href="../video/">
+        <link rel="prev" href="../log-import/">
       
       
         <link rel="next" href="../../faq/">
@@ -1327,6 +1327,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1416,6 +1444,17 @@
     <span class="md-ellipsis">
       
         Attach a diagnostic log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#advanced-the-debug-monitor-debug" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced: the Debug Monitor (--debug)
       
     </span>
   </a>
@@ -1799,6 +1838,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#advanced-the-debug-monitor-debug" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced: the Debug Monitor (--debug)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1834,7 +1884,7 @@ much faster. Kite is developed openly on GitHub:</p>
 <li><strong>Not sure it's a bug?</strong> Ask in <code>#help</code> on the <a href="https://discord.gg/3FM7EWhkg9">Kite Discord</a> first (English) —
   a quick answer is often all it takes, and a confirmed bug becomes an issue from there.</li>
 <li><strong>Check the troubleshooting pages</strong> — many common snags are covered under
-  <strong><a href="../connection/">Connection</a></strong> and <strong><a href="../video/">Video</a></strong>.</li>
+  <strong><a href="../connection/">Connection</a></strong>, <strong><a href="../video/">Video</a></strong> and <strong><a href="../rc-control/">RC control</a></strong>.</li>
 <li><strong>Search existing issues.</strong> Someone may have already reported it; adding your details to an open issue
   is more useful than a duplicate. If it's there, a 👍 or a comment with your specifics helps.</li>
 <li><strong>Try to reproduce it.</strong> A problem you can trigger on demand is far easier to fix than a one-off.</li>
@@ -1851,8 +1901,9 @@ much faster. Kite is developed openly on GitHub:</p>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>4. → the app shows X instead of Y
 </code></pre></div></li>
 <li><strong>Your environment:</strong><ul>
-<li><strong>Kite version</strong> (shown in the top bar, and under <strong>About</strong> in Settings).</li>
-<li><strong>Operating system</strong> and version (Windows / Linux / macOS, and which).</li>
+<li><strong>Kite version</strong> (under <strong>About</strong> in Settings; on the desktop also in the top bar when the
+  window is wide enough).</li>
+<li><strong>Operating system</strong> and version (Windows / Linux / macOS / Android / iOS / iPadOS, and which).</li>
 <li><strong>Autopilot and firmware version</strong> — INAV / ArduPilot / PX4 and the exact version.</li>
 <li><strong>Connection type</strong> — USB serial, Bluetooth (SPP / BLE), TCP or UDP.</li>
 </ul>
@@ -1863,13 +1914,51 @@ much faster. Kite is developed openly on GitHub:</p>
 <h2 id="attach-a-diagnostic-log">Attach a diagnostic log<a class="headerlink" href="#attach-a-diagnostic-log" title="Permanent link">&para;</a></h2>
 <p>The log usually pinpoints the cause. To capture a good one:</p>
 <ol>
-<li>Open <strong>Settings → Diagnostics</strong> and set <strong>Log Level</strong> to <strong>Debug (verbose)</strong>.</li>
+<li>Open <strong>Settings → Data → Diagnostics</strong> and set <strong>Log Level</strong> to <strong>Debug (verbose)</strong>.</li>
 <li><strong>Reproduce</strong> the problem.</li>
-<li>Click <strong>Open Folder</strong> and attach the log file to the issue (on Android <strong>Share log file</strong> → pick the
-   day → send it to mail or a messenger, then attach it).</li>
+<li>Click <strong>Open Folder</strong> and attach the log file to the issue (on Android, iPhone and iPad <strong>Share log
+   file</strong> → pick the day → send it to mail or a messenger, then attach it).</li>
 </ol>
 <p>The log locations and what the file contains (port names and firmware strings, but no personal data) are
 listed under <strong><a href="../connection/#getting-a-diagnostic-log">Connection → Getting a diagnostic log</a></strong>.</p>
+<h2 id="advanced-the-debug-monitor-debug">Advanced: the Debug Monitor (<code>--debug</code>)<a class="headerlink" href="#advanced-the-debug-monitor-debug" title="Permanent link">&para;</a></h2>
+<p>When a log is not enough, we may ask you to start Kite with the <strong>Debug Monitor</strong>. It shows live what
+Kite sends and receives (link traffic, telemetry rates, video statistics and more) and is hidden in a
+normal start. Kite on the desktop shows it when it is started with the option <code>--debug</code>:</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>How to start Kite with <code>--debug</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Windows</strong>, installed</td>
+<td>Copy Kite's shortcut, open its <strong>Properties</strong> and add <code>--debug</code> at the end of <strong>Target</strong>, after the closing quotation mark. Start Kite with that shortcut</td>
+</tr>
+<tr>
+<td><strong>Windows</strong>, portable</td>
+<td>In the folder of the portable copy, in a terminal: <code>.\kite-gc.exe --debug</code></td>
+</tr>
+<tr>
+<td><strong>Linux</strong></td>
+<td>In a terminal: <code>kite-gc --debug</code> (portable copy: <code>./kite-gc --debug</code> in its folder)</td>
+</tr>
+<tr>
+<td><strong>macOS</strong></td>
+<td>In the Terminal: <code>open -a "Kite Ground Control" --args --debug</code></td>
+</tr>
+</tbody>
+</table>
+<p>Started this way, Kite:</p>
+<ul>
+<li>shows a <strong>🔧 Debug</strong> button in the status bar, which opens the Debug Monitor, and a few more
+  developer tools in the interface that you can ignore;</li>
+<li>writes the diagnostic log at <strong>Debug (verbose)</strong> from the very first line, whatever <strong>Log Level</strong>
+  is set to, so problems during start-up are in the log as well.</li>
+</ul>
+<p>Close Kite and start it the normal way to get back. Android, iPhone and iPad have no such option.</p>
 <div class="admonition tip">
 <p class="admonition-title">One problem per issue</p>
 <p>If you've hit several unrelated things, file them separately — each gets tracked and fixed on its own.</p>

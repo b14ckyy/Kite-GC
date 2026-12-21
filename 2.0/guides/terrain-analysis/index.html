@@ -918,17 +918,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#the-two-view-modes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The two view modes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#reading-the-profile" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -936,23 +925,6 @@
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Reading the profile">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ground-clearance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Ground clearance
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1471,6 +1443,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -1828,17 +1828,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#the-two-view-modes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The two view modes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#reading-the-profile" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1846,23 +1835,6 @@
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Reading the profile">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#ground-clearance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Ground clearance
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1947,41 +1919,57 @@
 
 
 <h1 id="terrain-rf-analysis">Terrain &amp; RF analysis<a class="headerlink" href="#terrain-rf-analysis" title="Permanent link">&para;</a></h1>
-<p>The <strong>Terrain</strong> tool plots the ground beneath your flight — your planned mission <em>or</em> a flown track —
-so you can answer two questions before (or after) you fly:</p>
+<p>The <strong>Terrain</strong> tool plots the ground beneath your flight, a planned mission <em>or</em> a flown track, so you
+can answer two questions before (or after) you fly:</p>
 <ul>
-<li><strong>Will I hit the ground?</strong> — the vertical clearance of your path over the terrain.</li>
-<li><strong>Will my radio link hold?</strong> — where hills (and trees/buildings) shadow the link to the GCS.</li>
+<li><strong>Will I hit the ground?</strong> The vertical clearance of your path over the terrain.</li>
+<li><strong>Will my radio link hold?</strong> Where hills, trees and buildings shadow the link to the ground station.</li>
 </ul>
-<p>On top of the read-only profile it can also <strong>correct waypoint altitudes</strong> to hold a chosen ground
-clearance, and <strong>mirror the chart onto the map</strong> so you can see exactly where a point on the profile is.</p>
-<p>Open it from the <strong>Terrain</strong> tool on the navigation rail. It works for <strong>INAV, ArduPilot and PX4</strong>.</p>
+<p>It can also <strong>correct waypoint altitudes</strong> to hold a chosen ground clearance, and <strong>mirror the chart
+onto the map</strong> so you see where a point of the profile is on the ground.</p>
+<p>Open it from the <strong>Terrain</strong> tool on the navigation rail; it is always there and works for <strong>INAV,
+ArduPilot and PX4</strong>.</p>
 <div class="admonition note">
 <p class="admonition-title">Needs elevation data</p>
-<p>Terrain sampling uses the online terrain source. Out of coverage or fully offline it reports
-<em>terrain data unavailable</em>. Everything here is a <strong>planning / analysis aid</strong> — it never commands the
-aircraft.</p>
+<p>The terrain comes from an online elevation source. What was loaded stays in the
+<strong><a href="../../reference/settings/#cache">Terrain Cache</a></strong>, so an area you analysed before also works
+offline. Out of coverage, or offline in a new area, the panel shows <em>Terrain data unavailable</em>.
+Everything here is a <strong>planning and analysis aid</strong>: it never commands the aircraft.</p>
 </div>
 <hr />
-<h2 id="the-two-view-modes">The two view modes<a class="headerlink" href="#the-two-view-modes" title="Permanent link">&para;</a></h2>
-<p>A toggle in the header switches what the chart profiles:</p>
-<ul>
-<li><strong>Waypoints</strong> — your <em>planned</em> mission. The profile follows the waypoint legs; markers show each
-  waypoint, numbered exactly as the mission panel numbers them (on ArduPilot/PX4 the <code>DO_</code> items leave
-  gaps in the numbering, e.g. 1, 2, 4, 5 …).</li>
-<li><strong>Track</strong> — a <em>flown</em> flight: the live track while connected, or a loaded log / blackbox from the
-  logbook.</li>
-</ul>
-<p>A second toggle picks the <strong>altitude datum</strong>:</p>
-<ul>
-<li><strong>MSL</strong> — absolute height above mean sea level. This view also draws the <strong>RF loss field</strong> (below).</li>
-<li><strong>AGL</strong> — height above the ground directly below. This view draws the <strong>line-of-sight clearance line</strong>
-  instead.</li>
-</ul>
-<p>The <strong>↻</strong> button resets the zoom/pan. <strong>Map</strong> (header) shrinks the panel to a wide strip so the 2D
-map stays visible beside the profile (see <a href="#map-view-the-chart-on-the-map">Map view</a>).</p>
-<hr />
 <h2 id="reading-the-profile">Reading the profile<a class="headerlink" href="#reading-the-profile" title="Permanent link">&para;</a></h2>
+<p>Two toggles in the header choose what the chart shows:</p>
+<table>
+<thead>
+<tr>
+<th>Toggle</th>
+<th>Option</th>
+<th>What it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mode</td>
+<td><strong>Waypoints</strong></td>
+<td>your <em>planned</em> mission along its legs. The markers are numbered as in the mission panel; on ArduPilot / PX4 the <code>DO_</code> items leave gaps (1, 2, 4, 5 …)</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Track</strong></td>
+<td>a <em>flown</em> flight: the live track while connected, or a flight loaded from the logbook (see <a href="#track-mode">Track mode</a>)</td>
+</tr>
+<tr>
+<td>Datum</td>
+<td><strong>MSL</strong></td>
+<td>absolute height above mean sea level, with the <strong>RF loss field</strong> (see <a href="#rf-link-analysis-msl-view">RF link analysis</a>)</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>AGL</strong></td>
+<td>height above the ground directly below, with the <strong>line-of-sight clearance line</strong> instead</td>
+</tr>
+</tbody>
+</table>
 <figure>
 <p><img alt="Terrain analysis — flight path over the sampled ground profile" src="../../assets/guides/safety/terrain_analysis.png" /></p>
 <figcaption>
@@ -1991,99 +1979,115 @@ below-clearance stretch flagged.</p>
 </figure>
 <p>The chart draws:</p>
 <ul>
-<li><strong>Flight path</strong> (blue) — your mission/track altitude.</li>
-<li><strong>Terrain</strong> (brown fill) — the sampled ground.</li>
-<li><strong>Clearance floor</strong> (dashed) — terrain <strong>+</strong> your <em>Ground Clearance</em> target; any path stretch that
-  drops <strong>below</strong> it is drawn as a red <strong>below-clearance</strong> segment.</li>
-<li><strong>Logged RSSI</strong> (Track mode only, when present) — see <a href="#track-mode">Track mode</a>.</li>
+<li><strong>Flight path</strong> (blue): your mission or track altitude.</li>
+<li><strong>Terrain</strong> (brown fill): the sampled ground.</li>
+<li><strong>Clearance floor</strong> (dashed): the terrain <strong>plus</strong> your <strong>Ground Clearance</strong>. A stretch of the path
+  below it is drawn red as <strong>Below clearance</strong>.</li>
+<li><strong>Logged RSSI</strong> (Track mode, when the flight has it).</li>
 </ul>
-<p>Below the chart the readouts show <strong>Min clearance</strong> (⚠ when it breaks the floor), <strong>Max climb</strong> angle and
-<strong>Distance</strong>. Moving the cursor over the chart adds a live readout of <strong>distance / terrain / altitude /
-clearance</strong> at that point — and a marker on the map.</p>
-<p><strong>Zoom</strong> with the wheel, <strong>pan</strong> by dragging, <strong>double-click</strong> to reset. The first and last waypoint sit
-slightly inset from the edges so their numbers stay readable.</p>
-<h3 id="ground-clearance">Ground clearance<a class="headerlink" href="#ground-clearance" title="Permanent link">&para;</a></h3>
-<p>The <strong>Ground Clearance</strong> stepper sets the minimum above-ground height you want to keep. It drives the
-clearance floor (and the below-clearance highlight), and is the target used by Terrain Correction.</p>
+<p>Below the chart: <strong>Min clearance</strong> (⚠ when it breaks the floor), <strong>Max climb</strong> angle and <strong>Distance</strong>.
+Hover the chart for distance, terrain, altitude and clearance at that point, with a marker on the map.
+<strong>Zoom</strong> with the wheel, <strong>pan</strong> by dragging; <strong>double-click</strong> or <strong>↻</strong> resets the view. <strong>Map</strong> in the
+header shrinks the panel to a strip above the 2D map (see <a href="#map-view-the-chart-on-the-map">Map view</a>).</p>
+<p><strong>Ground Clearance</strong> sets the minimum height above ground you want to keep. It drives the clearance
+floor and the below-clearance highlight, and it is the target of Terrain Correction.</p>
 <hr />
 <h2 id="terrain-correction-waypoints-mode">Terrain correction (Waypoints mode)<a class="headerlink" href="#terrain-correction-waypoints-mode" title="Permanent link">&para;</a></h2>
-<p>Beyond showing clearance, the tool can <strong>adjust your waypoint altitudes</strong> to hold the Ground Clearance
-target — for all three flight stacks. Pick a mode:</p>
+<p><strong>Terrain Correction</strong> adjusts your waypoint altitudes to hold the Ground Clearance target, on all three
+flight stacks. Pick a mode:</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>What it does</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Off</strong></td>
+<td>display only</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Follow</strong></td>
+<td>sets every waypoint in range to the target height above ground, then raises any leg that would still clip the terrain</td>
+<td>a route that should keep a steady height above ground</td>
+</tr>
+<tr>
+<td><strong>Check</strong></td>
+<td>only <strong>raises</strong> waypoints below the target, never lowers one</td>
+<td>a hand-planned mission that should be made safe, not reshaped</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>green dashed line</strong> previews the corrected path; the panel shows <strong>Changed</strong> (how many waypoints
+move) and the resulting min clearance. Tune it with:</p>
 <ul>
-<li><strong>Off</strong> — display only.</li>
-<li><strong>Follow</strong> — set every waypoint in range to the target above-ground height, then raise any leg that
-  would still clip the terrain.</li>
-<li><strong>Check</strong> — only <strong>raise</strong> waypoints that sit below the target; never lower them.</li>
+<li><strong>Range (WP)</strong>: limit the correction to a range of waypoint numbers. It covers the whole mission until
+  you narrow it.</li>
+<li><strong>Fixed-wing</strong>: also cap the <strong>Climb angle</strong> and <strong>Descent angle</strong>; the lower end of a leg that would
+  be too steep is raised.</li>
+<li><strong>Add WP</strong>: click the chart to set a marker on the path (a pin appears on the map), then add a
+  waypoint there, for example on top of a ridge, and re-run the correction so the path hugs the terrain
+  more tightly.</li>
 </ul>
-<p>A <strong>green dashed line</strong> previews the corrected path. The panel reports <strong>Changed</strong> (how many waypoints
-move) and the resulting <strong>min clearance</strong>. Tune it with:</p>
+<p><strong>Apply</strong> writes the new altitudes into the mission. Two limits are shown rather than hidden:</p>
 <ul>
-<li><strong>Range (WP)</strong> — limit the correction to a waypoint-number range. It defaults to the whole mission and
-  stays that way unless you narrow it.</li>
-<li><strong>Fixed-wing</strong> — additionally cap the <strong>climb / descent angle</strong>, raising the lower end of any leg that
-  would be too steep for a fixed-wing aircraft.</li>
-<li><strong>➕ Add WP</strong> — click the chart to drop a marker on the path (a pin appears on the map), then add a
-  waypoint there — e.g. on top of a ridge — and re-run the correction so the path hugs the terrain more
-  tightly.</li>
-</ul>
-<p>Press <strong>Apply</strong> to write the new altitudes into the mission. Two honest limits are surfaced rather than
-hidden:</p>
-<ul>
-<li><em>"Climb-angle limit forces some waypoints above the target clearance"</em> — the fixed-wing angle cap won.</li>
-<li><em>"A leg between fixed waypoints stays below clearance"</em> — that leg can't be cleared by moving one end
-  (raise the fixed waypoint, widen the range, or add a waypoint).</li>
+<li><em>Climb-angle limit forces some waypoints above the target clearance</em>: the fixed-wing angle cap won.</li>
+<li><em>A leg between fixed waypoints stays below clearance</em>: moving one end cannot clear that leg. Raise the
+  fixed waypoint, widen the range, or add a waypoint.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">How the corrected altitude is stored</p>
-<p>INAV stores corrected waypoints as <strong>AGL</strong> (resolved to an absolute height from the terrain at
-upload). ArduPilot / PX4 store them in the <strong>terrain</strong> frame — the aircraft follows them as intended
+<p>INAV stores corrected waypoints as <strong>AGL</strong>, resolved to an absolute height from the terrain at
+upload. ArduPilot / PX4 store them in the <strong>terrain</strong> frame: the aircraft follows them as intended
 only with terrain following / a terrain database enabled on the flight controller.</p>
 </div>
 <hr />
 <h2 id="rf-link-analysis-msl-view">RF link analysis (MSL view)<a class="headerlink" href="#rf-link-analysis-msl-view" title="Permanent link">&para;</a></h2>
-<p>The RF section estimates where terrain <strong>shadows the radio link</strong> between the aircraft and the GCS,
-sampling the ground radially from the launch point. Turn on one or more methods:</p>
+<p><strong>RF Link Analysis</strong> estimates where terrain <strong>shadows the radio link</strong> between the aircraft and the
+ground station. Switch on one or more methods and pick the <strong>band</strong> your link uses: <strong>5.8 GHz</strong>,
+<strong>2.4 GHz</strong>, <strong>900 MHz</strong> or <strong>433 MHz</strong>.</p>
 <table>
 <thead>
 <tr>
 <th>Method</th>
 <th>What it models</th>
+<th>Use it for</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>LOS</strong></td>
-<td>Pure geometric line-of-sight: is the straight path blocked by terrain? (naïve on/off)</td>
+<td>geometric line of sight: is the straight path blocked by terrain? (on / off)</td>
+<td>a quick check whether a hill is in the way</td>
 </tr>
 <tr>
 <td><strong>Fresnel</strong></td>
-<td>Knife-edge <strong>diffraction</strong> loss (ITU-R P.526) — a realistic, continuous loss that also covers partial blockage. Supersedes LOS when both are on.</td>
+<td>knife-edge <strong>diffraction</strong> loss: a continuous loss that also covers partial blockage. Replaces LOS while both are on</td>
+<td>the realistic picture</td>
 </tr>
 <tr>
 <td><strong>Two-Ray</strong></td>
-<td>Ground-reflection <strong>multipath</strong> — interference lobes and nulls (mostly at the low bands, over flat terrain, at long range).</td>
+<td>ground-reflection <strong>multipath</strong>: interference lobes and nulls</td>
+<td>low bands over flat terrain at long range, where it matters most</td>
 </tr>
 </tbody>
 </table>
-<p>Pick the <strong>band</strong> your link uses — <strong>5.8 GHz / 2.4 GHz / 900 MHz / 433 MHz</strong> — since wavelength drives
-both diffraction and reflection.</p>
 <ul>
-<li>In the <strong>MSL</strong> view the result is drawn as a <strong>loss rainbow</strong> behind the profile (green = clear →
-  red = heavily attenuated) <strong>and</strong> as coloured <strong>shadow wedges on the map</strong>.</li>
-<li>In the <strong>AGL</strong> view only the <strong>sightline-clearance line</strong> is drawn (the rainbow is MSL-only — a note
-  reminds you).</li>
+<li>In the <strong>MSL</strong> view the result is a <strong>loss rainbow</strong> behind the profile (green = clear → red = heavily
+  attenuated) <strong>and</strong> coloured <strong>shadow wedges on the map</strong>.</li>
+<li>In the <strong>AGL</strong> view only the <strong>sightline clearance line</strong> is drawn.</li>
+<li><strong>Clutter / vegetation</strong> adds a height to the bare terrain for forest or small buildings. It tapers to
+  zero at both ends (you launch from a clearing, the aircraft is airborne), so only clutter along the
+  path blocks.</li>
+<li><strong>Logged RSSI</strong> (Track mode, only when the flight carries RSSI) overlays the link strength actually
+  recorded, to compare the model with reality.</li>
 </ul>
-<p>Extra controls:</p>
-<ul>
-<li><strong>Clutter / vegetation</strong> — a height added to the bare terrain for the obstacle analysis (forest, small
-  buildings). It tapers to zero at both endpoints (you launch from a clearing; the aircraft is airborne),
-  so only clutter in the path interior blocks.</li>
-<li><strong>Logged RSSI</strong> — overlay the link strength actually recorded along a flown track (Track mode; enabled
-  only when the track carries RSSI), to compare the model against reality.</li>
-</ul>
-<p>The origin (GCS antenna) is the <strong>launch point</strong> / FC home / ArduPilot takeoff waypoint in Waypoints
-mode, and the <strong>first fix</strong> in Track mode. In Waypoints mode with none of those set, a hint asks you to
-anchor it (a wrong origin would give misleading shadows).</p>
+<p><strong>The origin</strong> (the ground-station antenna) is the launch point, the FC home or the ArduPilot take-off
+waypoint in Waypoints mode, and the <strong>first fix</strong> in Track mode. In Waypoints mode without any of them, a
+hint asks you to connect or add a take-off waypoint: a wrong origin would give misleading shadows.</p>
 <div class="admonition warning">
 <p class="admonition-title">What the estimate is — and isn't</p>
 <p>This is a <strong>terrain-only</strong> estimate from the launch point. It <strong>excludes</strong> near-field effects,
@@ -2094,21 +2098,18 @@ antenna pattern and aircraft attitude, and the two-ray null <em>depth</em> is ap
 <h2 id="track-mode">Track mode<a class="headerlink" href="#track-mode" title="Permanent link">&para;</a></h2>
 <p>Track mode profiles a <strong>flown</strong> flight instead of a plan:</p>
 <ul>
-<li><strong>Live</strong> — while connected, the current flight's track streams in and the profile extends in real time.
-  A <strong>Follow</strong> toggle keeps the view pinned to the latest fix.</li>
-<li><strong>Loaded</strong> — open a flight from the <strong><a href="../logbook/">logbook</a></strong> (or a blackbox/log) to analyse it after
-  the fact.</li>
+<li><strong>Live</strong>: while connected, the current flight's track streams in and the profile grows in real time.
+  <strong>Follow</strong> keeps the view on the latest fix.</li>
+<li><strong>Loaded</strong>: open a flight from the <strong><a href="../logbook/">logbook</a></strong> (or a blackbox / log) to analyse it
+  afterwards.</li>
 </ul>
-<p>If the track carries <strong>logged signal strength</strong>, the <strong>Logged RSSI</strong> line plots it along the route, and
-(in the RF section) you can compare it against the modelled link.</p>
+<p>If the track carries <strong>logged signal strength</strong>, the <strong>Logged RSSI</strong> line plots it along the route, to
+compare with the modelled link.</p>
 <hr />
 <h2 id="map-view-the-chart-on-the-map">Map view: the chart on the map<a class="headerlink" href="#map-view-the-chart-on-the-map" title="Permanent link">&para;</a></h2>
 <p><strong>Map</strong> switches the panel to a wide strip so the <strong>2D map stays visible</strong> next to the profile. The
-strip is a pure tracking view: the chart takes its whole height, and beside it are only <strong>Map</strong>,
-<strong>Follow</strong> (while connected), the <strong>↻</strong> reset button and the legend. Mode (Waypoints / Track), datum
-(MSL / AGL), ground clearance and the read-outs are those of the full view — press <strong>Map</strong> again to
-get back to them. While a flight is replayed, the replay player hangs below the strip instead of at
-the top of the map.</p>
+strip shows only the chart; mode, datum, ground clearance and the readouts are set in the full view,
+so press <strong>Map</strong> again to change them.</p>
 <figure>
 <p><img alt="The terrain strip above the 2D map during a replay, with the replay player below it" src="../../assets/guides/safety/terrain_strip_replay.png" /></p>
 <figcaption>
@@ -2118,13 +2119,12 @@ player and the stick display below it.</p>
 </figure>
 <p>The strip ties chart and map together:</p>
 <ul>
-<li><strong>Hover</strong> the chart → a dot tracks the matching point on the map.</li>
-<li><strong>Click</strong> the chart → a <strong>pin</strong> drops on the map at that point (it stays put even after you close the
-  panel) — the same pin used by <strong>Add WP</strong>.</li>
-<li>With RF analysis on, the <strong>shadow wedges</strong> are drawn on the map where the link is degraded, pointing out
+<li><strong>Hover</strong> the chart: a dot tracks the matching point on the map.</li>
+<li><strong>Click</strong> the chart: a <strong>pin</strong> drops on the map at that point and stays there after you close the
+  panel. It is the same pin <strong>Add WP</strong> uses.</li>
+<li>With RF analysis on, the <strong>shadow wedges</strong> on the map show where the link is degraded, pointing out
   from the launch origin.</li>
 </ul>
-<p>So you can read "this dip in clearance / this radio shadow is <em>there</em> on the ground" at a glance.</p>
 <hr />
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>

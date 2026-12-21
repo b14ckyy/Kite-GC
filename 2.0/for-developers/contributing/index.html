@@ -1326,6 +1326,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -1917,9 +1945,35 @@ documentation are all welcome.</p>
 <ol>
 <li>Read <strong><a href="../building/">Building from source</a></strong> and get a dev build running with <code>just dev</code>.</li>
 <li>For anything non-trivial, <strong>open an issue first</strong> to discuss the approach — it saves rework.</li>
-<li>Branch off <code>development</code>, make your change, run the checks, and open a pull request <strong>against
-   <code>development</code></strong> (see the branching model below). A fix that must reach the released version goes
-   against its maintenance branch instead.</li>
+<li>
+<p>Pick the branch your change belongs to, branch off it, make your change, run the checks, and open
+   the pull request <strong>against that same branch</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Your change</th>
+<th>Branch from, and PR against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A new feature, a refactor, tooling or tests</td>
+<td><strong><code>development</code></strong> — the default; it becomes the version after 2.0</td>
+</tr>
+<tr>
+<td>A fix for <strong>Kite 2.0</strong> (feature-frozen: betas, release candidates, final, patches)</td>
+<td><strong><code>release/2.0.x</code></strong></td>
+</tr>
+<tr>
+<td>A fix for the released <strong>Kite 1.0</strong></td>
+<td><strong><code>release/1.0.x</code></strong></td>
+</tr>
+</tbody>
+</table>
+<p>A fix goes on the <strong>oldest</strong> line that has the bug; the maintainer merges it forward into the
+newer ones. GitHub proposes <code>master</code> as the base of a new pull request: change it, nothing is
+developed on <code>master</code>. The <a href="#branching-model">branching model</a> below has the details.</p>
+</li>
 </ol>
 <h2 id="branching-model">Branching model<a class="headerlink" href="#branching-model" title="Permanent link">&para;</a></h2>
 <p>Kite uses three kinds of long-lived branches. Which one you target matters:</p>
@@ -1934,7 +1988,7 @@ documentation are all welcome.</p>
 <tbody>
 <tr>
 <td><strong><code>development</code></strong></td>
-<td>The integration trunk — all new work lands here, and it is kept buildable. <strong>This is what you branch from and what your PR targets.</strong></td>
+<td>The integration trunk — all new work lands here, and it is kept buildable. <strong>For new work this is what you branch from and what your PR targets.</strong></td>
 <td>Only through a reviewed PR</td>
 </tr>
 <tr>
@@ -1949,7 +2003,7 @@ documentation are all welcome.</p>
 </tr>
 <tr>
 <td><strong><code>feat/&lt;name&gt;</code></strong></td>
-<td>Short-lived working branches, one per feature or fix, cut from <code>development</code> and deleted after the merge. Anything may be broken here.</td>
+<td>Short-lived working branches (<code>feat/</code>, <code>fix/</code>, <code>docs/</code> …), one per feature or fix, cut from the branch they will be merged into and deleted after the merge. Anything may be broken here.</td>
 <td>Freely — it's yours</td>
 </tr>
 </tbody>
@@ -1984,8 +2038,9 @@ versions: the newest release line renders it, the older versions' Changelog page
 <p>Run the static checks — the project leans on them heavily:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>just<span class="w"> </span>check<span class="w">    </span><span class="c1"># svelte-check + TypeScript + cargo check</span>
 </code></pre></div>
-<p>CI runs the same checks (plus clippy) on Linux, Windows and macOS for every push to <code>development</code>,
-<code>master</code> and the release branches, and for every PR targeting them. <strong>PRs should be green before review.</strong></p>
+<p>CI runs the same checks (plus clippy and <code>cargo test</code>) on Linux, Windows and macOS, and a <code>cargo check</code>
+for the iOS and Android targets, for every push to <code>development</code>, <code>master</code> and the release branches,
+and for every PR targeting them. <strong>PRs should be green before review.</strong></p>
 <p>For a <strong>bug-fix PR</strong>, add the <strong>regression marker</strong> to the description — one line, in exactly one of
 these two forms (the PR template has a slot for it):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Affects: v1.0.1 and earlier
@@ -2004,6 +2059,10 @@ in the release notes, so this one line saves the archaeology at release time.</p
   locales are optional (see <a href="#internationalisation">Internationalisation</a> below). Never hard-code UI text.</li>
 <li><strong>Reuse the shared UI framework</strong> — the <code>Button</code>, panel, toggle and stepper components and the theme
   tokens. Don't roll your own buttons/inputs. See <strong><a href="../ui-framework/">UI framework &amp; theme</a></strong>.</li>
+<li><strong>Follow the design principles.</strong> A change to the interface is reviewed against the
+  <strong><a href="../ui-framework/#design-principles">design principles</a></strong>: an element appears only when it has
+  something to say, a hint is not an alert, and a correct feature can still be declined when it makes
+  the interface heavier. Say in the pull request why the interface looks the way you built it.</li>
 <li>Keep page components thin; extract substantial UI into components.</li>
 </ul>
 <p><strong>Backend (Rust)</strong></p>
@@ -2051,20 +2110,21 @@ PR that part of the report is expected and makes the run end with exit code 1.</
 <ul>
 <li>Every source file carries an SPDX header:
   <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>// SPDX-License-Identifier: GPL-3.0-or-later
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>// Copyright (C) 2026 Marc Hoffmann (b14ckyy)
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>// Copyright (C) 2026 Your Name
 </code></pre></div>
-  Add it to any new source file you create.</li>
+  Add it to any new source file you create, with <strong>your own name</strong> in the copyright line (the
+  maintainer's files carry <code>Marc Hoffmann (b14ckyy)</code>). Use the comment syntax of the file type
+  (<code>#</code> in Python and shell scripts).</li>
 <li>By submitting a contribution you agree it is licensed under the project's GPL-3.0-or-later terms.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>The project may later adopt a formal Contributor License Agreement (CLA) to keep relicensing/
-distribution options open. If that happens it will be documented here and in the repository; for now,
-contributions are accepted under the GPL-3.0-or-later license above.</p>
+<p>Kite has <strong>no Contributor License Agreement (CLA)</strong>. Contributions are accepted under the
+GPL-3.0-or-later license above, and you keep the copyright to what you write.</p>
 </div>
 <h2 id="reporting-bugs-ideas">Reporting bugs &amp; ideas<a class="headerlink" href="#reporting-bugs-ideas" title="Permanent link">&para;</a></h2>
 <p>Use the <strong><a href="https://github.com/b14ckyy/Kite-GC/issues">GitHub issue tracker</a></strong>. For bug reports, the
-in-app diagnostics log (Settings → Diagnostics) and your OS / autopilot / firmware versions help a lot —
+in-app diagnostics log (Settings → Data → Diagnostics) and your OS / autopilot / firmware versions help a lot —
 see <strong><a href="../../troubleshooting/reporting-issues/">Reporting a problem</a></strong>.</p>
 <p>For questions and discussion there is the <strong><a href="https://discord.gg/3FM7EWhkg9">Kite Discord</a></strong> (English): <code>#help</code> for
 user questions, <code>#ideas</code> for feature ideas before they become issues, <code>#development</code> for

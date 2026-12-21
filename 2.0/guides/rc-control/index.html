@@ -1521,6 +1521,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -2057,6 +2085,11 @@ GCS can never keep stale sticks flying.</p>
 <p>RC control sends real stick inputs to a real vehicle. Understand your FC's RC and failsafe
 configuration first, test on the bench, and keep a way to recover (a physical transmitter, or the
 FC's failsafe). Kite adds guards, but <strong>you</strong> are flying.</p>
+<p>Test RC control through Kite thoroughly on the ground before you rely on it. Whether it runs stably
+depends on things Kite cannot control: the computer going to standby (see <strong>Stay awake without
+connection</strong> under <a href="../../reference/settings/#ui">Settings → Interface → UI</a>), the controller's
+drivers, how Windows manages WebView2 (the browser engine Kite runs in), and the USB or Bluetooth
+connections of the controller and the telemetry link.</p>
 </div>
 <p>Open it from the <strong>RC</strong> tool on the navigation rail. It's available once you enable RC control in
 <strong>Settings</strong>, is not offered on phones and tablets, and is hidden on passive-telemetry links (there's no uplink to send on) and on an INAV
@@ -2152,13 +2185,8 @@ is engaged.</p>
   gives an app no way to answer the pairing, so the module is not usable there for now.</li>
 <li>Tested on Windows and Linux with a FrSky X20RS on ETHOS 26.2 and with a RadioMaster TX16S on EdgeTX
   carrying the older FrSky module.</li>
-<li><strong>Linux: reconnecting and changing radios.</strong> The first connection to a radio works. After it, Linux
-  keeps slower connection settings for that radio, and with them a second connection soon after the
-  first usually fails (the radio is found, the line stays on <em>Connecting</em> or <em>Searching</em>) or the
-  channels stutter with gaps of half a second. That also hits a change from one radio to another and
-  back. To get a clean connection again, switch the computer's Bluetooth off and on (or leave the radio
-  switched off for about a minute), then let Kite connect. This comes from the Linux Bluetooth stack
-  and cannot be changed from within an app; Windows is not affected.</li>
+<li><strong>Linux:</strong> a second connection to a radio soon after the first can fail or stutter. See the
+  <a href="../../faq/#my-frsky-radio-does-not-reconnect-over-bluetooth-on-linux">FAQ</a>.</li>
 </ul>
 <h3 id="channel-mapping">Channel mapping<a class="headerlink" href="#channel-mapping" title="Permanent link">&para;</a></h3>
 <p>Each RC channel is driven by a <strong>method</strong> fed from your controller's inputs (axes <strong>A</strong>, buttons <strong>B</strong>,
@@ -2169,6 +2197,7 @@ hat directions <strong>H</strong>). Use <strong>Learn</strong> to bind an input 
 <th>Method</th>
 <th>Inputs</th>
 <th>What it does</th>
+<th>Example</th>
 </tr>
 </thead>
 <tbody>
@@ -2176,41 +2205,49 @@ hat directions <strong>H</strong>). Use <strong>Learn</strong> to bind an input 
 <td><strong>Axis Passthrough</strong></td>
 <td>1 axis</td>
 <td>direct stick → channel (invert, deadband)</td>
+<td>the sticks of an RC radio</td>
 </tr>
 <tr>
 <td><strong>Axis Analog Adjust</strong></td>
 <td>1 axis</td>
-<td>the axis sets a <em>rate of change</em> (e.g. throttle, gimbal)</td>
+<td>the axis sets a <em>rate of change</em></td>
+<td>throttle on a gamepad stick that springs back to centre; a gimbal</td>
 </tr>
 <tr>
 <td><strong>Axis Dual Source</strong></td>
 <td>2 axes</td>
 <td>one adds, one subtracts (absolute or adjust)</td>
+<td>rudder on a gamepad's two analog triggers</td>
 </tr>
 <tr>
 <td><strong>Button Hold</strong></td>
 <td>1 button</td>
 <td>high while held, low released</td>
+<td></td>
 </tr>
 <tr>
 <td><strong>Button Toggle</strong></td>
 <td>1 button</td>
 <td>cycle 2–6 positions (optional hold-to-toggle, anti-accidental)</td>
+<td></td>
 </tr>
 <tr>
 <td><strong>Button Step</strong></td>
 <td>2 buttons</td>
 <td>discrete +/− steps</td>
+<td></td>
 </tr>
 <tr>
 <td><strong>Button Adjust</strong></td>
 <td>2 buttons</td>
 <td>ramp +/− while held</td>
+<td></td>
 </tr>
 <tr>
 <td><strong>Button Set</strong></td>
 <td>up to 6 buttons</td>
 <td>each button latches the channel to its own fixed value</td>
+<td></td>
 </tr>
 </tbody>
 </table>
@@ -2231,7 +2268,11 @@ arming light) as the reminder; click it to jump straight back to the panel and r
 <ul>
 <li><strong>Deadman</strong> — the GCS continuously heartbeats the latest frame; if it stops (controller unplugged, UI
   frozen, link dropped, or you release control) Kite <strong>stops streaming immediately</strong> and never repeats the
-  last sticks. The FC then does whatever its failsafe is configured to do.</li>
+  last sticks. The FC then does whatever its failsafe is configured to do. A session belongs to the
+  device it was started with: when that device leaves the list, control ends even if another
+  controller is still connected.</li>
+<li><strong>No device, no control</strong> — while no input device is selected, the panel shows <em>Connect a joystick
+  or transmitter (USB / gamepad mode).</em> instead of the <strong>Take control</strong> button.</li>
 <li><strong>Seed on connect</strong> — when you engage, Kite seeds each <strong>button-driven</strong> and <strong>adjust</strong> channel from
   the FC's current values so they don't jump. <strong>Passthrough (direct-axis) channels are <em>not</em> seeded</strong> — a
   stick that isn't physically centred can still jump to its real position the moment you take control, so
@@ -2285,7 +2326,7 @@ while the FC's <strong><code>MSP RC OVERRIDE</code></strong> mode is <strong>act
 <ul>
 <li>Activate it with a switch on your transmitter, or by mapping it to an <strong>AUX channel</strong> you control from
   the GCS.</li>
-<li>While it's <strong>off</strong>, the panel shows <em>"Override inactive — AUX only"</em> and only your AUX channels (CH17+)
+<li>While it's <strong>off</strong>, the panel shows <em>"Override inactive — AUX (CH17+) only. …"</em> and only your AUX channels (CH17+)
   do anything. While it's <strong>on</strong>, it shows <em>"MSP RC OVERRIDE active — controlling CH1–16"</em>.</li>
 <li>On top of that, the FC keeps an <strong>override bitmask</strong> — a list of which channels MSP is even <em>allowed</em> to
   override. Kite compares it with your mapped channels and, if some wouldn't be overridden, offers a

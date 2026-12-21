@@ -1328,6 +1328,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -1763,6 +1791,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#ios-ipados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        iOS / iPadOS
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2055,6 +2094,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#ios-ipados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        iOS / iPadOS
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2225,9 +2275,8 @@ environment / keychain and never committed. List your identities with
 launch works without a network connection. <code>scripts/make-update-manifest.sh</code> refuses an updater
 archive without that ticket, which keeps the unsigned CI build out of the in-app updater.</p>
 <h3 id="android">Android<a class="headerlink" href="#android" title="Permanent link">&para;</a></h3>
-<p>Mobile is <strong>not part of the 1.0 line</strong> — nothing mobile builds on <code>release/1.0.x</code>, and both mobile ports
-target a release after 1.0. The iOS / iPadOS port lives on <code>development</code> (see the iOS notes above);
-Android is described here.</p>
+<p>The mobile ports ship from <strong>2.0</strong> on — nothing mobile builds on <code>release/1.0.x</code>. Android is described
+here, iOS / iPadOS <a href="#ios-ipados">below</a>.</p>
 <p>Android runs the full app: tablets use the desktop layout, phones a dedicated landscape layout
 (widget column, connection pop-out, docked video). Links: <strong>USB serial</strong> (OTG), <strong>Bluetooth LE</strong>
 and <strong>UDP / TCP</strong>. While a link is up a foreground service keeps the process alive in the
@@ -2401,7 +2450,7 @@ up itself, so only the bare <code>cargo check</code> needs it. (On Windows the p
 <td>Those two chips need their own driver; the devices are not listed as ports.</td>
 </tr>
 <tr>
-<td>Flight log, missions, fleet &amp; battery manager</td>
+<td>Flight log, missions, vehicle &amp; battery manager</td>
 <td>✅ works</td>
 <td>SQLite in app-private storage (<code>android::app_data_dir</code>).</td>
 </tr>
@@ -2427,8 +2476,8 @@ up itself, so only the bare <code>cargo check</code> needs it. (On Windows the p
 </tr>
 <tr>
 <td>Joystick / HID RC control</td>
-<td>❌ not implemented</td>
-<td>The backend is per-OS (WGI / evdev / IOKit); Android has none, so no device is ever listed.</td>
+<td>❌ not offered</td>
+<td>The backend is per-OS (WGI / evdev / IOKit) and has no Android implementation; mobile builds hide the RC tool and its Settings switch (<code>hasRcControl</code> in <code>src/lib/platform.ts</code>).</td>
 </tr>
 <tr>
 <td>Log import (all formats)</td>
@@ -2437,8 +2486,8 @@ up itself, so only the bare <code>cargo check</code> needs it. (On Windows the p
 </tr>
 <tr>
 <td>Video: camera / OTG capture device</td>
-<td>✅ works (tablets)</td>
-<td>The WebView's own capture path (<code>getUserMedia</code>), no helper involved. Hidden on phones until the phone UI decides.</td>
+<td>✅ works</td>
+<td>The WebView's own capture path (<code>getUserMedia</code>), no helper involved. Offered on phones and tablets (<code>KINDS</code> in <code>VideoPanel.svelte</code>).</td>
 </tr>
 <tr>
 <td>Video: RTSP (MJPEG / H.264 / HEVC)</td>
@@ -2459,25 +2508,46 @@ up itself, so only the bare <code>cargo check</code> needs it. (On Windows the p
 </table>
 <p>Where a feature is missing the backend returns a clear message rather than failing to build, so the
 rest of the app is unaffected.</p>
+<h3 id="ios-ipados">iOS / iPadOS<a class="headerlink" href="#ios-ipados" title="Permanent link">&para;</a></h3>
+<p>Needs a Mac with the full <strong>Xcode</strong> (not only the Command Line Tools), Node.js and Rust, plus an Apple
+ID with a signing team set in the Xcode project (target → <em>Signing &amp; Capabilities</em> → <em>Automatically
+manage signing</em>); distribution builds need an Apple Developer account. Two scripts drive the whole
+Tauri iOS flow — web UI, Rust core as a static library, Xcode wrapper:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>scripts/run-ipad.sh<span class="w">                 </span><span class="c1"># dev run with live reload on a connected device (auto-picked)</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>scripts/run-ipad.sh<span class="w"> </span><span class="s2">"My iPad"</span><span class="w">       </span><span class="c1"># target a device by name</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>scripts/build-ios.sh<span class="w">                </span><span class="c1"># signed release .ipa</span>
+</code></pre></div>
+<p><code>src-tauri/gen/apple</code> is <strong>generated and gitignored</strong>, unlike the Android project: the scripts create
+it on the first run (<code>FORCE_INIT=1</code> regenerates it, e.g. after changing the minimum iOS version in
+<code>tauri.conf.json</code> → <code>bundle.iOS.minimumSystemVersion</code>) and re-apply the project fixes from
+<code>scripts/lib/ios-project.sh</code> every time. The device needs Developer Mode switched on and must trust the
+Mac.</p>
 <h2 id="workflow">Workflow<a class="headerlink" href="#workflow" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>just<span class="w"> </span>install<span class="w">      </span><span class="c1"># install frontend dependencies (npm install)</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>just<span class="w"> </span>dev<span class="w">          </span><span class="c1"># start development mode with hot reload</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>just<span class="w"> </span>install<span class="w">      </span><span class="c1"># install frontend dependencies (npm install)</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>just<span class="w"> </span>dev<span class="w">          </span><span class="c1"># start development mode with hot reload</span>
 </code></pre></div>
 <p>Other useful commands:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>just<span class="w"> </span>--list<span class="w">          </span><span class="c1"># list all commands</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>just<span class="w"> </span>check<span class="w">           </span><span class="c1"># svelte-check + cargo check</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>just<span class="w"> </span>build<span class="w">           </span><span class="c1"># production build for the current platform</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>just<span class="w"> </span>build-windows<span class="w">   </span><span class="c1"># explicit Windows release build</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>just<span class="w"> </span>build-linux<span class="w">     </span><span class="c1"># explicit Linux release build</span>
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>just<span class="w"> </span>build-macos<span class="w">     </span><span class="c1"># explicit macOS universal build (unsigned; adds mac targets + ffmpeg)</span>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>just<span class="w"> </span>clean<span class="w">           </span><span class="c1"># clean build artifacts</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>just<span class="w"> </span>--list<span class="w">          </span><span class="c1"># list all commands</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>just<span class="w"> </span>check<span class="w">           </span><span class="c1"># svelte-check + cargo check</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>just<span class="w"> </span>check-watch<span class="w">     </span><span class="c1"># svelte-check in watch mode</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>just<span class="w"> </span>check-android<span class="w">   </span><span class="c1"># cargo check of the Rust backend for Android (needs NDK_HOME)</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>just<span class="w"> </span>build<span class="w">           </span><span class="c1"># production build for the current platform</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>just<span class="w"> </span>build-windows<span class="w">   </span><span class="c1"># explicit Windows release build</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>just<span class="w"> </span>build-linux<span class="w">     </span><span class="c1"># explicit Linux release build</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>just<span class="w"> </span>build-macos<span class="w">     </span><span class="c1"># explicit macOS universal build (unsigned; adds mac targets + ffmpeg)</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>just<span class="w"> </span>notarize-macos<span class="w">  </span><span class="c1"># sign + notarize the built macOS bundle (Apple Developer account)</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>just<span class="w"> </span>build-android<span class="w">   </span><span class="c1"># Android APKs, arm64 + armv7</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>just<span class="w"> </span>build-android-aab<span class="w">  </span><span class="c1"># Android App Bundle for Google Play (maintainer)</span>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>just<span class="w"> </span>dev-android<span class="w">     </span><span class="c1"># Android dev build on a connected device / emulator, hot reload</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>just<span class="w"> </span>update-manifest<span class="w"> </span><span class="c1"># sign the release/ files + write latest.json (maintainer, needs the updater key)</span>
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>just<span class="w"> </span>clean<span class="w">           </span><span class="c1"># clean build artifacts</span>
 </code></pre></div>
 <p>The classic commands still work too (<code>npm install</code>, <code>npm run tauri dev</code>, <code>npm run tauri build</code>).</p>
 <h3 id="build-outputs">Build outputs<a class="headerlink" href="#build-outputs" title="Permanent link">&para;</a></h3>
 <p>Every build (<code>just build</code> / <code>build-windows</code> / <code>build-linux</code> / <code>build-macos</code>) gathers its final artifacts
 into a <strong><code>release/</code></strong> folder at the repo root, renamed to a unified scheme so local builds match the CI
 release builds:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>KiteGC_&lt;OS&gt;_&lt;arch&gt;_&lt;version&gt;_&lt;type&gt;.&lt;ext&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>KiteGC_&lt;OS&gt;_&lt;arch&gt;_&lt;version&gt;_&lt;type&gt;.&lt;ext&gt;
 </code></pre></div>
 <ul>
 <li><strong>Type</strong> = <code>installer</code> (<code>.exe</code> / <code>.deb</code> / <code>.rpm</code> / <code>.dmg</code>, and the Android <code>.apk</code>), <code>standalone</code>
@@ -2503,12 +2573,13 @@ desktop outputs also remain in <code>src-tauri/target/release/</code> (and its <
 consumed installer bundles and APKs are removed so a stale file can never be re-collected under a newer
 version.</p>
 <h2 id="quality-checks">Quality checks<a class="headerlink" href="#quality-checks" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>just<span class="w"> </span>check
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>just<span class="w"> </span>check
 </code></pre></div>
 <p>runs <code>npm run check</code> (svelte-check + TypeScript) and <code>cargo check</code>. <code>just check</code> / <code>just clean</code> have
 platform-specific variants (via just's <code>[windows]</code> / <code>[unix]</code> attributes) and pick the right one
-automatically. CI runs the same checks (plus clippy) on every push and pull request; full release builds
-are not run in CI.</p>
+automatically. CI runs the same checks on Windows, Linux and macOS on every push and pull request,
+plus clippy (informational), <code>cargo test</code>, a <code>cargo check</code> for iOS (<code>aarch64-apple-ios</code>, on the macOS
+runner) and one for Android (<code>aarch64-linux-android</code>); full release builds are not run in CI.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <details class="question">
 <summary><code>just</code> is not recognized</summary>
@@ -2537,8 +2608,8 @@ Installer.</p>
   log out/in). Some distros use <code>uucp</code>.</li>
 <li><strong>Blank 3D globe / WebView (WebKitGTK):</strong> the 3D map runs in WebKitGTK, which is more fragile than
   Windows' WebView2 (notably on some Nvidia setups). Try launching with the DMA-BUF renderer disabled:
-  <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nv">WEBKIT_DISABLE_DMABUF_RENDERER</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./kite-gc<span class="w">      </span><span class="c1"># most common fix</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="nv">WEBKIT_DISABLE_COMPOSITING_MODE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./kite-gc<span class="w">     </span><span class="c1"># if compositing misbehaves</span>
+  <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nv">WEBKIT_DISABLE_DMABUF_RENDERER</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./kite-gc<span class="w">      </span><span class="c1"># most common fix</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nv">WEBKIT_DISABLE_COMPOSITING_MODE</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>./kite-gc<span class="w">     </span><span class="c1"># if compositing misbehaves</span>
 </code></pre></div></li>
 <li><strong>Which package to test:</strong> <code>tauri build</code> produces <code>.deb</code> and <code>.rpm</code> in
   <code>src-tauri/target/release/bundle/</code>; the raw binary sits in <code>…/release/</code>.</li>

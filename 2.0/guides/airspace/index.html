@@ -1063,17 +1063,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-fc-airspace-editors-cross-reference" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The FC airspace editors (cross-reference)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1440,6 +1429,34 @@
     
   
     Video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
   
 
     
@@ -1878,17 +1895,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-fc-airspace-editors-cross-reference" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The FC airspace editors (cross-reference)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1932,14 +1938,17 @@ features of the airspace around you.</p>
 <p>The same panel is also where you edit the flight controller's own keep-in / keep-out areas — <strong>geozones</strong>
 (INAV) and the <strong>geofence</strong> / <strong>rally points</strong> (ArduPilot / PX4). Those are covered in
 <strong><a href="../safety/">Safety</a></strong>; this page is about the <strong>aeronautical overlay</strong>.</p>
-<p>Open it from the <strong>Airspace</strong> tool on the navigation rail.</p>
+<p>Open it from the <strong>Airspace</strong> tool on the navigation rail. The tool is there while <strong>Airspace
+Manager</strong> is switched on under <strong>Settings → Map → Providers</strong> (the default), or while a flight
+controller with geozones, a geofence or rally points is connected.</p>
 <h2 id="setting-it-up-openaip">Setting it up (OpenAIP)<a class="headerlink" href="#setting-it-up-openaip" title="Permanent link">&para;</a></h2>
-<p>The aeronautical data comes from <strong><a href="https://www.openaip.net/">OpenAIP</a></strong>, which needs a free account and
-an API key. In <strong>Settings → Map → Providers</strong>:</p>
+<p>The data comes from <strong><a href="https://www.openaip.net/">OpenAIP</a></strong>, which needs a free account and an API
+key. In <strong><a href="../../reference/settings/#providers">Settings → Map → Providers</a></strong>:</p>
 <ol>
-<li><strong>Enable</strong> the airspace feature (this reveals the Airspace tool on the navigation rail).</li>
-<li>Set the <strong>provider</strong> to <strong>OpenAIP</strong>.</li>
-<li>Paste your <strong>OpenAIP API key</strong>.</li>
+<li>Set the <strong>Data provider</strong> to <strong>OpenAIP</strong>.</li>
+<li>Paste your OpenAIP key into <strong>API key</strong>.</li>
+<li>In the panel's settings view, choose the layers to show on the map (see
+   <a href="#the-layers">The layers</a>).</li>
 </ol>
 <div class="admonition note">
 <p class="admonition-title">Your key, your licence</p>
@@ -1947,51 +1956,39 @@ an API key. In <strong>Settings → Map → Providers</strong>:</p>
 yours. Get a key from your OpenAIP account. Data is © OpenAIP contributors.</p>
 </div>
 <h3 id="how-the-data-is-loaded">How the data is loaded<a class="headerlink" href="#how-the-data-is-loaded" title="Permanent link">&para;</a></h3>
-<p>OpenAIP hands out its data <strong>per country</strong>. Kite works out which country you are in — around the
-aircraft, or the ground station, or else the map centre — and every country within <strong>50 km</strong> of
-that point, and downloads the whole country once. When you move the 2D map more than about 50 km away
-from the aircraft or ground station (zoomed in far enough to show airspaces), the <strong>map centre counts
-as a second point</strong>, so a mission planned elsewhere has its airspaces too:</p>
+<p>Kite downloads the data <strong>per country</strong>: the country you are in and its neighbours within 50 km. Your
+position is the aircraft, else the ground station, else the map centre. When you move the 2D map far
+away from it, for example to plan a mission elsewhere, the countries around the map centre are loaded
+as well.</p>
 <ul>
-<li><strong>The first load of a country takes a while</strong> — about ten requests for Germany, around 45 for the
-  USA, a few seconds each. The <strong>Nearby</strong> view shows the progress (country, layer, page). Once a
-  country is in, moving around in it costs no further download.</li>
-<li><strong>Kept on the device for 7 days.</strong> The data is stored in Kite's app data folder and used from there;
-  after 7 days Kite downloads the country again. The older copy stays on the maps while that download
-  runs, and without a connection Kite keeps using it.
-  The panel's settings view (gear button) shows under <strong>Stored data</strong> how much space it takes and for
-  how many countries, and <strong>Clear</strong> deletes it; <strong>Settings → Map → Cache → Airspace Data</strong> does the same.</li>
-<li><strong>When nothing shows</strong>, the Nearby view says why: OpenAIP rejected the API key, OpenAIP is limiting
-  requests, there is no connection, or the position is in no country (open sea). A failed country is
-  asked again after a few minutes at the earliest.</li>
+<li><strong>The first load of a country takes a while</strong>, from seconds for a small country to minutes for the
+  USA. The <strong>Nearby</strong> view shows the progress.</li>
+<li><strong>The data stays on the device for 7 days,</strong> then Kite downloads the country again. The older copy
+  stays on the maps meanwhile, and without a connection Kite keeps using it.</li>
+<li><strong>Stored data</strong> in the panel's settings view shows how much space the data takes and <strong>Clear</strong>
+  deletes it.</li>
+<li><strong>When nothing shows,</strong> the Nearby view says why: the API key was rejected, OpenAIP is limiting
+  requests, there is no connection, or your position is in no country (open sea).</li>
 </ul>
 <h2 id="the-panel">The panel<a class="headerlink" href="#the-panel" title="Permanent link">&para;</a></h2>
-<p>The panel switches between <strong>two views</strong> in its header — there's no split layout, so the map stays as
-large as possible (this changed when the FC airspace editors were added):</p>
+<p>The panel has two views, switched in its header:</p>
 <ul>
-<li><strong>Nearby</strong> (the info view) — a list of the features around you, grouped <strong>Obstacles · Airspaces ·
-  Airfields</strong>, distance-sorted and capped to the nearest few per group within range. Each entry shows
-  the relevant detail (obstacle height, airspace floor/ceiling, field type). <strong>Click an airspace</strong> and
-  the 2D map brings the whole airspace into view and highlights its outline with a glow, so you can
-  tell it from the ones it overlaps; a click on the map removes the highlight. <strong>Click an obstacle or
-  an airfield</strong> and the map centres on it at a fixed zoom that fits a large airport and still shows a
-  small airfield. While the map <strong>follows the aircraft</strong>, it stays there: the airspace is only
-  highlighted. The map moves to an entry in the <strong>Free</strong> view mode.
-  <strong>On the 3D map</strong> the same entries work: a selected airspace gets a glowing outline, also beyond the
-  10 km. The <strong>free camera</strong> flies the airspace, obstacle or airfield into view. The <strong>orbit camera</strong> stays
-  on the aircraft, turns towards the entry, looks down at it when the aircraft is above and zooms to
-  fit; a click on the bare globe clears the selection and brings the camera back to where it was, unless
-  you moved it yourself in between. The follow, FPV and fleet cameras stay as they are.
-  Every airspace carries the <strong>colour of its type</strong> as a bar on the left, the same as on the map and in
-  the map's click list. <strong>An amber entry</strong> at the top of the list is an airspace the connected aircraft
-  is in, sideways and in height (a limit over ground is compared with the height over the terrain
-  below the aircraft, or over the take-off point where no terrain data is at hand). It is a hint, not
-  an alert: Kite cannot know whether you are cleared to be there.</li>
-<li><strong>On the 2D map</strong>, a click lists every airspace stacked at that point, lowest first. The entries of
-  that list are clickable in the same way: the airspace is fitted into view and highlighted.</li>
-<li><strong>Settings</strong> (the compact view) — the per-layer visibility and ranges (in a <strong>Show on map</strong> group),
-  plus the FC airspace editors at the top.</li>
+<li><strong>Nearby</strong> — what is around you, grouped into <strong>Obstacles</strong>, <strong>Airspaces</strong> and <strong>Airfields</strong> and
+  sorted by distance.</li>
+<li><strong>Settings</strong> (gear button) — which layers show on the map, the ranges, the stored data, and the
+  editors for the flight controller's own zones.</li>
 </ul>
+<p><strong>Click an entry</strong> of the Nearby list and the map shows it: an airspace is fitted into view and its
+outline glows, an obstacle or airfield is centred. A click on the map removes the highlight. While the
+map follows the aircraft it does not move away; the airspace is only highlighted.</p>
+<p>On the 3D map the free camera flies to the entry. The orbit camera stays on the aircraft and turns
+towards it, and returns to its former view when you clear the selection.</p>
+<p><strong>An amber entry</strong> at the top of the list is an airspace your aircraft is inside, sideways and in
+height. A limit given above ground is compared with the aircraft's height over the terrain below it,
+or over the take-off point where Kite has no terrain data. It is a hint, not an alert: Kite cannot
+know whether you are cleared to be there.</p>
+<p><strong>A click on the 2D map</strong> lists every airspace at that point, lowest first. Click one of them to
+highlight it.</p>
 <figure>
 <p><img alt="The Nearby view" src="../../assets/guides/airspace/airspace_nearby.png" /></p>
 <figcaption>
@@ -1999,6 +1996,10 @@ large as possible (this changed when the FC airspace editors were added):</p>
 bring it into view on the map.</p>
 </figcaption>
 </figure>
+<div class="admonition example">
+<p class="admonition-title">SCREENSHOT PLACEHOLDER</p>
+<p><strong>File:</strong> <code>assets/guides/airspace/airspace_nearby.png</code> (replaces existing) · <strong>Shows:</strong> Airspace Manager panel, Nearby view, beside the 2D map · <strong>State:</strong> list with colour bars, one airspace selected and glowing on the map, one amber entry at the top (aircraft inside) · <strong>Window:</strong> desktop</p>
+</div>
 <figure>
 <p><img alt="The Settings view" src="../../assets/guides/airspace/airspace_settings.png" /></p>
 <figcaption>
@@ -2006,23 +2007,67 @@ bring it into view on the map.</p>
 "Show on map" group.</p>
 </figcaption>
 </figure>
+<div class="admonition example">
+<p class="admonition-title">SCREENSHOT PLACEHOLDER</p>
+<p><strong>File:</strong> <code>assets/guides/airspace/airspace_settings.png</code> (replaces existing) · <strong>Shows:</strong> Airspace Manager panel, settings view · <strong>State:</strong> Show on map group with the 2D / 3D toggles, both ranges and the Stored data row with Clear · <strong>Window:</strong> desktop</p>
+</div>
 <h2 id="the-layers">The layers<a class="headerlink" href="#the-layers" title="Permanent link">&para;</a></h2>
-<p>Four aeronautical layers, each with <strong>separate 2D and 3D visibility</strong> toggles (so you can show airspaces
-on the flat map but only obstacles in 3D, for example):</p>
-<ul>
-<li><strong>Airspaces</strong> — controlled/restricted/danger zones and the like, drawn as <strong>class-coloured polygons</strong>
-  with their floor/ceiling altitudes. In 2D <strong>all</strong> of them show (subject to zoom, below); in <strong>3D</strong> the
-  nearby ones are drawn as floor-to-ceiling volumes with an outline along floor and ceiling: those with
-  a boundary within about <strong>10 km</strong>, and the one you are inside (up to about 80 km in size). With the
-  follow, orbit or FPV camera that is 10 km around the <strong>aircraft</strong>, so turning the view changes
-  nothing. With the free camera it is around the point you look at, and the range grows as you move
-  the camera away (up to about 60 km) — an overview shows more, a close look stays readable.</li>
-<li><strong>Obstacles</strong> — wind turbines, masts, towers, chimneys and cranes, with a type icon and height. In
-  <strong>3D</strong> each becomes a <strong>vertical column</strong> from the ground to its top, orange for a published height;
-  obstacles without one get a yellow <em>estimated</em> column. Critical for low flying.</li>
-<li><strong>Airports</strong> — typed markers (international / airport / airfield / heliport), as ground markers in 3D.</li>
-<li><strong>RC fields</strong> — model / RC flying sites.</li>
-</ul>
+<p>Every layer has its own switch for the 2D and the 3D map, in the <strong>Show on map</strong> group of the settings
+view.</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>What it shows</th>
+<th>2D</th>
+<th>3D</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Airspaces</strong></td>
+<td>controlled, restricted and danger areas and the like, coloured by type, with floor and ceiling</td>
+<td>off</td>
+<td>off</td>
+</tr>
+<tr>
+<td><strong>Obstacles</strong></td>
+<td>wind turbines, masts, towers, chimneys, cranes, with their height</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td><strong>Airports</strong></td>
+<td>airports, airfields and heliports</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td><strong>RC fields</strong></td>
+<td>model flying sites, with permitted altitude and operator where OpenAIP has them</td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td><strong>Geozones</strong> (INAV)</td>
+<td>the flight controller's zones, see <a href="../safety/">Safety</a></td>
+<td>on</td>
+<td>on</td>
+</tr>
+<tr>
+<td><strong>Geofence</strong>, <strong>Rally points</strong> (ArduPilot / PX4)</td>
+<td>the flight controller's fence and rally points, see <a href="../safety/">Safety</a></td>
+<td>on</td>
+<td>on</td>
+</tr>
+</tbody>
+</table>
+<p>The last two rows appear while a flight controller that has them is connected.</p>
+<p><strong>On the 3D map</strong> airspaces are drawn as volumes from floor to ceiling, within about 10 km of the
+aircraft; with the free camera, around the point you look at, and further out as you zoom out. The
+airspace you are inside is drawn as well, unless it is very large.
+Obstacles become columns as high as the obstacle: orange for a published height, yellow for an
+estimated one.</p>
 <figure>
 <p><img alt="Airspaces over a wide area" src="../../assets/guides/airspace/airspace_map.png" /></p>
 <figcaption>
@@ -2031,19 +2076,14 @@ on the flat map but only obstacles in 3D, for example):</p>
 </figure>
 <h2 id="ranges-decluttering">Ranges &amp; decluttering<a class="headerlink" href="#ranges-decluttering" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Render / list ranges</strong> — set how far out <strong>obstacles</strong> and <strong>airfields</strong> are drawn on the 3D map
-  and listed (1–25 km) in the Settings view, so you only see what's near your operating area.</li>
-<li><strong>Zoom-based density</strong> — like the OpenAIP map, features appear by importance as you zoom: zoomed out you
-  see only the big things (major airspaces, international airports); smaller fields, sectors and obstacles
-  fill in as you zoom in. The Nearby list is <strong>not</strong> zoom-filtered — it always browses the closest
-  features.</li>
-<li><strong>Airspaces with a low floor show in the overview</strong> — one that starts above the ground with a floor of
-  up to about 1000 m (for example Class E from 1000 ft) is drawn from a wide zoom on, like the major
-  airspaces.</li>
-<li><strong>Large airspaces step aside as you zoom in</strong> — an airspace that starts above the ground and is more
-  than twice as large as the visible map is wide is not drawn on the 2D map and not listed on a map click: it
-  would only tint the whole view. The Nearby list still has it. Airspaces that reach the ground and
-  prohibited, restricted and danger areas are always drawn by the zoom rule.</li>
+<li><strong>Obstacle range</strong> (default 5 km) and <strong>Airfield range</strong> (default 15 km) set how far out obstacles
+  and airfields are listed and drawn in 3D, from 1 to 25 km.</li>
+<li><strong>The 2D map shows more as you zoom in.</strong> Zoomed out you see the major airspaces and airports;
+  smaller airspaces, airfields and obstacles follow as you zoom in.</li>
+<li><strong>Very large airspaces are left out when you are zoomed in,</strong> because they would only tint the whole
+  map. Prohibited, restricted and danger areas, and every airspace that reaches the ground, are always
+  drawn.</li>
+<li><strong>The Nearby list is not filtered by zoom</strong>: it always has what is closest.</li>
 </ul>
 <figure>
 <p><img alt="Zoomed in, obstacles appear" src="../../assets/guides/airspace/airspace_obstacles.png" /></p>
@@ -2052,20 +2092,10 @@ on the flat map but only obstacles in 3D, for example):</p>
 airspaces.</p>
 </figcaption>
 </figure>
-<p>From the loaded countries Kite takes the <strong>airspaces within 200 km</strong> and the <strong>obstacles, airports and
-RC fields within 50 km</strong> of your position — and of the map centre, when that is the second point — and
-picks them again as you move, from memory, without a new download.</p>
-<h2 id="the-fc-airspace-editors-cross-reference">The FC airspace editors (cross-reference)<a class="headerlink" href="#the-fc-airspace-editors-cross-reference" title="Permanent link">&para;</a></h2>
-<p>The same panel hosts the editors for the airspace your <strong>flight controller</strong> enforces:</p>
-<ul>
-<li><strong>Geozones</strong> (INAV) — keep-in / keep-out zones with per-zone altitude bands and breach actions.</li>
-<li><strong>Geofence</strong> and <strong>Rally points</strong> (ArduPilot / PX4).</li>
-</ul>
-<p>These are full editors (draw on the map, upload to the FC) and are documented in <strong><a href="../safety/">Safety</a></strong>.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Moving traffic and collision alerts: <strong><a href="../radar-and-adsb/">Radar &amp; ADS-B</a></strong>.</li>
-<li>The FC's own zones and fences: <strong><a href="../safety/">Safety</a></strong>.</li>
+<li>Geozones, geofence and rally points: <strong><a href="../safety/">Safety</a></strong>.</li>
 <li>See it all in 3D: <strong><a href="../map-3d/">3D map</a></strong>.</li>
 </ul>
 

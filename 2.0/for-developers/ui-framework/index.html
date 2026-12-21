@@ -1328,6 +1328,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -1664,6 +1692,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#design-principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design principles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#buttons-panelbuttonsvelte" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1822,6 +1861,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#design-principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design principles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#buttons-panelbuttonsvelte" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1945,6 +1995,67 @@ capability, <strong>extend the shared component</strong> rather than building a 
 </div>
 <p>There's a live <strong><code>PanelPlayground</code></strong> component that renders the framework pieces together — handy as a
 reference while building UI.</p>
+<h2 id="design-principles">Design principles<a class="headerlink" href="#design-principles" title="Permanent link">&para;</a></h2>
+<p>The components below make a panel <em>look</em> like Kite. These principles make it <em>behave</em> like Kite. A
+ground station is read at a glance, outdoors, often while something else needs your attention: every
+element that is always there costs that attention. Pull requests that touch the interface are reviewed
+against this list.</p>
+<p><strong>1. An element appears only when it has something to say.</strong>
+Empty, disabled or irrelevant parts are left out instead of greyed out. The Control tool is on the
+navigation rail only while a vehicle that takes commands is connected; the Video widget takes no space
+while no video runs; the mission toggle of the replay player exists only when a mission is on the map.
+Ask of every new element: in which state is it useless, and can it be gone then?</p>
+<p><strong>2. A hint is not an alert.</strong>
+Kite has two levels, and they must not blur:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Looks like</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Hint</strong></td>
+<td>an <strong>amber</strong> mark on something that is already there — a list entry, a button, a tile. No sound, no dialog, nothing to dismiss</td>
+<td>a state worth knowing that needs no action now: the aircraft is inside an airspace, the plan differs from the one on the flight controller, one of two GPS receivers has no fix</td>
+</tr>
+<tr>
+<td><strong>Alert</strong></td>
+<td>a message that arrives by itself, with a tone</td>
+<td>something that needs a reaction now: a collision warning, lost telemetry, a breached zone</td>
+</tr>
+</tbody>
+</table>
+<p>A new feature almost always needs a hint. Add an alert only when the pilot must act within seconds, and
+never for something Kite cannot judge: Kite does not know whether you are cleared to be in an airspace,
+so it marks the entry and stays quiet.</p>
+<p><strong>3. Show less, by zoom and by state.</strong>
+Do not draw everything always. The 2D map shows large airspaces zoomed out and obstacles zoomed in; the
+3D map draws what is near the aircraft; a list shows the nearest entries; the replay player folds away
+while it plays. When a view gets crowded, the answer is a rule for what is left out, not a smaller font.</p>
+<p><strong>4. One control, one dialog, one list.</strong>
+Every button, switch, number field, panel and dialog is one of the shared components on this page. That
+includes their sizes: a control takes the height of its neighbours in the same row, so a button beside
+standard-height selects is a standard-height button, whatever it looks like elsewhere. If two panels
+solve the same task, they solve it the same way.</p>
+<p><strong>5. Things are left out on purpose.</strong>
+Kite plans, monitors and logs; it is not a configurator, and it does not grow into one. Widgets show
+values and never command the aircraft. One widget per subject, not a variant for every taste. No usage
+statistics leave the app. Before adding a setting, check whether a good default makes it unnecessary;
+before adding a panel section, check whether the user needs it in flight. "Not now" is a valid answer
+to a feature that is correct but makes the interface heavier.</p>
+<p><strong>6. Decide by what the user has to read, and write the reason down.</strong>
+Where two representations are possible, the task decides. Obstacles on the 3D map are columns of their
+real height, because their size against the terrain is the information; airfields are icons, because
+they must be recognised at any distance. Geozones use colour for their type and the line for their
+action, so two zones that behave differently never look the same. State such a reason in the pull
+request: it is what the next change will be measured against.</p>
+<p><strong>Colour carries meaning,</strong> so use it only for that meaning: the blue accent for what is interactive,
+selected or kept in; <strong>amber</strong> for hints, caution and what is kept out; <strong>red</strong> for danger and errors;
+<strong>green</strong> for "in order". Text stays out of the way: a label is a word or two, an explanation is a
+tooltip, and every string goes through the translation files.</p>
 <h2 id="buttons-panelbuttonsvelte">Buttons — <code>panel/Button.svelte</code><a class="headerlink" href="#buttons-panelbuttonsvelte" title="Permanent link">&para;</a></h2>
 <p>The single button for the whole app. Pick a <strong>variant</strong> by meaning, not by colour:</p>
 <table>
@@ -2023,6 +2134,11 @@ clamping, sensible rounding and the dark-theme styling. Props: <code>value</code
 scroll/bounding of the content field and the live variant transition — callers only fill the snippet
 slots. Variants: <code>info</code> · <code>compact</code> · <code>wide-compact</code> · <code>advanced</code> · <code>fullscreen</code>. It lives inside the
 <code>.ui-scale</code> wrapper, so it scales with <code>--ui-scale</code> automatically.</p>
+<p>Its snippet slots: <code>headerActions</code> (buttons on the title line), <code>toolbar</code>, <code>body</code>, <code>footer</code>; the
+<code>detail…</code> set (<code>detailActions</code>, <code>detailToolbar</code>, <code>detail</code>, <code>detailFooter</code>) for the detail pane of the
+wider variants; and <code>params</code>.</p>
+<p><strong><code>panel/Foldout.svelte</code></strong> is the collapsible section inside a panel: <code>title</code>, a bindable <code>open</code>, an
+optional <code>trailing</code> snippet at the right of its head. Its content is only rendered while it is open.</p>
 <h2 id="dialogs-paneldialogsvelte">Dialogs — <code>panel/Dialog.svelte</code><a class="headerlink" href="#dialogs-paneldialogsvelte" title="Permanent link">&para;</a></h2>
 <p>The shell for modal dialogs with content that can get long. The title stays fixed, the body is the only
 part that scrolls (inside a framed field like a panel's, or without frame via <code>framed={false}</code> when the
@@ -2051,7 +2167,7 @@ fixed backdrop.</p>
 <li><strong><code>panel/ArmSlider.svelte</code></strong> — slide-to-arm.</li>
 </ul>
 <h2 id="design-theme">Design theme<a class="headerlink" href="#design-theme" title="Permanent link">&para;</a></h2>
-<p>Kite follows the <strong>INAV Configurator dark theme</strong>. The root element is <code>color-scheme: dark</code>; the palette:</p>
+<p>Kite has its own <strong>dark theme</strong>. The root element is <code>color-scheme: dark</code>; the palette:</p>
 <table>
 <thead>
 <tr>

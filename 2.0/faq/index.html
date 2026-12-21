@@ -1328,6 +1328,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -1539,6 +1567,45 @@
     <span class="md-ellipsis">
       
         Why does the detached video window not stay on top on Linux?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-does-one-flight-have-several-video-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does one flight have several video files?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rc-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RC control
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="RC control">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#my-frsky-radio-does-not-reconnect-over-bluetooth-on-linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        My FrSky radio does not reconnect over Bluetooth on Linux
       
     </span>
   </a>
@@ -2010,6 +2077,45 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#why-does-one-flight-have-several-video-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why does one flight have several video files?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rc-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RC control
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="RC control">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#my-frsky-radio-does-not-reconnect-over-bluetooth-on-linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        My FrSky radio does not reconnect over Bluetooth on Linux
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2071,9 +2177,9 @@
 <h1 id="frequently-asked-questions">Frequently asked questions<a class="headerlink" href="#frequently-asked-questions" title="Permanent link">&para;</a></h1>
 <h2 id="maps">Maps<a class="headerlink" href="#maps" title="Permanent link">&para;</a></h2>
 <h3 id="which-map-providers-can-i-use">Which map providers can I use?<a class="headerlink" href="#which-map-providers-can-i-use" title="Permanent link">&para;</a></h3>
-<p>Kite ships with several free map sources — no account or API key required. Pick one under
+<p>Six free map sources are built in, with no account or API key. Pick one under
 <strong><a href="../reference/settings/#display">Settings → Interface → Display → Map Provider</a></strong>; the choice applies
-to <strong>both the 2D map and the 3D globe</strong>:</p>
+to <strong>both the 2D map and the 3D globe</strong>.</p>
 <ul>
 <li><strong>OpenStreetMap</strong> — the standard street map.</li>
 <li><strong>ESRI World Street Map</strong> — an alternative street map.</li>
@@ -2082,90 +2188,97 @@ to <strong>both the 2D map and the 3D globe</strong>:</p>
 <li><strong>OpenTopoMap</strong> — topographic map with contour lines.</li>
 <li><strong>ESRI Dark Gray</strong> — a dark, low-contrast basemap.</li>
 </ul>
-<p>All of them work <strong>offline</strong> once the tiles have been cached — see below.</p>
-<p>You can also bring your own maps (see <strong><a href="../guides/custom-maps/">Your own maps</a></strong>):</p>
-<ul>
-<li><strong>Custom online providers</strong> — any online tile service you add by its URL template, with your own
-  API key in the URL if the service needs one. On every platform; the tiles are cached like those of
-  the built-in maps.</li>
-<li><strong>Custom maps</strong> — map tiles from a folder on disk, on Windows, Linux and macOS.</li>
-</ul>
+<p>All of them work <strong>offline</strong> once the tiles have been cached — see below. You can also bring your own
+maps: <strong>custom online providers</strong> (any tile service by its URL template, with your own API key in the
+URL if it needs one; on every platform, cached like the built-in maps) and <strong>custom maps</strong> from a
+folder on disk (Windows, Linux and macOS). See <strong><a href="../guides/custom-maps/">Your own maps</a></strong>.</p>
 <h3 id="can-i-use-the-maps-offline">Can I use the maps offline?<a class="headerlink" href="#can-i-use-the-maps-offline" title="Permanent link">&para;</a></h3>
-<p>Yes, within limits. Kite caches every map tile it downloads (<strong><a href="../reference/settings/#cache">Settings → Map → Cache →
-Tile Cache</a></strong>). Pan and zoom over your flying area <strong>while you still have an
-internet connection</strong>, and those tiles stay available offline afterwards. There is <strong>no bulk
-"pre-download this whole region" button</strong> — the cache fills from what you actually view. The default
-cache is 200 MB and can be raised up to 5 GB. The same holds for your
-<strong><a href="../guides/custom-maps/#custom-online-providers">custom online providers</a></strong>.</p>
-<p>On the desktop there is a second way: map tiles you already have can be put into a folder and shown as
-a <strong><a href="../guides/custom-maps/#custom-maps-from-a-folder">custom map</a></strong>, straight from disk and without any
+<p>Yes, for the areas you have looked at. Kite caches every map tile it downloads (<strong><a href="../reference/settings/#cache">Settings → Map →
+Cache → Tile Cache</a></strong>): pan and zoom over your flying area <strong>while you
+still have an internet connection</strong>, and those tiles stay available offline. There is <strong>no bulk
+"pre-download this whole region" button</strong>. The default cache is 200 MB and can be raised up to 5 GB.
+The same holds for your <strong><a href="../guides/custom-maps/#custom-online-providers">custom online providers</a></strong>.</p>
+<p>On the desktop, map tiles you already have can be put into a folder and shown as a
+<strong><a href="../guides/custom-maps/#custom-maps-from-a-folder">custom map</a></strong>, straight from disk and without any
 connection. Kite does not download those tiles for you.</p>
 <h3 id="why-isnt-google-maps-or-here-maps-available">Why isn't Google Maps or HERE Maps available?<a class="headerlink" href="#why-isnt-google-maps-or-here-maps-available" title="Permanent link">&para;</a></h3>
-<p>This comes up because other ground stations (Mission Planner, QGroundControl) show Google satellite
-imagery. We looked at both Google and HERE carefully and deliberately chose <strong>not</strong> to integrate them.
-The short version: for a ground control station the downsides outweigh a marginal difference in map
-style, and the satellite imagery is <strong>not actually better</strong> than what Kite already offers.</p>
-<p><strong>Google Maps.</strong> The way other apps show Google imagery relies on <strong>undocumented tile endpoints</strong> that
-Google's Terms of Service explicitly forbid accessing outside the official Maps Platform. It works only
-because Google doesn't bother enforcing it against small projects — it can be blocked at any time, and
-it is not something we want to build into an open-source application. The <strong>official</strong> Google Maps Tiles
-API, by contrast, requires every user to create a billing-enabled API key, forbids caching imagery for
-offline use, and mandates Google branding that can't be removed. Neither path fits an offline-capable
-UAV tool.</p>
-<p><strong>HERE Maps.</strong> HERE requires a per-user developer account and API key, its Acceptable Use Policy
-restricts "high-risk" use, and — like Google — it does not permit pre-caching tiles for offline use.
-On top of that, a direct comparison showed <strong>no quality benefit</strong>: HERE's satellite tiles are the same
-mid-zoom imagery as ESRI, it lacks the highest zoom levels ESRI provides, and its low-zoom imagery is
-the older Bing basemap that ESRI already serves in better quality.</p>
-<p>In both cases the extra setup (account, API key, billing) and the licensing constraints simply aren't
-worth it for a map style you can already get, key-free, from the built-in providers. A service you
-have a key for can be added yourself as a <strong><a href="../guides/custom-maps/#custom-online-providers">custom online provider</a></strong>,
-by its tile URL template — whether its terms allow that use, including Kite's tile cache, is yours to
-check.</p>
+<p>We left both out on purpose: their terms rule out what a ground station needs (offline caching, no
+account per user), and their satellite imagery is <strong>not better</strong> than what Kite already offers.</p>
+<ul>
+<li><strong>Google Maps.</strong> Other ground stations (Mission Planner, QGroundControl) show Google imagery through
+  <strong>undocumented tile endpoints</strong> that Google's Terms of Service forbid outside the official Maps
+  Platform; they can be blocked at any time, and that is nothing to build into an open-source
+  application. The <strong>official</strong> Map Tiles API needs a billing-enabled API key for every user, forbids
+  caching imagery for offline use and mandates Google branding that can't be removed.</li>
+<li><strong>HERE Maps.</strong> It needs a developer account and API key per user, its Acceptable Use Policy restricts
+  "high-risk" use, and it does not permit pre-caching tiles for offline use. Its satellite tiles are the
+  same mid-zoom imagery as ESRI, without ESRI's highest zoom levels; at low zoom it serves the older
+  Bing basemap that ESRI already has in better quality.</li>
+</ul>
+<p>A service you have a key for can be added as a
+<strong><a href="../guides/custom-maps/#custom-online-providers">custom online provider</a></strong> by its tile URL template.
+Whether its terms allow that use, including Kite's tile cache, is yours to check.</p>
 <h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
 <h3 id="can-i-connect-an-inav-flight-controller-over-mavlink">Can I connect an INAV flight controller over MAVLink?<a class="headerlink" href="#can-i-connect-an-inav-flight-controller-over-mavlink" title="Permanent link">&para;</a></h3>
 <p>Yes, from <strong>INAV 10.0</strong> on. That version carries MSP inside the MAVLink stream, and Kite uses it
-automatically, so missions, safe homes and geozones work over a MAVLink-only radio link — see
+automatically, so missions, safe homes and geozones work over a MAVLink-only radio link.</p>
+<p>Older INAV versions connect over MAVLink too, but Kite then only gets what INAV's MAVLink emulation
+delivers: best effort, not officially supported. Connect them over <strong>MSP</strong>. See
 <strong><a href="../guides/connecting/#inav-over-mavlink-mspmav">Connecting → INAV over MAVLink</a></strong>.</p>
-<p>INAV versions <strong>before 10.0</strong> can be connected over MAVLink too, but Kite then only gets what
-INAV's MAVLink emulation delivers. That works on a best-effort basis and is not officially
-supported. For these versions, connect over <strong>MSP</strong>.</p>
 <h3 id="why-does-kite-keep-showing-a-firmware-message-that-mission-planner-doesnt">Why does Kite keep showing a firmware message that Mission Planner doesn't?<a class="headerlink" href="#why-does-kite-keep-showing-a-firmware-message-that-mission-planner-doesnt" title="Permanent link">&para;</a></h3>
-<p>When Kite is connected through <strong>another ground station's MAVLink forward</strong> (Mission Planner's
-forward or mirror, for example), it sees everything the aircraft sends — including replies to
-requests the <em>other</em> ground station made. ArduPilot broadcasts its status texts to every connected
-ground station, and Kite shows them as notifications; Mission Planner keeps the low-severity ones in
-its Messages tab, so the same line can look like a Kite problem while it is a conversation between
-Mission Planner and the firmware.</p>
-<p>A typical example: <strong>"Sending unknown message (44)" twice a second</strong>. Mission Planner asks the
-aircraft for a camera message (<code>CAMERA_FOV_STATUS</code>) at its 2 Hz status rate; on ArduPilot 4.5 and
-the early 4.6 betas a board whose firmware build has no camera field-of-view support (small-flash
-F405-class boards, typically) accepts the request and then complains at that rate, at its <em>debug</em>
-severity. Connected directly to the aircraft, without Mission Planner in the loop, the line never
-appears.</p>
-<p>Such messages are harmless. <strong>Update the aircraft to ArduPilot 4.6 or newer</strong> — the current
-firmware refuses a request it cannot serve once instead of repeating the complaint — and keep the
-other ground station up to date as well. To keep the notification banner quiet in the meantime,
-set <strong><a href="../reference/settings/">Settings → Alerts → System messages</a></strong> to <em>Warning</em> (the default) —
-debug-severity texts such as this one only appear at <em>Debug</em>.</p>
+<p>Because Kite is connected through <strong>another ground station's MAVLink forward</strong> (Mission Planner's
+forward or mirror, for example) and sees the replies to that ground station's requests. ArduPilot
+sends its status texts to every connected ground station; Kite shows them as notifications, while
+Mission Planner keeps the low-severity ones in its Messages tab.</p>
+<p>A typical example is <strong>"Sending unknown message (44)" twice a second</strong>. Mission Planner asks for a
+camera message (<code>CAMERA_FOV_STATUS</code>) at its 2 Hz status rate. On ArduPilot 4.5 and the early 4.6
+betas, a board whose firmware build has no camera field-of-view support (small-flash F405-class
+boards, typically) accepts the request and then complains at that rate, at <em>debug</em> severity.
+Connected directly to the aircraft, without Mission Planner in the loop, the line never appears.</p>
+<p>Such messages are harmless. <strong>Update the aircraft to ArduPilot 4.6 or newer</strong>, which refuses such a
+request once instead of repeating the complaint, and keep the other ground station up to date. To
+keep the banner quiet meanwhile, leave <strong>System Messages</strong> in
+<strong><a href="../reference/settings/#alerts">Settings → Interface → Alerts</a></strong> at <em>Warnings</em> (the default):
+debug-severity texts only appear at <em>Debug (verbose)</em>. See
+<strong><a href="../guides/telemetry-and-display/#system-messages">System messages</a></strong>.</p>
 <h2 id="video">Video<a class="headerlink" href="#video" title="Permanent link">&para;</a></h2>
 <h3 id="why-is-there-no-video-on-the-iphone">Why is there no video on the iPhone?<a class="headerlink" href="#why-is-there-no-video-on-the-iphone" title="Permanent link">&para;</a></h3>
 <p>At present video is available on the iPad, on Android and on the desktop, but not on the iPhone:
 the Video panel only says so there. Whether video can come to the iPhone is being looked into.</p>
 <h3 id="why-does-the-detached-video-window-not-stay-on-top-on-linux">Why does the detached video window not stay on top on Linux?<a class="headerlink" href="#why-does-the-detached-video-window-not-stay-on-top-on-linux" title="Permanent link">&para;</a></h3>
-<p>On a desktop that runs on <strong>Wayland</strong> — GNOME's default — an application is not allowed to put its
-own window above other applications, so <em>always on top</em> has no effect there and the detached window
-takes its turn in the normal stacking order. Put it beside Kite or on a second monitor. On Windows
-and macOS the window stays on top. See the
+<p>On a <strong>Wayland</strong> desktop (GNOME's default) an application may not put its own window above other
+applications, so <em>always on top</em> has no effect there. Put the window beside Kite or on a second
+monitor. On Windows and macOS it stays on top. See the
 <strong><a href="../guides/video/#platform-notes-what-to-expect-per-operating-system">platform notes</a></strong> in the
 Video guide.</p>
+<h3 id="why-does-one-flight-have-several-video-files">Why does one flight have several video files?<a class="headerlink" href="#why-does-one-flight-have-several-video-files" title="Permanent link">&para;</a></h3>
+<p>Kite writes the stream to the file as it arrives and never rewrites a file afterwards. A recording
+therefore continues in a new file (<code>…_part2.mkv</code>) whenever it cannot go on in the old one:</p>
+<ul>
+<li><strong>The stream dropped and reconnected</strong> during the flight.</li>
+<li><strong>The file reached just under 4 GB</strong>, so that a FAT32 drive works as the recording folder.</li>
+<li><strong>Kite was closed or crashed</strong> mid-flight and the flight was continued after the restart.</li>
+</ul>
+<p>The logbook treats the parts as one recording: the replay plays them one after the other, and they
+share the flight's folder. Joining them into a single <code>.mkv</code> afterwards is being looked into for a
+future update. See
+<strong><a href="../guides/video/#recording-the-rtsp-stream-desktop">Video → Recording the RTSP stream</a></strong>.</p>
+<h2 id="rc-control">RC control<a class="headerlink" href="#rc-control" title="Permanent link">&para;</a></h2>
+<h3 id="my-frsky-radio-does-not-reconnect-over-bluetooth-on-linux">My FrSky radio does not reconnect over Bluetooth on Linux<a class="headerlink" href="#my-frsky-radio-does-not-reconnect-over-bluetooth-on-linux" title="Permanent link">&para;</a></h3>
+<p>The first connection to a radio works. A second one soon after it, or a change from one radio to
+another and back, can fail (the line stays on <em>Connecting</em> or <em>Searching</em>) or deliver channels that
+stutter. We saw this on our Linux test systems; it does not have to happen on yours. It comes from the
+Linux Bluetooth stack, not from Kite, and an app cannot change it. Windows is not affected.</p>
+<p>What helps: switch the computer's Bluetooth off and on, or leave the radio switched off for about a
+minute, then let Kite connect again. See
+<strong><a href="../guides/rc-control/#a-frsky-radio-over-bluetooth">RC control → A FrSky radio over Bluetooth</a></strong>.</p>
 <h2 id="flight-controller-setup">Flight controller setup<a class="headerlink" href="#flight-controller-setup" title="Permanent link">&para;</a></h2>
 <h3 id="can-kite-edit-flight-controller-parameters">Can Kite edit flight controller parameters?<a class="headerlink" href="#can-kite-edit-flight-controller-parameters" title="Permanent link">&para;</a></h3>
 <p>Only the ones that belong to a mission or to its safety net. Kite is a <strong>mission planner, mission
-manager and flight monitor</strong> — not a configurator. Setting up the aircraft itself (ports, receiver,
-modes, tuning, sensors, outputs) stays with the tool made for your firmware: <strong>INAV Configurator</strong> for
+manager and flight monitor</strong>, not a configurator: setting up the aircraft itself (ports, receiver,
+modes, tuning, sensors, outputs) stays with the tool made for your firmware — <strong>INAV Configurator</strong> for
 INAV, <strong>Mission Planner</strong> or <strong>QGroundControl</strong> for ArduPilot and PX4.</p>
-<p>What Kite does write to the flight controller is everything you plan on the map:</p>
+<p>What Kite writes to the flight controller is what you plan on the map:</p>
 <ul>
 <li><strong>Missions</strong> — waypoints and their actions, on INAV, ArduPilot and PX4 (<a href="../guides/missions/">Missions</a>).</li>
 <li><strong>INAV geozones</strong> — each zone with its altitude band and breach action
@@ -2176,15 +2289,15 @@ INAV, <strong>Mission Planner</strong> or <strong>QGroundControl</strong> for Ar
   breach action and altitude / distance limits (<a href="../guides/safety/#ardupilot-px4-geofence">Safety → Geofence</a>).</li>
 <li><strong>ArduPilot / PX4 rally points</strong> — the points and their parameters
   (<a href="../guides/safety/#rally-points-ardupilot-px4">Safety → Rally points</a>).</li>
-<li>A few single settings where they belong to a workflow: the <strong>loiter radius</strong> from
+<li>A few single settings that belong to a workflow: the <strong>loiter radius</strong> from
   <a href="../guides/vehicle-control/">Vehicle control</a> on ArduPilot / PX4, and the INAV <strong>craft name</strong> from the
   <a href="../guides/vehicles/">Vehicle library</a>, so that future flights link to the right vehicle.</li>
 </ul>
 <p>Nothing is written in the background: a change reaches the flight controller only when you save it or
 press the matching button, and only the settings that editor shows.</p>
-<p>A general <strong>parameter editor</strong> — the full list of every firmware setting — is not ruled out for the
-future, but it sits far down the priority list. Each firmware already has a dedicated configurator that
-does this well, and a second, half-complete one inside a ground station adds risk without adding much.</p>
+<p>A general <strong>parameter editor</strong> (every firmware setting in one list) is not ruled out, but it sits far
+down the priority list: each firmware already has a configurator that does this well, and a second,
+half-complete one inside a ground station adds risk without adding much.</p>
 
 
 
