@@ -110,7 +110,7 @@
   import { haversineDistance, bearing, destinationPoint } from "$lib/utils/geo";
   import type { SpeedUnit, AltitudeUnit, RadarMapSettings, GcsMode } from "$lib/stores/settings";
   import { radarVehicles, radarSelection, type RadarSnapshot } from "$lib/stores/radarTracking";
-  import { aeroData, aeroFocus, aeroSelected, selectAirspace, type Airspace, type AltLimit } from "$lib/stores/airspace";
+  import { aeroData, aeroDebug3d, aeroFocus, aeroSelected, selectAirspace, type AeroPoint, type Airspace, type AltLimit } from "$lib/stores/airspace";
   import { airspaceStyle, airspaceBoundaryM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden, airportBillboard } from "$lib/helpers/airspaceStyle";
   import { contactColor, ffContactColor, contactVisibleOnMap, REL_OVERRIDE_M } from "$lib/helpers/radarMap";
   import { ARROW_POLY, contactModelClass, radarModelUri, type RadarModelClass } from "$lib/helpers/radar3d";
@@ -488,10 +488,12 @@
   let radar3dPickHandler: Cesium.ScreenSpaceEventHandler | undefined;
 
   // ── Airspace Manager: obstacle columns (3D) ──
-  // Static hazards (masts, turbines, towers) as slim vertical columns. OpenAIP gives height (AGL) but
-  // no diameter → a fixed slim, real-world-sized footprint so it scales perspectively with distance
-  // (not a fixed-size sprite). Terrain-relative extrusion keeps the column at correct AGL height.
+  // Obstacles as slim real-world-sized columns (OpenAIP gives the AGL height, no diameter), so they scale with
+  // distance; based on a terrain sample, ground-relative only as a fallback.
   const obstacle3dEntities: Cesium.Entity[] = [];
+  // One line up every column's axis: the slim cylinder is under a pixel wide from afar.
+  let obstacle3dAxes: Cesium.Primitive | undefined;
+  const OBSTACLE_3D_AXIS_PX = 3;
   let unsubAero3d: (() => void) | undefined;
   let unsubAeroSel3d: (() => void) | undefined;
   let unsubAeroFocus3d: (() => void) | undefined;
@@ -504,8 +506,8 @@
   let obstacleMoveTimer: ReturnType<typeof setTimeout> | undefined; // debounce camera-move rebuilds
 
   // ── Airspace Manager: airspace volumes (3D) ──
-  // Extruded polygons (floor → ceiling) for the airspaces near the reference, plus the selected one. MSL/FL →
-  // value + geoid offset (locally correct, only nearby airspaces are drawn); GND → terrain.
+  // Extruded floor → ceiling for the airspaces near the reference plus the selected one. MSL/FL → value + the one
+  // geoid offset of the scene (exact near the reference only); GND → terrain.
   const airspace3dPrimitives: Cesium.Primitive[] = [];
   let airspaceD3 = false;          // tracks the airspace 3D toggle (settings-watch rebuild trigger)
   let airspace3dGen = 0;           // race guard for the async terrain sample
@@ -518,10 +520,16 @@
   // Vertical edges only where the outline turns this sharply, and only on rings with few such corners
   // (an arc or a border-following outline would turn into a cage).
   const AIRSPACE_3D_CORNER_DEG = 30, AIRSPACE_3D_CORNER_MAX = 16;
-  const ORBIT_TURN_MS = 1000;      // orbit camera turn towards a focused airspace
+  const ORBIT_TURN_MS = 1000;      // orbit camera turn towards a focused airspace or point, and back
   const ORBIT_AIRSPACE_MAX_RANGE_M = 15000, ORBIT_AIRSPACE_MIN_PITCH_DEG = -60;
+  // The camera sits this much above the line aircraft → target, or the aircraft would hide what it points at.
+  const ORBIT_TARGET_LIFT_DEG = 5;
+  // Ground width a point focus shows: about what the 2D map shows at AERO_POINT_ZOOM (14) on a ~1000 px map.
+  const POINT_FOCUS_VIEW_M = 6000;
+  const POINT_ORBIT_RADIUS_M = 100; // sphere around a focused point for the orbit fit
+  let aeroFocusGen3d = 0;           // a newer focus drops a point focus still waiting for its terrain height
   let orbitTurnRaf = 0;
-  // Orbit view before the airspace turn (restored on deselect) and the view the turn ended on.
+  // Orbit view before the airspace / point turn (restored on deselect) and the view the turn ended on.
   let orbitAirspaceSaved: OrbitView | null = null;
   let orbitAirspaceHeld: OrbitView | null = null;
   // Leaving orbit, by whatever path, drops the remembered airspace view and the raised range cap.
@@ -530,16 +538,16 @@
     if (orbitTurnRaf) { cancelAnimationFrame(orbitTurnRaf); orbitTurnRaf = 0; }
     orbitAirspaceSaved = orbitAirspaceHeld = null;
     orbitRangeCap = LOCK_ZOOM_MAX;
+    publishOrbitDebug3d();
   });
 
   // ── Airspace Manager: airports (3D) ── type-coloured marker + label (see updateAirports3D).
-  const airport3dEntities: Cesium.Entity[] = [];
+  const airport3dEntities = new Map<string, Cesium.Entity>(); // by airport content key (see updateAirports3D)
   let airportD3 = false;   // tracks the airport 3D toggle (settings-watch rebuild trigger)
   let airportDistKm = 15;  // tracks the airfield range (settings-watch rebuild trigger)
   const OBSTACLE_3D_RADIUS_M = 8;   // slim footprint (no diameter from the API) — tunable
-  // OpenAIP often omits the AGL height (no derivable top). When missing we render a typed *estimated*
-  // column — tall for wind turbines, modest otherwise — drawn visibly distinct (translucent + yellow
-  // outline) so an estimated height never masquerades as surveyed data.
+  // OpenAIP often omits the AGL height: such a column gets a typed estimated height and is drawn yellow
+  // instead of orange, so an estimate never passes for surveyed data.
   const OBSTACLE_3D_TURBINE_H = 120; // estimated height for a height-less wind turbine
   const OBSTACLE_3D_DEFAULT_H = 40;  // estimated height for a height-less generic obstacle
   const OBSTACLE_3D_MAX = 1200;      // cap rendered columns (dense regions → nearest-N to the reference)
@@ -957,7 +965,7 @@
     try {
       viewer.scene.setTerrain(worldTerrain());
       // What was drawn without terrain sits at ground 0.
-      void waitForTerrain(viewer).then((tp) => { if (tp) { scheduleMissionRender(); updateSafehome3D(); updateGeozones3D(); updateFence3D(); } });
+      void waitForTerrain(viewer).then((tp) => { if (tp) { scheduleMissionRender(); updateSafehome3D(); updateGeozones3D(); updateFence3D(); updateObstacles3D(); } });
       viewer.scene.requestRender();
     } catch (e) {
       console.warn('[Map3D] applyIonToken: failed to enable world terrain', e);
@@ -1353,6 +1361,10 @@
       const f = getCamFocus();
       if (f) onCamFocus?.(f.lat, f.lon);
     });
+    // The orbit loop sleeps while the aircraft stands: a drag or zoom then shows up here.
+    viewer.camera.moveEnd.addEventListener(() => {
+      if (active && cameraMode === 'orbit' && orbitAirspaceHeld) dropOrbitViewIfMoved(orbitViewAt(orbitCenter));
+    });
     // Obstacle/airspace range windows follow the camera: re-cull (debounced) once the ground focus moves.
     viewer.camera.moveEnd.addEventListener(() => {
       if (!active || !airspaceEnabled || (!obstacleD3 && !airspaceD3 && !airportD3)) return;
@@ -1613,8 +1625,16 @@
       if (uavEntity && viewer?.scene.drillPick(e.position, 8).some((p) => p?.id === uavEntity)) return;
       // A click beside an open waypoint editor closes it and means nothing else.
       if (get(curAutopilotSystem === 'inav' ? tempEditWp : arduTempEditWp) !== null) { tempEditWp.set(null); arduTempEditWp.set(null); return; }
-      // Like the 2D map: a click on nothing pickable drops the airspace selection, unless Fly Here owns it.
-      if (get(aeroSelected) != null && !guidedClickArmed() && !mapClickOwnedByEditor() && !viewer?.scene.pick(e.position)) selectAirspace(null);
+      // Like the 2D map: a click on nothing pickable drops the airspace selection unless Fly Here or an editor
+      // owns it; the selection's end restores a remembered orbit view, after a point focus (no selection) the
+      // click does. An OSM building counts as the bare globe.
+      const selected = get(aeroSelected) != null;
+      if ((selected || orbitAirspaceSaved) && !guidedClickArmed() && !mapClickOwnedByEditor()) {
+        const picked: unknown = viewer?.scene.pick(e.position);
+        const bare = !picked || (picked instanceof Cesium.Cesium3DTileFeature && picked.tileset === buildingsTileset);
+        if (bare && selected) selectAirspace(null);
+        else if (bare) restoreOrbitView();
+      }
       // Otherwise the terrain under the click may be a Guided "Fly Here" target.
       onGuided3dClick(e.position);
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
@@ -1659,9 +1679,11 @@
     // Rally markers follow the working copy.
     unsubRally3d = rallyWorking.subscribe(() => updateRally3D());
 
-    // Obstacle columns + airspace volumes: rebuild on new aero data (toggle / range changes ride the
-    // settings-watch below; camera-pan re-culls via the debounced moveEnd handler).
+    // Obstacles, airspaces, airports: rebuilt on new aero data; toggles and ranges ride the settings watch, a
+    // camera pan the debounced moveEnd re-cull.
     unsubAero3d = aeroData.subscribe(() => { updateObstacles3D(); updateAirspaces3D(); updateAirports3D(); });
+    // Columns drawn before the terrain arrived stand on the fallback ground and have no axis line.
+    void waitForTerrain(viewer).then((tp) => { if (tp) updateObstacles3D(); });
     // Selection and focus: the initial emissions are skipped (the data subscription above already built,
     // and a focus left over from earlier must not move a freshly opened view).
     let aeroSelInit3d = true, aeroFocusInit3d = true;
@@ -1673,6 +1695,7 @@
     unsubAeroFocus3d = aeroFocus.subscribe((f) => {
       if (aeroFocusInit3d) { aeroFocusInit3d = false; return; }
       if (f?.kind === "airspace") focusAirspace3D(f.id);
+      else if (f?.kind === "point" && f.zoom != null) void focusPoint3D(f.lat, f.lon); // OpenAIP entries only
     });
 
     // Connection edge: on a fresh (re)connect, flag the next telemetry frame to decide clearing (only if
@@ -2453,16 +2476,20 @@
   async function updateObstacles3D() {
     if (!viewer) return;
     const gen = ++obstacle3dGen;
-    for (const e of obstacle3dEntities) viewer.entities.remove(e);
-    obstacle3dEntities.length = 0;
+    const clear = () => {
+      for (const e of obstacle3dEntities) viewer!.entities.remove(e);
+      obstacle3dEntities.length = 0;
+      if (obstacle3dAxes) { viewer!.scene.primitives.remove(obstacle3dAxes); obstacle3dAxes = undefined; }
+      viewer!.scene.requestRender();
+    };
 
     const air = get(settings).airspace;
     // Skip the (terrain-sampling) build while the 3D view is hidden — the activation effect rebuilds on
     // re-entry. `active` is the only inexpensive gate that matters here.
-    if (!active || !air.enabled || !air.layers.obstacles.d3) { viewer.scene.requestRender(); return; }
+    if (!active || !air.enabled || !air.layers.obstacles.d3) { clear(); return; }
 
     let obstacles = get(aeroData).obstacles;
-    if (obstacles.length === 0) { viewer.scene.requestRender(); return; }
+    if (obstacles.length === 0) { clear(); return; }
 
     // Horizontal sight-line limit: render only obstacles within the configured range of the camera's
     // ground point (falls back to UAV / radar reference when the camera looks at the sky). Keeps the
@@ -2481,7 +2508,7 @@
     } else if (obstacles.length > OBSTACLE_3D_MAX) {
       obstacles = obstacles.slice(0, OBSTACLE_3D_MAX); // no reference yet → just cap
     }
-    if (obstacles.length === 0) { viewer.scene.requestRender(); return; }
+    if (obstacles.length === 0) { clear(); return; }
 
     // Sample the real terrain height (above the ellipsoid) at every obstacle in one batched call.
     let groundEll: (number | undefined)[] = [];
@@ -2490,18 +2517,20 @@
       try {
         const carto = obstacles.map((p) => Cesium.Cartographic.fromDegrees(p.lon, p.lat));
         const sampled = await Cesium.sampleTerrainMostDetailed(tp, carto);
-        if (gen !== obstacle3dGen || !viewer) return; // a newer rebuild superseded this one
         groundEll = sampled.map((c) => c.height);
       } catch (e) {
         console.warn("[Map3D] obstacle terrain sample failed", e);
       }
     }
+    if (gen !== obstacle3dGen || !viewer || viewer.isDestroyed()) return; // superseded: the newer run owns the scene's set
 
-    // Surveyed height → solid orange; estimated (height-less) → translucent + yellow outline.
-    const fillKnown = Cesium.Color.fromCssColorString("#e8740c").withAlpha(0.45);
-    const outlineKnown = Cesium.Color.fromCssColorString("#ff9a2e").withAlpha(0.9);
-    const fillEst = Cesium.Color.fromCssColorString("#ffd24a").withAlpha(0.16);
-    const outlineEst = Cesium.Color.fromCssColorString("#ffd24a").withAlpha(0.7);
+    // Surveyed height → orange; estimated (height-less) → yellow. Half opaque: they must read through an airspace hull.
+    const fillKnown = Cesium.Color.fromCssColorString("#e8740c").withAlpha(0.5);
+    const outlineKnown = Cesium.Color.fromCssColorString("#ff9a2e").withAlpha(0.95);
+    const fillEst = Cesium.Color.fromCssColorString("#ffd24a").withAlpha(0.5);
+    const outlineEst = Cesium.Color.fromCssColorString("#ffd24a").withAlpha(0.95);
+    const fresh: Cesium.Entity.ConstructorOptions[] = [];
+    const axes: Cesium.GeometryInstance[] = [];
     for (let i = 0; i < obstacles.length; i++) {
       const p = obstacles[i];
       const estimated = p.heightM == null; // no surveyed AGL height → typed default, drawn distinctly
@@ -2514,10 +2543,18 @@
         outlineColor: estimated ? outlineEst : outlineKnown,
         numberOfVerticalLines: 4,
       };
-      const base = groundEll[i];
+      // No world terrain at all → the globe is the ellipsoid, so 0 is the real ground there.
+      const base = groundEll[i] ?? (worldTerrainRequested ? undefined : 0);
       if (base != null && isFinite(base)) {
         ellipse.height = base; // absolute ellipsoidal ground from the terrain sample
         ellipse.extrudedHeight = base + h;
+        axes.push(new Cesium.GeometryInstance({
+          geometry: new Cesium.PolylineGeometry({
+            positions: [Cesium.Cartesian3.fromDegrees(p.lon, p.lat, base), Cesium.Cartesian3.fromDegrees(p.lon, p.lat, base + h)],
+            width: OBSTACLE_3D_AXIS_PX, arcType: Cesium.ArcType.NONE, vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
+          }),
+          attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(estimated ? outlineEst : outlineKnown) },
+        }));
       } else {
         // Terrain not ready / sample failed → clamp to ground as a fallback so it still shows.
         ellipse.height = 0;
@@ -2525,9 +2562,20 @@
         ellipse.extrudedHeight = h;
         ellipse.extrudedHeightReference = Cesium.HeightReference.RELATIVE_TO_GROUND;
       }
-      const ent = viewer.entities.add({ position: Cesium.Cartesian3.fromDegrees(p.lon, p.lat), ellipse });
-      obstacle3dEntities.push(ent);
+      fresh.push({ position: Cesium.Cartesian3.fromDegrees(p.lon, p.lat), ellipse });
     }
+    // Swap in one tick: Cesium's geometry batch keeps drawing its old primitive until the rebuilt one is ready.
+    viewer.entities.suspendEvents();
+    for (const e of obstacle3dEntities) viewer.entities.remove(e);
+    obstacle3dEntities.length = 0;
+    for (const o of fresh) obstacle3dEntities.push(viewer.entities.add(o));
+    viewer.entities.resumeEvents();
+    if (obstacle3dAxes) viewer.scene.primitives.remove(obstacle3dAxes);
+    obstacle3dAxes = axes.length === 0 ? undefined : viewer.scene.primitives.add(new Cesium.Primitive({
+      geometryInstances: axes,
+      appearance: new Cesium.PolylineColorAppearance({ translucent: true }),
+      allowPicking: false, asynchronous: false,
+    }));
     viewer.scene.requestRender();
   }
 
@@ -2590,9 +2638,16 @@
       airspace3dPrimitives.length = 0;
       viewer!.scene.requestRender();
     };
+    const publish = (candidates: number, drawn: number, selDrawn: boolean) => {
+      if (!import.meta.env.DEV) return;
+      aeroDebug3d.update((d) => ({
+        ...d, candidates, drawn, capped: Math.max(0, candidates - AIRSPACE_3D_MAX),
+        selected: get(aeroSelected) == null ? 'none' : selDrawn ? 'drawn' : 'not drawn',
+      }));
+    };
 
     const air = get(settings).airspace;
-    if (!active || !air.enabled) { clear(); return; }
+    if (!active || !air.enabled) { clear(); publish(0, 0, false); return; }
     const all = get(aeroData).airspaces;
     const selId = get(aeroSelected);
     const selected = selId != null ? all.find((a) => a.id === selId) : undefined;
@@ -2608,7 +2663,9 @@
     if (ref) {
       aeroRefGround = ref;
       // Ensure the geoid offset is known for this region (kept once; rebuild when it resolves).
-      if (!geoidComputed) void computeGeoidOnce(ref.lat, ref.lon).then((ok) => { if (ok) updateAirspaces3D(); });
+      if (!geoidComputed && (air.layers.airspaces.d3 || selected)) {
+        void computeGeoidOnce(ref.lat, ref.lon).then((ok) => { if (ok) updateAirspaces3D(); });
+      }
       if (air.layers.airspaces.d3) {
         for (const a of all) {
           if (a === selected || isAirspaceHidden(a) || !airspaceIsRelevant(a)) continue; // FIR/UIR + unclassified clutter
@@ -2623,7 +2680,7 @@
     }
     const relevant = near.slice(0, AIRSPACE_3D_MAX).map((x) => x.a);
     if (selected) relevant.unshift(selected);
-    if (relevant.length === 0) { clear(); return; }
+    if (relevant.length === 0) { clear(); publish(0, 0, false); return; }
 
     // Sample terrain once per airspace (first-ring centroid) for GND-referenced floors/ceilings.
     const centroids = relevant.map((a) => {
@@ -2643,11 +2700,10 @@
         console.warn("[Map3D] airspace terrain sample failed", e);
       }
     }
-    if (gen !== airspace3dGen || !viewer) return; // superseded: the newer run owns the scene's set
+    if (gen !== airspace3dGen || !viewer || viewer.isDestroyed()) return; // superseded: the newer run owns the scene's set
 
-    // All primitives are raw (not Entities) so they can be allowPicking:false → out of scene.pick, not a
-    // click target. The volume is a very faint translucent hull (presence only); only the boundary
-    // section nearest the reference is patterned (proximity reference / approach warning).
+    // Raw primitives with allowPicking:false: a click on a volume counts as the bare globe and clears the
+    // selection. Only the boundary section facing the UAV / GCS is patterned (approach reference).
     const polyVF = Cesium.PerInstanceColorAppearance.VERTEX_FORMAT;
     const wallVF = Cesium.MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat;
     const built: Cesium.Primitive[] = [];
@@ -2673,6 +2729,7 @@
       }
     };
 
+    let drawnCount = 0, selDrawn = false;
     for (let i = 0; i < relevant.length; i++) {
       const a = relevant[i];
       const isSel = a === selected;
@@ -2680,6 +2737,8 @@
       const floor = limitEll(a.lower, g);
       const ceil = limitEll(a.upper, g);
       if (!(ceil > floor)) continue; // bad/degenerate altitude band
+      drawnCount++;
+      if (isSel) selDrawn = true;
       const col = Cesium.Color.fromCssColorString(airspaceStyle(a).color);
 
       for (const raw of a.outlines) {
@@ -2792,16 +2851,46 @@
     airspace3dPrimitives.length = 0;
     for (const p of built) { viewer.scene.primitives.add(p); airspace3dPrimitives.push(p); }
     viewer.scene.requestRender();
+    publish(near.length, drawnCount, selDrawn);
   }
 
   /** An airspace asked for from the panel: free look flies it into view, orbit turns towards it, the
    *  camera modes that follow the aircraft keep their view. */
   function focusAirspace3D(id: string) {
     if (!viewer || !active) return;
+    aeroFocusGen3d++;
+    searchJumpGen3d++; // the newest positioning request wins over a search jump still waiting for its height
     const a = get(aeroData).airspaces.find((x) => x.id === id);
     if (!a) return;
     if (cameraMode === "free") flyToAirspace3D(a);
-    else if (cameraMode === "orbit") turnOrbitTowards(a);
+    else if (cameraMode === "orbit") {
+      const sphere = airspaceSphere(a);
+      if (sphere) turnOrbitTowards(sphere);
+    }
+  }
+
+  /** An obstacle / airfield asked for from the panel, like an airspace: free look flies there at about the
+   *  2D map's view, orbit turns towards it. Aimed at the middle of an obstacle of known height. */
+  async function focusPoint3D(lat: number, lon: number) {
+    if (!viewer || !active || (cameraMode !== "free" && cameraMode !== "orbit")) return;
+    const gen = ++aeroFocusGen3d;
+    searchJumpGen3d++;
+    const obstacle = get(aeroData).obstacles.find((p) => p.lat === lat && p.lon === lon);
+    const ground = await groundHeightAt(lat, lon);
+    if (gen !== aeroFocusGen3d || !viewer || viewer.isDestroyed() || !active) return;
+    const target = Cesium.Cartesian3.fromDegrees(lon, lat, ground + (obstacle?.heightM ?? 0) / 2);
+    if (cameraMode === "free") {
+      stopEntityTracking();
+      pendingUavJump3d = false; // the latest positioning intent
+      // Range at which the view is POINT_FOCUS_VIEW_M wide at the point (horizontal width, unaffected by the pitch).
+      const range = POINT_FOCUS_VIEW_M / 2 / Math.tan(halfFov().h);
+      viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(target, 0), {
+        duration: 1.2,
+        offset: new Cesium.HeadingPitchRange(viewer.camera.heading, Cesium.Math.toRadians(-45), range),
+      });
+    } else if (cameraMode === "orbit") {
+      turnOrbitTowards(new Cesium.BoundingSphere(target, POINT_ORBIT_RADIUS_M));
+    }
   }
 
   /** Bounding sphere of the airspace's outline at mid height between floor and ceiling. */
@@ -2847,25 +2936,33 @@
       && (!withPitch || Math.abs(a.pitch - b.pitch) < 0.05);
   }
 
-  /** Orbit view that looks past the aircraft at the whole airspace: never below the aircraft's level, never
+  /** Half the horizontal and vertical field of view (rad); Cesium's 60° default until the frustum is set up. */
+  function halfFov(): { h: number; v: number } {
+    const f = viewer?.camera.frustum;
+    if (f instanceof Cesium.PerspectiveFrustum) {
+      try {
+        const fy = f.fovy, ar = f.aspectRatio;
+        if (fy !== undefined && ar !== undefined && isFinite(fy) && fy > 0 && ar > 0) {
+          return { h: Math.atan(Math.tan(fy / 2) * ar), v: fy / 2 };
+        }
+      } catch { /* frustum not set up yet */ }
+    }
+    return { h: Math.PI / 6, v: Math.PI / 6 };
+  }
+
+  /** Orbit view that looks past the aircraft at the whole sphere: a little above the line to it, never
    *  steeper than ORBIT_AIRSPACE_MIN_PITCH_DEG, range from the default orbit range up to the cap. */
   function orbitAirspaceTarget(sphere: Cesium.BoundingSphere, cur: OrbitView): OrbitView {
     const inv = Cesium.Matrix4.inverseTransformation(Cesium.Transforms.eastNorthUpToFixedFrame(orbitCenter, undefined, orbitScratchEnu), orbitScratchInv);
     const c = Cesium.Matrix4.multiplyByPoint(inv, sphere.center, new Cesium.Cartesian3());
     const horiz = Math.hypot(c.x, c.y);
     const heading = horiz > 1 ? Math.atan2(c.x, c.y) : cur.heading;
-    const pitch = Math.min(0, Math.max(Cesium.Math.toRadians(ORBIT_AIRSPACE_MIN_PITCH_DEG), Math.atan2(c.z, horiz)));
+    const lift = Cesium.Math.toRadians(ORBIT_TARGET_LIFT_DEG);
+    const pitch = Math.min(-lift, Math.max(Cesium.Math.toRadians(ORBIT_AIRSPACE_MIN_PITCH_DEG), Math.atan2(c.z, horiz) - lift));
     const dir = new Cesium.Cartesian3(Math.sin(heading) * Math.cos(pitch), Math.cos(heading) * Math.cos(pitch), Math.sin(pitch));
     // Half of the narrower field of view, with a margin (the phone inset shifts the frustum).
-    let half = Cesium.Math.toRadians(25);
-    const f = viewer!.camera.frustum;
-    if (f instanceof Cesium.PerspectiveFrustum) {
-      try {
-        const fy = f.fovy, ar = f.aspectRatio;
-        if (fy !== undefined && ar !== undefined && isFinite(fy) && fy > 0 && ar > 0) half = Math.atan(Math.tan(fy / 2) * Math.min(1, ar));
-      } catch { /* frustum not set up yet: keep the default */ }
-    }
-    half *= 0.9;
+    const fov = halfFov();
+    const half = Math.min(fov.h, fov.v) * 0.9;
     const v = new Cesium.Cartesian3();
     const fits = (r: number) => {
       Cesium.Cartesian3.add(c, Cesium.Cartesian3.multiplyByScalar(dir, r, v), v); // centre seen from the camera
@@ -2908,21 +3005,21 @@
     orbitTurnRaf = requestAnimationFrame(step);
   }
 
-  /** Orbit: turn and zoom so the airspace lies behind the aircraft. The view before the first turn is kept
-   *  for the restore on deselect, also across a switch to another airspace. */
-  function turnOrbitTowards(a: Airspace) {
+  /** Orbit: turn and zoom so the airspace / point lies behind the aircraft. The view before the first turn is
+   *  kept for the restore, also across a switch to another airspace or point. */
+  function turnOrbitTowards(sphere: Cesium.BoundingSphere) {
     if (!viewer || !orbitInited) return;
-    const sphere = airspaceSphere(a);
-    if (!sphere) return;
     const cur = orbitViewAt(orbitCenter);
     const untouched = orbitTurnRaf !== 0 || (orbitAirspaceHeld != null && sameOrbitView(cur, orbitAirspaceHeld, true));
     if (!orbitAirspaceSaved || !untouched) orbitAirspaceSaved = cur;
     orbitAirspaceHeld = null;
     orbitRangeCap = Math.max(orbitRangeCap, ORBIT_AIRSPACE_MAX_RANGE_M);
+    publishOrbitDebug3d();
     animateOrbitView(orbitAirspaceTarget(sphere, cur), () => { orbitAirspaceHeld = orbitViewAt(orbitCenter); });
   }
 
-  /** Deselected: back to the remembered orbit view, unless the user has moved the camera since the turn. */
+  /** Deselected / bare-globe click: back to the remembered orbit view, unless the user has moved the camera
+   *  since the turn. */
   function restoreOrbitView() {
     const saved = orbitAirspaceSaved;
     if (!saved) return;
@@ -2937,12 +3034,22 @@
   function dropOrbitAirspaceView() {
     orbitAirspaceSaved = orbitAirspaceHeld = null;
     orbitRangeCap = Math.max(LOCK_ZOOM_MAX, viewer && !viewer.isDestroyed() ? orbitViewAt(orbitCenter).range : lockRange);
+    publishOrbitDebug3d();
+  }
+  /** The user moved the camera away from the view a turn ended on: the remembered view is gone at once. */
+  function dropOrbitViewIfMoved(view: OrbitView) {
+    if (orbitTurnRaf === 0 && orbitAirspaceHeld && !sameOrbitView(view, orbitAirspaceHeld, true)) dropOrbitAirspaceView();
   }
   /** The raised cap follows a zoom-in down to LOCK_ZOOM_MAX once no airspace view is held, so it never snaps. */
   function ratchetOrbitRangeCap() {
     if (orbitTurnRaf === 0 && !orbitAirspaceSaved && orbitRangeCap > LOCK_ZOOM_MAX) {
-      orbitRangeCap = Math.max(LOCK_ZOOM_MAX, Math.min(orbitRangeCap, lockRange));
+      const cap = Math.max(LOCK_ZOOM_MAX, Math.min(orbitRangeCap, lockRange));
+      if (cap !== orbitRangeCap) { orbitRangeCap = cap; publishOrbitDebug3d(); }
     }
+  }
+  function publishOrbitDebug3d() {
+    if (!import.meta.env.DEV) return;
+    aeroDebug3d.update((d) => ({ ...d, orbitRangeCapM: orbitRangeCap, orbitViewRemembered: orbitAirspaceSaved != null }));
   }
 
   /** Airports within the airfield range of the reference (camera ground, else UAV/GCS) as a type-coloured,
@@ -2950,11 +3057,14 @@
    *  runway would just cut through the airport point. */
   function updateAirports3D() {
     if (!viewer) return;
-    for (const e of airport3dEntities) viewer.entities.remove(e);
-    airport3dEntities.length = 0;
+    const clear = () => {
+      for (const e of airport3dEntities.values()) viewer!.entities.remove(e);
+      airport3dEntities.clear();
+      viewer!.scene.requestRender();
+    };
 
     const air = get(settings).airspace;
-    if (!active || !air.enabled || !air.layers.airports.d3) { viewer.scene.requestRender(); return; }
+    if (!active || !air.enabled || !air.layers.airports.d3) { clear(); return; }
 
     const camGround = getCamFocus();
     const ref = (camGround ? { lat: camGround.lat, lon: camGround.lon } : null) ?? radarReference ?? uavLatLon;
@@ -2964,25 +3074,33 @@
       const maxM = air.airfieldDistanceKm * 1000;
       airports = airports.filter((p) => haversineDistance(ref.lat, ref.lon, p.lat, p.lon) <= maxM);
     }
-    if (airports.length === 0) { viewer.scene.requestRender(); return; }
+    if (airports.length === 0) { clear(); return; }
 
-    for (const p of airports) {
-      // Same badge as the 2D map (disc + star / "H"), constant ~24 px screen size like a map marker.
-      airport3dEntities.push(viewer.entities.add({
+    // Diff against the markers shown: the ones still in range stay untouched, so a re-cull never blinks.
+    const keyOf = (p: AeroPoint) => `${p.id}|${p.lat}|${p.lon}|${p.typeId}|${p.name}|${p.subtype}`;
+    const wanted = new Map(airports.map((p) => [keyOf(p), p]));
+    viewer.entities.suspendEvents();
+    for (const [k, e] of airport3dEntities) {
+      if (!wanted.has(k)) { viewer.entities.remove(e); airport3dEntities.delete(k); }
+    }
+    for (const [k, p] of wanted) {
+      if (airport3dEntities.has(k)) continue;
+      // Same badge as the 2D map (disc + star / "H") at a constant screen size, larger than there: 3D shows it from far.
+      airport3dEntities.set(k, viewer.entities.add({
         position: Cesium.Cartesian3.fromDegrees(p.lon, p.lat),
         billboard: {
           image: airportBillboard(p.typeId),
-          width: 24, height: 24,
+          width: 36, height: 36,
           verticalOrigin: Cesium.VerticalOrigin.CENTER,
           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
           disableDepthTestDistance: Number.POSITIVE_INFINITY, // stay visible like a 2D marker
         },
         label: {
           text: p.name || p.subtype,
-          font: '600 12px "Segoe UI", sans-serif',
+          font: '600 14px "Segoe UI", sans-serif',
           fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK.withAlpha(0.85), outlineWidth: 2,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-          pixelOffset: new Cesium.Cartesian2(0, -17),
+          pixelOffset: new Cesium.Cartesian2(0, -25),
           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
           scaleByDistance: new Cesium.NearFarScalar(2000, 1.0, 30000, 0.6),
@@ -2990,6 +3108,7 @@
         },
       }));
     }
+    viewer.entities.resumeEvents();
     viewer.scene.requestRender();
   }
 
@@ -5236,8 +5355,8 @@
     }
   }
 
-  // Previous frame's look target — lockRange (mouse-wheel zoom) is measured against THIS, not the newly-
-  // moved target, so the UAV's own radial motion isn't baked into the zoom (zoom-drift bug).
+  // Previous frame's look target: the user's zoom (orbit: also heading / pitch) is measured against it, not
+  // the moved target, or the UAV's own motion leaks into the view.
   let chaseLastTarget: Cesium.Cartesian3 | undefined;
   let orbitLastCenter: Cesium.Cartesian3 | undefined;
 
@@ -5334,6 +5453,7 @@
     const view = orbitViewAt(orbitLastCenter ?? orbitCenter);
     const h = view.heading;
     const p = view.pitch;
+    dropOrbitViewIfMoved(view);
 
     const newCenter = Cesium.Cartesian3.fromDegrees(
       orbitCurrentPos.lon, orbitCurrentPos.lat, Math.max(orbitCurrentPos.alt, 1)
@@ -5683,17 +5803,20 @@
       return;
     }
     const orbit = cameraMode === 'orbit';
-    lockRange = Math.max(LOCK_ZOOM_MIN, Math.min(orbit ? orbitRangeCap : LOCK_ZOOM_MAX, lockRange * factor));
+    const center = orbit
+      ? orbitCenter
+      : Cesium.Cartesian3.fromDegrees(chaseCurrent.lon, chaseCurrent.lat, Math.max(chaseCurrent.alt, 1));
+    const placed = Cesium.Cartesian3.magnitudeSquared(center) > 1;
+    // Orbit: from the camera's real view; lockRange is stale while the orbit loop sleeps (aircraft standing).
+    const v = orbit && placed ? orbitViewAt(center) : null;
+    lockRange = Math.max(LOCK_ZOOM_MIN, Math.min(orbit ? orbitRangeCap : LOCK_ZOOM_MAX, (v?.range ?? lockRange) * factor));
     if (orbit) ratchetOrbitRangeCap();
     // Follow without a position yet: the range is kept for the first sample, there is nothing to aim at.
     if (cameraMode === 'follow' && !chaseInited) return;
     // Apply directly so zoom works even when no telemetry is driving the animation loops.
-    const center = orbit
-      ? orbitCenter
-      : Cesium.Cartesian3.fromDegrees(chaseCurrent.lon, chaseCurrent.lat, Math.max(chaseCurrent.alt, 1));
-    if (Cesium.Cartesian3.magnitudeSquared(center) > 1) {
-      const v = orbit ? orbitViewAt(center) : { heading: viewer.camera.heading, pitch: viewer.camera.pitch };
-      viewer.camera.lookAt(center, new Cesium.HeadingPitchRange(v.heading, v.pitch, lockRange));
+    if (placed) {
+      const heading = v?.heading ?? viewer.camera.heading, pitch = v?.pitch ?? viewer.camera.pitch;
+      viewer.camera.lookAt(center, new Cesium.HeadingPitchRange(heading, pitch, lockRange));
       viewer.scene.requestRender();
     }
   }
@@ -5899,6 +6022,7 @@
   async function jumpToSearchTarget3d(f: MapFocusRequest) {
     if (!viewer) return;
     const gen = ++searchJumpGen3d;
+    aeroFocusGen3d++; // a panel focus still waiting for its terrain height must not fly over this jump
     releaseToFreeLook();
     pendingUavJump3d = false;
     const ground = await groundHeightAt(f.lat, f.lon);

@@ -50,7 +50,7 @@
     reference?: { lat: number; lon: number } | null;
     /** The connected aircraft, for the "inside this airspace" hint; null without one. */
     uav?: { lat: number; lon: number; altMslM: number | null; altAglM: number | null } | null;
-    /** The 2D map follows the aircraft: an OpenAIP entry does not move it, so the panel stays. */
+    /** The 2D map is shown and follows the aircraft: an OpenAIP entry does not move it, so the panel stays. */
     mapFollows?: boolean;
     distanceUnit?: DistanceUnit;
   } = $props();

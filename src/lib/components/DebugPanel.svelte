@@ -34,7 +34,7 @@
   import { customMaps, customMapCoverage, customMapName, customTileDebug, type CustomTileDebugEntry } from "$lib/stores/customMaps";
   import { normalizeTileSize } from "$lib/config/mapProviders";
   import { customLayerZoom } from "$lib/helpers/tileTemplate";
-  import { aeroDebug, aeroDebugFetch, aeroDebugUav, type AeroCentre } from "$lib/stores/airspace";
+  import { aeroDebug, aeroDebug3d, aeroDebugFetch, aeroDebugUav, type AeroCentre } from "$lib/stores/airspace";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -1350,7 +1350,7 @@
       </table>
     </div>
   {:else if tab === 'airspace'}
-    <!-- Published under import.meta.env.DEV only (Map.svelte updateAirspace, stores/airspace fetchAero, +page). -->
+    <!-- Published under import.meta.env.DEV only (Map.svelte updateAirspace, Map3D.svelte, stores/airspace fetchAero, +page). -->
     <div class="perf-tab">
       <div class="perf-section">Fetch centres (data on the maps)</div>
       <div class="stat-group">
@@ -1386,6 +1386,28 @@
       {:else}
         <div class="perf-hint">No aircraft position (not connected, no fix, no GPS inject).</div>
       {/if}
+      <div class="perf-section">3D view</div>
+      <div class="stat-group">
+        <span class="stat-label">Candidates</span>
+        <span class="stat-value">{$aeroDebug3d.candidates}</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Drawn</span>
+        <span class="stat-value">{$aeroDebug3d.drawn}</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Cut by the cap</span>
+        <span class="stat-value">{$aeroDebug3d.capped}</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Selected</span>
+        <span class="stat-value">{$aeroDebug3d.selected}</span>
+      </div>
+      <div class="stat-group">
+        <span class="stat-label">Orbit range cap</span>
+        <span class="stat-value">{$aeroDebug3d.orbitRangeCapM ? `${Math.round($aeroDebug3d.orbitRangeCapM)} m` : '—'}</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Orbit view remembered</span>
+        <span class="stat-value">{$aeroDebug3d.orbitViewRemembered ? 'yes' : 'no'}</span>
+      </div>
+      <div class="perf-hint">Candidates: in range (AIRSPACE_3D_LATERAL_M) or containing the camera focus, before the cap of 60; drawn includes the selected one. Published by Map3D.svelte while the 3D view is open.</div>
       {#if $aeroDebug}
         {@const d = $aeroDebug}
         <div class="perf-section">2D view</div>

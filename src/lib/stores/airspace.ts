@@ -160,6 +160,19 @@ export interface AeroDebugUav {
   groundM: number | null; aglFromTerrain: boolean;
 }
 export const aeroDebugUav = writable<AeroDebugUav | null>(null);
+/** Debug Monitor (dev builds only): the last 3D airspace build and the orbit camera's remembered view. */
+export interface AeroDebug3d {
+  /** Airspaces in range of the reference or containing it, before the cap. */
+  candidates: number;
+  drawn: number;
+  capped: number;
+  selected: 'none' | 'drawn' | 'not drawn';
+  orbitRangeCapM: number;
+  orbitViewRemembered: boolean;
+}
+export const aeroDebug3d = writable<AeroDebug3d>({
+  candidates: 0, drawn: 0, capped: 0, selected: 'none', orbitRangeCapM: 0, orbitViewRemembered: false,
+});
 
 let progressListener: Promise<unknown> | null = null;
 let inFlight = 0;

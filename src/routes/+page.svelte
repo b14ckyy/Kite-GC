@@ -4907,7 +4907,7 @@
           <!-- Re-init the panel on connect/disconnect + when the FC's geozone/fence capability resolves
                (loaded async after connect) so an already-open panel reflects the new FC without a tab switch. -->
           {#key `${$connection.status}-${geozonesAvailable}-${fenceAvailable}-${rallyAvailable}`}
-            <AirspaceManagerPanel reference={radarReference} uav={airspaceUav} mapFollows={map2dViewMode !== 'free'} distanceUnit={interfaceSettings.distanceUnit} />
+            <AirspaceManagerPanel reference={radarReference} uav={airspaceUav} mapFollows={mapViewMode === '2d' && map2dViewMode !== 'free'} distanceUnit={interfaceSettings.distanceUnit} />
           {/key}
         {:else if activeTab === 'video'}
           <VideoPanel dbPath={flightLogDbPath} transferUi={dbTransferUi} />
