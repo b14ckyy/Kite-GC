@@ -3313,12 +3313,12 @@
     patchPhoneWidgets(next);
   }
   // Phone map search: the top-most button of the map's corner column — above the 2D/3D and follow
-  // buttons, and above the docked video's toggle while PhoneVideoDock shows it (a live source, the
+  // buttons, and above the docked video's toggle while PhoneVideoDock shows it (a live or retried source, the
   // video not in a widget tile). Not while the map is the docked frame's mini map: no jump goes there.
   const PHONE_CTL_STEP_PX = 46; // 38 px button + 8 px gap, as the corner column
   const phoneSearchShown = $derived(phoneUi && !mapInFrame);
   const phoneSearchBottomPx = $derived(
-    8 + PHONE_CTL_STEP_PX * (hasVideo && $videoState.status === 'live' && !phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed') ? 3 : 2),
+    8 + PHONE_CTL_STEP_PX * (hasVideo && ($videoState.status === 'live' || $videoState.reconnecting) && !phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed') ? 3 : 2),
   );
 
   // The video store needs it: Start then leaves the floating window parked — the tile is the picture.
