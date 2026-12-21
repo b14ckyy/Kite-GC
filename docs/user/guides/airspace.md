@@ -46,16 +46,22 @@ The panel switches between **two views** in its header — there's no split layo
 large as possible (this changed when the FC airspace editors were added):
 
 - **Nearby** (the info view) — a list of the features around you, grouped **Obstacles · Airspaces ·
-  Airfields**, distance-sorted and capped to the nearest few per group within range. **Click an entry**
-  to centre the map on it and highlight it. Each entry shows the relevant detail (obstacle height,
-  airspace floor/ceiling, field type).
+  Airfields**, distance-sorted and capped to the nearest few per group within range. Each entry shows
+  the relevant detail (obstacle height, airspace floor/ceiling, field type). **Click an airspace** and
+  the 2D map brings the whole airspace into view and highlights its outline with a glow, so you can
+  tell it from the ones it overlaps; a click on the map removes the highlight. **Click an obstacle or
+  an airfield** and the map centres on it at a fixed zoom that fits a large airport and still shows a
+  small airfield. While the map **follows the aircraft**, it stays there: the airspace is only
+  highlighted. The map moves to an entry in the **Free** view mode.
+- **On the 2D map**, a click lists every airspace stacked at that point, lowest first. The entries of
+  that list are clickable in the same way: the airspace is fitted into view and highlighted.
 - **Settings** (the compact view) — the per-layer visibility and ranges (in a **Show on map** group),
   plus the FC airspace editors at the top.
 
 ![The Nearby view](../assets/guides/airspace/airspace_nearby.png)
 /// caption
 The Nearby view: features around you grouped into Obstacles, Airspaces and Airfields — click one to
-centre and highlight it on the map.
+bring it into view on the map.
 ///
 
 ![The Settings view](../assets/guides/airspace/airspace_settings.png)
@@ -92,6 +98,13 @@ A wide view: airspaces drawn as class-coloured zones with their boundaries.
   see only the big things (major airspaces, international airports); smaller fields, sectors and obstacles
   fill in as you zoom in. The Nearby list is **not** zoom-filtered — it always browses the closest
   features.
+- **Airspaces with a low floor show in the overview** — one that starts above the ground with a floor of
+  up to about 1000 m (for example Class E from 1000 ft) is drawn from a wide zoom on, like the major
+  airspaces.
+- **Large airspaces step aside as you zoom in** — an airspace that starts above the ground and is more
+  than twice as large as the visible map is wide is not drawn on the 2D map and not listed on a map click: it
+  would only tint the whole view. The Nearby list still has it. Airspaces that reach the ground and
+  prohibited, restricted and danger areas are always drawn by the zoom rule.
 
 ![Zoomed in, obstacles appear](../assets/guides/airspace/airspace_obstacles.png)
 /// caption
