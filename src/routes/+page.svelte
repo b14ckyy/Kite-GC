@@ -94,7 +94,7 @@
   import SettingsPanel from "$lib/components/SettingsPanel.svelte";
   import { ensureUserLocation, requestUserLocation, userGeoLocation } from "$lib/helpers/userLocation";
   import { gcsLocation, gcsAccuracyM } from "$lib/stores/gcsLocation";
-  import { fetchAero, resetAero, aeroRetry, aeroDebugUav } from "$lib/stores/airspace";
+  import { fetchAero, resetAero, aeroRetry, aeroDebugUav, aeroSelected } from "$lib/stores/airspace";
   import { PlaybackController } from '$lib/controllers/playbackController';
   import { refreshSerialPorts, connectFC, disconnectFC, startBleScan, stopBleScan, startBleDeviceListener, stopBleDeviceListener, clearBleDevices, disconnectLink, recoverBackendLinks } from '$lib/controllers/connectionController';
   import * as logbookCtrl from '$lib/controllers/logbookController';
@@ -1379,7 +1379,8 @@
     const a = airspaceSettings;
     const ref = radarReference; // re-fetch when the UAV/GCS reference moves
     const mapCentre = { lat: aeroMapLat, lon: aeroMapLon };
-    const mapZoomed = aeroMapZoomed;
+    // A selected airspace keeps the centre it was loaded for: its fit may zoom out past the gate.
+    const mapZoomed = aeroMapZoomed || $aeroSelected != null;
     if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) {
       if (lastAeroFetchKey) resetAero();
       lastAeroFetchKey = '';
