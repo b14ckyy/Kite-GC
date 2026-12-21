@@ -306,6 +306,8 @@
         <span class="state-dot"></span>
         {#if $videoState.status === 'live'}
           {$t('video.live')}
+        {:else if $videoState.reconnecting}
+          {$t('video.reconnecting')}{$videoState.reconnectAttempt ? ` (${$videoState.reconnectAttempt})` : ''}
         {:else if $videoState.status === 'starting'}
           {$t('video.starting')}
         {:else if $videoState.status === 'error'}

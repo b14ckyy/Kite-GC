@@ -23,29 +23,26 @@
     height,
     /** The video widget is active in the phone grid → no dock, no button (D4/D5). */
     widgetActive = false,
+    /** Tap on the button while the source is retried: the Video panel has the status and the source choice. */
+    onopenpanel,
   }: {
     left: number;
     top: number;
     width: number;
     height: number;
     widgetActive?: boolean;
+    onopenpanel?: () => void;
   } = $props();
 
   const live = $derived($videoState.status === 'live');
-  /** The source dropped and is being retried: the window parks itself, the amber button brings the status up. */
+  /** The source dropped and is being retried: the window parks itself, the amber button opens the Video panel. */
   const reconnecting = $derived($videoState.reconnecting);
   /** The map sits in this frame (swapped) — +page renders it top-level, the body is omitted. */
   const mapHere = $derived(live && $videoState.mapLocation === 'floating');
   // Not in widget edit mode: the window is parked for it (below), and a tap on the button would
   // first end edit mode — which recalls the window — and then toggle it away again, stored.
   const showButton = $derived((live || reconnecting) && !widgetActive && !phoneEdit.editing);
-  /** The frame called up for the reconnect status; never carried over into the next outage. */
-  let statusPeek = $state(false);
-  $effect(() => {
-    if (!reconnecting || phoneEdit.editing) statusPeek = false;
-  });
-  const shown = $derived(reconnecting ? statusPeek : $videoState.floating);
-  const open = $derived(shown && (live || reconnecting) && !widgetActive);
+  const open = $derived($videoState.floating && live && !widgetActive);
   /** Narrow derived: a raw store read would re-run the mount effect on every video-store patch. */
   const nativeSink = $derived($videoState.nativeSink);
 
@@ -81,7 +78,7 @@
   // map (+page moves its layer with the frame) and the button becomes a map icon in the corner the 2D/3D controls
   // vacate; double-tap the full-screen video to bring the map back.
   function toggle() {
-    if (reconnecting) statusPeek = !statusPeek;
+    if (reconnecting) onopenpanel?.();
     else toggleFloating();
   }
 
@@ -135,7 +132,7 @@
 {#if showButton}
   <button
     class="dock-btn"
-    class:open={shown}
+    class:open={$videoState.floating && live}
     class:warn={reconnecting}
     class:map-mode={mapHere}
     onclick={toggle}
@@ -166,7 +163,6 @@
     bind:this={frameEl}
     class="dock-win"
     class:parked
-    class:status={!live}
     style="left:{left}px; top:{top}px; width:{width}px; height:{height}px;"
   >
     <!-- The frame keeps its ground while the hardware layer shows (data-nv-clip: the router cuts the
@@ -269,10 +265,6 @@
   /* Parked: behind the widget column and past the screen's right edge (100vw covers both). */
   .dock-win.parked {
     transform: translateX(100vw);
-  }
-  /* No picture: nothing cuts the bottom tiles back for it, so the frame goes above them itself. */
-  .dock-win.status {
-    z-index: 60;
   }
   .dw-bg {
     position: absolute;

@@ -1620,6 +1620,17 @@
     }
   }
 
+  // selectTab would hide the Video panel when it is the one already showing.
+  function showVideoPanel() {
+    if (navPanelOpen && !panelHidden && !terrainOpen && activeTab === 'video') return;
+    if (activeTab === 'video' && !terrainOpen) {
+      panelHidden = false;
+      if (!navPanelOpen) toggleNavPanel();
+      return;
+    }
+    selectTab('video');
+  }
+
   /** Folder picker for the storage-location settings. Desktop: a real path. Android: the SAF tree picker;
    *  the setting stores the content:// grant, the raw writers stay app-private and closed logs are moved there. */
   async function pickStorageFolder(defaultPath?: string): Promise<string | null> {
@@ -4429,6 +4440,7 @@
     width={dockW}
     height={dockH}
     widgetActive={phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed')}
+    onopenpanel={showVideoPanel}
   />
   {/if}
   {#if phoneSearchShown}
