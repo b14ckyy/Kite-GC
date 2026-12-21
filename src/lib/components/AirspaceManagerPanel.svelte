@@ -38,7 +38,7 @@
   import { telemetry } from '$lib/stores/telemetry';
   import { connection } from '$lib/stores/connection';
   import { haversineDistance } from '$lib/utils/geo';
-  import { aeroPointInfo, airspaceContainsAt, airspaceGivesHint, airspaceStyle } from '$lib/helpers/airspaceStyle';
+  import { aeroPointInfo, airspaceBoundaryM, airspaceContainsAt, airspaceGivesHint, airspaceStyle } from '$lib/helpers/airspaceStyle';
   import { geozoneColor, geozoneRadiusM } from '$lib/helpers/geozoneStyle';
   import { convertDistance, formatConverted } from '$lib/utils/units';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
@@ -50,7 +50,7 @@
     reference?: { lat: number; lon: number } | null;
     /** The connected aircraft, for the "inside this airspace" hint; null without one. */
     uav?: { lat: number; lon: number; altMslM: number | null; altAglM: number | null } | null;
-    /** The 2D map follows the aircraft: an OpenAIP entry does not move it, so the panel stays. */
+    /** The 2D map is shown and follows the aircraft: an OpenAIP entry does not move it, so the panel stays. */
     mapFollows?: boolean;
     distanceUnit?: DistanceUnit;
   } = $props();
@@ -415,16 +415,8 @@
     return m === Number.POSITIVE_INFINITY ? '—' : formatConverted(convertDistance(m, distanceUnit), m < 10000 ? 1 : 0);
   }
 
-  // Nearest vertex distance to an airspace (cheap approximation for sorting/list).
   function airspaceDist(a: Airspace): number {
-    let best = Number.POSITIVE_INFINITY;
-    for (const ring of a.outlines) {
-      for (const [lon, lat] of ring) {
-        const d = distM(lat, lon);
-        if (d < best) best = d;
-      }
-    }
-    return best;
+    return reference ? airspaceBoundaryM(a, reference.lat, reference.lon) : Number.POSITIVE_INFINITY;
   }
 
   // Lists: nearest LIST_CAP per group. Point groups are range-limited (the same range used for 3D
@@ -441,7 +433,7 @@
       .sort((x, y) => x.d - y.d)
       .slice(0, LIST_CAP),
   );
-  // The airspaces the aircraft is in lead the list: by vertex distance alone a large one would fall off it.
+  // The airspaces the aircraft is in lead the list: by boundary distance alone a large one would fall off it.
   function uavInside(a: Airspace): boolean {
     return uav != null && airspaceGivesHint(a) && airspaceContainsAt(a, uav.lat, uav.lon, uav.altMslM, uav.altAglM);
   }

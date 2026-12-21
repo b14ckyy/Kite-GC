@@ -55,6 +55,11 @@ large as possible (this changed when the FC airspace editors were added):
   an airfield** and the map centres on it at a fixed zoom that fits a large airport and still shows a
   small airfield. While the map **follows the aircraft**, it stays there: the airspace is only
   highlighted. The map moves to an entry in the **Free** view mode.
+  **On the 3D map** the same entries work: a selected airspace gets a glowing outline, also beyond the
+  10 km. The **free camera** flies the airspace, obstacle or airfield into view. The **orbit camera** stays
+  on the aircraft, turns towards the entry, looks down at it when the aircraft is above and zooms to
+  fit; a click on the bare globe clears the selection and brings the camera back to where it was, unless
+  you moved it yourself in between. The follow, FPV and fleet cameras stay as they are.
   Every airspace carries the **colour of its type** as a bar on the left, the same as on the map and in
   the map's click list. **An amber entry** at the top of the list is an airspace the connected aircraft
   is in, sideways and in height (a limit over ground is compared with the height over the terrain
@@ -83,12 +88,15 @@ Four aeronautical layers, each with **separate 2D and 3D visibility** toggles (s
 on the flat map but only obstacles in 3D, for example):
 
 - **Airspaces** — controlled/restricted/danger zones and the like, drawn as **class-coloured polygons**
-  with their floor/ceiling altitudes. In 2D **all** of them show (subject to zoom, below); in **3D** only
-  the ones **relevant to your aircraft** are drawn as floor-to-ceiling volumes (within ~500 m above, ~5 km
-  laterally, or whichever you're inside) — this keeps the globe readable.
+  with their floor/ceiling altitudes. In 2D **all** of them show (subject to zoom, below); in **3D** the
+  nearby ones are drawn as floor-to-ceiling volumes with an outline along floor and ceiling: those with
+  a boundary within about **10 km**, and the one you are inside (up to about 80 km in size). With the
+  follow, orbit or FPV camera that is 10 km around the **aircraft**, so turning the view changes
+  nothing. With the free camera it is around the point you look at, and the range grows as you move
+  the camera away (up to about 60 km) — an overview shows more, a close look stays readable.
 - **Obstacles** — wind turbines, masts, towers, chimneys and cranes, with a type icon and height. In
-  **3D** each becomes a **vertical column** from the ground to its top; obstacles with no published
-  height get a clearly-distinct *estimated* column. Critical for low flying.
+  **3D** each becomes a **vertical column** from the ground to its top, orange for a published height;
+  obstacles without one get a yellow *estimated* column. Critical for low flying.
 - **Airports** — typed markers (international / airport / airfield / heliport), as ground markers in 3D.
 - **RC fields** — model / RC flying sites.
 

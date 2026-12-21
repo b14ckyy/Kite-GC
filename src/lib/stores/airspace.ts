@@ -87,7 +87,7 @@ export const aeroStatus = writable<AeroStatus>({ loading: null, issue: null });
 /** A large airport fits the view, a small airfield stays recognisable. */
 export const AERO_POINT_ZOOM = 14;
 
-/** What the 2D map moves to: a point (`zoom` absent = keep the zoom, at least 11) or a whole airspace.
+/** What the shown map moves to: a point (`zoom` absent = keep the zoom, at least 11) or a whole airspace.
  *  Every request is a new object, so asking for the same target again moves the map again. */
 export type AeroFocus =
   | { kind: 'point'; lat: number; lon: number; zoom?: number }
@@ -97,9 +97,9 @@ export function focusAero(lat: number, lon: number, zoom?: number): void {
   aeroFocus.set({ kind: 'point', lat, lon, zoom });
 }
 
-/** Id of the airspace highlighted on the 2D map (panel list or map popup), null = none. */
+/** Id of the airspace highlighted on the 2D and 3D map (panel list or map popup), null = none. */
 export const aeroSelected = writable<string | null>(null);
-/** Selects an airspace and has the 2D map fit it; null clears the selection. */
+/** Selects an airspace and has the shown map bring it into view; null clears the selection. */
 export function selectAirspace(id: string | null): void {
   aeroSelected.set(id);
   if (id != null) aeroFocus.set({ kind: 'airspace', id });
@@ -160,6 +160,19 @@ export interface AeroDebugUav {
   groundM: number | null; aglFromTerrain: boolean;
 }
 export const aeroDebugUav = writable<AeroDebugUav | null>(null);
+/** Debug Monitor (dev builds only): the last 3D airspace build and the orbit camera's remembered view. */
+export interface AeroDebug3d {
+  /** Airspaces in range of the reference or containing it, before the cap. */
+  candidates: number;
+  drawn: number;
+  capped: number;
+  selected: 'none' | 'drawn' | 'not drawn';
+  orbitRangeCapM: number;
+  orbitViewRemembered: boolean;
+}
+export const aeroDebug3d = writable<AeroDebug3d>({
+  candidates: 0, drawn: 0, capped: 0, selected: 'none', orbitRangeCapM: 0, orbitViewRemembered: false,
+});
 
 let progressListener: Promise<unknown> | null = null;
 let inFlight = 0;

@@ -2696,10 +2696,10 @@
     unsubRally = rallyWorking.subscribe(() => updateRally());
     unsubAeroFocus = aeroFocus.subscribe((f) => {
       if (!f || !map) return;
-      // A camera that follows the aircraft stays with it for OpenAIP entries (the callers that pass an
-      // airspace or a zoom); the FC zone focus still moves it.
+      // A camera that follows the aircraft, and the hidden map under the 3D view, stay put for OpenAIP
+      // entries (the callers that pass an airspace or a zoom); the FC zone focus still moves them.
       const aeroEntry = f.kind === "airspace" || f.zoom != null;
-      if (aeroEntry && (viewMode !== "free" || miniControls)) return;
+      if (aeroEntry && (viewMode !== "free" || miniControls || mapViewMode !== "2d")) return;
       // The fit waits for the DOM update: a panel asked to get out of the way is gone from the free area then.
       if (f.kind === "airspace") void tick().then(() => fitAirspace(f.id));
       else centerOn([f.lat, f.lon], f.zoom ?? Math.max(map.getZoom(), 11));

@@ -6,6 +6,7 @@
 // later the 3D view + legend). See docs/active/AIRSPACE_MANAGER.md.
 
 import type { Airspace, AeroPoint } from '$lib/stores/airspace';
+import { haversineDistance } from '$lib/utils/geo';
 
 export interface AirspacePathStyle {
   color: string;
@@ -129,6 +130,29 @@ export function airspaceContainsAt(
   if (a.lower.valueM > 0 && floor != null && floor < a.lower.valueM) return false;
   const ceiling = alt(a.upper.datum);
   return a.upper.valueM <= 0 || ceiling == null || ceiling <= a.upper.valueM;
+}
+
+/** Distance (m) from a point to the nearest edge of the airspace's outline, also from inside. The edge is
+ *  found in local equirectangular metres, the distance to it measured on the sphere. */
+export function airspaceBoundaryM(a: Airspace, lat: number, lon: number): number {
+  const mLat = 111320;
+  const mLon = Math.max(1, 111320 * Math.cos((lat * Math.PI) / 180));
+  const x = (vlon: number) => ((((vlon - lon) % 360) + 540) % 360 - 180) * mLon;
+  let best = Number.POSITIVE_INFINITY, bx = 0, by = 0;
+  for (const ring of a.outlines) {
+    if (ring.length === 0) continue;
+    const last = ring[ring.length - 1];
+    let ax = x(last[0]), ay = (last[1] - lat) * mLat;
+    for (const [vlon, vlat] of ring) {
+      const cx = x(vlon), cy = (vlat - lat) * mLat;
+      const ex = cx - ax, ey = cy - ay, len2 = ex * ex + ey * ey;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / len2)) : 0;
+      const px = ax + t * ex, py = ay + t * ey, d2 = px * px + py * py;
+      if (d2 < best) { best = d2; bx = px; by = py; }
+      ax = cx; ay = cy;
+    }
+  }
+  return best === Number.POSITIVE_INFINITY ? best : haversineDistance(lat, lon, lat + by / mLat, lon + bx / mLon);
 }
 
 // Types that cover everything and restrict nothing: airways, ACC / VFR / FIS sectors, and "Other" without a class.
