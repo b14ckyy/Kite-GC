@@ -637,7 +637,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Airspaces where you plan, not only where you are** — with the 2D map moved away from
       the aircraft or the ground station, the map centre is a second point the airspace data
       is loaded around. Before, a mission planned in another region showed none. [#407]
-    - **Airspaces on the 3D map are easier to see** — drawn from 15 km instead of 5, with an
+    - **Airspaces on the 3D map are easier to see** — drawn from 10 km instead of 5, with an
       outline along floor and ceiling; obstacle columns are stronger and airfield markers
       larger. A selected airspace glows, the free camera flies an entry into view, and the
       orbit camera turns towards it and returns to its former view afterwards. [#408]

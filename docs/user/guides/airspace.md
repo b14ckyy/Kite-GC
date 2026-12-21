@@ -56,7 +56,7 @@ large as possible (this changed when the FC airspace editors were added):
   small airfield. While the map **follows the aircraft**, it stays there: the airspace is only
   highlighted. The map moves to an entry in the **Free** view mode.
   **On the 3D map** the same entries work: a selected airspace gets a glowing outline, also beyond the
-  15 km. The **free camera** flies the airspace, obstacle or airfield into view. The **orbit camera** stays
+  10 km. The **free camera** flies the airspace, obstacle or airfield into view. The **orbit camera** stays
   on the aircraft, turns towards the entry, looks down at it when the aircraft is above and zooms to
   fit; a click on the bare globe clears the selection and brings the camera back to where it was, unless
   you moved it yourself in between. The follow, FPV and fleet cameras stay as they are.
@@ -90,7 +90,7 @@ on the flat map but only obstacles in 3D, for example):
 - **Airspaces** — controlled/restricted/danger zones and the like, drawn as **class-coloured polygons**
   with their floor/ceiling altitudes. In 2D **all** of them show (subject to zoom, below); in **3D** the
   ones around the point the camera looks at are drawn as floor-to-ceiling volumes with an outline along
-  floor and ceiling: those with a boundary within about **15 km**, and the one you are inside (up to
+  floor and ceiling: those with a boundary within about **10 km**, and the one you are inside (up to
   about 80 km in size) — this keeps the globe readable.
 - **Obstacles** — wind turbines, masts, towers, chimneys and cranes, with a type icon and height. In
   **3D** each becomes a **vertical column** from the ground to its top, orange for a published height;
