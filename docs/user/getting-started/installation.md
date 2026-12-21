@@ -7,10 +7,14 @@ rather than bundling a whole browser). Pick your platform, install it, and you'r
 
 <!-- kite:downloads -->
 
-Release files are named `KiteGC_<OS>_<arch>_<version>_<type>`. The type is `installer`, `portable`
-(Windows and Linux, see [Installed vs portable mode](#installed-vs-portable-mode)) or `standalone`
-(the macOS `.app`, zipped — it runs without an install). The macOS `..._update.tar.gz` belongs to the
-in-app updater ([Settings → Updates](../reference/settings.md#updates)); you don't need to download it.
+Release files are named `KiteGC_<OS>_<arch>_<version>_<type>`, where the type is one of:
+
+- `installer`
+- `portable`: Windows and Linux, see [Installed vs portable mode](#installed-vs-portable-mode)
+- `standalone`: the macOS `.app`, zipped — it runs without an install
+
+The macOS `..._update.tar.gz` belongs to the in-app updater
+([Settings → Updates](../reference/settings.md#updates)); you don't need to download it.
 
 ## Platform notes
 
@@ -56,9 +60,13 @@ It needs **macOS 13 (Ventura) or newer** — on macOS 11 or 12 the app installs 
 
 ### Android
 
+Kite needs **Android 7.0 or newer**.
+
 To install an `.apk` by hand, download it on the device and open it; Android asks once to allow
-installs from that browser or file manager. Data lives in the app's private storage; **Settings →
-Data** exports the flight database as a file and can move the raw logs to a shared folder.
+installs from that browser or file manager. Kite keeps its data in the app's private storage, so
+uninstalling the app deletes your flights: export them first, see
+[Logbook and logs](mobile.md#logbook-and-logs), which also covers moving the raw logs to a folder of
+your own.
 
 Layouts, connections and what differs from the desktop:
 [Kite on Android, iPhone and iPad](mobile.md).
@@ -67,7 +75,7 @@ Layouts, connections and what differs from the desktop:
 
 The app is a public beta on **TestFlight**: install Apple's TestFlight app, then open the
 [invitation link](https://testflight.apple.com/join/nHHaavXa) on the device. The App Store version
-follows later. See [Kite on Android, iPhone and iPad](mobile.md).
+follows later. It needs **iOS / iPadOS 16 or newer**. See [Kite on Android, iPhone and iPad](mobile.md).
 
 ## Installed vs portable mode
 
@@ -93,6 +101,7 @@ In a normal install Kite follows each OS's conventions; in portable mode everyth
 | Raw logs (`.tlog`, raw-MSP) | `Documents\KiteGC\` | `~/Documents/KiteGC/` (XDG) | `~/Documents/KiteGC/` | `<app>/data/` |
 | Video recordings (default location) | `Videos\KiteGC\` | `~/Videos/KiteGC/` (XDG) | `~/Movies/KiteGC/` | `<app>/data/Videos/` |
 | [RC control profiles](../guides/rc-control.md) | `Documents\KiteGC\HID-Profiles\` | `~/Documents/KiteGC/HID-Profiles/` (XDG) | `~/Documents/KiteGC/HID-Profiles/` | `<app>/data/HID-Profiles/` |
+| Airspace data, terrain cache, replay work files (`aero-cache`, `terrain`, `sessions`, `hires-cache`, `scratch`) | `%APPDATA%\kite-gc\` | `~/.local/share/kite-gc/` | `~/Library/Application Support/kite-gc/` | `<app>/data/` |
 | Downloaded helper tools | `%APPDATA%\kite-gc\bin\` | `~/.local/share/kite-gc/bin/` | `~/Library/Application Support/kite-gc/bin/` | `<app>/data/bin/` |
 | [Custom maps](../guides/custom-maps.md#the-map-folder) (default location) | `%APPDATA%\kite-gc\custom_maps\` | `~/.local/share/kite-gc/custom_maps/` | `~/Library/Application Support/kite-gc/custom_maps/` | `<app>/data/custom_maps/` |
 | Preferences & layout (settings, widget/panel layout) | web-view storage in your user profile | web-view storage in your user profile | web-view storage in your user profile | `<app>/data/` |
@@ -100,13 +109,14 @@ In a normal install Kite follows each OS's conventions; in portable mode everyth
 
 **Preferences and layout** live in the web view's local storage (WebView2 on Windows, WebKitGTK on
 Linux, WKWebView on macOS). Portable mode redirects that storage into `data/`, so a portable copy
-carries its settings with it. One exception: on Windows, portable mode does not restore the window
-size and position, because that path cannot be redirected.
+carries its settings with it. One exception: a portable copy does not restore the window size and
+position, because that path cannot be redirected.
 
 !!! note "Custom locations"
     The **database folder** and the **raw-log folder** are independent and can each be pointed
-    anywhere in **Settings** — handy for putting the database on a larger or faster drive. On Windows
-    the Documents path follows a OneDrive relocation automatically.
+    anywhere in **[Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook)** —
+    handy for putting the database on a larger or faster drive. On Windows the Documents path follows
+    a OneDrive relocation automatically.
 
 ## Memory requirements
 
@@ -117,6 +127,7 @@ with the size of the window in pixels. The 3D view and a larger screen need more
 |---|---|---|
 | **Android** | 1 GB | 2 GB |
 | **Desktop** (Windows, Linux, macOS) | 2 GB | 4 GB |
+| **Raspberry Pi 4 / 5** | a model with 4 GB | a model with 8 GB |
 
 "Free" means available to Kite while it runs, on top of the system and your other apps. The recommended
 values also cover 4K and ultrawide screens with headroom.
@@ -133,9 +144,13 @@ The app itself is small. What grows over time is your flight data:
 - **Raw logs** (`.tlog` / raw-MSP) are written separately under `Documents/KiteGC`, independent of the
   database.
 
-To get space back: deleting flights shrinks the database over time, **Settings → Data → Compact
-Database** (desktop) rebuilds the whole file at once — Kite is blocked while it runs (minutes on a
-slow drive), so do it between flights — and **Settings** can move the database to another drive.
+To get space back:
+
+- **Deleting flights** shrinks the database over time.
+- **Compact Database** (desktop) in
+  [Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook) rebuilds the whole file
+  at once. Kite is blocked while it runs (minutes on a slow drive), so do it between flights.
+- **Database Folder** (desktop) in the same place moves the database to another drive.
 
 ## External dependencies & automatic downloads
 

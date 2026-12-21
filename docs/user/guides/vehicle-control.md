@@ -15,14 +15,19 @@ FC's own reply to every command.
 
 | Stack | Vehicle control |
 |---|---|
-| **ArduPilot** (Copter, Plane, QuadPlane/VTOL, Rover) | ✓ |
+| **ArduPilot** (Copter, Plane, QuadPlane/VTOL, Rover, Boat, Sub) | ✓ |
 | **PX4** (multirotor, fixed-wing, VTOL) | ✓ |
-| **INAV** | not yet — INAV mode changes are done on the transmitter; GCS control is a later phase |
+| **INAV** | not available — see below |
 
-The panel only works over a **MAVLink** connection. Until a MAVLink vehicle is connected it shows
-*"Connect via MAVLink (ArduPilot / PX4) to command the vehicle."* What you see inside the panel also
-**adapts to the vehicle** — commands that don't apply to your airframe are hidden (see [What each
-vehicle gets](#what-each-vehicle-gets)).
+**The Control tool is in the navigation rail only while a vehicle is connected over MAVLink**
+(ArduPilot or PX4). Without a connection, or on an MSP or telemetry-only link, the rail does not show
+it. What you see inside the
+panel **adapts to the vehicle** — commands that don't apply to your airframe are hidden (see [What
+each vehicle gets](#what-each-vehicle-gets)).
+
+**INAV** has no way to be commanded from a ground station as of INAV 10.0: flight modes are switched
+on the transmitter. Kite will add vehicle control for INAV once the firmware supports it. A
+workaround that sets mode-switch channels from Kite was considered and rejected for safety reasons.
 
 ## Safety interlocks
 
@@ -67,7 +72,7 @@ The current mode is shown large and centred. Below it:
   RC source** (a connected transmitter, or active RC control — see the interlocks above). While there
   is none, the bar itself says **No RC link**.
 
-Mode colours match the rest of the app (see the [quick tour](../getting-started/quick-tour.md) legend).
+Mode colours match the rest of the app (see the Flight Mode widget in the [quick tour](../getting-started/quick-tour.md#3-4-widget-docks)).
 
 **ArduPilot 4.7 and newer tell Kite which modes they have.** After connecting, Kite asks the flight
 controller for its mode list and offers only modes from it: a mode that is not built into your
@@ -99,7 +104,7 @@ If the flight controller's list has no Guided mode, the **Guided** toggle is gre
 !!! warning "In TAKEOFF mode the motor starts when you arm"
     ArduPlane does not wait for the throttle stick in TAKEOFF mode. With the firmware's default
     parameters the motor runs up about 0.2 seconds after arming, without waiting for a throw. While
-    the plane sits disarmed in TAKEOFF mode, the panel shows a warning line under the arm slider.
+    a plane or QuadPlane sits disarmed in TAKEOFF mode, the panel shows a warning line under the arm slider.
     Hold the plane ready for launch before you arm. The same applies to **AUTO** when the mission
     begins with a takeoff waypoint, and the panel warns there too.
 
@@ -149,6 +154,8 @@ spot, and the same form opens beside it and stays with the spot while you move t
 another vehicle or on a radar contact still selects that instead, and the sky is not a target. The
 **FPV** camera sets no targets — leave it first.
 
+**ArduSub has no Fly Here.** The **Guided** toggle is there, but a click on the map sets no target.
+
 **What you see on the 2D map:** the target is marked where the flight controller says it is, not merely
 where you clicked — Kite reads it back from the FC once per second, so a target set or moved by another
 ground station shows up too. For a **fixed-wing** vehicle a dashed green circle around it draws the
@@ -190,7 +197,9 @@ Commands the mission already loaded on the flight controller:
 - **Download Mission** — pulls the FC's current mission onto the map. This also brings the mission
   **in sync** with the FC, which is what unlocks **Set WP** below. Use it when you've just connected
   and want to command the mission that's already on the aircraft.
-- **Start** — begins (or resumes) the mission from the current item.
+- **Start** — begins (or resumes) the mission from the current item. When the mission on the map is
+  not in sync with the FC, **Start** turns amber with the hint *The plan on screen differs from the
+  mission on the FC — the vehicle flies what the FC holds.*
 - **Restart** — rewinds the mission to the first item.
 - **Set WP** — jumps the FC to a chosen waypoint. It's **only enabled when the mission is in sync**
   with the FC (just downloaded or uploaded, with no edits since) so the waypoint number maps to the
@@ -204,10 +213,10 @@ The panel hides commands that don't apply to the connected airframe:
 |---|---|---|---|---|
 | Takeoff | ✓ | ✓ (TAKEOFF mode) | ✓ | ✓ |
 | Land | ✓ | AutoLand (ArduPilot 4.7+) | QLand / Loiter QLand | ✓ |
-| Abort Landing (go-around) | — | ✓ | ✓ | ✓ |
-| VTOL transition | — | — | ✓ | ✓ |
+| Abort Landing (go-around) | — | ✓ | ✓ | ✓ (fixed-wing, VTOL) |
+| VTOL transition | — | — | ✓ | ✓ (VTOL) |
 | Set Heading | ✓ (Guided) | — | — | — |
-| Set Loiter Radius | — | ✓ | ✓ | ✓ |
+| Set Loiter Radius | — | ✓ | ✓ | ✓ (fixed-wing, VTOL) |
 
 ## Where to go next
 

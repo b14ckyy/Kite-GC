@@ -7,9 +7,18 @@ documentation are all welcome.
 
 1. Read **[Building from source](building.md)** and get a dev build running with `just dev`.
 2. For anything non-trivial, **open an issue first** to discuss the approach — it saves rework.
-3. Branch off `development`, make your change, run the checks, and open a pull request **against
-   `development`** (see the branching model below). A fix that must reach the released version goes
-   against its maintenance branch instead.
+3. Pick the branch your change belongs to, branch off it, make your change, run the checks, and open
+   the pull request **against that same branch**:
+
+    | Your change | Branch from, and PR against |
+    |---|---|
+    | A new feature, a refactor, tooling or tests | **`development`** — the default; it becomes the version after 2.0 |
+    | A fix for **Kite 2.0** (feature-frozen: betas, release candidates, final, patches) | **`release/2.0.x`** |
+    | A fix for the released **Kite 1.0** | **`release/1.0.x`** |
+
+    A fix goes on the **oldest** line that has the bug; the maintainer merges it forward into the
+    newer ones. GitHub proposes `master` as the base of a new pull request: change it, nothing is
+    developed on `master`. The [branching model](#branching-model) below has the details.
 
 ## Branching model
 
@@ -17,10 +26,10 @@ Kite uses three kinds of long-lived branches. Which one you target matters:
 
 | Branch | What it is | Push to it? |
 | --- | --- | --- |
-| **`development`** | The integration trunk — all new work lands here, and it is kept buildable. **This is what you branch from and what your PR targets.** | Only through a reviewed PR |
+| **`development`** | The integration trunk — all new work lands here, and it is kept buildable. **For new work this is what you branch from and what your PR targets.** | Only through a reviewed PR |
 | **`master`** | A smoke-tested snapshot of `development`, taken by the maintainer when the trunk is in good shape. The repository's front page (README) is read from here, and every release line is cut from it. Nothing is developed on `master` and nothing is released from it directly. | Only the snapshot merge |
 | **`release/<major.minor>.x`** | A release line. Cut from `master` at the feature freeze of a feature release, it carries the release candidates, the final release and every patch of that line — and the documentation of that version. Long-lived: it stays open as long as the line is maintained. | Only through a reviewed PR |
-| **`feat/<name>`** | Short-lived working branches, one per feature or fix, cut from `development` and deleted after the merge. Anything may be broken here. | Freely — it's yours |
+| **`feat/<name>`** | Short-lived working branches (`feat/`, `fix/`, `docs/` …), one per feature or fix, cut from the branch they will be merged into and deleted after the merge. Anything may be broken here. | Freely — it's yours |
 
 ```
 feat/my-feature ──▶ development ──▶ master ──▶ release/2.0.x ──▶ v2.0.0-rc1 … v2.0.0 … v2.0.2
@@ -63,8 +72,9 @@ Run the static checks — the project leans on them heavily:
 just check    # svelte-check + TypeScript + cargo check
 ```
 
-CI runs the same checks (plus clippy) on Linux, Windows and macOS for every push to `development`,
-`master` and the release branches, and for every PR targeting them. **PRs should be green before review.**
+CI runs the same checks (plus clippy and `cargo test`) on Linux, Windows and macOS, and a `cargo check`
+for the iOS and Android targets, for every push to `development`, `master` and the release branches,
+and for every PR targeting them. **PRs should be green before review.**
 
 For a **bug-fix PR**, add the **regression marker** to the description — one line, in exactly one of
 these two forms (the PR template has a slot for it):
@@ -89,6 +99,10 @@ in the release notes, so this one line saves the archaeology at release time.
   locales are optional (see [Internationalisation](#internationalisation) below). Never hard-code UI text.
 - **Reuse the shared UI framework** — the `Button`, panel, toggle and stepper components and the theme
   tokens. Don't roll your own buttons/inputs. See **[UI framework & theme](ui-framework.md)**.
+- **Follow the design principles.** A change to the interface is reviewed against the
+  **[design principles](ui-framework.md#design-principles)**: an element appears only when it has
+  something to say, a hint is not an alert, and a correct feature can still be declined when it makes
+  the interface heavier. Say in the pull request why the interface looks the way you built it.
 - Keep page components thin; extract substantial UI into components.
 
 **Backend (Rust)**
@@ -142,20 +156,21 @@ Kite Ground Control is licensed under **[GPL-3.0-or-later](https://www.gnu.org/l
 - Every source file carries an SPDX header:
   ```
   // SPDX-License-Identifier: GPL-3.0-or-later
-  // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
+  // Copyright (C) 2026 Your Name
   ```
-  Add it to any new source file you create.
+  Add it to any new source file you create, with **your own name** in the copyright line (the
+  maintainer's files carry `Marc Hoffmann (b14ckyy)`). Use the comment syntax of the file type
+  (`#` in Python and shell scripts).
 - By submitting a contribution you agree it is licensed under the project's GPL-3.0-or-later terms.
 
 !!! note
-    The project may later adopt a formal Contributor License Agreement (CLA) to keep relicensing/
-    distribution options open. If that happens it will be documented here and in the repository; for now,
-    contributions are accepted under the GPL-3.0-or-later license above.
+    Kite has **no Contributor License Agreement (CLA)**. Contributions are accepted under the
+    GPL-3.0-or-later license above, and you keep the copyright to what you write.
 
 ## Reporting bugs & ideas
 
 Use the **[GitHub issue tracker](https://github.com/b14ckyy/Kite-GC/issues)**. For bug reports, the
-in-app diagnostics log (Settings → Diagnostics) and your OS / autopilot / firmware versions help a lot —
+in-app diagnostics log (Settings → Data → Diagnostics) and your OS / autopilot / firmware versions help a lot —
 see **[Reporting a problem](../troubleshooting/reporting-issues.md)**.
 
 For questions and discussion there is the **[Kite Discord](https://discord.gg/3FM7EWhkg9)** (English): `#help` for
