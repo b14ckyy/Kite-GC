@@ -78,6 +78,12 @@ pub struct AeroData {
     pub rc_airfields: Vec<PointFeature>,
 }
 
+impl AeroData {
+    pub fn is_empty(&self) -> bool {
+        self.airspaces.is_empty() && self.obstacles.is_empty() && self.airports.is_empty() && self.rc_airfields.is_empty()
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Layer {
     Airspaces,
@@ -167,6 +173,10 @@ pub struct AeroCache {
     loaded: HashMap<(String, Layer), Loaded>,
     failures: HashMap<(String, Layer), Failure>,
     failures_key: String,
+    /// Counts the clears: a disk read started before one must not bring its data back.
+    generation: u64,
+    /// Counts every change of the loaded data.
+    revision: u64,
 }
 
 #[derive(Serialize, Default)]
@@ -212,6 +222,21 @@ impl AeroCache {
             LayerData::Points(_) => Vec::new(),
         };
         self.loaded.insert((country.to_string(), layer), Loaded { fetched_at_ms, data, bboxes });
+        self.revision += 1;
+    }
+
+    /// Equal revisions mean the same loaded data, so the same answer to the same request.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Disk data only fills a gap: a layer already in RAM may be a newer download.
+    fn insert_from_disk(&mut self, generation: u64, country: &str, layer: Layer, fetched_at_ms: u64, data: LayerData) -> bool {
+        if self.generation != generation || self.fetched_at(country, layer).is_some() {
+            return false;
+        }
+        self.insert(country, layer, fetched_at_ms, data);
+        true
     }
 
     fn fetched_at(&self, country: &str, layer: Layer) -> Option<u64> {
@@ -292,6 +317,8 @@ impl AeroCache {
     pub fn clear(&mut self) {
         self.loaded.clear();
         self.failures.clear();
+        self.generation += 1;
+        self.revision += 1;
     }
 
     /// A failure recorded under another key says nothing about the current one.
@@ -315,12 +342,41 @@ impl AeroCache {
 pub struct AeroStore {
     pub ram: Mutex<AeroCache>,
     pub load: tokio::sync::Mutex<()>,
+    /// One disk pass at a time, so two requests do not parse the same files side by side.
+    pub disk: tokio::sync::Mutex<()>,
     /// Set by a cache clear: a running load stops at its next page.
     pub cancel: AtomicBool,
 }
 
 fn lock_ram(store: &AeroStore) -> std::sync::MutexGuard<'_, AeroCache> {
     store.ram.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Brings the disk file of every (country, layer) missing in RAM into RAM, a stale one included. Takes
+/// no load lock, so it does not wait behind a running download.
+pub async fn load_from_disk(store: &AeroStore, dir: PathBuf, countries: &[String], layers: &[Layer]) {
+    let _guard = store.disk.lock().await;
+    for country in countries {
+        for &layer in layers {
+            let generation = {
+                let ram = lock_ram(store);
+                if ram.fetched_at(country, layer).is_some() {
+                    continue;
+                }
+                ram.generation
+            };
+            let (d, c) = (dir.clone(), country.clone());
+            let disk = tauri::async_runtime::spawn_blocking(move || {
+                cache::read(&d, &c, layer.endpoint()).map(|f| (f.fetched_at_ms, openaip::parse_layer(layer, &f.items)))
+            })
+            .await
+            .ok()
+            .flatten();
+            if let Some((fetched_at, data)) = disk {
+                lock_ram(store).insert_from_disk(generation, country, layer, fetched_at, data);
+            }
+        }
+    }
 }
 
 /// Bring every (country, layer) into RAM: fresh disk file, else download, else a stale file. One load at
@@ -499,6 +555,20 @@ mod tests {
     /// A square of `half` degrees around (lat, lon), as `[lon, lat]`.
     fn square(lat: f64, lon: f64, half: f64) -> Vec<[f64; 2]> {
         vec![[lon - half, lat - half], [lon + half, lat - half], [lon + half, lat + half], [lon - half, lat + half]]
+    }
+
+    #[test]
+    fn disk_data_never_replaces_or_survives_a_clear() {
+        let mut c = AeroCache::default();
+        let points = || LayerData::Points(vec![point("o", "obstacle", 50.0, 8.0)]);
+        let generation = c.generation;
+        assert!(c.insert_from_disk(generation, "DE", Layer::Obstacles, 5, points()));
+        assert!(!c.insert_from_disk(generation, "DE", Layer::Obstacles, 1, points()), "the layer is loaded already");
+        assert_eq!(c.fetched_at("DE", Layer::Obstacles), Some(5));
+        c.clear();
+        assert!(!c.insert_from_disk(generation, "DE", Layer::Obstacles, 5, points()), "read before the clear");
+        assert!(c.countries().is_empty());
+        assert!(c.insert_from_disk(c.generation, "DE", Layer::Obstacles, 5, points()));
     }
 
     #[test]
