@@ -10,7 +10,7 @@ the full guide.
 
 | | Android | iPhone / iPad |
 |---|---|---|
-| **Download** | An `.apk` from the Releases page, installed by hand (sideload) | Public beta on [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App Store version follows later |
+| **Download** | From [Google Play](https://play.google.com/store/apps/details?id=com.kitegc.app), or an `.apk` from the Releases page, installed by hand (sideload) | Public beta on [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App Store version follows later |
 | **Needs** | Android 7.0 or newer | iOS / iPadOS 16 or newer |
 | **Details** | [Installation → Android](installation.md#android) | [Installation → iPhone and iPad](installation.md#iphone-and-ipad) |
 

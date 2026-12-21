@@ -164,9 +164,8 @@ Kite Ground Control is licensed under **[GPL-3.0-or-later](https://www.gnu.org/l
 - By submitting a contribution you agree it is licensed under the project's GPL-3.0-or-later terms.
 
 !!! note
-    The project may later adopt a formal Contributor License Agreement (CLA) to keep relicensing/
-    distribution options open. If that happens it will be documented here and in the repository; for now,
-    contributions are accepted under the GPL-3.0-or-later license above.
+    Kite has **no Contributor License Agreement (CLA)**. Contributions are accepted under the
+    GPL-3.0-or-later license above, and you keep the copyright to what you write.
 
 ## Reporting bugs & ideas
 

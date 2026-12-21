@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Effective: 2026-09-06 (Kite 1.0.0 and later) · Applies to Kite Ground Control on Windows, macOS, Linux,
+*Effective: 2026-12-21 (Kite 1.0.0 and later) · Applies to Kite Ground Control on Windows, macOS, Linux,
 Android and iOS. Not every feature named here exists on every platform or version; where a feature is
 absent, the connection it would make is absent too.*
 

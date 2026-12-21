@@ -157,7 +157,7 @@ on the same rhythm as the stutter**, the link is the cause, and no video setting
   small cushion of frames and plays them out evenly, so a short pause in delivery no longer becomes a
   visible hitch. Match it to the gaps you measured: a pause of a tenth of a second needs about six
   frame times at 60 fps to be covered completely, so a setting that is too small will smooth part of
-  the hitch and no more. With the **Debug Monitor** open (Video stats), *Smoothing buffer held* shows what the cushion
+  the hitch and no more. With the [Debug Monitor](reporting-issues.md#advanced-the-debug-monitor-debug) open (Video stats), *Smoothing buffer held* shows what the cushion
   actually contains: if it keeps falling to zero, the link's pauses are longer than the depth you chose.
 
 ## Latency is high

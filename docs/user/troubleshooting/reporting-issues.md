@@ -50,5 +50,27 @@ The log usually pinpoints the cause. To capture a good one:
 The log locations and what the file contains (port names and firmware strings, but no personal data) are
 listed under **[Connection → Getting a diagnostic log](connection.md#getting-a-diagnostic-log)**.
 
+## Advanced: the Debug Monitor (`--debug`)
+
+When a log is not enough, we may ask you to start Kite with the **Debug Monitor**. It shows live what
+Kite sends and receives (link traffic, telemetry rates, video statistics and more) and is hidden in a
+normal start. Kite on the desktop shows it when it is started with the option `--debug`:
+
+| System | How to start Kite with `--debug` |
+|---|---|
+| **Windows**, installed | Copy Kite's shortcut, open its **Properties** and add ` --debug` at the end of **Target**, after the closing quotation mark. Start Kite with that shortcut |
+| **Windows**, portable | In the folder of the portable copy, in a terminal: `.\kite-gc.exe --debug` |
+| **Linux** | In a terminal: `kite-gc --debug` (portable copy: `./kite-gc --debug` in its folder) |
+| **macOS** | In the Terminal: `open -a "Kite Ground Control" --args --debug` |
+
+Started this way, Kite:
+
+- shows a **🔧 Debug** button in the status bar, which opens the Debug Monitor, and a few more
+  developer tools in the interface that you can ignore;
+- writes the diagnostic log at **Debug (verbose)** from the very first line, whatever **Log Level**
+  is set to, so problems during start-up are in the log as well.
+
+Close Kite and start it the normal way to get back. Android, iPhone and iPad have no such option.
+
 !!! tip "One problem per issue"
     If you've hit several unrelated things, file them separately — each gets tracked and fixed on its own.

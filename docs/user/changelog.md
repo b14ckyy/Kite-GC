@@ -24,7 +24,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     ??? info "Kite goes mobile — Android, iPhone and iPad"
         Kite runs natively on **Android** tablets and phones, with USB serial, Bluetooth LE and
-        Wi-Fi links. It comes as an APK download; the Play Store follows later. [#79]
+        Wi-Fi links. It comes from Google Play or as an APK download. [#79]
 
         **iPhone and iPad** get a native app as well, contributed by Sebastian Kumor: the phone
         interface on the iPhone, the tablet interface on the iPad, connected over Bluetooth LE or
@@ -221,8 +221,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     *Mobile*
 
     - **Android support** — native app for tablets and phones with USB serial, Bluetooth LE and
-      Wi-Fi links, a touch layout and shared storage folders (APK download; the Play Store
-      follows later). [#79]
+      Wi-Fi links, a touch layout and shared storage folders (Google Play or APK download).
+      [#79]
     - **iPhone & iPad support** — native iOS/iPadOS build with phone and tablet layouts, Bluetooth
       LE and Wi-Fi MAVLink (public beta on TestFlight, the App Store follows later). Contributed by
       Sebastian Kumor. [#16]
@@ -737,11 +737,12 @@ inside the box of the feature release they belong to, so the notes for one relea
       nothing happened and the mission had to be fetched by hand. Where the firmware reports
       the mission size with the telemetry, Kite now asks once per connection, without an extra
       request to the aircraft. [#344]
-    - **Telemetry mode: a lost link closes the connection.** When the source of a passive telemetry
-      link went away — the radio's Bluetooth dropped, the TCP side closed — Kite kept showing
-      "connected", and on Android the background notification and the screen hold stayed. The
-      connection now ends as it does on every other link, with the question what to do with a
-      flight that was being recorded. [#339]
+    - **Telemetry mode: a lost link no longer stays "connected".** When the source of a passive
+      telemetry link went away — the radio's Bluetooth dropped, the TCP side closed — Kite kept
+      showing "connected", and on Android the background notification and the screen hold stayed.
+      The link now shows as stalled and comes back by itself like every other link; when it cannot,
+      the connection ends with the question what to do with a flight that was being recorded.
+      [#339] [#358] [#359]
     - **INAV missions: removing a tab kept the wrong badges.** After removing one of several
       missions, the tabs behind it lost their DB / FILE badge and showed "Modified" although
       nothing in them had changed. The badges now move with their mission, also through undo. [#339]
