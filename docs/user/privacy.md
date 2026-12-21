@@ -48,7 +48,7 @@ service by the app.
 | **Terrain cache** | Elevation tiles for areas you planned or flew in, kept so terrain features work offline | App data folder of the OS |
 | **Airspace data** | The OpenAIP airspaces, obstacles, airports and RC fields of the countries around you, as downloaded (`aero-cache/`). Downloaded again after 7 days; Settings → Map → Cache → *Airspace Data* → *Clear* deletes it | App data folder of the OS |
 | **Last known position** | A coarse (city-level) position, used to time the automatic night mode on the next start | Settings |
-| **Diagnostic log** | Technical events (port names, firmware strings, connection state, errors, including errors of the app's interface) — no coordinates and no personal data. Level and location under Settings → Diagnostics; *Off* stops writing it | App log folder of the OS |
+| **Diagnostic log** | Technical events (port names, firmware strings, connection state, errors, including errors of the app's interface) — no coordinates and no personal data. Level and location under Settings → Data → Diagnostics; *Off* stops writing it | App log folder of the OS |
 
 The exact locations and file formats are listed under
 [Reference → File formats](reference/file-formats.md) and
@@ -66,7 +66,7 @@ These transfers happen only because you trigger them, and you choose the recipie
 - **Exports** — flight logs (`.kflight`), vehicle (`.kvehicle`) and battery (`.kbatt`) files, missions
   (`.mission`, `.waypoints`). Kite writes the file where you tell it to; on Android and iOS it
   hands the file to the system share sheet.
-- **Diagnostic log** — Settings → Diagnostics → *Open Folder* shows you the log file, and on Android
+- **Diagnostic log** — Settings → Data → Diagnostics → *Open Folder* shows you the log file, and on Android
   and iOS *Share log file* passes it to the app you pick (mail, messenger, cloud drive). Attaching it to a bug
   report is your step; nothing is uploaded by Kite itself.
 - **Reporting a problem** — the About dialog and the docs link to GitHub. Anything you post there is

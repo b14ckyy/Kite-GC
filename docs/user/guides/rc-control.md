@@ -184,7 +184,7 @@ while the FC's **`MSP RC OVERRIDE`** mode is **active**:
 
 - Activate it with a switch on your transmitter, or by mapping it to an **AUX channel** you control from
   the GCS.
-- While it's **off**, the panel shows *"Override inactive — AUX only"* and only your AUX channels (CH17+)
+- While it's **off**, the panel shows *"Override inactive — AUX (CH17+) only. …"* and only your AUX channels (CH17+)
   do anything. While it's **on**, it shows *"MSP RC OVERRIDE active — controlling CH1–16"*.
 - On top of that, the FC keeps an **override bitmask** — a list of which channels MSP is even *allowed* to
   override. Kite compares it with your mapped channels and, if some wouldn't be overridden, offers a

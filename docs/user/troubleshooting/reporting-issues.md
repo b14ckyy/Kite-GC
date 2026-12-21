@@ -11,7 +11,7 @@ much faster. Kite is developed openly on GitHub:
 - **Not sure it's a bug?** Ask in `#help` on the [Kite Discord](https://discord.gg/3FM7EWhkg9) first (English) —
   a quick answer is often all it takes, and a confirmed bug becomes an issue from there.
 - **Check the troubleshooting pages** — many common snags are covered under
-  **[Connection](connection.md)** and **[Video](video.md)**.
+  **[Connection](connection.md)**, **[Video](video.md)** and **[RC control](rc-control.md)**.
 - **Search existing issues.** Someone may have already reported it; adding your details to an open issue
   is more useful than a duplicate. If it's there, a 👍 or a comment with your specifics helps.
 - **Try to reproduce it.** A problem you can trigger on demand is far easier to fix than a one-off.
@@ -42,7 +42,7 @@ The more of this you provide, the quicker it can be diagnosed:
 
 The log usually pinpoints the cause. To capture a good one:
 
-1. Open **Settings → Diagnostics** and set **Log Level** to **Debug (verbose)**.
+1. Open **Settings → Data → Diagnostics** and set **Log Level** to **Debug (verbose)**.
 2. **Reproduce** the problem.
 3. Click **Open Folder** and attach the log file to the issue (on Android, iPhone and iPad **Share log
    file** → pick the day → send it to mail or a messenger, then attach it).

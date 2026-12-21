@@ -153,8 +153,9 @@ The same feed can show in several places at once.
   the map. The marker in its corner switches between two sizes, the camera button hides it. While a
   dropped stream is being retried the button turns **amber**; tap it to open the Video panel.
 
-On Android an RTSP stream shows in one place at a time: the widget steps aside while the window is
-shown.
+On Android an RTSP stream shows in one place at a time. On a tablet the widget steps aside while the
+floating window is shown; on a phone the docked window and its button are hidden while the Video
+widget is active.
 
 ![The floating video window and the video widget](../assets/guides/video/video_floating_widget.png)
 /// caption

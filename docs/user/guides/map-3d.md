@@ -10,7 +10,7 @@ zoom. Real terrain needs a free **Cesium Ion token** (below).
 !!! warning "3D needs an internet connection"
     The terrain is streamed live from Cesium and is **not** cached for offline use. In the field
     without a connection, the 2D map (whose tiles *are* cached) is the offline-capable view. See the
-    [offline notes](../troubleshooting/connection.md). A
+    [offline notes](../faq.md#can-i-use-the-maps-offline). A
     [custom map](custom-maps.md#custom-maps-from-a-folder) supplies the 3D imagery from disk, but the
     terrain still needs the connection.
 

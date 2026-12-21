@@ -4,7 +4,8 @@ The logbook is Kite's flight history: every flight it records (or you import) is
 stats, notes, weather and links to the aircraft, batteries and mission used — and you can **replay** any
 of them on the map and instruments. It works for **INAV**, **ArduPilot** and **PX4** alike.
 
-Open it from the **Logbook** tool on the navigation rail.
+Open it from the **Logbook** tool on the navigation rail. The tool is there while **Enable Flight
+Logbook** is on ([Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook), on by default).
 
 ## Recording happens automatically
 
@@ -32,38 +33,29 @@ The post-flight summary — save or discard, link the battery (one or several se
 
 ## The flight list
 
-Flights are grouped into a collapsible tree you can re-organise with the **sort** selector — by
-**aircraft**, **location** and **date** in the order you prefer — and narrow with the **search** box
-(it looks in the aircraft name, location, date and notes; a flight number such as `#170` finds exactly
-that flight). The chosen order is kept across restarts.
-Each entry shows the essentials (date, aircraft, location, duration, distance); pick one to open its
-details.
+Flights sit in a collapsible tree by **aircraft**, **location** and **date**. The sort selector sets
+the order of the three levels, and Kite keeps it across restarts. Each group shows its flight count and
+total time and distance.
+
+The **search** box looks in the aircraft name, location, date and notes; a flight number such as `#170`
+finds exactly that flight. Each entry shows date and time, flight number, aircraft, location and
+duration; pick one to open its details.
 
 ## Flight details
 
-The detail panel shows everything about the selected flight:
-
-- **Stats** — duration, max altitude / speed / distance, and more.
-- **Craft** — the craft name the flight was recorded with; the pencil corrects it without changing
-  the vehicle link.
-- **Vehicle** — the **[Vehicle library](vehicles.md)** entry the flight belongs to (a click opens it).
-  The edit button opens a list to pick another vehicle or none, with **Add vehicle** beside it, which
-  creates the vehicle pre-filled from the flight and links the flight to it.
-- **Type** — the platform type of the flight; the pencil changes it.
-- **FC ID** — the flight controller's unique ID, shown when the flight recorded one (see
-  **[Vehicles](vehicles.md#linking-flights)**).
-- **Battery** — the linked pack(s), each as its own chip (open it in the Battery Manager, or shown as
-  *not in library*); edit to add or change serials. See **[Batteries](batteries.md)**.
-- **Mission** — the linked mission, openable in the Mission Manager.
-- **Weather** — the edit button opens the weather fields, the check button at the end of the row saves
-  them; the edit button again closes them without saving.
-- **Notes** and **pilot** — editable.
-- **Source & stored log** — where the flight came from (live recording or an import) and, when an
-  onboard log file was kept, an inline **Raw File** button that deletes it (the export is the
-  **Blackbox** button above the details, see [Exporting](#exporting)). Behind the source stands
-  what the flight takes in the database: **≈ size** is an estimate of its recorded data, and
-  **File size** is the stored original log on top of that. A linked pair shows the live recording
-  and the imported log each with its own size.
+| Field | What it shows |
+|---|---|
+| **Stats** | duration, max altitude / speed / distance, and more |
+| **Craft** | the craft name the flight was recorded with. The pencil corrects it without changing the vehicle link |
+| **Vehicle** | the **[Vehicle library](vehicles.md)** entry the flight belongs to; a click opens it. Edit picks another vehicle or none; **Add vehicle** creates one pre-filled from the flight and links the flight to it |
+| **Type** | the platform type of the flight; the pencil changes it |
+| **FC ID** | the flight controller's unique ID, when the flight recorded one (see **[Vehicles](vehicles.md#linking-flights)**) |
+| **Battery** | the linked pack(s), each a chip that opens it in the Battery Manager, or marked *(not in library)*. Edit adds or changes serials. See **[Batteries](batteries.md)** |
+| **Mission** | the linked mission, which opens in the Mission Manager |
+| **Video** | the flight's recordings; **Show folder** opens their folder (see [Video](video.md#recording-the-rtsp-stream-desktop)) |
+| **Weather** | editable; only the check button at the end of the row saves the change |
+| **Notes**, **Pilot** | editable |
+| **Source** | live recording or import, and what the flight takes in the database: **≈ size**, an estimate of its recorded data, and **File**, the stored original log on top of that. A linked pair shows each part with its own size. **Raw File** deletes the stored original log; exporting it is the **Blackbox** button above the details (see [Exporting](#exporting)) |
 
 ![The flight list and the selected flight's details](../assets/guides/logbook/logbook_detail.png)
 /// caption
@@ -78,20 +70,16 @@ scrubber and **playback speed**, and the flown **track** can be coloured by flig
 or signal. If the flight has a linked mission, it's drawn alongside the track. 3D replay works too — see
 the **[3D map](map-3d.md)**.
 
-The controls in detail:
-
-- **Seek buttons** — back to the start (`|<`), and jumps of ±10 s, ±1 min and ±5 min around play / pause.
-- **Speed** — one button cycles through 0.25× / 0.5× / 1× / 2× / 4× / 10×.
-- **Track colouring** — the selector below the timeline, with a legend beside it: the flight modes
-  flown, the range of altitude or speed in your units, or the range of the signal value.
-- **3D model** — the selector at the bottom right picks the aircraft model on the map: **Auto (type)**
-  follows the flight's platform type, or choose **Quad**, **Tricopter**, **Plane**, **VTOL** or
-  **Generic**.
-- **MISSION** — shown when a mission is on the map; shows or hides it.
-- **REC / BBX** — the source of a [linked pair](#linked-flights-live-recording-and-onboard-log):
-  **REC** replays the live recording, **BBX** the imported onboard log. For a single flight only its
-  own source is selectable.
-- **Clock** — beside the title, the time of day in the log (flight start plus elapsed time).
+| Control | What it does |
+|---|---|
+| **Seek buttons** | `|<` back to the start; jumps of ±10 s, ±1 min and ±5 min around play / pause |
+| **Speed** | cycles through 0.25× / 0.5× / 1× / 2× / 4× / 10× |
+| **Track colouring** | the selector below the timeline; the legend beside it shows the flight modes flown, or the range of altitude or speed in your units, or of the signal value |
+| **3D model** | the aircraft model on the map: **Auto (type)** follows the flight's platform type, or choose **Quad**, **Tricopter**, **Plane**, **VTOL** or **Generic** |
+| **MISSION** | shows or hides the mission; only there when a mission is on the map |
+| **REC / BBX** | the source of a [linked pair](#linked-flights-live-recording-and-onboard-log): **REC** the live recording, **BBX** the imported onboard log. A single flight has only its own source |
+| **10 Hz / HI-RES** | see [High-resolution replay](#high-resolution-replay) |
+| **Clock** | beside the title: the time of day in the log (flight start plus elapsed time) |
 
 For a flight from an onboard log (INAV Blackbox, ArduPilot Dataflash, PX4 ULog), a **stick overlay**
 beside the player shows the recorded stick positions. Live recordings, `.tlog` and `.rawmsp` carry no
@@ -112,41 +100,38 @@ room for the replay.
 
 ### High-resolution replay
 
-Flights are stored at 10 samples per second — plenty for the map, but an onboard log usually
-contains far more. When a flight has its **original log stored** (INAV Blackbox, ArduPilot
-Dataflash or PX4 ULog), the player offers a **HI-RES** switch: Kite re-decodes the stored log at
-its **full rate** into a temporary file and drives the instruments, horizon and stick overlay from
-it — updates then run at your screen's refresh rate instead of 10 Hz. Combined with the
-**slow-motion speeds** (0.25× / 0.5×) this is the way to study a manoeuvre frame by frame.
+Flights are stored at 10 samples per second; an onboard log usually holds far more. When a flight has
+its **original log stored** (INAV Blackbox, ArduPilot Dataflash or PX4 ULog), the player offers a
+**HI-RES** switch: the instruments, the horizon and the stick overlay then run at the log's **full
+rate**. Together with the slow speeds (0.25× / 0.5×) this is the way to study a manoeuvre frame by
+frame. The map track and the timeline stay at 10 Hz.
 
-The first switch to HI-RES shows a short **preparation popup** (re-decoding a big log can take a
-moment on slower machines). The decoded file lives in a `hires-cache` folder in Kite's own data
-folder (not in a database folder you chose), is reused while the flight stays open, and is
-**deleted automatically** when you close the flight — nothing accumulates. The map track and timeline stay at 10 Hz by design; high-res
-feeds the live values.
+The first switch to HI-RES prepares the log, which can take a moment on a slower machine. Kite deletes
+the prepared data when you close the flight.
 
 ### Opening logs without importing them
 
-You don't have to import a log to look at it. On the desktop, with **no UAV connected**, **drop one
-or more onboard logs onto the map** (INAV Blackbox `.bbl` / `.txt`, ArduPilot `.bin`, PX4 `.ulg`, or
-a `.tlog` / `.rawmsp` telemetry log) — or use the **Open** button in the Logbook toolbar — and Kite
-parses them into a temporary store and replays them exactly like logbook flights: same track, same
-player, HI-RES included. Files dropped later join the same list, and a flash download with several
-logs lists them all. The Logbook panel shows those flights with their details **read-only**; nothing
-is linked, edited or checked for duplicates, the location name is looked up but no weather (weather
-is only fetched for live recordings). **Track** exports the path of such a flight all the same (see
-[Exporting](#exporting)). A file dropped **onto the Logbook panel itself** is imported as before.
-Opening and dropping logs both need **Enable Flight Logbook** switched on in Settings.
+You don't have to import a log to look at it. On the desktop, while no aircraft is connected, **drop
+one or more logs onto the map** or use **Open** in the Logbook toolbar. Every format from
+[Importing logs](#importing-logs) except `.kflight` works. Kite replays them like logbook flights, with
+the same player and HI-RES. Files opened later join the list, and a flash download with several logs
+lists them all. Opening needs **Enable Flight Logbook** switched on. A file dropped **onto the Logbook
+panel itself** is imported instead.
 
-Liked what you saw? In the detail view, **Import** runs the normal import of just that flight —
-duplicate check and linking included — and drops it from the temporary list, while **Dismiss**
-simply removes it. **Import Logs** in the toolbar imports every opened file at once, **Close**
-discards them all; both return you to the regular logbook, as does dismissing the last opened
-flight. The temporary store is also cleared when you restart Kite.
+Such flights are **read-only**: nothing is edited or linked, and there is no duplicate check. Kite looks
+up the location name but no weather (weather is only fetched for live recordings). **Track** exports
+the path all the same (see [Exporting](#exporting)).
+
+- **Import** in the detail view imports just that flight the normal way, duplicate check and linking
+  included, and takes it off the list. **Dismiss** removes it without importing.
+- **Import Logs** in the toolbar imports every opened file, **Close** discards them all.
+
+Both toolbar buttons return you to the regular logbook, as does dismissing the last opened flight.
+Restarting Kite also clears the opened logs.
 
 ## Importing logs
 
-Use **Import** to pull in logs from outside Kite (one file or a batch). Supported formats:
+Use **Import** to pull in logs from outside Kite, one file or a batch. A progress bar tracks the import.
 
 | Format | From |
 |---|---|
@@ -157,24 +142,22 @@ Use **Import** to pull in logs from outside Kite (one file or a batch). Supporte
 | **MWPTools raw-MSP** (`.rawmsp`) | mwp's raw telemetry capture |
 | **Kite flight** (`.kflight`) | a flight exported from another Kite install |
 
-A progress bar tracks the import. Kite decodes INAV Blackbox logs itself and accepts only those: a
-Blackbox log written by another firmware (Betaflight, for example) is refused with a message that
-names the firmware. A `.bbl` pulled from the flight controller's flash usually holds **several
-flights** — one per arm / disarm cycle. Kite detects that and offers to import them all, each as its
-own logbook entry. A log in the file that cannot be read does not stop the others: Kite imports the
-rest and then lists which logs failed and why. Imported telemetry logs (`.tlog` / `.rawmsp`) are
-treated as telemetry recordings and **split into separate flights on the arm / disarm markers** in the
-log, the same way a live recording is. A `.tlog` recorded on a link shared by several vehicles
-imports only the first autopilot in it.
-
-A `.kflight` shows how many of its flights are done while it is imported. A flight the logbook
-already holds is skipped — the same aircraft name, the same start time (a few seconds apart for a log) and the same kind (recorded
-live or imported from a log) — so a file can be imported again, or over a database that came from
-the same logbook, without doubling anything. The result names how many flights were imported and how
-many were skipped.
-
-PX4 ULog note: PX4 doesn't log a throttle *output*, so a replayed `.ulg` flight shows the FC's
-**thrust setpoint** as the throttle value.
+- **INAV Blackbox only.** A Blackbox log written by another firmware (Betaflight, for example) is
+  refused with a message that names the firmware.
+- **Several flights in one file.** A `.bbl` from the flight controller's flash usually holds one log per
+  arm / disarm cycle. Kite offers to import them all, each as its own logbook entry. A log that cannot
+  be read does not stop the others: Kite imports the rest and then lists which logs failed and why.
+- **A log the logbook already holds:** when an onboard log matches an existing flight, Kite says so
+  and asks; **Import Anyway** imports it a second time.
+- **`.tlog` / `.rawmsp`** are split into flights on the arm / disarm markers, like a live recording. A
+  `.tlog` recorded on a link shared by several vehicles imports only the first autopilot in it.
+- **`.kflight`** counts the flights done while it is imported. A flight the logbook already holds is
+  skipped — the same aircraft name, the same start time (a few seconds apart for a log) and the same
+  kind (recorded live or imported from a log) — so a file can be imported again, or over a database
+  that came from the same logbook, without doubling anything. The result names how many flights were
+  imported and how many were skipped.
+- **PX4 ULog:** PX4 doesn't log a throttle *output*, so a replayed `.ulg` flight shows the FC's
+  **thrust setpoint** as the throttle value.
 
 !!! note "On Android, iPhone and iPad"
     **Import** takes the same formats as on the desktop, picked in the system's file picker: from the
@@ -259,85 +242,76 @@ flight's date and local time — `Flight_<number>` stands in when neither is kno
 
 ## The database, updates and the automatic backup
 
-All flights live in a single SQLite database (`flights.db`, folder configurable in Settings). When a
-Kite update needs to **upgrade the database format**, Kite first writes a **full backup** next to the
-database file (`flights.pre-migration-backup.db`) — automatically, before anything is changed. Only
-the **latest** backup is kept (with blackbox logs the file can be several GB), and Settings shows it
-with its size and a **Delete** button once it exists. To keep a copy permanently, move the file
-somewhere else yourself.
+All flights live in one database file, `flights.db`. On the desktop you choose its folder (see
+[Changing the database folder](#changing-the-database-folder)).
 
-While the backup and the upgrade run, Kite shows a notice — with a large database that takes several
-minutes; do not close Kite during it. It happens once, at the first start of the new version.
+**When a Kite update changes the database format**, the first start of the new version upgrades it:
 
-After an upgrade Kite **asks what to do with the backup** and names its size: **Delete now**, **Keep**
-(it is not asked about again) or **Remind me in 14 days** (the question comes back at the first start
-after that). On Windows, Linux and macOS *Delete* moves the file to the recycle bin / trash where the
-drive has one; on a drive without (USB flash drives, on Linux every drive other than the one with your
-home folder) it is deleted right away. Kite never removes the backup on its own; only the next upgrade
-replaces it with a new one.
+1. Kite first writes a **full backup** next to the database, `flights.pre-migration-backup.db`, before
+   anything is changed. Then it upgrades the database.
+2. A notice shows meanwhile. With a large database this takes several minutes: **do not close Kite**.
+3. Afterwards Kite **asks what to do with the backup** and names its size: **Delete now**, **Keep** (not
+   asked again) or **Remind me in 14 days** (the question comes back at the first start after that).
+
+Only the **latest** backup is kept: the next upgrade replaces it, and with blackbox logs it can be
+several GB. Kite never removes it on its own. **Settings → Data** shows it with its size and a
+**Delete** button ([Database backup (pre-update)](../reference/settings.md#flight-logbook)). To keep a
+copy permanently, move the file somewhere else yourself.
+
+**Downgrading** Kite after such an upgrade: the older version refuses to touch the newer database. The
+logbook shows a notice and the database stays untouched until you install the newer Kite again or
+restore a matching backup.
+
+**Deleted database files** (the backup, a replaced or a previous database) go to the recycle bin /
+trash on Windows, Linux and macOS where the drive has one. On a drive without one (USB flash drives;
+on Linux every drive other than the one with your home folder) they are deleted right away.
 
 ### Changing the database folder
 
 **Settings → Data → Database Folder** (Windows, Linux, macOS — on Android and iOS the database always
-lives in the app's own storage) asks what to do with the database when you pick another folder or go
-back to the default one:
+lives in the app's own storage). The folder cannot be changed while a vehicle is connected or a log
+import is running. Changing it closes the flight that is open in the logbook and forgets which library
+mission the map mission came from.
 
-- **The new folder holds no database:** **Move** takes the current database and its backup along;
-  **Start new** begins an empty database there and leaves the current one where it is.
-- **The new folder already holds a database:** Kite names the flights and the size of both.
-  **Open** uses the one in the folder (**Upgrade and open** when it is in an older format — it is
-  backed up and upgraded first). **Overwrite** moves the database currently in use there in its
-  place, after a second confirmation; the replaced one goes to the recycle bin / trash where the
-  drive has one. A database written by a newer Kite, or a file Kite cannot read as a database,
-  cannot be opened, only overwritten.
-- **After opening another database** Kite asks about the previous one: **Backup** writes a copy
-  named `flights.backup-<date>-<time>.db` into the new folder and then deletes the previous
-  database and its pre-update backup for good, **Keep** leaves it where it is, **Delete** removes
-  it (recycle bin / trash where there is one).
+When you pick another folder or go back to the default one, Kite asks what to do:
 
-A move or backup writes a checked copy first and removes the original only afterwards; with a large
-database this takes minutes, and Kite shows a notice meanwhile. **Cancel** in any of these dialogs
-leaves the folder setting as it was. Two databases are never merged — to bring flights from one
-into another, export them as `.kflight` and import them.
+| The new folder | Your choices |
+|---|---|
+| **holds no database** | **Move** takes the current database and its backup along. **Start new** begins an empty database there and leaves the current one where it is |
+| **already holds a database** | **Open** uses the one in the folder (**Upgrade and open** when it is in an older format: it is backed up and upgraded first). **Overwrite** puts the database in use in its place after a second confirmation; the replaced one is deleted. A database written by a newer Kite, or a file Kite cannot read as a database, cannot be opened, only overwritten. If the upgrade fails, Kite goes back to the folder it used before |
 
-Only the database and its backups live in the folder you choose. Kite's work files — the temporary
-files of a running recording, the HI-RES replay cache and logs opened without importing them — always
-stay in Kite's own data folder: a recording is not written to a removable or network drive while it
-runs (the flight is stored in the database when it ends), and the space is freed again.
+**After opening another database** Kite asks about the previous one:
 
-The folder cannot be changed while a log import is running.
+- **Backup** writes a copy named `flights.backup-<date>-<time>.db` into the new folder, then deletes
+  the previous database and its pre-update backup **for good** (not to the recycle bin).
+- **Keep** leaves it where it is.
+- **Delete** removes it.
 
-The folder cannot be changed while a vehicle is connected. Changing it closes the flight that is
-open in the logbook and forgets which library mission the map mission came from.
+A move or a backup removes the original only after the copy was checked; with a large database this
+takes minutes. **Cancel** in any of these dialogs leaves the folder
+setting as it was. Two databases are never merged — to bring flights from one into another, export them
+as `.kflight` and import them.
 
-If you ever **downgrade** Kite after such an upgrade, the older version refuses to touch the newer
-database: the logbook shows a notice (and the database stays untouched) until you either install the
-newer Kite again or restore a matching backup.
+Only the database and its backups live in the folder you choose. Kite's work files — a running
+recording, the HI-RES replay cache (`hires-cache`), logs opened without importing them — stay in
+Kite's own data folder: a running recording is not written to a removable or network drive, the
+flight goes into the database when it ends.
 
 ### Exporting and importing the whole database
 
-**Settings → Data** has two exports that go straight to a place you pick in the system's save
-dialog:
+**Settings → Data** has two exports that go straight to a place you pick in the system's save dialog,
+and on Android and iOS an import:
 
-- **Export database** saves a copy of the whole flight database — flights, vehicles, batteries and
-  missions — as one `.db` file. This is the backup to take before you reinstall Kite or move to
-  another device. On Android and iOS the file is written directly from the database, so it needs no
-  extra free space in the app.
-- **Export all flights** writes every flight into one `.kflight` file, so you do not have to select
-  them one by one to bring them into another Kite. Vehicles, batteries and missions that belong to no
-  flight are not part of it. Kite shows the progress and, at the end, how many flights were written;
-  it refuses to start when less space is free than the database is large. On the desktop it then asks
-  whether to copy the video recordings of those flights next to the file (see
-  [Exporting](#exporting)).
-
-**Import database** (Android and iOS) replaces the database in the app with a `.db` file exported
-this way: Kite names the flights in the file and in the app and asks before it replaces anything —
-the database in the app is deleted, it is not merged. A file in an older format is upgraded after
-the import; a file from a newer Kite is refused. On Windows, Linux and macOS you open an exported
-database by putting it into a folder as `flights.db` and choosing that folder as the
-[database folder](#changing-the-database-folder).
+| | What it does |
+|---|---|
+| **Export database** | a copy of the whole flight database — flights, vehicles, batteries and missions — as one `.db` file. The backup to take before you reinstall Kite or move to another device. On Android and iOS it is written directly from the database and needs no extra free space in the app |
+| **Export all flights** | every flight in one `.kflight` file, to bring them into another Kite without selecting them one by one. Vehicles, batteries and missions that belong to no flight are not part of it. It refuses to start when less space is free than the database is large. On the desktop it then asks about the video recordings of those flights (see [Exporting](#exporting)) |
+| **Import database** (Android, iOS) | replaces the database in the app with a `.db` file exported this way, after a confirmation: the database in the app and its pre-update backup are **deleted**, not merged. A file in an older format is upgraded after the import; a file from a newer Kite is refused |
 
 **Export database** and **Import database** are not available while a vehicle is connected.
+
+On Windows, Linux and macOS you open an exported database by putting it into a folder as `flights.db`
+and choosing that folder as the [database folder](#changing-the-database-folder).
 
 ## Vehicles & batteries
 
@@ -348,6 +322,6 @@ From the logbook toolbar you can open the two libraries that flights link to:
 
 ## Where to go next
 
-- Set up what gets recorded: **[Settings](../reference/settings.md)**.
+- Set up what gets recorded: **[Settings → Flight Logbook](../reference/settings.md#flight-logbook)**.
 - Replay in 3D: **[3D map](map-3d.md)**.
 - The libraries flights link to: **[Vehicles](vehicles.md)** · **[Batteries](batteries.md)**.

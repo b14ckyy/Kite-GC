@@ -72,7 +72,7 @@ The current mode is shown large and centred. Below it:
   RC source** (a connected transmitter, or active RC control — see the interlocks above). While there
   is none, the bar itself says **No RC link**.
 
-Mode colours match the rest of the app (see the [quick tour](../getting-started/quick-tour.md) legend).
+Mode colours match the rest of the app (see the Flight Mode widget in the [quick tour](../getting-started/quick-tour.md#3-4-widget-docks)).
 
 **ArduPilot 4.7 and newer tell Kite which modes they have.** After connecting, Kite asks the flight
 controller for its mode list and offers only modes from it: a mode that is not built into your

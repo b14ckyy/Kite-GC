@@ -7,10 +7,14 @@ rather than bundling a whole browser). Pick your platform, install it, and you'r
 
 <!-- kite:downloads -->
 
-Release files are named `KiteGC_<OS>_<arch>_<version>_<type>`. The type is `installer`, `portable`
-(Windows and Linux, see [Installed vs portable mode](#installed-vs-portable-mode)) or `standalone`
-(the macOS `.app`, zipped — it runs without an install). The macOS `..._update.tar.gz` belongs to the
-in-app updater ([Settings → Updates](../reference/settings.md#updates)); you don't need to download it.
+Release files are named `KiteGC_<OS>_<arch>_<version>_<type>`, where the type is one of:
+
+- `installer`
+- `portable`: Windows and Linux, see [Installed vs portable mode](#installed-vs-portable-mode)
+- `standalone`: the macOS `.app`, zipped — it runs without an install
+
+The macOS `..._update.tar.gz` belongs to the in-app updater
+([Settings → Updates](../reference/settings.md#updates)); you don't need to download it.
 
 ## Platform notes
 
@@ -59,8 +63,10 @@ It needs **macOS 13 (Ventura) or newer** — on macOS 11 or 12 the app installs 
 Kite needs **Android 7.0 or newer**.
 
 To install an `.apk` by hand, download it on the device and open it; Android asks once to allow
-installs from that browser or file manager. Data lives in the app's private storage; **Settings →
-Data** exports the flight database as a file and can move the raw logs to a shared folder.
+installs from that browser or file manager. Kite keeps its data in the app's private storage, so
+uninstalling the app deletes your flights: export them first, see
+[Logbook and logs](mobile.md#logbook-and-logs), which also covers moving the raw logs to a folder of
+your own.
 
 Layouts, connections and what differs from the desktop:
 [Kite on Android, iPhone and iPad](mobile.md).
@@ -108,8 +114,9 @@ position, because that path cannot be redirected.
 
 !!! note "Custom locations"
     The **database folder** and the **raw-log folder** are independent and can each be pointed
-    anywhere in **Settings** — handy for putting the database on a larger or faster drive. On Windows
-    the Documents path follows a OneDrive relocation automatically.
+    anywhere in **[Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook)** —
+    handy for putting the database on a larger or faster drive. On Windows the Documents path follows
+    a OneDrive relocation automatically.
 
 ## Memory requirements
 
@@ -137,9 +144,13 @@ The app itself is small. What grows over time is your flight data:
 - **Raw logs** (`.tlog` / raw-MSP) are written separately under `Documents/KiteGC`, independent of the
   database.
 
-To get space back: deleting flights shrinks the database over time, **Settings → Data → Compact
-Database** (desktop) rebuilds the whole file at once — Kite is blocked while it runs (minutes on a
-slow drive), so do it between flights — and **Settings** can move the database to another drive.
+To get space back:
+
+- **Deleting flights** shrinks the database over time.
+- **Compact Database** (desktop) in
+  [Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook) rebuilds the whole file
+  at once. Kite is blocked while it runs (minutes on a slow drive), so do it between flights.
+- **Database Folder** (desktop) in the same place moves the database to another drive.
 
 ## External dependencies & automatic downloads
 

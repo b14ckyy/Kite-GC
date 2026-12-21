@@ -77,9 +77,9 @@ That's it — you're connected. 🎉
 ## Disconnect
 
 Click **Disconnect** in the top bar. Kite remembers your **port, baud, protocol and transport**, so
-next time you can usually just press **Connect** straight away. (Always fly the same link? Pin it under
-**Settings → Interface → UI → Default Protocol**, and Kite starts on that protocol whatever the last session
-used.)
+next time you can usually just press **Connect** straight away. Always fly the same link? Pin it with
+**Default Protocol** in **[Settings → Interface → UI](../reference/settings.md#ui)**, and Kite starts on
+that protocol whatever the last session used.
 
 ## It didn't connect?
 
