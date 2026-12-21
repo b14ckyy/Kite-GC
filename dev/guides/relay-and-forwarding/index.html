@@ -1097,10 +1097,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#a-relay-row" class="md-nav__link">
+  <a href="#setting-up-a-relay" class="md-nav__link">
     <span class="md-ellipsis">
       
-        A relay row
+        Setting up a relay
       
     </span>
   </a>
@@ -1169,10 +1169,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#good-to-know" class="md-nav__link">
+  <a href="#limits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Good to know
+        Limits
       
     </span>
   </a>
@@ -1462,6 +1462,34 @@
     
   
     Video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
   
 
     
@@ -1850,10 +1878,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#a-relay-row" class="md-nav__link">
+  <a href="#setting-up-a-relay" class="md-nav__link">
     <span class="md-ellipsis">
       
-        A relay row
+        Setting up a relay
       
     </span>
   </a>
@@ -1922,10 +1950,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#good-to-know" class="md-nav__link">
+  <a href="#limits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Good to know
+        Limits
       
     </span>
   </a>
@@ -1969,28 +1997,24 @@
 
 
 <h1 id="relay-forwarding">Relay &amp; forwarding<a class="headerlink" href="#relay-forwarding" title="Permanent link">&para;</a></h1>
-<p>The <strong>Telemetry Relay</strong> taps the live telemetry already flowing into Kite, <strong>re-encodes</strong> it into another
-wire protocol, and pushes it out a <strong>second</strong> link. That turns Kite into a telemetry transcoder — feed an
-antenna tracker, a phone app, a second ground station, or convert one protocol into another — all from the
-data your aircraft is already sending.</p>
-<p>It works with <strong>any</strong> input: whether your aircraft is connected over MSP (INAV), MAVLink (ArduPilot /
-PX4) or the passive Telemetry mode, the relay sees the same decoded telemetry and can output it in any of
-the supported protocols.</p>
-<div class="admonition note">
-<p class="admonition-title">What the relay is — and isn't</p>
+<p>The <strong>Telemetry Relay</strong> takes the live telemetry coming into Kite, <strong>re-encodes</strong> it into another
+protocol and sends it out over a <strong>second</strong> link: to an antenna tracker, a phone app, a second ground
+station, or simply to convert one protocol into another.</p>
+<p>It works with any input. Whether the aircraft is connected over MSP (INAV), MAVLink (ArduPilot / PX4)
+or passive Telemetry, the relay can output any of its protocols.</p>
 <ul>
-<li><strong>Live only</strong> — it forwards the active connection's telemetry; it does <strong>not</strong> forward log replay.</li>
-<li><strong>One-way</strong> — it only pushes telemetry <em>out</em>. It never sends commands back to the aircraft.</li>
-<li><strong>A transcoder, not a pass-through</strong> — everything is decoded to Kite's internal model and
-  re-encoded, so it can convert between protocols. Fields Kite doesn't model are dropped.</li>
+<li><strong>Live only</strong>: it forwards the active connection, not a log replay.</li>
+<li><strong>One-way</strong>: it sends telemetry out and never sends commands back to the aircraft.</li>
+<li><strong>Re-encoded, not passed through</strong>: that is what lets it convert between protocols. Fields Kite does
+  not model are dropped.</li>
 </ul>
-</div>
 <h2 id="opening-the-panel">Opening the panel<a class="headerlink" href="#opening-the-panel" title="Permanent link">&para;</a></h2>
-<p>Click <strong>⇅ Relay</strong> at the right of the connection bar (always visible). A panel drops down with:</p>
+<p>Click <strong>⇅ Relay</strong> at the right of the connection bar; on a phone it is in the connection pop-out. The
+button is there whether or not an aircraft is connected. The panel has two parts:</p>
 <ul>
-<li><strong>LINK</strong> — diagnostics for your primary connection: the active protocol and the live RX / TX byte rate
-  (and messages/s), so you can confirm data is coming in.</li>
-<li><strong>Relays</strong> — your configured relays, each one row. Add one with <strong>+ Relay</strong>; remove it with the ✕.</li>
+<li><strong>LINK</strong>: your primary connection, with its protocol and the live RX / TX rate, so you can see data
+  is coming in.</li>
+<li><strong>Relays</strong>: one row per relay. <strong>+ Relay</strong> adds one, ✕ removes it.</li>
 </ul>
 <figure>
 <p><img alt="The Telemetry Relay panel" src="../../assets/guides/relay/relay_panel.png" /></p>
@@ -1999,82 +2023,128 @@ the supported protocols.</p>
 (protocol, output, status).</p>
 </figcaption>
 </figure>
-<h2 id="a-relay-row">A relay row<a class="headerlink" href="#a-relay-row" title="Permanent link">&para;</a></h2>
-<p>Each relay is configured like a mini connection bar:</p>
+<h2 id="setting-up-a-relay">Setting up a relay<a class="headerlink" href="#setting-up-a-relay" title="Permanent link">&para;</a></h2>
+<p>A relay row works like a small connection bar:</p>
 <ol>
-<li><strong>Enable</strong> (the checkbox) — keep the config but pause it when off.</li>
-<li><strong>Protocol</strong> — what to encode the telemetry <em>as</em>: <strong>LTM</strong>, <strong>MAVLink</strong>, <strong>CRSF</strong> or <strong>SmartPort</strong>.</li>
-<li><strong>Output</strong> — where to send it:</li>
-<li><strong>Serial</strong> — a second COM port + baud (also covers Bluetooth-SPP adapters like an HC-05).</li>
-<li><strong>BLE</strong> — a Bluetooth Low Energy device Kite writes to.</li>
-<li><strong>TCP</strong> — Kite acts as a <strong>server</strong>: it opens a <strong>listen port</strong> and the consumer (app / GCS)
-     connects <em>to Kite's IP</em>.</li>
-<li><strong>UDP</strong> — Kite <strong>sends</strong> to a <strong>host / IP + port</strong> you enter (can be a broadcast address).</li>
-<li><strong>Status dot</strong> — <strong>idle</strong> (not connected), <strong>active</strong> (green, with the output byte rate), <strong>waiting</strong>
-   (amber — e.g. a TCP relay with no client connected yet), <strong>device missing</strong> (the output port/device
-   isn't available), or <strong>error</strong>.</li>
+<li><strong>Enable</strong> (the checkbox): off pauses the relay and keeps its settings.</li>
+<li><strong>Protocol</strong>: what to send the telemetry as: <strong>LTM</strong>, <strong>MAVLink</strong>, <strong>CRSF</strong> or <strong>SmartPort</strong>.</li>
+<li><strong>Output</strong>: where to send it.</li>
 </ol>
+<table>
+<thead>
+<tr>
+<th>Output</th>
+<th>What Kite does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Serial</strong></td>
+<td>writes to a second COM port at the baud you set</td>
+<td>an LTM antenna tracker; an HC-05 or other Bluetooth SPP adapter</td>
+</tr>
+<tr>
+<td><strong>BLE</strong></td>
+<td>writes to a Bluetooth Low Energy device</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>TCP</strong></td>
+<td>opens a <strong>listen port</strong>; the consumer connects to Kite's IP</td>
+<td><em>mwptools</em>, or a MAVLink GCS that prefers TCP</td>
+</tr>
+<tr>
+<td><strong>UDP</strong></td>
+<td>sends to the <strong>host / IP and port</strong> you enter (a broadcast address works too)</td>
+<td>QGroundControl or Mission Planner on a tablet</td>
+</tr>
+</tbody>
+</table>
+<p>Relays are saved and <strong>start by themselves</strong> with your primary connection whenever their output is
+available; there is no Start button. Several relays can run at once, e.g. LTM to a tracker and MAVLink
+to a tablet.</p>
+<p>The <strong>status dot</strong> shows how a relay is doing:</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>idle</strong></td>
+<td>no aircraft connected</td>
+</tr>
+<tr>
+<td><strong>active</strong> (green)</td>
+<td>sending, with the output rate</td>
+</tr>
+<tr>
+<td><strong>waiting</strong> (amber)</td>
+<td>not sending yet, e.g. a TCP relay without a client</td>
+</tr>
+<tr>
+<td><strong>device missing</strong></td>
+<td>the output port or device is not available</td>
+</tr>
+<tr>
+<td><strong>error</strong></td>
+<td>the output reports errors</td>
+</tr>
+</tbody>
+</table>
 <div class="admonition tip">
 <p class="admonition-title">The output must be a separate link</p>
-<p>A relay has to use a <strong>different</strong> device than your primary connection — you can't relay back out the
-same serial port the aircraft is on. Pick another COM port, a BLE device, or a network target.</p>
+<p>A relay cannot use the device of your primary connection: you cannot relay back out the serial port
+the aircraft is on. Pick another COM port, a BLE device or a network target. A UDP relay aimed at a
+port Kite itself listens on for telemetry (on this computer, or at the broadcast address
+<code>255.255.255.255</code>) is refused with a message.</p>
 </div>
-<p>You can run <strong>several relays at once</strong> (e.g. LTM to a tracker <em>and</em> MAVLink to a tablet). Relay configs
-are <strong>saved</strong> between sessions and <strong>auto-start</strong> with your primary connection whenever their output
-device is available — there's no separate Start button.</p>
 <h2 id="usage-examples">Usage examples<a class="headerlink" href="#usage-examples" title="Permanent link">&para;</a></h2>
 <h3 id="feed-an-antenna-tracker-ltm-over-serial">Feed an antenna tracker (LTM over serial)<a class="headerlink" href="#feed-an-antenna-tracker-ltm-over-serial" title="Permanent link">&para;</a></h3>
 <p>An LTM antenna tracker (e.g. U360GTS) wants LTM on a serial link:</p>
 <ol>
 <li><strong>+ Relay</strong> → protocol <strong>LTM</strong>.</li>
-<li>Output <strong>Serial</strong> → pick the tracker's COM port (an HC-05 / Bluetooth-SPP adapter shows up as a COM
-   port too) and its <strong>baud</strong>.</li>
-<li><strong>Enable</strong> it. Once your aircraft is connected, the dot goes <strong>active</strong> and the tracker starts
-   following.</li>
+<li>Output <strong>Serial</strong> → the tracker's COM port (a Bluetooth SPP adapter such as an HC-05 is a COM port
+   too) and its <strong>baud</strong>.</li>
+<li><strong>Enable</strong> it. Once the aircraft is connected, the dot turns <strong>active</strong> and the tracker follows.</li>
 </ol>
 <h3 id="watch-on-a-phone-tablet-mavlink-over-udp">Watch on a phone / tablet (MAVLink over UDP)<a class="headerlink" href="#watch-on-a-phone-tablet-mavlink-over-udp" title="Permanent link">&para;</a></h3>
-<p>Stream to QGroundControl or Mission Planner on another device on the same network:</p>
+<p>To see the aircraft in QGroundControl or Mission Planner on another device on the same network:</p>
 <ol>
 <li><strong>+ Relay</strong> → protocol <strong>MAVLink</strong>.</li>
-<li>Output <strong>UDP</strong> → enter the device's <strong>IP</strong> and port (the MAVLink default is <strong>14550</strong>).</li>
-<li>Point the app at <em>UDP in</em> on that port. The aircraft now shows up there — even if your aircraft talks
-   MSP, because the relay re-encodes it as MAVLink.</li>
+<li>Output <strong>UDP</strong> → the device's <strong>IP</strong> and a port (the MAVLink default is <strong>14550</strong>).</li>
+<li>Set the app to <em>UDP in</em> on that port. The aircraft shows up there even when it talks MSP to Kite.</li>
 </ol>
 <h3 id="let-an-app-connect-to-kite-over-tcp">Let an app connect to Kite (over TCP)<a class="headerlink" href="#let-an-app-connect-to-kite-over-tcp" title="Permanent link">&para;</a></h3>
-<p>When you'd rather have the consumer dial in:</p>
 <ol>
-<li><strong>+ Relay</strong> → your protocol → output <strong>TCP</strong> → set a <strong>listen port</strong>.</li>
-<li>In the app, connect to <strong>Kite's IP : that port</strong> (Kite is the server). Good for an LTM tool like
-   <em>mwptools</em> or a MAVLink GCS that prefers TCP.</li>
+<li><strong>+ Relay</strong> → your protocol → output <strong>TCP</strong> → a <strong>listen port</strong>.</li>
+<li>In the app, connect to <strong>Kite's IP : that port</strong>.</li>
 </ol>
+<p>Listen ports must be unique; Kite moves a duplicate to the next free port.</p>
 <h3 id="convert-between-protocols">Convert between protocols<a class="headerlink" href="#convert-between-protocols" title="Permanent link">&para;</a></h3>
-<p>Because everything is decoded and re-encoded, the input and output protocols are independent. For
-example: an <strong>ArduPilot (MAVLink)</strong> aircraft → <strong>LTM</strong> out for an LTM-only tracker; or a passive <strong>CRSF</strong>
-link in → <strong>MAVLink</strong> out for a MAVLink ground station.</p>
-<h2 id="good-to-know">Good to know<a class="headerlink" href="#good-to-know" title="Permanent link">&para;</a></h2>
+<p>Input and output protocols are independent: an <strong>ArduPilot (MAVLink)</strong> aircraft → <strong>LTM</strong> out for an
+LTM-only tracker, or a passive <strong>CRSF</strong> link in → <strong>MAVLink</strong> out for a MAVLink ground station.</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>TCP</strong>: Kite is the server (consumer connects to Kite). <strong>UDP</strong>: Kite is the sender (you give it the
-  target IP/port). Listen ports must be unique — Kite bumps a duplicate to the next free port for you.</li>
-<li>The relay emits a complete frame set paced to the incoming telemetry rate (typically a few Hz), so the
-  output cadence follows your link.</li>
-<li><strong>Altitude:</strong> LTM carries the altitude above home, as INAV sends it. CRSF uses INAV's layout with
-  <code>crsf_use_legacy_baro_packet</code> off: the GPS frame carries the altitude above sea level, and the
-  barometer-altitude frame carries the altitude above home together with the vertical speed (no
-  separate vario frame). A receiver set up for the older layout, which put the altitude above home
-  into the GPS frame, shows sea level there.</li>
-<li><strong>Flight-mode / vehicle-type naming</strong> in the MAVLink, CRSF and SmartPort outputs is best-effort — the
-  position, attitude, GPS, battery and basic status are the reliable fields. LTM over serial/TCP is the
-  most validated path.</li>
+<li><strong>Rate</strong>: the relay sends a complete frame set paced to the incoming telemetry (typically a few Hz),
+  so the output follows your link.</li>
+<li><strong>Altitude</strong>: LTM carries the altitude above home, as INAV sends it. CRSF uses INAV's layout with
+  <code>crsf_use_legacy_baro_packet</code> off: the GPS frame carries the altitude above sea level, the
+  barometer-altitude frame the altitude above home with the vertical speed (no separate vario frame). A
+  receiver set up for the older layout, which put the altitude above home into the GPS frame, shows
+  sea level there.</li>
+<li><strong>Reliable fields</strong>: position, attitude, GPS, battery and basic status. Flight-mode and vehicle-type
+  names in the MAVLink, CRSF and SmartPort outputs are best-effort. LTM over serial or TCP is the most
+  tested path.</li>
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li>
-<p>Software that just wants the numbers as JSON — a dashboard, a script, a web service — does not need a
-  flight-controller protocol: see the <strong><a href="../../reference/telemetry-api/">Telemetry API</a></strong>.</p>
-</li>
-<li>
-<p>Set up the incoming link first: <strong><a href="../connecting/">Connecting</a></strong>.</p>
-</li>
+<li>Software that just wants the numbers as JSON (a dashboard, a script, a web service) needs no
+  flight-controller protocol: see the <strong><a href="../../reference/telemetry-api/">Telemetry API</a></strong>.</li>
+<li>Set up the incoming link first: <strong><a href="../connecting/">Connecting</a></strong>.</li>
 <li>What the telemetry contains: <strong><a href="../telemetry-and-display/">Telemetry &amp; display</a></strong>.</li>
 </ul>
 

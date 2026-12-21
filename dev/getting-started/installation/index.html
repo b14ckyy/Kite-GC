@@ -1526,6 +1526,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -2066,10 +2094,14 @@ rather than bundling a whole browser). Pick your platform, install it, and you'r
 Betas, release candidates and their files are on the <a href="https://github.com/b14ckyy/Kite-GC/releases">GitHub releases page</a>;
 the iPhone and iPad beta is on <a href="https://testflight.apple.com/join/nHHaavXa">TestFlight</a>.</p>
 </div>
-<p>Release files are named <code>KiteGC_&lt;OS&gt;_&lt;arch&gt;_&lt;version&gt;_&lt;type&gt;</code>. The type is <code>installer</code>, <code>portable</code>
-(Windows and Linux, see <a href="#installed-vs-portable-mode">Installed vs portable mode</a>) or <code>standalone</code>
-(the macOS <code>.app</code>, zipped — it runs without an install). The macOS <code>..._update.tar.gz</code> belongs to the
-in-app updater (<a href="../../reference/settings/#updates">Settings → Updates</a>); you don't need to download it.</p>
+<p>Release files are named <code>KiteGC_&lt;OS&gt;_&lt;arch&gt;_&lt;version&gt;_&lt;type&gt;</code>, where the type is one of:</p>
+<ul>
+<li><code>installer</code></li>
+<li><code>portable</code>: Windows and Linux, see <a href="#installed-vs-portable-mode">Installed vs portable mode</a></li>
+<li><code>standalone</code>: the macOS <code>.app</code>, zipped — it runs without an install</li>
+</ul>
+<p>The macOS <code>..._update.tar.gz</code> belongs to the in-app updater
+(<a href="../../reference/settings/#updates">Settings → Updates</a>); you don't need to download it.</p>
 <h2 id="platform-notes">Platform notes<a class="headerlink" href="#platform-notes" title="Permanent link">&para;</a></h2>
 <h3 id="windows">Windows<a class="headerlink" href="#windows" title="Permanent link">&para;</a></h3>
 <p>Run the installer — it installs for you or for all users — or unzip the portable ZIP anywhere.</p>
@@ -2103,15 +2135,18 @@ app, without a Gatekeeper warning. If you are still running a beta or release ca
 with the release build.</p>
 <p>It needs <strong>macOS 13 (Ventura) or newer</strong> — on macOS 11 or 12 the app installs but does not start.</p>
 <h3 id="android">Android<a class="headerlink" href="#android" title="Permanent link">&para;</a></h3>
+<p>Kite needs <strong>Android 7.0 or newer</strong>.</p>
 <p>To install an <code>.apk</code> by hand, download it on the device and open it; Android asks once to allow
-installs from that browser or file manager. Data lives in the app's private storage; <strong>Settings →
-Data</strong> exports the flight database as a file and can move the raw logs to a shared folder.</p>
+installs from that browser or file manager. Kite keeps its data in the app's private storage, so
+uninstalling the app deletes your flights: export them first, see
+<a href="../mobile/#logbook-and-logs">Logbook and logs</a>, which also covers moving the raw logs to a folder of
+your own.</p>
 <p>Layouts, connections and what differs from the desktop:
 <a href="../mobile/">Kite on Android, iPhone and iPad</a>.</p>
 <h3 id="iphone-and-ipad">iPhone and iPad<a class="headerlink" href="#iphone-and-ipad" title="Permanent link">&para;</a></h3>
 <p>The app is a public beta on <strong>TestFlight</strong>: install Apple's TestFlight app, then open the
 <a href="https://testflight.apple.com/join/nHHaavXa">invitation link</a> on the device. The App Store version
-follows later. See <a href="../mobile/">Kite on Android, iPhone and iPad</a>.</p>
+follows later. It needs <strong>iOS / iPadOS 16 or newer</strong>. See <a href="../mobile/">Kite on Android, iPhone and iPad</a>.</p>
 <h2 id="installed-vs-portable-mode">Installed vs portable mode<a class="headerlink" href="#installed-vs-portable-mode" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Installed</strong> (<code>.exe</code> / <code>.deb</code> / <code>.rpm</code> / <code>.dmg</code>) — integrates with your system (Start menu / app
@@ -2167,6 +2202,13 @@ install.</p>
 <td><code>&lt;app&gt;/data/HID-Profiles/</code></td>
 </tr>
 <tr>
+<td>Airspace data, terrain cache, replay work files (<code>aero-cache</code>, <code>terrain</code>, <code>sessions</code>, <code>hires-cache</code>, <code>scratch</code>)</td>
+<td><code>%APPDATA%\kite-gc\</code></td>
+<td><code>~/.local/share/kite-gc/</code></td>
+<td><code>~/Library/Application Support/kite-gc/</code></td>
+<td><code>&lt;app&gt;/data/</code></td>
+</tr>
+<tr>
 <td>Downloaded helper tools</td>
 <td><code>%APPDATA%\kite-gc\bin\</code></td>
 <td><code>~/.local/share/kite-gc/bin/</code></td>
@@ -2198,13 +2240,14 @@ install.</p>
 </table>
 <p><strong>Preferences and layout</strong> live in the web view's local storage (WebView2 on Windows, WebKitGTK on
 Linux, WKWebView on macOS). Portable mode redirects that storage into <code>data/</code>, so a portable copy
-carries its settings with it. One exception: on Windows, portable mode does not restore the window
-size and position, because that path cannot be redirected.</p>
+carries its settings with it. One exception: a portable copy does not restore the window size and
+position, because that path cannot be redirected.</p>
 <div class="admonition note">
 <p class="admonition-title">Custom locations</p>
 <p>The <strong>database folder</strong> and the <strong>raw-log folder</strong> are independent and can each be pointed
-anywhere in <strong>Settings</strong> — handy for putting the database on a larger or faster drive. On Windows
-the Documents path follows a OneDrive relocation automatically.</p>
+anywhere in <strong><a href="../../reference/settings/#flight-logbook">Settings → Data → Flight Logbook</a></strong> —
+handy for putting the database on a larger or faster drive. On Windows the Documents path follows
+a OneDrive relocation automatically.</p>
 </div>
 <h2 id="memory-requirements">Memory requirements<a class="headerlink" href="#memory-requirements" title="Permanent link">&para;</a></h2>
 <p>Kite's memory use is almost entirely the map: tiles are held as textures by the web view, so it grows
@@ -2228,6 +2271,11 @@ with the size of the window in pixels. The 3D view and a larger screen need more
 <td>2 GB</td>
 <td>4 GB</td>
 </tr>
+<tr>
+<td><strong>Raspberry Pi 4 / 5</strong></td>
+<td>a model with 4 GB</td>
+<td>a model with 8 GB</td>
+</tr>
 </tbody>
 </table>
 <p>"Free" means available to Kite while it runs, on top of the system and your other apps. The recommended
@@ -2243,9 +2291,14 @@ values also cover 4K and ultrawide screens with headroom.</p>
 <li><strong>Raw logs</strong> (<code>.tlog</code> / raw-MSP) are written separately under <code>Documents/KiteGC</code>, independent of the
   database.</li>
 </ul>
-<p>To get space back: deleting flights shrinks the database over time, <strong>Settings → Data → Compact
-Database</strong> (desktop) rebuilds the whole file at once — Kite is blocked while it runs (minutes on a
-slow drive), so do it between flights — and <strong>Settings</strong> can move the database to another drive.</p>
+<p>To get space back:</p>
+<ul>
+<li><strong>Deleting flights</strong> shrinks the database over time.</li>
+<li><strong>Compact Database</strong> (desktop) in
+  <a href="../../reference/settings/#flight-logbook">Settings → Data → Flight Logbook</a> rebuilds the whole file
+  at once. Kite is blocked while it runs (minutes on a slow drive), so do it between flights.</li>
+<li><strong>Database Folder</strong> (desktop) in the same place moves the database to another drive.</li>
+</ul>
 <h2 id="external-dependencies-automatic-downloads">External dependencies &amp; automatic downloads<a class="headerlink" href="#external-dependencies-automatic-downloads" title="Permanent link">&para;</a></h2>
 <p>Kite needs <strong>nothing extra to connect and fly</strong>. A few <strong>optional</strong> features rely on a small helper
 program, which Kite offers to <strong>download automatically the first time you use that feature</strong>:</p>

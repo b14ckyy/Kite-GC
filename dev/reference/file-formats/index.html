@@ -1460,6 +1460,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -2086,13 +2114,22 @@ markers, the same as a live recording.</p>
   database; on Windows, Linux and macOS its location is configurable in <strong><a href="../settings/">Settings → Data</a></strong>.</li>
 <li><strong>Next to the database</strong> — <code>flights.pre-migration-backup.db</code>, the full backup Kite writes before an
   update upgrades the database format (only the latest is kept). See
-  <strong><a href="../../guides/logbook/#the-database-updates-and-the-automatic-backup">Flight logbook</a></strong>.</li>
+  <strong><a href="../../guides/logbook/#the-database-updates-and-the-automatic-backup">Flight logbook</a></strong>.
+  After you open another database and choose <strong>Backup</strong> for the previous one, its copy
+  <code>flights.backup-&lt;date&gt;-&lt;time&gt;.db</code> lies in the new database folder.</li>
+<li><strong>Database export</strong> — a <code>.db</code> file wherever you saved it (<strong>Settings → Data → Export database</strong>).</li>
+<li><strong>Video recordings</strong> (desktop) — in the <strong>Recording folder</strong> of the Video panel: by default a
+  <code>KiteGC</code> folder in your Videos folder (your home folder where the system has none), <code>data/Videos</code>
+  for a portable copy. Recordings linked to a flight move to <code>Flights/&lt;name&gt;/</code> below it. A <code>.kflight</code>
+  export can copy them into a <code>&lt;file&gt;_video</code> folder next to the file. See
+  <strong><a href="../../guides/video/#recording-the-rtsp-stream-desktop">Video → Recording</a></strong>.</li>
 <li><strong>Work files</strong> — always in Kite's own data folder, whatever database folder is set: the temporary
   files of a running recording (<code>sessions/</code>), the decode of a flight in <strong>HI-RES</strong> replay
   (<code>hires-cache/</code>, emptied when you close the flight) and logs opened without importing them
   (<code>scratch/</code>).</li>
 <li><strong>Caches</strong> — 2D map tiles and terrain are cached on disk (under Settings → Map → Cache); these are the
-  files that make the 2D map usable offline.</li>
+  files that make the 2D map usable offline. The Airspace Manager's OpenAIP data is cached the same
+  way (<strong>Airspace Data</strong> in that section; <code>aero-cache/</code> in Kite's own data folder).</li>
 <li><strong>Custom maps</strong> (desktop) — your own map tiles in the custom map location, one <code>Z/X/Y</code> folder per
   map, plus a small <code>.kite-coverage.json</code> index Kite writes into each map folder. See
   <strong><a href="../../guides/custom-maps/#custom-maps-from-a-folder">Custom maps from a folder</a></strong>.</li>

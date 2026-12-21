@@ -1317,10 +1317,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#it-connects-to-the-wrong-thing-nothing-happens" class="md-nav__link">
+  <a href="#port-already-in-use-access-denied" class="md-nav__link">
     <span class="md-ellipsis">
       
-        It connects to the wrong thing / nothing happens
+        "Port already in use" / access denied
       
     </span>
   </a>
@@ -1328,10 +1328,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port-already-in-use-access-denied" class="md-nav__link">
+  <a href="#it-connects-to-the-wrong-thing-nothing-happens" class="md-nav__link">
     <span class="md-ellipsis">
       
-        "Port already in use" / access denied
+        It connects to the wrong thing / nothing happens
       
     </span>
   </a>
@@ -1350,15 +1350,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#network-tcpudp-links" class="md-nav__link">
+  <a href="#a-network-tcpudp-link-gets-no-data" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Network (TCP/UDP) links
+        A network (TCP/UDP) link gets no data
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Network (TCP/UDP) links">
+    <nav class="md-nav" aria-label="A network (TCP/UDP) link gets no data">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1382,6 +1382,17 @@
     <span class="md-ellipsis">
       
         The link drops shortly after connecting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-status-bar-shows-reconnecting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The status bar shows "Reconnecting…"
       
     </span>
   </a>
@@ -1451,6 +1462,34 @@
     
   
     Video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
   
 
     
@@ -1839,10 +1878,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#it-connects-to-the-wrong-thing-nothing-happens" class="md-nav__link">
+  <a href="#port-already-in-use-access-denied" class="md-nav__link">
     <span class="md-ellipsis">
       
-        It connects to the wrong thing / nothing happens
+        "Port already in use" / access denied
       
     </span>
   </a>
@@ -1850,10 +1889,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port-already-in-use-access-denied" class="md-nav__link">
+  <a href="#it-connects-to-the-wrong-thing-nothing-happens" class="md-nav__link">
     <span class="md-ellipsis">
       
-        "Port already in use" / access denied
+        It connects to the wrong thing / nothing happens
       
     </span>
   </a>
@@ -1872,15 +1911,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#network-tcpudp-links" class="md-nav__link">
+  <a href="#a-network-tcpudp-link-gets-no-data" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Network (TCP/UDP) links
+        A network (TCP/UDP) link gets no data
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Network (TCP/UDP) links">
+    <nav class="md-nav" aria-label="A network (TCP/UDP) link gets no data">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1904,6 +1943,17 @@
     <span class="md-ellipsis">
       
         The link drops shortly after connecting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-status-bar-shows-reconnecting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The status bar shows "Reconnecting…"
       
     </span>
   </a>
@@ -1947,67 +1997,80 @@
 
 
 <h1 id="connection-problems">Connection problems<a class="headerlink" href="#connection-problems" title="Permanent link">&para;</a></h1>
-<p>Can't get connected? Work through the checks below — they're ordered from most to least common. For
-how the connection controls work in the first place, see the <strong><a href="../../guides/connecting/">Connecting guide</a></strong>.</p>
+<p>Find the heading that matches what you see; each entry gives the cause and the fix. The entries run
+from a port that is missing, through a link that connects but gets no data, to a link that drops.
+For how the connection controls work in the first place, see the
+<strong><a href="../../guides/connecting/">Connecting guide</a></strong>.</p>
 <h2 id="no-com-port-serial-device-in-the-list">No COM port / serial device in the list<a class="headerlink" href="#no-com-port-serial-device-in-the-list" title="Permanent link">&para;</a></h2>
+<p><strong>Cause:</strong> a charge-only cable, a missing USB-serial driver, the wrong entry, or (on Linux) no
+permission to use serial devices.</p>
+<p><strong>Fix:</strong></p>
 <ul>
 <li><strong>Plug the FC in directly</strong> with a known-good <strong>data</strong> USB cable (some cables are charge-only) and
   wait a few seconds for the OS to enumerate it.</li>
 <li><strong>Install the USB-serial driver.</strong> Boards using a CP210x or CH340 USB-to-serial chip need a one-time
   driver from the chip vendor (Silicon Labs / WCH). After installing it, unplug and replug the board.</li>
-<li><strong>Confirm it's the FC.</strong> Open the port dropdown, unplug the board, reopen the list — the entry that
+<li><strong>Confirm it's the FC.</strong> Open the port dropdown, unplug the board, reopen the list: the entry that
   disappears is your flight controller. Plug it back in and select that one.</li>
-<li>On <strong>Linux</strong>, your user must be allowed to use serial devices — add yourself to the <code>dialout</code> group
+<li>On <strong>Linux</strong>, your user must be allowed to use serial devices: add yourself to the <code>dialout</code> group
   (<code>sudo usermod -aG dialout $USER</code>) and log out/in once.</li>
 </ul>
+<h2 id="port-already-in-use-access-denied">"Port already in use" / access denied<a class="headerlink" href="#port-already-in-use-access-denied" title="Permanent link">&para;</a></h2>
+<p><strong>Cause:</strong> a serial port can be open in <strong>only one application at a time</strong>. <strong>INAV Configurator</strong>,
+<strong>Mission Planner</strong>, <strong>QGroundControl</strong> or another GCS still holds it, or a crashed app left a stale
+connection.</p>
+<p><strong>Fix:</strong> disconnect in the other application first. A stale connection from a crashed app sometimes
+needs a replug (or, rarely, a reboot) to release the port.</p>
 <h2 id="it-connects-to-the-wrong-thing-nothing-happens">It connects to the wrong thing / nothing happens<a class="headerlink" href="#it-connects-to-the-wrong-thing-nothing-happens" title="Permanent link">&para;</a></h2>
+<p><strong>What you see:</strong> the handshake never completes, or the link connects but no data arrives.</p>
+<p><strong>Cause:</strong> the protocol or the baud rate doesn't match the flight controller. A wrong baud is the most
+common "connects but no data" cause on serial links.</p>
+<p><strong>Fix:</strong></p>
 <ul>
 <li><strong>Match the protocol to the firmware:</strong> <strong>MSP</strong> for INAV, <strong>MAVLink</strong> for ArduPilot/PX4. Connecting
   with the wrong protocol won't handshake.</li>
 <li><strong>Check the baud rate.</strong> Kite presets <strong>115200</strong> for MSP and <strong>57600</strong> for MAVLink. If you changed
-  the FC's port speed, set the matching rate here. A wrong baud is the most common "connects but no
-  data" cause on serial links.</li>
+  the FC's port speed, set the matching rate here.</li>
 </ul>
-<h2 id="port-already-in-use-access-denied">"Port already in use" / access denied<a class="headerlink" href="#port-already-in-use-access-denied" title="Permanent link">&para;</a></h2>
-<p>A serial port can be open in <strong>only one application at a time</strong>. If <strong>INAV Configurator</strong>, <strong>Mission
-Planner</strong>, <strong>QGroundControl</strong>, or another GCS still holds the port, disconnect it there first. A stale
-connection from a crashed app sometimes needs a replug (or, rarely, a reboot) to release the port.</p>
 <h2 id="bluetooth-spp-wont-connect">Bluetooth (SPP) won't connect<a class="headerlink" href="#bluetooth-spp-wont-connect" title="Permanent link">&para;</a></h2>
-<p>Classic-Bluetooth serial (SPP) links have a couple of quirks Kite already smooths over, plus one you
-may still hit:</p>
+<p><strong>What you see:</strong> a classic-Bluetooth serial (SPP) link does not open, often with a "semaphore
+timeout" (Windows error 121) on the first try.</p>
+<p><strong>Cause:</strong> the device is not paired, or the radio is still bringing the RFCOMM channel up: the very
+first open can time out meanwhile. This is a known Bluetooth behaviour.</p>
+<p><strong>What Kite already does:</strong> on Windows a paired SPP device creates <em>two</em> COM ports, outgoing and
+incoming; Kite <strong>hides the incoming (server) one</strong> automatically, so just pick the port it shows. After
+a semaphore timeout Kite <strong>retries the open automatically</strong> (three attempts), so it usually succeeds on
+the second try.</p>
+<p><strong>Fix:</strong></p>
 <ul>
-<li><strong>Pair the device in the OS first.</strong> It then appears as a normal COM port (Windows) or <code>rfcomm</code>/<code>tty</code>
-  device (Linux).</li>
-<li><strong>Use the right port.</strong> A paired SPP device creates <em>two</em> COM ports on Windows — outgoing and
-  incoming. Kite <strong>hides the incoming (server) one</strong> automatically, so just pick the port it shows.</li>
-<li><strong>First open fails with a "semaphore timeout" (Windows error 121).</strong> This is a known Bluetooth
-  behaviour: the very first open can time out while the radio brings the RFCOMM channel up. Kite
-  <strong>retries the open automatically</strong> (three attempts), so it usually succeeds on the second try. If it
-  still fails:<ul>
+<li><strong>Pair the device in the OS first.</strong> It then appears as a normal COM port (Windows) or
+  <code>rfcomm</code>/<code>tty</code> device (Linux).</li>
 <li>Make sure the device is <strong>paired and in range</strong>, and not connected in another app.</li>
-<li>Try connecting <strong>once more</strong> — a cold radio sometimes needs a moment.</li>
-<li>If another GCS (e.g. Mission Planner) <em>can</em> open the same port but Kite can't, grab the log (see
-  below) and share it — it records the exact OS error and how each Bluetooth port was classified.</li>
-</ul>
-</li>
+<li>Try connecting <strong>once more</strong>: a cold radio sometimes needs a moment.</li>
+<li>If another GCS (e.g. Mission Planner) <em>can</em> open the same port but Kite can't, grab the
+  <a href="#getting-a-diagnostic-log">log</a> and share it: it records the exact OS error and how each Bluetooth
+  port was classified.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">BLE is different</p>
 <p>The above is for <strong>classic Bluetooth SPP</strong> (a COM port). <strong>Bluetooth Low Energy</strong> adapters use the
 <strong>BLE</strong> transport instead — see the <a href="../../guides/connecting/#ble-bluetooth-low-energy">Connecting guide</a>.</p>
 </div>
-<h2 id="network-tcpudp-links">Network (TCP/UDP) links<a class="headerlink" href="#network-tcpudp-links" title="Permanent link">&para;</a></h2>
+<h2 id="a-network-tcpudp-link-gets-no-data">A network (TCP/UDP) link gets no data<a class="headerlink" href="#a-network-tcpudp-link-gets-no-data" title="Permanent link">&para;</a></h2>
+<p><strong>Cause:</strong> the host, port or protocol doesn't match the other end, the endpoint isn't running or
+reachable, or on UDP another program already holds the port.</p>
+<p><strong>Fix:</strong></p>
 <ul>
 <li><strong>Host and port</strong> must match your endpoint. Kite's default follows the protocol and the transport
   (<strong>MAVLink</strong> UDP 14550 or TCP 5760, <strong>MSP</strong> TCP 5761); a simulator or router may use something else
   (e.g. a second <strong>SITL on 5762</strong>).</li>
-<li>Make sure the bridge/router/simulator is actually <strong>running and reachable</strong> (firewall, same network),
-  and that the <strong>protocol</strong> matches what it speaks.</li>
+<li>Make sure the bridge/router/simulator is actually <strong>running and reachable</strong> (firewall, same
+  network), and that the <strong>protocol</strong> matches what it speaks.</li>
 <li><strong>UDP: is another program already listening on that port?</strong> A second ground station (Mission
   Planner on <code>14550</code>, for example) holds the port, so the vehicle's telemetry goes to it, not to Kite.
   Kite then listens on the port <strong>plus 10000</strong> instead (<code>24550</code>), and the failed handshake says which
-  port was busy. Close the other program's UDP connection, or point the vehicle — or the other
-  program's MAVLink forward — at a port Kite can own. See
+  port was busy. Close the other program's UDP connection, or point the vehicle (or the other
+  program's MAVLink forward) at a port Kite can own. See
   <strong><a href="../../guides/connecting/#tcp-and-udp-network-links">Connecting → TCP and UDP</a></strong>.</li>
 </ul>
 <div class="admonition tip">
@@ -2017,21 +2080,24 @@ at all</em> — it is never a baud, dialect or framing problem. Look at the sour
 Kite's decoding.</p>
 </div>
 <h3 id="no-data-from-an-elrs-backpack-mavlink-over-wifi">No data from an ELRS backpack (MAVLink over WiFi)<a class="headerlink" href="#no-data-from-an-elrs-backpack-mavlink-over-wifi" title="Permanent link">&para;</a></h3>
-<p>An ExpressLRS TX backpack forwarding MAVLink over UDP has three settings that must all line up. Any one
-of them missing gives the same symptom: the handshake times out having read <strong>0 bytes</strong>.</p>
+<p><strong>What you see:</strong> an ExpressLRS TX backpack forwarding MAVLink over UDP connects, but the handshake
+times out having read <strong>0 bytes</strong>.</p>
+<p><strong>Cause:</strong> the backpack has three settings that must all line up; any one of them missing gives this
+symptom.</p>
+<p><strong>Fix:</strong></p>
 <ul>
-<li><strong>Telemetry must be set to WiFi from the handset</strong>, under the ELRS <strong>Backpack</strong> menu. Enabling WiFi
-  manually (<em>WiFi Connectivity → Enable Backpack WiFi</em>) starts <strong>firmware-update mode</strong>, which does
-  <em>not</em> forward MAVLink.</li>
-<li><strong>Re-check the MAVLink ports after switching modes.</strong> Changing the backpack's telemetry mode can reset
-  its <strong>Send Port</strong> and <strong>Listen Port</strong> to <code>0</code>, which silently forwards nowhere. Open the backpack's web
-  page, set both back to <strong>14550</strong>, and <strong>Save Configuration</strong>.</li>
-<li><strong>Use the right address.</strong> <code>10.0.0.1</code> is the backpack's own access-point address. If the backpack joins
-  your home network instead (STA mode), use the <strong>LAN IP it was given</strong> by your router.</li>
+<li><strong>Set Telemetry to WiFi from the handset</strong>, under the ELRS <strong>Backpack</strong> menu. Enabling WiFi manually
+  (<em>WiFi Connectivity → Enable Backpack WiFi</em>) starts <strong>firmware-update mode</strong>, which does <em>not</em>
+  forward MAVLink.</li>
+<li><strong>Re-check the MAVLink ports after switching modes.</strong> Changing the backpack's telemetry mode can
+  reset its <strong>Send Port</strong> and <strong>Listen Port</strong> to <code>0</code>, which silently forwards nowhere. Open the
+  backpack's web page, set both back to <strong>14550</strong>, and <strong>Save Configuration</strong>.</li>
+<li><strong>Use the right address.</strong> <code>10.0.0.1</code> is the backpack's own access-point address. If the backpack
+  joins your home network instead (STA mode), use the <strong>LAN IP it was given</strong> by your router.</li>
 </ul>
-<p>The backpack won't send anything until it knows where to send: its page shows <strong>GCS IP: IP UNSET</strong> until
-a ground station speaks to it first. Kite's initial GCS <strong>HEARTBEAT</strong> is what sets it, so simply pressing
-<strong>Connect</strong> is enough — there's nothing to configure on Kite's side.</p>
+<p>The backpack won't send anything until it knows where to send: its page shows <strong>GCS IP: IP UNSET</strong>
+until a ground station speaks to it first. Kite's initial GCS <strong>HEARTBEAT</strong> is what sets it, so simply
+pressing <strong>Connect</strong> is enough; there's nothing to configure on Kite's side.</p>
 <div class="admonition note">
 <p class="admonition-title">Checking the backpack directly</p>
 <p>Most backpack firmware exposes its state as JSON at <code>http://&lt;backpack-ip&gt;/mavlink</code>. A healthy,
@@ -2040,25 +2106,30 @@ forwarding backpack reports <code>"enabled":true</code>, non-zero <code>listen</
 backpack problem from a Kite problem.</p>
 </div>
 <h2 id="the-link-drops-shortly-after-connecting">The link drops shortly after connecting<a class="headerlink" href="#the-link-drops-shortly-after-connecting" title="Permanent link">&para;</a></h2>
+<p><strong>Cause:</strong> usually power or a marginal cable or radio link.</p>
+<p><strong>Fix:</strong></p>
 <ul>
-<li><strong>Power.</strong> A board running only off USB may brown out when GPS/peripherals draw current — power the
+<li><strong>Power.</strong> A board running only off USB may brown out when GPS/peripherals draw current: power the
   craft from its normal supply (<strong>props off</strong> on the bench).</li>
 <li><strong>Cable / radio quality.</strong> A marginal USB cable or a weak Bluetooth/telemetry link causes dropouts;
   try a different cable or move closer.</li>
 </ul>
-<p><strong>"Reconnecting…" in the status bar</strong> is not a dropped connection: the aircraft has sent nothing for
-three seconds while the link itself is still open — a radio hole, typically. Kite keeps the link and
-switches back by itself once data arrives. If it stays there, the data path is broken somewhere between
-the flight controller and Kite (radio link, bridge, or the flight controller itself).</p>
+<h2 id="the-status-bar-shows-reconnecting">The status bar shows "Reconnecting…"<a class="headerlink" href="#the-status-bar-shows-reconnecting" title="Permanent link">&para;</a></h2>
+<p><strong>Cause:</strong> this is not a dropped connection: the aircraft has sent nothing for three seconds (five on a passive telemetry link) while the
+link itself is still open, typically a radio hole. Kite keeps the link and switches back by itself once
+data arrives (details per link type: <a href="../../guides/connecting/#when-the-link-goes-quiet-or-breaks">Connecting → When the link goes quiet or
+breaks</a>).</p>
+<p><strong>Fix:</strong> if it stays there, the data path is broken somewhere between the flight controller and Kite:
+check the radio link, the bridge, or the flight controller itself.</p>
 <h2 id="getting-a-diagnostic-log">Getting a diagnostic log<a class="headerlink" href="#getting-a-diagnostic-log" title="Permanent link">&para;</a></h2>
 <p>Kite writes a plain-text log you can hand back when something won't connect.</p>
 <ol>
-<li>Open <strong>Settings → Diagnostics</strong>.</li>
+<li>Open <strong>Settings → Data → Diagnostics</strong>.</li>
 <li>Set <strong>Log Level</strong> to <strong>Debug (verbose)</strong> to capture the full connection sequence (the Bluetooth
    diagnostics are recorded even at the default <strong>Warnings</strong> level).</li>
 <li>Reproduce the failed connection.</li>
-<li>Click <strong>Log File → Open Folder</strong> and grab the log (on Android <strong>Share log file</strong>, pick the day, share it
-   to mail or a messenger).</li>
+<li>Click <strong>Log File → Open Folder</strong> and grab the log (on Android, iPhone and iPad <strong>Share log file</strong>, pick
+   the day, share it to mail or a messenger).</li>
 </ol>
 <p>The log lives in your app-data folder:</p>
 <table>
@@ -2087,19 +2158,24 @@ the flight controller and Kite (radio link, bridge, or the flight controller its
 </tr>
 <tr>
 <td><strong>Android</strong></td>
-<td>App-private storage — no file manager or USB connection can reach it. Use <strong>Settings → Diagnostics → Share log file</strong>: pick the day, share it to mail or a messenger.</td>
+<td>App-private storage — no file manager or USB connection can reach it. Use <strong>Settings → Data → Diagnostics → Share log file</strong>: pick the day, share it to mail or a messenger.</td>
+</tr>
+<tr>
+<td><strong>iPhone / iPad</strong></td>
+<td>The app's sandbox (<code>Library/Application Support/kite-gc/</code>) — the Files app cannot reach it. Use <strong>Settings → Data → Diagnostics → Share log file</strong>: pick the day, share it to mail or a messenger.</td>
 </tr>
 </tbody>
 </table>
-<p>Kite writes <strong>one file per day</strong> — <code>kite-gc-YYYY-MM-DD.log</code> — appending each session under a header block
+<p>Kite writes <strong>one file per day</strong>, <code>kite-gc-YYYY-MM-DD.log</code>, appending each session under a header block
 and keeping the last <strong>30 days</strong> (older files are pruned on startup), so a failure you only notice after
-restarting Kite isn't lost. <strong>Log File → Open Folder</strong> takes you straight there; on Android <strong>Share log file</strong>
-lists the same day files, newest first, so you can pick yesterday's.</p>
+restarting Kite isn't lost. <strong>Log File → Open Folder</strong> takes you straight there; on Android, iPhone and
+iPad <strong>Share log file</strong> lists the same day files, newest first, so you can pick yesterday's. Unexpected
+errors in Kite's interface itself are written to the same log (unless <strong>Log Level</strong> is <strong>Off</strong>).</p>
 <p>A log file stops at <strong>50 MB</strong>. Should a day's file ever reach that, it is kept as it is and the log
 continues in a second file for that day, <code>kite-gc-YYYY-MM-DD-2.log</code> (shown as the date with <strong>(2)</strong> in
-the Android list). That second file starts over each time it reaches 50 MB too, so it always holds the
-latest lines. A log that large means something repeats without end — send both files with your report:
-the first shows how it began.</p>
+the <strong>Share log file</strong> list). That second file starts over each time it reaches 50 MB too, so it always
+holds the latest lines. A log that large means something repeats without end: send both files with your
+report, the first shows how it began.</p>
 <div class="admonition tip">
 <p class="admonition-title">Sharing a log</p>
 <p>The log contains port names and firmware/version strings but no personal data. Attach it to a

@@ -1443,6 +1443,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../reporting-issues/" class="md-nav__link">
         
   
@@ -1892,81 +1920,84 @@
 
 <h1 id="rc-control-isnt-reaching-the-aircraft">RC control isn't reaching the aircraft<a class="headerlink" href="#rc-control-isnt-reaching-the-aircraft" title="Permanent link">&para;</a></h1>
 <p>Your device shows up and the channels move in the <strong>RC control</strong> panel, but the aircraft doesn't respond
-— or a servo only <strong>twitches</strong> when you move an axis instead of holding the commanded position. Work
-through the checks below. For how RC control works in the first place, see the
-<strong><a href="../../guides/rc-control/">RC control guide</a></strong>.</p>
+— or a servo only <strong>twitches</strong> when you move an axis instead of holding the commanded position. Find
+the heading that matches what you see; the general checks come first, then the firmware-specific
+ones. For how RC control works in the first place, see the <strong><a href="../../guides/rc-control/">RC control guide</a></strong>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>GCS stick control is a safety-critical feature. Test on the bench with props off, and keep a way to
 recover (a physical transmitter, or the FC's failsafe).</p>
 </div>
 <h2 id="nothing-moves-at-all">Nothing moves at all<a class="headerlink" href="#nothing-moves-at-all" title="Permanent link">&para;</a></h2>
+<p><strong>Cause:</strong> control is not engaged, or the channels have no mapping.</p>
+<p><strong>Fix:</strong></p>
 <ul>
-<li><strong>Did you long-press "Take control"?</strong> Streaming never starts automatically — it begins only on the
+<li><strong>Long-press "Take control".</strong> Streaming never starts automatically: it begins only on the
   long-press engage and runs until you press <strong>Release control</strong> or the deadman stops it (controller
   unplugged, link dropped, app frozen or closed). It keeps running while Kite is in the background or
   minimised.</li>
-<li><strong>Is the mapping set?</strong> A channel with no axis/button assigned sends nothing. Check the per-channel
+<li><strong>Set the mapping.</strong> A channel with no axis/button assigned sends nothing. Check the per-channel
   mapping in the panel.</li>
-<li><strong>Watch the engage state text</strong> in the panel — it tells you whether your sticks are actually being sent
-  (see the firmware-specific notes below).</li>
+<li><strong>Watch the engage state text</strong> in the panel: it tells you whether your sticks are actually being
+  sent (see the firmware-specific entries below).</li>
 </ul>
 <h2 id="windows-the-gamepad-is-listed-but-its-inputs-never-move">Windows: the gamepad is listed, but its inputs never move<a class="headerlink" href="#windows-the-gamepad-is-listed-but-its-inputs-never-move" title="Permanent link">&para;</a></h2>
-<p>Some Xbox-class pads show up in the <strong>Device</strong> list while Windows never delivers a reading for them
-through its game-controller interface. Kite detects that and reads the same pad through Windows'
-classic <strong>XInput</strong> interface instead — automatically, nothing to set. Depending on the pad this happens
-1.5 seconds after it appears or with the first stick movement or button press after that, for example
-with an Xbox controller connected over Bluetooth. Pads that already work are not affected.</p>
+<p><strong>What you see:</strong> an Xbox-class pad shows up in the <strong>Device</strong> list, but its axes and buttons never move.</p>
+<p><strong>Cause:</strong> Windows never delivers a reading for some pads through its game-controller interface.</p>
+<p><strong>What Kite already does:</strong> it detects that and reads the same pad through Windows' classic <strong>XInput</strong>
+interface instead, automatically, with nothing to set. Depending on the pad this happens 1.5 seconds
+after it appears or with the first stick movement or button press after that, for example with an Xbox
+controller connected over Bluetooth. Pads that already work are not affected.</p>
+<p><strong>Fix:</strong></p>
 <ul>
-<li><strong>Is Kite the active window?</strong> On Windows a game controller only reports input while the Kite
-  window is in the foreground.</li>
-<li><strong>Sticks feel inverted after an update?</strong> The pad may now be read through the other interface —
+<li><strong>Sticks feel inverted after an update?</strong> The pad may now be read through the other interface:
   re-learn the mapping in the RC panel (<strong>Learn</strong>).</li>
-<li><strong>Still nothing?</strong> Set <strong>Settings → Diagnostics → Log Level</strong> to <strong>Debug (verbose)</strong>, plug the pad in,
+<li><strong>Still nothing?</strong> Set <strong>Settings → Data → Diagnostics → Log Level</strong> to <strong>Debug (verbose)</strong>, plug the pad in,
   open the RC panel and move the sticks. The log then records which game controllers Kite finds, which
-  one it streams from and the first reading it gets — attach it when
+  one it streams from and the first reading it gets; attach it when
   <strong><a href="../reporting-issues/">reporting the problem</a></strong>.</li>
 </ul>
 <h2 id="ardupilot-a-servo-twitches-but-doesnt-hold">ArduPilot: a servo twitches but doesn't hold<a class="headerlink" href="#ardupilot-a-servo-twitches-but-doesnt-hold" title="Permanent link">&para;</a></h2>
-<p>This is the classic sign of <strong>a physical RC receiver competing with the GCS override</strong> — for example an
-mLRS (or ELRS) module feeding <strong>CRSF into a second UART</strong> while Kite sends <code>RC_CHANNELS_OVERRIDE</code> over the
-MAVLink link. ArduPilot applies the override <strong>only while it keeps arriving and while it's allowed to</strong>;
-the moment it doesn't, the physical RC (sticks centred) reasserts — so you get a twitch on movement rather
-than steady control. Kite is sending correctly (continuous stream, standard GCS system ID 255); the fix is
-on the ArduPilot side. Check, in order:</p>
+<p><strong>Cause:</strong> the classic sign of <strong>a physical RC receiver competing with the GCS override</strong>, for example
+an mLRS (or ELRS) module feeding <strong>CRSF into a second UART</strong> while Kite sends <code>RC_CHANNELS_OVERRIDE</code>
+over the MAVLink link. ArduPilot applies the override <strong>only while it keeps arriving and while it's
+allowed to</strong>; the moment it doesn't, the physical RC (sticks centred) reasserts. Kite is sending
+correctly (continuous stream, standard GCS system ID 255); the fix is on the ArduPilot side.</p>
+<p><strong>Fix:</strong> check, in order:</p>
 <ol>
 <li><strong><code>RCx_OPTION = 46</code> ("RC Override Enable").</strong> If you assigned this to a switch, it can <strong>disable</strong>
    MAVLink overrides depending on its position. This is the most common cause. Remove it (set the option
    back to <code>0</code>) or make sure the switch is in the enable position.</li>
-<li><strong><code>RC_OPTIONS</code></strong> — the <strong>"Ignore MAVLink Overrides"</strong> bit must <strong>not</strong> be set.</li>
+<li><strong><code>RC_OPTIONS</code></strong>: the <strong>"Ignore MAVLink Overrides"</strong> bit must <strong>not</strong> be set.</li>
 <li><strong><code>SYSID_MYGCS</code> (newer firmware: <code>MAV_GCS_SYSID</code>) = <code>255</code>.</strong> ArduPilot only accepts overrides from its
    configured GCS system ID; Kite uses <strong>255</strong> (the GCS standard, and ArduPilot's default). If you changed
    it, set it back or match it. On newer firmware also check <code>MAV_OPTIONS</code>.</li>
-<li><strong><code>RC_OVERRIDE_TIME</code></strong> — default <strong>3 s</strong> is fine. As a test, set it to <strong><code>-1</code></strong> (never time out). If the
-   servo now <strong>holds</strong>, the override was arriving intermittently (the link can't carry the RC rate on top
-   of telemetry) → <strong>lower the RC rate</strong> in the panel until it's steady, then restore <code>RC_OVERRIDE_TIME</code>.</li>
+<li><strong><code>RC_OVERRIDE_TIME</code></strong>: the default <strong>3 s</strong> is fine. As a test, set it to <strong><code>-1</code></strong> (never time out). If
+   the servo now <strong>holds</strong>, the override was arriving intermittently (the link can't carry the RC rate on
+   top of telemetry): <strong>lower the RC rate</strong> in the panel until it's steady, then restore
+   <code>RC_OVERRIDE_TIME</code>.</li>
 <li><strong>Isolation test:</strong> temporarily <strong>unplug the physical receiver</strong> (the CRSF/RC UART). If Kite then
    controls cleanly, the receiver was the competitor and one of the settings above is the real fix.</li>
 </ol>
 <h2 id="inav-only-aux-works-sticks-do-nothing">INAV: only AUX works, sticks do nothing<a class="headerlink" href="#inav-only-aux-works-sticks-do-nothing" title="Permanent link">&para;</a></h2>
-<p>Kite sends your CH1–16 sticks only while INAV's <strong><code>MSP RC OVERRIDE</code></strong> mode is <strong>active</strong>, with a normal
-receiver and with the receiver set to MSP alike:</p>
+<p><strong>Cause:</strong> Kite sends your CH1–16 sticks only while INAV's <strong><code>MSP RC OVERRIDE</code></strong> mode is <strong>active</strong>,
+with a normal receiver and with the receiver set to MSP alike. INAV also keeps an <strong>override
+bitmask</strong> of which channels MSP may override.</p>
+<p><strong>Fix:</strong></p>
 <ul>
-<li>The panel shows <em>"Override inactive — AUX only"</em> vs <em>"MSP RC OVERRIDE active — controlling CH1–16"</em>.
-  Map an <strong>AUX switch to <code>MSP RC OVERRIDE</code></strong> (or drive it from the GCS) and turn it on.</li>
-<li>INAV also keeps an <strong>override bitmask</strong> of which channels MSP may override. If some of your mapped
-  channels aren't included, use the panel's <strong>Set override bitmask</strong> button (applied at runtime).</li>
+<li>The panel shows <em>"Override inactive — AUX (CH17+) only …"</em> vs <em>"MSP RC OVERRIDE active — controlling
+  CH1–16"</em>. Map an <strong>AUX switch to <code>MSP RC OVERRIDE</code></strong> (or drive it from the GCS) and turn it on.</li>
+<li>If some of your mapped channels aren't included in the override bitmask, use the panel's <strong>Set
+  override bitmask</strong> button (applied at runtime).</li>
 </ul>
 <p>With the receiver set to <strong>MSP</strong>, the mode has to be set up and switched on in the same way; only the
 override bitmask is not checked there.</p>
 <h2 id="px4-joystick-input-is-ignored">PX4: joystick input is ignored<a class="headerlink" href="#px4-joystick-input-is-ignored" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong><code>COM_RC_IN_MODE</code></strong> must allow a MAVLink/joystick source (not "RC only"). The desktop RC panel's
-  banner shows the current value, and when it blocks joystick input <strong>Allow joystick (set 2)</strong> sets it
-  from Kite. Alternatively, set the parameter in PX4 / QGroundControl.</li>
-</ul>
+<p><strong>Cause:</strong> <strong><code>COM_RC_IN_MODE</code></strong> does not allow a MAVLink/joystick source ("RC only").</p>
+<p><strong>Fix:</strong> the desktop RC panel's banner shows the current value, and when it blocks joystick input
+<strong>Allow joystick (set 2)</strong> sets it from Kite. Alternatively, set the parameter in PX4 / QGroundControl.</p>
 <h2 id="still-stuck">Still stuck<a class="headerlink" href="#still-stuck" title="Permanent link">&para;</a></h2>
-<p>Grab the in-app diagnostics log (<strong>Settings → Diagnostics</strong>) with the RC panel open and engaged, and
+<p>Grab the in-app diagnostics log (<strong>Settings → Data → Diagnostics</strong>) with the RC panel open and engaged, and
 include your autopilot, firmware version and receiver setup when
 <strong><a href="../reporting-issues/">reporting the problem</a></strong>.</p>
 

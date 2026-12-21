@@ -985,6 +985,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-panel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The panel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ads-b" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -997,10 +1008,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#reading-the-ads-b-tab" class="md-nav__link">
+  <a href="#managing-the-sources" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Reading the ADS-B tab
+        Managing the sources
       
     </span>
   </a>
@@ -1061,6 +1072,17 @@
     <span class="md-ellipsis">
       
         Collision alerts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings
       
     </span>
   </a>
@@ -1482,6 +1504,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -1850,6 +1900,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-panel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The panel
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ads-b" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1862,10 +1923,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#reading-the-ads-b-tab" class="md-nav__link">
+  <a href="#managing-the-sources" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Reading the ADS-B tab
+        Managing the sources
       
     </span>
   </a>
@@ -1933,6 +1994,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1969,29 +2041,29 @@
 
 
 <h1 id="radar-ads-b">Radar &amp; ADS-B<a class="headerlink" href="#radar-ads-b" title="Permanent link">&para;</a></h1>
-<p>Kite's <strong>Radar</strong> tracks <em>other</em> aircraft around you — manned traffic and fellow pilots — separately from
-your own connected UAV. It pulls contacts from independent sources, shows them in a list and on the map
-(2D and 3D), and can raise <strong>collision alerts</strong> when manned traffic closes on your aircraft.</p>
-<p>It's deliberately isolated from your flight link: the radar runs on its own connections and never shares
-the serial port the flight controller uses, so it can't disturb your telemetry.</p>
-<div class="admonition note">
-<p class="admonition-title">Not a real radar</p>
-<p>The name is borrowed from the hobby (INAV-Radar / MWP). Kite doesn't transmit anything to detect
-aircraft — it <em>receives</em> position reports the aircraft (or a ground service) already broadcast.</p>
-</div>
+<p>Kite's <strong>Radar</strong> tracks <em>other</em> aircraft around you, manned traffic and fellow pilots, separately from
+your own connected UAV. It collects contacts from independent sources, lists them, draws them on the 2D
+and 3D map, and can raise <strong>collision alerts</strong> when manned traffic closes on your aircraft.</p>
+<p>The radar runs on connections of its own and never shares the flight controller's serial port, so it
+cannot disturb your telemetry. It transmits nothing: it <em>receives</em> the position reports that aircraft,
+or a ground service, already broadcast. The name is borrowed from the hobby (INAV-Radar / MWP).</p>
+<p>The <strong>Radar</strong> tool is on the navigation rail while <strong>Radar Tracking</strong> is switched on (the default).</p>
 <h2 id="turning-it-on">Turning it on<a class="headerlink" href="#turning-it-on" title="Permanent link">&para;</a></h2>
-<p>Radar is <strong>on by default</strong>, with <strong>ADS-B</strong> enabled and <strong>FormationFlight</strong> off. The switches are in
-<strong>Settings → Data → Telemetry</strong>:</p>
+<p>In <strong><a href="../../reference/settings/#telemetry">Settings → Data → Telemetry</a></strong>:</p>
 <ol>
-<li>The <strong>Radar</strong> master toggle — it shows the <strong>Radar</strong> tool on the navigation rail; switch it off to
-   hide radar altogether.</li>
-<li>The <strong>systems</strong> you want: <strong>ADS-B</strong> and/or <strong>FormationFlight</strong>. Each is independent; leave off
-   what you don't use.</li>
+<li><strong>Radar Tracking</strong> on (the default). Off hides the Radar tool altogether.</li>
+<li>Switch on the <strong>systems</strong> you use: <strong>ADS-B</strong> (on by default) and / or <strong>FormationFlight</strong> (off by
+   default).</li>
+<li>Open the <strong>Radar</strong> tool and set up the sources of each system in its tab: see <a href="#ads-b">ADS-B</a> and
+   <a href="#formationflight">FormationFlight</a>.</li>
 </ol>
-<p>Then open the <strong>Radar</strong> tool. The panel has a tab per enabled system for <strong>source configuration</strong> on the
-left, and the <strong>tracked-vehicle list</strong> (all systems, grouped) on the right, plus a <strong>Map</strong> tab for the
-map-display controls. The arrow button at the right end of the header collapses it to just the list
-(and expands it again); a click on the map also collapses it.</p>
+<h2 id="the-panel">The panel<a class="headerlink" href="#the-panel" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Left</strong>: a tab per enabled system with its <strong>source configuration</strong>, plus a <strong>Map</strong> tab for the
+  display on the map.</li>
+<li><strong>Right</strong>: the <strong>tracked-vehicle list</strong>, all systems, grouped.</li>
+</ul>
+<p>The arrow at the right end of the header folds the panel down to the list and opens it again.</p>
 <figure>
 <p><img alt="The Radar panel" src="../../assets/guides/radar/radar_panel.png" /></p>
 <figcaption>
@@ -2000,111 +2072,152 @@ map-display controls. The arrow button at the right end of the header collapses 
 </figcaption>
 </figure>
 <h2 id="ads-b">ADS-B<a class="headerlink" href="#ads-b" title="Permanent link">&para;</a></h2>
-<p>ADS-B is the position broadcast that most manned aircraft transmit. Kite can collect it from <strong>three</strong>
-kinds of feed at once and merges them into <strong>one ADS-B list</strong> (de-duplicated by the aircraft's ICAO
-address, so the same plane seen by two feeds appears once):</p>
+<p>ADS-B is the position broadcast most manned aircraft transmit. Kite collects it from three kinds of
+source at once and merges them into <strong>one list</strong>: the same aircraft seen by two sources appears once
+(matched by its ICAO address).</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>What you need</th>
+<th>Offline</th>
+<th>Use it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Online services</strong></td>
+<td>internet, no hardware</td>
+<td>no</td>
+<td>you have mobile data in the field</td>
+</tr>
+<tr>
+<td><strong>Local receiver</strong></td>
+<td>an ADS-B receiver that sends MAVLink <code>ADSB_VEHICLE</code> (message #246), e.g. ADSBee, PicoADSB</td>
+<td>yes</td>
+<td>you fly without internet</td>
+</tr>
+<tr>
+<td><strong>From your UAV</strong></td>
+<td>an aircraft with its own ADS-B receiver on <strong>INAV 8.0+</strong>, connected over MSP</td>
+<td>yes</td>
+<td>the receiver is on board</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Online services.</strong> <strong>adsb.fi</strong> is built in; switch it on and it works. <strong>Add source</strong> adds another
+service that answers in the same format: a name, a URL template with the placeholders <code>{lat}</code>,
+<code>{lon}</code> and <code>{dist}</code> (nautical miles), and an optional API key. Online sources are fetched <strong>around the
+area you are looking at</strong>, the 2D map centre or the 3D camera focus, so panning the map moves the
+query. <strong>Web download radius</strong> and <strong>Online poll interval</strong> under <strong>Online service</strong> apply to all of
+them.</p>
+<p><strong>Local receiver.</strong> <strong>Add receiver</strong> under <strong>Local sources</strong>, then choose how it is connected: see
+<a href="#connecting-a-local-device">Connecting a local device</a>. MAVLink v1 and v2 are both accepted; Kite
+detects the version itself.</p>
+<p><strong>From your UAV.</strong> The <strong>UAV Source</strong> switch downloads the traffic list of the aircraft's own receiver
+over the flight link. It appears only while a flight controller that supports it is connected over
+MSP; ArduPilot and PX4 do not offer this, and neither does INAV over MAVLink
+(<a href="../connecting/#inav-over-mavlink-mspmav">MSP/MAV</a>).</p>
+<h3 id="managing-the-sources">Managing the sources<a class="headerlink" href="#managing-the-sources" title="Permanent link">&para;</a></h3>
+<p>The ADS-B tab holds, top to bottom: <strong>Alerts</strong> (see <a href="#collision-alerts">Collision alerts</a>), <strong>Online
+service</strong>, <strong>Online sources</strong> and <strong>Local sources</strong>.</p>
 <ul>
-<li><strong>Online services</strong> — public ADS-B aggregators over the internet. <strong>adsb.fi</strong> is <strong>built-in</strong> — just
-  toggle it on. You can <strong>add more</strong> as custom rows (name + URL template + optional API key) for any
-  service that answers in the same format, with the placeholders <code>{lat}</code>, <code>{lon}</code> and <code>{dist}</code> (nautical
-  miles) in the URL. Set the <strong>download radius</strong>
-  (10–100 km) and the <strong>poll interval</strong> (2–30 s) under <strong>Online service</strong>. Online feeds are fetched
-  <strong>around the area you're looking at</strong> — the 2D map centre or the 3D camera focus — so panning the map
-  moves the query. No hardware needed.</li>
-<li><strong>Local receiver</strong> — an ADS-B receiver (e.g. ADSBee, PicoADSB) that streams <strong>MAVLink
-  <code>ADSB_VEHICLE</code> (message #246)</strong>. Add a receiver row under <strong>Local sources</strong> and choose how it is
-  connected — <strong>Serial</strong>, <strong>TCP</strong> or <strong>UDP</strong> (see <a href="#connecting-a-local-device">Connecting a local device</a>).
-  Kite reads the traffic directly — fully offline. Kite accepts <strong>both MAVLink v1 and v2</strong>
-  automatically (it detects the frame version itself — there's no setting to match).</li>
-<li><strong>From your UAV</strong> — on <strong>INAV 8.0+</strong>, if your aircraft has its own ADS-B receiver, Kite can download
-  its traffic list over the existing flight link (the <strong>UAV Source</strong> toggle). This appears only when the
-  connected FC supports it; ArduPilot and PX4 don't offer this path.</li>
+<li><strong>Every source has its own switch</strong>, so you can mute one without deleting it.</li>
+<li><strong>To edit a source, switch it off.</strong> An enabled row is one line (name · count · switch); a disabled
+  row shows its fields (URL and API key, or the connection) and a delete button. New rows start
+  disabled, so you can fill them in first.</li>
+<li><strong>The badge</strong> next to the switch is the live contact count of that source (green), or a red ✕ when
+  it failed.</li>
+<li><strong>A failing source is retried less and less often</strong>, down to once a minute, and returns to your poll
+  interval as soon as a request succeeds. The other sources keep their rate.</li>
+<li><strong>A provider's rate limit</strong> (HTTP 429): when the provider says how long to wait, Kite sends that
+  source nothing until then. A daily quota can mean hours; the ✕ then reads <em>Rate limit reached</em>.</li>
 </ul>
-<h3 id="reading-the-ads-b-tab">Reading the ADS-B tab<a class="headerlink" href="#reading-the-ads-b-tab" title="Permanent link">&para;</a></h3>
-<p>Top to bottom, the ADS-B tab is organized into:</p>
-<ul>
-<li><strong>Alerts</strong> — the collision-alert toggles and thresholds (see <a href="#collision-alerts">Collision alerts</a>).</li>
-<li><strong>Online service</strong> — the <strong>download radius</strong> and <strong>poll interval</strong> that apply to all online feeds.</li>
-<li><strong>Online sources</strong> — the provider rows: the built-in adsb.fi plus any custom rows, with <strong>Add source</strong>.</li>
-<li><strong>Local sources</strong> — your hardware receivers, with <strong>Add receiver</strong>.</li>
-</ul>
-<p>Every source row has its own <strong>on/off toggle</strong> and a <strong>status badge</strong> — a green number is the live
-contact count from that feed, a red ✕ means it errored — so you can mute a feed without deleting it. A
-feed that fails is <strong>backed off automatically</strong>: Kite doubles the spacing of that feed's requests after
-every failed attempt, up to one minute, and returns to your poll interval as soon as a request succeeds
-again. When a provider answers that its <strong>rate limit</strong> is reached (HTTP 429) and says how long to wait,
-Kite sends that feed nothing until then — a daily quota can mean hours — and the ✕ reads <em>Rate limit
-reached</em> when you point at it. The other feeds keep their normal rate. An
-<strong>enabled</strong> row collapses to a single line (name · count · toggle); a <strong>disabled</strong> row expands to show
-its fields (URL / API key for online, the connection for a receiver) and a <strong>delete</strong> button. New rows
-start disabled so you can fill them in first.</p>
 <div class="admonition tip">
 <p class="admonition-title">Online ADS-B needs internet</p>
-<p>The online services need connectivity. In the field with no connection, a <strong>local receiver</strong> or the
-<strong>UAV source</strong> keep working.</p>
+<p>In the field without a connection, a <strong>local receiver</strong> or the <strong>UAV source</strong> keep working.</p>
 </div>
 <h2 id="formationflight">FormationFlight<a class="headerlink" href="#formationflight" title="Permanent link">&para;</a></h2>
 <p><strong>FormationFlight</strong> (the open-source ESP32 mesh radar, formerly INAV-Radar) lets a group of pilots see
-each other. Each aircraft carries an ESP32 module that broadcasts its position over its radio and relays
-the peers it hears. Connect a <strong>receiver module</strong> to Kite over <strong>Serial</strong>, <strong>TCP</strong> or <strong>UDP</strong> (on the
-FormationFlight tab: choose the connection as described under
-<a href="#connecting-a-local-device">Connecting a local device</a>, set a <strong>node name</strong>).</p>
-<p>To join the mesh, Kite presents itself to the module as an INAV flight controller located at your <strong>GCS
-position</strong>, so the module shares your location with the formation and relays the other peers back to you.
-Peers appear as <strong>letters (A–F)</strong> with their position, heading, speed and a <strong>link-quality</strong> indicator
-(0–4); a peer that goes silent is marked <strong>lost</strong> and kept at its last position for a while.</p>
-<p>FormationFlight contacts are for <strong>monitoring and pilot-to-pilot awareness only</strong> — they never raise
-collision alerts (those are ADS-B only, below).</p>
+each other. Each aircraft carries an ESP32 module that broadcasts its position over its radio and
+relays the peers it hears.</p>
+<ol>
+<li>Connect a <strong>receiver module</strong> to Kite: in the <strong>FormationFlight</strong> tab, choose the connection as
+   described under <a href="#connecting-a-local-device">Connecting a local device</a>.</li>
+<li>Set a <strong>Node name</strong>.</li>
+</ol>
+<p>Kite presents itself to the module as an INAV flight controller at your <strong>GCS position</strong>, so the
+module shares your location with the formation and relays the other peers back to you. Peers appear
+as <strong>letters (A–F)</strong> with position, heading, speed and <strong>link quality</strong> (0–4). A peer that goes silent
+is marked <strong>lost</strong> and kept at its last position for a while.</p>
+<p>FormationFlight contacts are for awareness only: they <strong>never raise collision alerts</strong> (those are
+ADS-B only).</p>
 <p>For the module firmware and hardware, see the
 <a href="https://github.com/FormationFlight/FormationFlight">FormationFlight project</a>.</p>
 <h2 id="connecting-a-local-device">Connecting a local device<a class="headerlink" href="#connecting-a-local-device" title="Permanent link">&para;</a></h2>
-<p>An ADS-B receiver and the FormationFlight module are each connected in one of three ways, chosen in the
+<p>An ADS-B receiver and the FormationFlight module each connect in one of three ways, chosen in the
 first field of their row:</p>
+<table>
+<thead>
+<tr>
+<th>Connection</th>
+<th>You enter</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Serial</strong></td>
+<td><strong>port</strong> and <strong>baud rate</strong></td>
+<td>not on iPhone and iPad, which have no serial ports</td>
+</tr>
+<tr>
+<td><strong>TCP</strong></td>
+<td>the device's <strong>IP address</strong> and <strong>port</strong>; Kite connects to it</td>
+<td>a host name does not work, it has to be the address</td>
+</tr>
+<tr>
+<td><strong>UDP</strong></td>
+<td>the <strong>port</strong>; the IP address is optional</td>
+<td>Kite listens on that port and the device (or its bridge) must send there. New rows start on <strong>14551</strong> (ADS-B) and <strong>14552</strong> (FormationFlight), clear of 14550 where a UDP flight link normally listens</td>
+</tr>
+</tbody>
+</table>
+<p>TCP and UDP carry the same bytes as a serial cable, so any serial-to-network bridge works that passes
+them through unchanged.</p>
+<p>Kite keeps the connections apart:</p>
 <ul>
-<li><strong>Serial</strong> — pick the <strong>port</strong> and the <strong>baud rate</strong>. Not offered on iPhone and iPad, which have no
-  serial ports.</li>
-<li><strong>TCP</strong> — enter the device's <strong>IP address</strong> and <strong>port</strong>; Kite connects to it. A host name does not
-  work here, it has to be the address.</li>
-<li><strong>UDP</strong> — enter the <strong>port</strong>. Kite listens on that port on this computer and the device (or the
-  bridge it hangs on) must send its data there; the IP address is optional. New rows start on <strong>14551</strong>
-  for an ADS-B receiver and <strong>14552</strong> for FormationFlight, so they stay clear of 14550, where a UDP
-  flight link normally listens.</li>
-</ul>
-<p>A TCP or UDP link carries the same bytes the device would send over a serial cable, so any
-serial-to-network bridge works as long as it passes them through unchanged.</p>
-<p>Kite keeps the connections apart for you:</p>
-<ul>
-<li>A <strong>serial port</strong> that another radar source or the flight connection already uses is shown as
-  <em>in use</em> and cannot be picked. The same holds the other way round: in the connection bar, a port
-  held by a running radar source is greyed out with <em>used by radar</em>.</li>
-<li>Two UDP links cannot listen on the same port. If a radar source uses a port that another source or
-  the flight connection is set to, the row shows a warning, and the source that comes second gets no
+<li><strong>A serial port</strong> that another radar source or the flight connection uses is shown as <em>in use</em> and
+  cannot be picked. In the connection bar, a port held by a running radar source is greyed out with
+  <em>used by radar</em>.</li>
+<li><strong>Two UDP links cannot listen on the same port.</strong> If a radar source uses a port that another source
+  or the flight connection is set to, the row shows a warning, and the one that comes second gets no
   data until the port is free.</li>
 </ul>
 <h2 id="the-tracked-vehicle-list">The tracked-vehicle list<a class="headerlink" href="#the-tracked-vehicle-list" title="Permanent link">&para;</a></h2>
-<p>The right side lists <strong>every</strong> contact, grouped <strong>ADS-B → FormationFlight</strong>, each on one row. Columns are
-tailored per system (ADS-B carries altitude, ground speed, a vertical trend and an aircraft-type
-abbreviation; FormationFlight carries the relative altitude and link quality).</p>
+<p>The right side lists every contact, grouped <strong>ADS-B → FormationFlight</strong>, one row each. ADS-B rows show
+altitude, ground speed, a vertical trend and an aircraft-type abbreviation; FormationFlight rows the
+relative altitude and link quality.</p>
 <ul>
-<li><strong>Distance and bearing</strong> are measured from your <strong>connected UAV</strong> (when it has a GPS fix), otherwise
+<li><strong>Distance and bearing</strong> are measured from your <strong>connected UAV</strong> when it has a GPS fix, otherwise
   from your <strong>GCS location</strong>.</li>
 <li>Contacts <strong>fade with age</strong> and drop off after their time-out.</li>
-<li>Selecting a row highlights that contact on the map (and vice-versa). A second click on the selected row
-  centres the map on the contact while the map is in free mode; the row then loses its frame and stays highlighted. The
-  selection stays, so you can keep following the contact; click its marker on the map to clear it.</li>
+<li><strong>Select a row</strong> to highlight the contact on the map, and the other way round. A second click on the
+  selected row centres the map on it while the map is in free mode. The selection stays, so you can
+  keep following the contact; click its marker on the map to clear it.</li>
 </ul>
 <h2 id="on-the-map">On the map<a class="headerlink" href="#on-the-map" title="Permanent link">&para;</a></h2>
-<p>Contacts render on both the 2D and 3D maps in their own layer, oriented to heading, with the callsign as
-a label (full readout on hover / when selected). Configure the display from the panel's <strong>Map</strong> tab.</p>
-<p><strong>Colour means altitude — relative to you, not distance.</strong> The scale is centred on <em>your</em> level (the
-UAV's altitude with a fix, else the ground at your GCS):</p>
+<p>Contacts are drawn on the 2D and 3D map, turned to their heading, with the callsign as a label (the
+full readout on hover or when selected).</p>
+<p><strong>Colour means altitude relative to you</strong>, not distance. The scale is centred on your level: the UAV's
+altitude with a fix, else the ground at your GCS.</p>
 <ul>
-<li><strong>violet</strong> = right at your level (highest danger),</li>
-<li>warming through <strong>red → yellow → green → white</strong> as a contact climbs above you,</li>
-<li><strong>blue</strong> for anything below you.</li>
+<li><strong>violet</strong>: at your level (highest danger)</li>
+<li><strong>red → yellow → green → white</strong>: further and further above you</li>
+<li><strong>blue</strong>: below you</li>
 </ul>
-<p>A legend in the Map tab shows the scale. In <strong>3D</strong>, near-level contacts also get a drop-line to the
-ground and a footprint circle so you can judge where they are.</p>
+<p>The <strong>Map</strong> tab has a legend of the scale. In <strong>3D</strong>, contacts near your level also get a drop-line to
+the ground and a footprint circle.</p>
 <figure>
 <p><img alt="The contact models by ADS-B category" src="../../assets/guides/radar/adsb_models.png" /></p>
 <figcaption>
@@ -2113,15 +2226,33 @@ become a flat ring, FormationFlight peers the generic UAV arrow. The model's own
 the altitude scale replaces it.</p>
 </figcaption>
 </figure>
-<p>Map controls (Map tab):</p>
-<ul>
-<li><strong>Show all</strong> — ignore the relevance filters and draw everything.</li>
-<li><strong>Radius</strong> — contacts beyond it are dimmed and shrunk (never hidden).</li>
-<li><strong>Max altitude</strong> — a hard ceiling that hides high airliners from the map as clutter (they stay in the
-  list); anything descending toward your level is shown regardless.</li>
-<li><strong>Per-system visibility</strong> — show/hide ADS-B or FormationFlight on the map independently of tracking
-  them.</li>
-</ul>
+<p>The <strong>Map</strong> tab controls what is drawn; the list keeps every contact:</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Show all</strong></td>
+<td>draws everything; <strong>Radius</strong> and <strong>Max altitude</strong> have no effect then</td>
+</tr>
+<tr>
+<td><strong>Radius</strong></td>
+<td>contacts beyond it are drawn dimmed and smaller, never hidden</td>
+</tr>
+<tr>
+<td><strong>Max altitude</strong></td>
+<td>hides ADS-B contacts above it from the map, e.g. airliners at cruise level; a contact no more than 2 km above you is drawn regardless</td>
+</tr>
+<tr>
+<td><strong>ADS-B</strong>, <strong>FormationFlight</strong></td>
+<td>show or hide a system on the map, independent of tracking it</td>
+</tr>
+</tbody>
+</table>
 <figure>
 <p><img alt="Contacts on the map with the altitude colour scale" src="../../assets/guides/radar/radar_map.png" /></p>
 <figcaption>
@@ -2130,23 +2261,38 @@ drop-lines for near-level contacts.</p>
 </figcaption>
 </figure>
 <h2 id="collision-alerts">Collision alerts<a class="headerlink" href="#collision-alerts" title="Permanent link">&para;</a></h2>
-<p>For <strong>ADS-B traffic only</strong>, Kite can warn you when a contact threatens your <strong>connected UAV</strong> (it needs a
-valid GPS fix on your aircraft; without one, alerts are off). There are two stages, each toggled in the
-ADS-B tab's <strong>Alerts</strong> group:</p>
+<p>For <strong>ADS-B traffic only</strong>, Kite warns you when a contact threatens your <strong>connected UAV</strong>. Alerts need
+a GPS fix on your aircraft; without one they are off. Two stages, each switched in the <strong>Alerts</strong> group
+of the ADS-B tab:</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>When</th>
+<th>Shown</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Stage 1 — Caution</strong></td>
+<td>a contact is inside the <strong>Proximity radius</strong> and within the <strong>Vertical separation</strong>, and the distance is decreasing</td>
+<td>yellow</td>
+</tr>
+<tr>
+<td><strong>Stage 2 — Collision warning</strong></td>
+<td>Kite predicts the closest point of approach from both 3D tracks (course and climb / sink) and, within the <strong>CPA look-ahead</strong>, the contact would pass closer than the <strong>CPA miss radius</strong> sideways and the <strong>CPA miss height</strong> vertically</td>
+<td>red, with a suggested evasion</td>
+</tr>
+</tbody>
+</table>
+<p>An alert shows as:</p>
 <ul>
-<li><strong>Stage 1 — Caution</strong> — a contact is within the <strong>warn radius</strong> and the <strong>distance is decreasing</strong>.
-  Cheap and always available; shown yellow.</li>
-<li><strong>Stage 2 — Collision warning</strong> — Kite predicts the <strong>closest point of approach</strong> from both 3D tracks
-  (course + climb/sink) and warns if the predicted miss is too small within the look-ahead window. Shown
-  red, with a suggested evasion.</li>
+<li>a <strong>banner</strong> along the top of the map, listing every affected contact (click a row to select it);</li>
+<li>a <strong>tone</strong> (<strong>Alert sound</strong>) and a spoken callout in your UI language (<strong>Alert voice</strong>);</li>
+<li>a <strong>pulsing highlight</strong> on the contact on both maps.</li>
 </ul>
-<p>Alerts surface as a <strong>banner</strong> along the top of the map (listing every affected contact, click a row to
-select it), an <strong>audible</strong> tone and an optional <strong>spoken</strong> callout (in your UI language), and a <strong>pulsing
-highlight</strong> on the contact on both maps. Sound and voice have separate switches, and the numeric
-thresholds (warn radius, vertical separation, CPA miss distances and look-ahead) are <strong>adjustable</strong> in
-the same group. The banner never lies over an open panel, so it cannot cover a control you are about to
-use. Where a panel hides it — a small window, a phone — the <strong>title bar of the panel turns red or
-amber</strong> with the alert instead; park the panel to see the banner.</p>
+<p>The banner never covers an open panel. Where a panel hides it (a small window, a phone), the panel's
+<strong>title bar turns red or amber</strong> instead; park the panel to see the banner.</p>
 <figure>
 <p><img alt="A collision alert" src="../../assets/guides/radar/radar_alert.png" /></p>
 <figcaption>
@@ -2155,13 +2301,105 @@ amber</strong> with the alert instead; park the panel to see the banner.</p>
 </figure>
 <div class="admonition warning">
 <p class="admonition-title">An aid, not separation</p>
-<p>These alerts help you spot converging traffic — they are <strong>not</strong> an anti-collision system and don't
-command your aircraft. Keep visual watch and follow your local rules.</p>
+<p>These alerts help you spot converging traffic. They are <strong>not</strong> an anti-collision system and do
+not command your aircraft. Keep visual watch and follow your local rules.</p>
 </div>
+<h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h2>
+<p>The radar is switched on in <strong><a href="../../reference/settings/#telemetry">Settings → Data → Telemetry</a></strong>;
+everything else is set in the Radar panel.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Where</th>
+<th>Values</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Radar Tracking</strong>, <strong>ADS-B</strong>, <strong>FormationFlight</strong></td>
+<td>Settings → Data → Telemetry</td>
+<td>on / off</td>
+<td>on, on, off</td>
+</tr>
+<tr>
+<td><strong>Web download radius</strong></td>
+<td>ADS-B tab → Online service</td>
+<td>10, 25, 50, 75, 100 km</td>
+<td>25 km</td>
+</tr>
+<tr>
+<td><strong>Online poll interval</strong></td>
+<td>ADS-B tab → Online service</td>
+<td>2, 5, 10, 30 s</td>
+<td>5 s</td>
+</tr>
+<tr>
+<td><strong>UAV Source</strong></td>
+<td>ADS-B tab</td>
+<td>on / off</td>
+<td>off</td>
+</tr>
+<tr>
+<td><strong>Stage 1 — Caution</strong>, <strong>Stage 2 — Collision warning</strong>, <strong>Alert sound</strong>, <strong>Alert voice</strong></td>
+<td>ADS-B tab → Alerts</td>
+<td>on / off</td>
+<td>on</td>
+</tr>
+<tr>
+<td><strong>Proximity radius</strong></td>
+<td>ADS-B tab → Alerts</td>
+<td>100 m – 50 km</td>
+<td>5000 m</td>
+</tr>
+<tr>
+<td><strong>Vertical separation</strong></td>
+<td>ADS-B tab → Alerts</td>
+<td>50 – 10000 m</td>
+<td>2000 m</td>
+</tr>
+<tr>
+<td><strong>CPA miss radius</strong></td>
+<td>ADS-B tab → Alerts</td>
+<td>50 – 20000 m</td>
+<td>1000 m</td>
+</tr>
+<tr>
+<td><strong>CPA miss height</strong></td>
+<td>ADS-B tab → Alerts</td>
+<td>25 – 5000 m</td>
+<td>250 m</td>
+</tr>
+<tr>
+<td><strong>CPA look-ahead</strong></td>
+<td>ADS-B tab → Alerts</td>
+<td>5 – 180 s</td>
+<td>45 s</td>
+</tr>
+<tr>
+<td><strong>Show all</strong></td>
+<td>Map tab</td>
+<td>on / off</td>
+<td>off</td>
+</tr>
+<tr>
+<td><strong>Radius</strong></td>
+<td>Map tab</td>
+<td>10, 25, 50, 75, 100 km</td>
+<td>50 km</td>
+</tr>
+<tr>
+<td><strong>Max altitude</strong></td>
+<td>Map tab</td>
+<td>3000, 5000, 8000, 10000, 12000 m</td>
+<td>10000 m</td>
+</tr>
+</tbody>
+</table>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Aeronautical airspace, airports and obstacles live in the neighbouring <strong>Airspace Manager</strong>: see
-  <strong><a href="../safety/">Safety</a></strong>.</li>
+<li>Airspaces, airports and obstacles: <strong><a href="../airspace/">Airspace Manager</a></strong>.</li>
 <li>See contacts in 3D: <strong><a href="../map-3d/">3D map</a></strong>.</li>
 </ul>
 

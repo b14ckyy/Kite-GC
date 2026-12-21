@@ -1328,6 +1328,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -1906,7 +1934,11 @@ decision record (ADRs) is kept internally.</p>
 </tr>
 <tr>
 <td>Serial</td>
-<td><code>serialport</code> (Rust)</td>
+<td><code>serialport</code> (Rust) on the desktop; on Android the USB Host API in Kotlin (<code>UsbSerial.kt</code>) behind a JNI shim, <code>serialport</code> only for built-in UARTs; none on iOS</td>
+</tr>
+<tr>
+<td>Mobile</td>
+<td>Android: the committed Gradle project in <code>src-tauri/gen/android</code> (Kotlin for USB, BLE, the background service and the video surface) plus <code>src-tauri/src/android/</code> over JNI. iOS / iPadOS: Rust through <code>objc2</code> bindings (CoreBluetooth, UIKit video host); the Xcode project is generated</td>
 </tr>
 <tr>
 <td>i18n</td>
@@ -1933,6 +1965,19 @@ whether telemetry arrived over MSP or MAVLink.</p>
   what the connected aircraft supports (minimum INAV 7.0, ArduPilot 4.1).</li>
 <li><strong>Database</strong> uses an incremental <code>PRAGMA user_version</code> migration chain (earlier migrations are never
   modified) for the flight log, vehicle and battery libraries.</li>
+<li><strong>Video</strong> (<code>video/</code>) has Kite's own RTSP client (<code>video/rtsp/</code>) feeding a native hardware decode sink
+  per OS — Media Foundation + D3D11 (Windows), GStreamer (Linux), VideoToolbox through
+  <code>AVSampleBufferDisplayLayer</code> (macOS, iPad), MediaCodec (Android) — that draws into a native layer
+  below the transparent WebView. The classic path (MediaMTX / ffmpeg helpers) and native capture
+  remain beside it.</li>
+<li><strong>Further feature modules</strong> include <code>telemetry_api/</code> (read-only JSON telemetry over TCP / UDP / HTTP),
+  <code>weather/</code> (Open-Meteo wind by height), <code>terrain/</code> (Copernicus DEM), <code>aero/</code> (OpenAIP airspace data),
+  <code>custom_maps/</code> (offline tile folders, desktop), <code>radar/</code>, and <code>user_file.rs</code> (picked files as real
+  paths: Android <code>content://</code> and iOS <code>file://</code> included).</li>
+<li><strong>Platform layer:</strong> <code>src-tauri/src/android/</code> (JNI into the Kotlin side), <code>ios_device.rs</code>, and
+  <code>link_presence.rs</code> (Android foreground service, screen-awake rule on every platform). The frontend
+  reads capability flags from <code>src/lib/platform.ts</code> (<code>isPhone</code>, <code>hasVideo</code>, <code>hasRcControl</code>, …) and
+  hides what a platform cannot do.</li>
 </ul>
 <h2 id="frontend-svelte-5">Frontend (Svelte 5)<a class="headerlink" href="#frontend-svelte-5" title="Permanent link">&para;</a></h2>
 <p>The UI is <strong>runes-only</strong> Svelte 5 (<code>$state</code>, <code>$derived</code>, <code>$effect</code>, <code>$props</code>) — no legacy Svelte 4
@@ -1947,13 +1992,15 @@ syntax. Code is split by responsibility:</p>
 <li><code>components/</code> — self-contained UI via <code>$props()</code></li>
 </ul>
 <p>Page components stay thin orchestrators; substantial UI, utilities or heavy CSS are extracted into
-components. The theme follows the INAV Configurator dark style.</p>
+components. The interface has one fixed dark theme, see
+<strong><a href="../ui-framework/">UI framework &amp; theme</a></strong>.</p>
 <h2 id="data-flow">Data flow<a class="headerlink" href="#data-flow" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Live:</strong> the backend polls/decodes the link and emits telemetry events → frontend stores → widgets,
   the 2D/3D map, and the recorder.</li>
 <li><strong>Recording &amp; replay:</strong> flights are recorded to the SQLite log; the same rendering pipeline replays
-  them, and importers bring in INAV blackbox, ArduPilot Dataflash, MAVLink <code>.tlog</code> and raw-MSP logs.</li>
+  them, and importers bring in INAV blackbox (decoded in-process), ArduPilot Dataflash, PX4 ULog,
+  MAVLink <code>.tlog</code>, raw-MSP logs and Kite's own <code>.kflight</code>.</li>
 <li><strong>3D:</strong> CesiumJS renders the globe, terrain, the flight track and mission overlay, with an FPV cockpit
   camera; it shares the unified telemetry/mission model with the 2D map so the two stay in sync.</li>
 </ul>

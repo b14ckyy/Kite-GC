@@ -1362,6 +1362,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#about" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        About
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1562,6 +1573,34 @@
     
   
     Video
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
   
 
     
@@ -2133,6 +2172,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#about" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        About
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2200,7 +2250,7 @@ clicked into ignores the wheel, so scrolling the panel never changes a value by 
 </tr>
 <tr>
 <td><strong>Night Mode</strong></td>
-<td>Dim the 2D map at night — Off / Auto (by local time) / On.</td>
+<td>Dim the 2D map at night — Off / Auto / On. <strong>Auto</strong> dims gradually with the height of the sun at your position (<em>Your Location</em>, else the aircraft's home position, else the last map centre); <strong>On</strong> dims fully.</td>
 <td>Auto</td>
 </tr>
 <tr>
@@ -2215,7 +2265,7 @@ clicked into ignores the wheel, so scrolling the panel never changes a value by 
 </tr>
 <tr>
 <td><strong>GCS marker</strong></td>
-<td>How the ground-station position is sourced — Off / Manual (draggable — place it once; <strong>Reset</strong> snaps it back to <em>Your Location</em>) / Continuous (live). Used as the reference when no aircraft fix is available. While your own position is still unknown, the aircraft's home position stands in for it.</td>
+<td>How the ground-station position is sourced — Off / Manual (draggable — place it once, or right-click the 2D map and choose <strong>Set GCS here</strong>; <strong>Reset</strong> snaps it back to <em>Your Location</em>) / Continuous (live). Used as the reference when no aircraft fix is available. While your own position is still unknown, the aircraft's home position stands in for it.</td>
 <td>Continuous</td>
 </tr>
 </tbody>
@@ -2224,6 +2274,9 @@ clicked into ignores the wheel, so scrolling the panel never changes a value by 
 <p>Toggle each <strong>widget</strong> on or off; the indicator shows which dock it currently lives in. For what each
 widget shows, see the <strong><a href="../../getting-started/quick-tour/">Quick tour</a></strong>. By default Battery, Speed, AHI,
 Altitude and Compass sit in the bottom dock and Home, RC Link and GPS in the right dock; the rest are off.</p>
+<p>On a phone the indicator reads <strong>Page 1</strong> / <strong>Page 2</strong> (the widget column), <strong>Bottom left</strong>,
+<strong>Bottom centre</strong>, <strong>Bottom right</strong> or <strong>Off</strong>. When the widget grid is full on both pages, switching
+another widget on shows <strong>No free slot</strong> — shrink or switch off another widget first.</p>
 <h3 id="units">Units<a class="headerlink" href="#units" title="Permanent link">&para;</a></h3>
 <p>These are <strong>global</strong> — every widget, map read-out and panel follows them. See
 <strong><a href="../../guides/telemetry-and-display/">Telemetry &amp; display</a></strong>.</p>
@@ -2285,7 +2338,7 @@ Altitude and Compass sit in the bottom dock and Home, RC Link and GPS in the rig
 </tr>
 <tr>
 <td><strong>System Messages</strong></td>
-<td>How many in-app notifications to show — Off / Errors / Warnings / All / Debug (verbose). <em>All</em> shows everything up to the firmware's info level; <em>Debug (verbose)</em> adds its developer-level texts (MAVLink severity <em>debug</em> — ArduPilot's "Sending unknown message …", for example), without a sound. <strong>Currently MAVLink (ArduPilot / PX4) only</strong> — INAV has no equivalent message source.</td>
+<td>How many in-app notifications to show — Off / Errors / Warnings / All / Debug (verbose). <em>All</em> shows everything up to the firmware's info level; <em>Debug (verbose)</em> adds its developer-level texts (MAVLink severity <em>debug</em> — ArduPilot's "Sending unknown message …", for example), without a sound. <strong>MAVLink links only</strong> (ArduPilot, PX4, and INAV when connected over MAVLink); an INAV connected over MSP sends no such messages. See <strong><a href="../../guides/telemetry-and-display/#system-messages">System messages</a></strong>.</td>
 <td>Warnings</td>
 </tr>
 </tbody>
@@ -2535,7 +2588,7 @@ how smooth the instruments feel; the rest is automatic.</p>
 </tr>
 <tr>
 <td><strong>Telemetry API</strong></td>
-<td>Serve the live telemetry to other programs as JSON, read-only: a <strong>TCP stream</strong> (port 27300), an <strong>HTTP snapshot</strong> (port 27301) and/or <strong>UDP subscribers</strong> (port 27300, a client subscribes by sending the word <code>subscribe</code>); <strong>Reachable on the network</strong> switches the listeners from loopback to all interfaces; <strong>Update rate</strong> 1–10 Hz. The status line shows the endpoints and connected clients. Full contract: <strong><a href="../telemetry-api/">Telemetry API</a></strong>.</td>
+<td>Serve the live telemetry to other programs as JSON, read-only: a <strong>TCP stream</strong> (port 27300), an <strong>HTTP snapshot</strong> (port 27301) and/or <strong>UDP subscribers</strong> (port 27300, a client subscribes by sending the word <code>subscribe</code>); <strong>Reachable on the network</strong> switches the listeners from loopback to all interfaces; <strong>Update rate</strong> 1–10 Hz. The status line shows the endpoints and connected clients. Once switched on: TCP and HTTP on, UDP off, <em>Reachable on the network</em> off, 5 Hz. Full contract: <strong><a href="../telemetry-api/">Telemetry API</a></strong>.</td>
 <td>Off</td>
 </tr>
 <tr>
@@ -2564,17 +2617,17 @@ switch them off to save bandwidth on a slow over-the-air radio, and on when the 
 <tbody>
 <tr>
 <td><strong>Enable Flight Logbook</strong></td>
-<td>Record a flight-summary entry per flight in the logbook.</td>
+<td>Record a flight-summary entry per flight in the logbook. Off also hides the Logbook tool.</td>
 <td>On</td>
 </tr>
 <tr>
 <td><strong>Enable Flight Recording</strong></td>
-<td>Record the full telemetry track for replay.</td>
+<td>Record the full telemetry track for replay. Off switches <strong>Save Raw Data Logs</strong> off and greys out both raw-log switches.</td>
 <td>On</td>
 </tr>
 <tr>
 <td><strong>Save Raw Data Logs</strong></td>
-<td>Also keep the raw MSP/MAVLink stream (<code>.rawmsp</code> / <code>.tlog</code>) for each recording.</td>
+<td>Also keep the raw MSP/MAVLink stream (<code>.rawmsp</code> / <code>.tlog</code>) for each recording. With <strong>Enable Flight Logbook</strong> off and <strong>Enable Flight Recording</strong> on it is forced on and locked: the raw log is then the only record.</td>
 <td>Off</td>
 </tr>
 <tr>
@@ -2594,7 +2647,7 @@ switch them off to save bandwidth on a slow over-the-air radio, and on when the 
 </tr>
 <tr>
 <td><strong>Database Folder</strong> <em>(desktop only)</em></td>
-<td>Where the logbook database lives — <strong>Choose</strong> a folder or <strong>Use Default</strong>. Kite asks whether to move the database along, see <a href="../../guides/logbook/#changing-the-database-folder">Logbook</a>.</td>
+<td>Where the logbook database lives — <strong>Choose</strong> a folder or <strong>Use Default</strong>. Kite asks whether to move the database along, see <a href="../../guides/logbook/#changing-the-database-folder">Logbook</a>. Both buttons are greyed out while a vehicle is connected.</td>
 <td>default path</td>
 </tr>
 <tr>
@@ -2619,7 +2672,7 @@ switch them off to save bandwidth on a slow over-the-air radio, and on when the 
 </tr>
 <tr>
 <td><strong>Compact Database</strong> <em>(desktop only)</em></td>
-<td><strong>Compact now</strong> rebuilds the database file to reclaim space (rarely needed — deleting flights already frees space in the background). Kite shows a blocking notice until it is done; on a hard disk or an SD card this can take several minutes. If a flight is being recorded or an import is running, Kite refuses with a message. While it runs it needs free space: up to the size of the database next to the database file, and about the same again in the system's temporary folder. On Android and iOS the button is not shown: the database holds no original log files there, and deleting flights already gives the space back.</td>
+<td><strong>Compact now</strong> rebuilds the database file to reclaim space (rarely needed — deleting flights already frees space in the background). Kite shows a blocking notice until it is done; on a hard disk or an SD card this can take several minutes. When it is done, Kite names the new size and how much space was freed. If a flight is being recorded or an import is running, Kite refuses with a message. While it runs it needs free space: up to the size of the database next to the database file, and about the same again in the system's temporary folder. On Android and iOS the button is not shown: the database holds no original log files there, and deleting flights already gives the space back.</td>
 <td>—</td>
 </tr>
 <tr>
@@ -2657,16 +2710,20 @@ switch them off to save bandwidth on a slow over-the-air radio, and on when the 
 </tr>
 <tr>
 <td><strong>Log File</strong></td>
-<td><strong>Open Folder</strong> opens the folder containing the diagnostic log in your file manager. Kite writes one file per day and keeps the last 30 days; a file stops at 50 MB and the log continues in a second file for that day (see <a href="../../troubleshooting/connection/#getting-a-diagnostic-log">Getting a diagnostic log</a>).</td>
+<td><strong>Open Folder</strong> opens the folder containing the diagnostic log in your file manager. Kite writes one file per day and keeps the last 30 days; a file stops at 50 MB and the log continues in a second file for that day (see <a href="../../troubleshooting/connection/#getting-a-diagnostic-log">Getting a diagnostic log</a>). The path of the current log file is always shown below the button, so you can reach it by hand when no file manager opens.</td>
 <td>—</td>
 </tr>
 <tr>
-<td><strong>Log File</strong> → <strong>Share log file</strong> (Android)</td>
-<td>Replaces <strong>Open Folder</strong> there — the log folder is app-private, no file manager can reach it. Opens a list of the day files, newest first, each with its date and size and the one this session writes tagged <strong>current</strong>; tap one to hand it to the Android share sheet (mail, messenger, a text editor). <strong>Close</strong> dismisses the list.</td>
+<td><strong>Log File</strong> → <strong>Share log file</strong> (Android, iOS)</td>
+<td>Replaces <strong>Open Folder</strong> there — the log folder is app-private, no file manager can reach it. Opens a list of the day files, newest first, each with its date and size and the one this session writes tagged <strong>current</strong>; tap one to hand it to the system share sheet (mail, messenger, a text editor). <strong>Close</strong> dismisses the list.</td>
 <td>—</td>
 </tr>
 </tbody>
 </table>
+<h2 id="about">About<a class="headerlink" href="#about" title="Permanent link">&para;</a></h2>
+<p>The <strong>About</strong> button in the panel header opens Kite's version (with build commit and date), the
+license, links to the source code, the privacy policy and the community Discord, the runtime, the
+supported autopilot firmware and the third-party licenses.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The interface map: <strong><a href="../../getting-started/quick-tour/">Quick tour</a></strong>.</li>

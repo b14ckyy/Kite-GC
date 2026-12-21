@@ -1465,6 +1465,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../troubleshooting/log-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log import
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../troubleshooting/reporting-issues/" class="md-nav__link">
         
   
@@ -1935,8 +1963,8 @@
 
 
 <h1 id="quick-tour">Quick tour<a class="headerlink" href="#quick-tour" title="Permanent link">&para;</a></h1>
-<p>A two-minute look at the Kite interface, so you know where everything lives. Don't worry about the
-details here — each area has its own guide; this is just the map of the cockpit.</p>
+<p>A short look at the Kite interface, so you know where everything lives. Each area has its own guide
+with the details; this page is the map of the cockpit.</p>
 <figure>
 <p><img alt="The Kite interface with its main regions numbered" src="../../assets/getting-started/ui_overview.png" /></p>
 <figcaption>
@@ -1991,317 +2019,331 @@ details here — each area has its own guide; this is just the map of the cockpi
 </tr>
 </tbody>
 </table>
+<p>A phone has a layout of its own, see <a href="#kite-on-a-phone">Kite on a phone</a>.</p>
 <h2 id="1-top-bar">1 · Top bar<a class="headerlink" href="#1-top-bar" title="Permanent link">&para;</a></h2>
-<p>The command centre. From left to right:</p>
+<p>From left to right:</p>
 <ul>
-<li><strong>Brand &amp; version</strong> — the Kite logo and the running version.</li>
-<li><strong>Aircraft status (centre)</strong> — the <strong>arming indicator</strong>, a row of <strong>sensor-health tiles</strong> (gyro, acc,
-  mag, baro, GPS, and rangefinder/airspeed when fitted — green = OK, amber = warning, red = fault), and
-  the <strong>battery</strong> readout. Tiles only appear for sensors your craft actually reports, so the row adapts
-  to the airframe.</li>
-<li><strong>Map search (magnifier)</strong> — jump to a place or to coordinates, or to your own position; see
+<li><strong>Brand &amp; version</strong>: the Kite logo and the running version.</li>
+<li><strong>Aircraft status</strong> (centre): the <strong>arming indicator</strong>, a <strong>tile per sensor</strong> your aircraft reports
+  (green OK, amber warning, red fault) and the <strong>battery</strong>. See
+  <a href="../../guides/telemetry-and-display/#aircraft-status-top-bar">Aircraft status</a>.</li>
+<li><strong>Map search</strong> (magnifier): jump to a place, to coordinates or to your own position. See
   <a href="../../guides/telemetry-and-display/#map-search">Map search</a>.</li>
-<li><strong>Connection controls (right)</strong> — protocol, transport and port while disconnected; once connected
-  they're replaced by the live link status and a <strong>Disconnect</strong> button. See the
-  <strong><a href="../../guides/connecting/">Connecting guide</a></strong>.</li>
-<li><strong>⇅ Relay</strong> — opens the telemetry <strong><a href="../../guides/relay-and-forwarding/">relay/forwarding</a></strong> dropdown.</li>
-<li><strong>≡ Raw</strong> — appears while connected and opens a popup with every raw telemetry value — see
+<li><strong>Connection controls</strong> (right): protocol, transport and port while disconnected; once connected,
+  the live link status and a <strong>Disconnect</strong> button. See the <strong><a href="../../guides/connecting/">Connecting guide</a></strong>.</li>
+<li><strong>⇅ Relay</strong>: sends the live telemetry on to a second link, see
+  <strong><a href="../../guides/relay-and-forwarding/">Relay &amp; forwarding</a></strong>.</li>
+<li><strong>≡ Raw</strong> (while connected): a popup with every raw telemetry value, see
   <strong><a href="../../guides/telemetry-and-display/#raw-telemetry">Raw telemetry</a></strong>.</li>
-<li><strong>Window controls</strong> — minimise / maximise / close. On macOS they are the three traffic-light buttons
-  at the left end of the bar, in front of the logo; tablets and phones have none.</li>
+<li><strong>Window controls</strong>: minimise, maximise, close.</li>
 </ul>
 <h2 id="2-navigation-rail-panels">2 · Navigation rail &amp; panels<a class="headerlink" href="#2-navigation-rail-panels" title="Permanent link">&para;</a></h2>
-<p>The strip down the <strong>left edge</strong> is the navigation rail. Click an icon to open its <strong>panel</strong>. Click the
-<strong>same icon again</strong> to <strong>park</strong> the panel: it slides out to the left and the map gets the whole screen,
-but nothing is lost — a mission you are editing stays in edit mode, a half-filled form keeps its values,
-and the next click brings the panel straight back (the icon shows a dashed frame while it is parked).
-Switching to another tool or closing the rail with its toggle closes the panel for real. Where a panel
-covers a large part of the map — a small window, a tablet, a phone — it <strong>parks itself</strong> when you start
-something that goes on on the map: placing a waypoint or tapping one in the list while editing,
-starting a survey pattern, loading a library mission onto the map, adding a geozone, a fence or a rally
-point, switching their editing on or pressing <strong>Show on map</strong>, setting a safehome, or switching
-<strong>Guided</strong> on. It does not come back on its own; tap its icon when you need it again. Only one panel
-is open at a time, and the map stays live behind it. Some tools appear <strong>only when relevant</strong> (e.g.
-<em>Control</em> only on an ArduPilot/PX4 link), so the rail stays uncluttered.</p>
-<p>Each tool, at a glance — expand for a quick description and the link to its full guide:</p>
+<p>The rail down the <strong>left edge</strong> holds the tools. Click an icon to open its <strong>panel</strong>. Only one panel is
+open at a time, and the map stays live behind it.</p>
+<ul>
+<li><strong>Click the same icon again</strong> to <strong>park</strong> the panel: it slides out and the map gets the whole screen,
+  but nothing is lost. A mission you are editing stays in edit mode, a half-filled form keeps its
+  values. The icon shows a dashed frame while the panel is parked; the next click brings it back.</li>
+<li><strong>Switching to another tool</strong>, or closing the rail with its toggle, closes the panel for real.</li>
+<li><strong>Where a panel covers a large part of the map</strong> (a small window, a tablet, a phone), it parks
+  itself when you start something on the map: placing a waypoint or tapping one in the list while
+  editing, starting a survey pattern, loading a library mission, adding a geozone, a fence or a rally
+  point, switching their editing on or pressing <strong>Show on map</strong>, setting a safehome, or switching
+  <strong>Guided</strong> on. It does not come back on its own: tap its icon when you need it again.</li>
+</ul>
+<p>Some tools are on the rail only under a condition, named with each tool below.</p>
 <details class="note">
 <summary>UAV Info</summary>
-<p>Flight-controller identity (firmware variant, version, board) and live vehicle status — a quick
-read-out of what you're connected to and how it's doing.</p>
+<p>What you are connected to: firmware, version, board and vehicle type, and on INAV the features
+Kite can use. One click saves the aircraft to the vehicle library.</p>
 <p><img alt="The UAV Info panel" src="../../assets/guides/telemetry/uav_info.png" /></p>
-<p><em>Details: <a href="../../guides/telemetry-and-display/">Telemetry &amp; display</a>.</em></p>
+<p><em>Details: <a href="../../guides/telemetry-and-display/#uav-info-panel">Telemetry &amp; display → UAV Info panel</a>.</em></p>
 </details>
 <details class="note">
 <summary>Mission</summary>
-<p>Plan a waypoint mission: add, edit and reorder waypoints, set altitudes (incl. AGL /
-terrain-following), generate survey patterns, undo/redo, and upload / download to the aircraft.
-Includes the reusable mission library.</p>
+<p>Plan a waypoint mission, with altitudes above ground (terrain following), survey patterns and
+undo / redo, upload it to the aircraft or download it, and keep missions in the reusable library.</p>
 <p><img alt="The Mission panel" src="../../assets/guides/missions/editing.png" /></p>
 <p><em>Details: <a href="../../guides/missions/">Missions</a>.</em></p>
 </details>
 <details class="note">
-<summary>Control (ArduPilot / PX4)</summary>
-<p>Send vehicle commands over MAVLink — arm / disarm, change flight mode, take off, RTL, loiter and
-more. Only shown when connected to an ArduPilot or PX4 vehicle.</p>
-<!-- SCREENSHOT: ../assets/getting-started/panels/control.png -->
+<summary>Control</summary>
+<p>Send commands to the vehicle over MAVLink: arm / disarm, change flight mode, take off, RTL, loiter
+and more. Only on the rail while an ArduPilot or PX4 vehicle is connected over MAVLink; not on an
+INAV link, MSP/MAV included.</p>
+<div class="admonition example">
+<p class="admonition-title">SCREENSHOT PLACEHOLDER</p>
+<p><strong>File:</strong> <code>assets/getting-started/panels/control.png</code> (new) · <strong>Shows:</strong> the Control panel · <strong>State:</strong> ArduPilot link, disarmed · <strong>Window:</strong> desktop</p>
+</div>
+<p><em>Details: <a href="../../guides/vehicle-control/">Vehicle control</a>.</em></p>
 </details>
 <details class="note">
 <summary>RC</summary>
-<p>Fly from the GCS with a gamepad or joystick: map your controller's axes/buttons to RC channels and
-manage control profiles. Only shown when RC control is enabled (and not on a passive telemetry link).</p>
-<!-- SCREENSHOT: ../assets/getting-started/panels/rc-control.png -->
+<p>Fly from the ground station with a gamepad, joystick or transmitter: map its axes and buttons to RC
+channels and manage control profiles. Desktop only; on the rail once RC control is switched on in
+Settings, and not on a passive telemetry link or an INAV link over MSP/MAV.</p>
+<div class="admonition example">
+<p class="admonition-title">SCREENSHOT PLACEHOLDER</p>
+<p><strong>File:</strong> <code>assets/getting-started/panels/rc-control.png</code> (new) · <strong>Shows:</strong> the RC panel · <strong>State:</strong> a gamepad selected, channel mapping visible · <strong>Window:</strong> desktop</p>
+</div>
 <p><em>Details: <a href="../../guides/rc-control/">RC control</a>.</em></p>
 </details>
 <details class="note">
 <summary>Terrain</summary>
-<p>A terrain-profile analysis of your planned mission or a recorded track — see the ground elevation
-beneath the route and check your above-ground clearance.</p>
+<p>The terrain profile under your planned mission or a recorded track: the ground elevation along
+the route and your clearance above it.</p>
 <p><img alt="The Terrain analysis panel" src="../../assets/guides/safety/terrain_analysis.png" /></p>
-<p><em>Details: <a href="../../guides/missions/">Missions</a>.</em></p>
+<p><em>Details: <a href="../../guides/terrain-analysis/">Terrain analysis</a>.</em></p>
 </details>
 <details class="note">
 <summary>Logbook</summary>
-<p>Your flight history: automatic recordings with replay, plus import of INAV blackbox, ArduPilot
-Dataflash, PX4 ULog, MAVLink <code>.tlog</code> and MWPTools raw-MSP logs. Add notes and weather, and reach the <strong>Vehicle</strong>
-and <strong>Battery</strong> managers from here.</p>
+<p>Your flight history: automatic recordings with replay, notes and weather, and the import of INAV
+Blackbox, ArduPilot Dataflash, PX4 ULog, MAVLink <code>.tlog</code> and MWPTools raw-MSP logs. The <strong>Vehicle</strong>
+and <strong>Battery</strong> managers are reached from here. On the rail while <strong>Enable Flight Logbook</strong> is on
+(the default).</p>
 <p><img alt="The Logbook panel" src="../../assets/guides/logbook/logbook_detail.png" /></p>
 <p><em>Details: <a href="../../guides/logbook/">Logbook</a> · <a href="../../guides/vehicles/">Vehicles</a> · <a href="../../guides/batteries/">Batteries</a>.</em></p>
 </details>
 <details class="note">
 <summary>Radar</summary>
-<p>Foreign-vehicle radar — show nearby ADS-B (and other) traffic on the map, with proximity and
-conflict alerts. Only shown when radar is switched on.</p>
+<p>Other aircraft around you (ADS-B and other sources) on the map, with proximity and conflict alerts.
+On the rail while <strong>Radar Tracking</strong> is on (the default).</p>
 <p><img alt="The Radar panel" src="../../assets/guides/radar/radar_panel.png" /></p>
 <p><em>Details: <a href="../../guides/radar-and-adsb/">Radar &amp; ADS-B</a>.</em></p>
 </details>
 <details class="note">
 <summary>Airspace</summary>
 <p>Aeronautical overlays (airports, controlled airspace and obstacles), plus the editors for INAV
-<strong>geozones</strong> and ArduPilot/PX4 <strong>geofences</strong>. Shown when the overlay is on, or when a connected FC
-supports geozones/geofences.</p>
+<strong>geozones</strong> and ArduPilot / PX4 <strong>geofences</strong>. On the rail while the overlay is on, or while a
+connected flight controller supports geozones or geofences.</p>
 <p><img alt="The Airspace Manager panel" src="../../assets/guides/airspace/airspace_nearby.png" /></p>
-<p><em>Details: <a href="../../guides/safety/">Safety</a>.</em></p>
+<p><em>Details: <a href="../../guides/airspace/">Airspace</a> · <a href="../../guides/safety/">Safety</a>.</em></p>
 </details>
 <details class="note">
 <summary>Video</summary>
-<p>Set up and watch a live RTSP video feed alongside (or behind) the map, with one-click map ⇄ video
-swapping.</p>
+<p>Set up and watch live video, from a capture device or an RTSP stream, beside or behind the map,
+with one-click map ⇄ video swapping.</p>
 <p><img alt="The Video panel" src="../../assets/guides/video/video_panel.png" /></p>
 <p><em>Details: <a href="../../guides/video/">Video</a>.</em></p>
 </details>
 <details class="note">
 <summary>Settings</summary>
-<p>Everything configurable — units, map provider, telemetry rates, flight logging, language, widget
+<p>Everything configurable: units, map provider, telemetry rates, flight logging, language, widget
 selection and more.</p>
 <p><img alt="The Settings panel" src="../../assets/getting-started/panels/settings.png" /></p>
 <p><em>Details: <a href="../../reference/settings/">Settings reference</a>.</em></p>
 </details>
 <h2 id="3-4-widget-docks">3 &amp; 4 · Widget docks<a class="headerlink" href="#3-4-widget-docks" title="Permanent link">&para;</a></h2>
-<p>Two docks hold your <strong>flight widgets</strong> (attitude, altitude, speed, compass, and more): the <strong>right
-dock</strong> (3) down the side, and the <strong>bottom dock</strong> (4) along the bottom.</p>
-<p><strong>Long-press</strong> a widget (mouse or finger) to enter <strong>edit mode</strong> — it is picked up right away, so drag it
-to rearrange the dock or move it into the other one; click outside the docks or press <strong>Escape</strong> to
-finish. In edit mode every widget also shows a <strong>resize button</strong> in its corner: each tap
-steps it to its next size — square widgets toggle between small and large, the wide ones (Live AGL,
-Weather, Video) go wide → large square → small square. The aspect ratio never changes, and a dock shrinks to its
-largest widget. Choose which widgets appear in <strong>Settings → Interface</strong>. Widgets scale to fit the dock,
-and your layout (which dock each sits in and its size) is remembered between sessions. Every widget
-follows your global units and works the same <strong>live</strong> and in <strong><a href="../../guides/logbook/">replay</a></strong>.</p>
-<p>Each widget, at a glance — expand for what it shows and how it works:</p>
+<p>Two docks hold your <strong>flight widgets</strong>: the <strong>right dock</strong> (3) down the side and the <strong>bottom dock</strong>
+(4) along the bottom. Choose them under
+<strong><a href="../../reference/settings/#hud-widgets">Settings → Interface → HUD Widgets</a></strong>; <strong>long-press</strong> a
+widget to move it, resize it or put it into the other dock. Kite remembers the layout. How it works:
+<strong><a href="../../guides/telemetry-and-display/#arranging-widgets">Arranging widgets</a></strong>.</p>
+<p>Each widget, at a glance:</p>
 <details class="note">
 <summary>AHI — Artificial Horizon</summary>
-<p>A circular attitude indicator: the horizon line moves with <strong>pitch</strong> and banks with <strong>roll</strong> around a
-fixed aircraft symbol. A <strong>flight-path-vector marker</strong> shows where the aircraft is actually going —
-offset from the symbol by <strong>angle of attack</strong> (vertically) and <strong>crab</strong> (laterally) — smoothed so it
-reads cleanly.</p>
+<p>Pitch and roll around a fixed aircraft symbol. A <strong>flight-path-vector marker</strong> shows where the
+aircraft is actually going, offset by angle of attack and crab.</p>
 <p><img alt="The AHI widget" src="../../assets/getting-started/widgets/ahi.png" width="252" /></p>
 </details>
 <details class="note">
 <summary>Speed</summary>
-<p>The big number is <strong>airspeed</strong> when the aircraft reports it (what matters in flight), with <strong>ground
-speed</strong> on a second line; without an airspeed sensor, ground speed is the primary number. A
-<strong>throttle bar</strong> (0–100 %, from the FC) sits on the left and a <strong>derived acceleration bar</strong> on the
-right (±4 m/s², estimated from the speed trend — no number, just a bipolar bar from centre).</p>
+<p><strong>Airspeed</strong> when the aircraft reports it, <strong>ground speed</strong> on a second line; without an airspeed
+sensor, ground speed is the big number. A <strong>throttle bar</strong> on the left, an <strong>acceleration bar</strong>
+(from the speed trend, ±4 m/s²) on the right.</p>
 <p><img alt="The Speed widget" src="../../assets/getting-started/widgets/speed.png" width="156" /></p>
 </details>
 <details class="note">
 <summary>Altitude</summary>
-<p>The aircraft's altitude (barometric / navigation, relative to home), switching to <strong>km</strong> above
-999 m to stay compact. Below it, a <strong>vario</strong> read-out with an ▲ / ▼ trend arrow and colour for climb
-/ sink.</p>
+<p>Altitude relative to home, with a <strong>vario</strong> read-out below it (▲ / ▼ for climb and sink).</p>
 <p><img alt="The Altitude widget" src="../../assets/getting-started/widgets/altitude.png" width="156" /></p>
 </details>
 <details class="note">
 <summary>Battery</summary>
-<p>A <strong>charge bar</strong> (the FC's battery percentage, shown when the FC reports one) plus <strong>voltage</strong>,
-<strong>current</strong>, <strong>power (V × A)</strong> and <strong>charge drawn (mAh)</strong>. On multi-battery ArduPilot / PX4 aircraft
-it shows one pack with an <strong>AUTO</strong> selector that follows the <strong>highest-draw</strong> pack (with a short
-hysteresis so it doesn't flicker), a <strong>low-battery safety override</strong> (jumps to the lowest pack once one
-drops below the <strong>Battery alert</strong> threshold), and <strong>manual pinning</strong> (click the <strong>BAT</strong> label to cycle
-AUTO → pack 1 → pack 2 → …). Single-battery setups (INAV) just show the one pack. The charge figure is
-the <strong>FC's</strong> percentage when available, otherwise the <strong>voltage</strong> (no guessed % from voltage). Add a
-second <strong>Battery 2</strong> widget to watch two packs at once (e.g. a QuadPlane's forward and lift packs).
-See <strong><a href="../../guides/batteries/">Batteries</a></strong>.</p>
+<p>Charge bar, voltage, current, power and charge drawn (mAh). The charge is the <strong>flight
+controller's</strong> percentage when it reports one, otherwise only the voltage shows: Kite does not
+guess a percentage from the voltage.</p>
+<p>On multi-battery ArduPilot / PX4 aircraft it shows one pack at a time. <strong>AUTO</strong> follows the pack
+with the highest draw and jumps to the lowest pack once one drops below the <strong>Battery alert</strong>
+threshold; click the <strong>BAT</strong> label to pin a pack instead (AUTO → pack 1 → pack 2 → …). A second
+<strong>Battery 2</strong> widget watches another pack at the same time, e.g. a QuadPlane's forward and lift
+packs. See <strong><a href="../../guides/batteries/">Batteries</a></strong>.</p>
 <p><img alt="The Battery widget" src="../../assets/getting-started/widgets/battery.png" width="156" /></p>
 </details>
 <details class="note">
 <summary>GPS</summary>
-<p><strong>Latitude / longitude</strong>, <strong>satellite count</strong>, <strong>fix type</strong> (No fix / 2D / 3D / 3D DGPS, colour-coded)
-and <strong>HDOP</strong>.</p>
+<p>Latitude / longitude, satellite count, fix type (colour-coded) and HDOP.</p>
 <p><img alt="The GPS widget" src="../../assets/getting-started/widgets/gps.png" width="156" /></p>
 </details>
 <details class="note">
 <summary>RC Link</summary>
-<p>An adaptive radio-link read-out — it shows whatever the active protocol provides and hides the rest:
-<strong>LQ</strong> (link quality), <strong>RSSI</strong> (in % and dBm) and <strong>SNR</strong>. What you get depends on the link:
-<strong>CRSF</strong>, <strong>SmartPort</strong> and <strong>INAV 9.1+</strong> give the full set (LQ + RSSI %/dBm + SNR), while <strong>MAVLink
-(ArduPilot / PX4)</strong>, <strong>LTM</strong> and <strong>INAV before 9.1</strong> report <strong>RSSI only</strong> — so that's all the widget
-shows there. The primary value is colour-coded green / amber / red by strength.</p>
+<p>What the radio link reports: LQ, RSSI (% and dBm) and SNR on CRSF, SmartPort and INAV 9.1+; RSSI
+only on MAVLink, LTM and INAV before 9.1. Colour-coded by strength.</p>
 <p><img alt="The RC Link widget" src="../../assets/getting-started/widgets/rclink.png" width="156" /></p>
 </details>
 <details class="note">
 <summary>Compass</summary>
-<p>A rotating compass rose with the <strong>heading</strong> at the centre and a fixed top pointer. While moving, an
-amber <strong>course-over-ground bug</strong> rides the rim — the gap between it and the nose is your <strong>crab
-angle</strong> — and the COG value is read out above the heading. When the aircraft reports wind, a blue
-<strong>wind arrow</strong> (pointing downwind) and the wind speed appear.</p>
+<p>The heading on a rotating rose. While moving, an amber <strong>course-over-ground</strong> bug on the rim (the
+gap to the nose is your crab angle); with reported wind, a blue <strong>wind arrow</strong> and the wind speed.</p>
 <p><img alt="The Compass widget" src="../../assets/getting-started/widgets/compass.png" width="252" /></p>
 </details>
 <details class="note">
 <summary>Home</summary>
-<p>A large <strong>arrow</strong> pointing to the home / launch point relative to the aircraft's heading, with the
-<strong>distance</strong> and <strong>bearing</strong> to home. Appears once the flight controller has set home.</p>
+<p>An arrow to home relative to the aircraft's heading, with distance and bearing. Appears once the
+flight controller has set home.</p>
 <p><img alt="The Home widget" src="../../assets/getting-started/widgets/home.png" width="156" /></p>
 </details>
 <details class="note">
 <summary>Flight Mode</summary>
-<p>The current <strong>flight mode</strong> as a badge. Kite maps every stack's modes onto one <strong>protocol-agnostic</strong>
-model, so INAV, ArduPilot and PX4 read consistently: the <strong>exact mode name</strong> is always kept (e.g.
-<em>Angle</em>, <em>Cruise</em>, <em>RTL</em>, <em>FBW-A</em>, <em>QLoiter</em>), while the <strong>badge colour</strong> comes from the mode's
-<strong>category</strong> — the <em>same</em> colour scheme used to colour the flight track on the map. Roughly:
-stabilized = green, altitude-hold = yellow, position-hold = teal, cruise = orange, mission = blue,
-guided = blue, RTH / return = violet, launch / takeoff = magenta, land = orange, failsafe = red,
-manual = grey, acro = light grey.</p>
-<p>INAV's (and PX4's) <strong>main mode + sub-modes</strong> are shown together: the <strong>primary</strong> mode is the badge,
-and any active <strong>modifiers</strong> (AltHold, Heading, HeadFree, Soaring, Autoland, …) appear as small chips
-beside it. During a mission the badge also shows the FC's current target as <strong>WP N/X</strong>.</p>
+<p>The flight mode by its exact name (<em>Angle</em>, <em>Cruise</em>, <em>RTL</em>, <em>FBW-A</em>, <em>QLoiter</em>, …) on a badge
+coloured by the mode's category, the same colours as the flight track. Active modifiers (AltHold,
+Heading, Soaring, Autoland, …) appear as chips beside it, and during a mission the badge shows the
+current target as <strong>WP N/X</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Colour</th>
+<th>Mode category</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>green</td>
+<td>stabilized</td>
+</tr>
+<tr>
+<td>yellow</td>
+<td>altitude hold</td>
+</tr>
+<tr>
+<td>teal</td>
+<td>position hold</td>
+</tr>
+<tr>
+<td>orange</td>
+<td>cruise, land</td>
+</tr>
+<tr>
+<td>blue</td>
+<td>mission, guided</td>
+</tr>
+<tr>
+<td>violet</td>
+<td>RTH / return</td>
+</tr>
+<tr>
+<td>magenta</td>
+<td>launch / takeoff</td>
+</tr>
+<tr>
+<td>red</td>
+<td>failsafe</td>
+</tr>
+<tr>
+<td>grey</td>
+<td>manual (light grey: acro)</td>
+</tr>
+</tbody>
+</table>
 <p><img alt="The Flight Mode widget" src="../../assets/getting-started/widgets/flightmode.png" width="156" /></p>
 </details>
 <details class="note">
 <summary>Live AGL</summary>
-<p>A forward-looking <strong>terrain-profile HUD</strong> (a wide widget). The left part (15 %) shows the terrain you've
-flown over with the aircraft riding at its current height; the rest shows the
-<strong>estimated</strong> terrain ahead along your heading, with a dashed <strong>projected flight line</strong> so you can see
-a climb, descent or ground intersection coming. Centre read-outs give <strong>AGL</strong> and <strong>minimum clearance
-ahead</strong> (red when it goes negative). Works live and in replay.</p>
+<p>A side view of the terrain (a wide widget): the terrain flown over on the left, the <strong>estimated</strong>
+terrain ahead on the right, with a dashed projected flight line, so a ground intersection shows
+before it happens. Read-outs give <strong>AGL</strong> and the <strong>minimum clearance ahead</strong> (red when negative).</p>
 <p><img alt="The Live AGL widget" src="../../assets/getting-started/widgets/liveagl.png" width="492" /></p>
 </details>
 <details class="note">
 <summary>Terrain Radar</summary>
-<p>A top-down, <strong>track-up</strong> terrain-awareness display in the style of an airliner's EGPWS: a forward fan
-coloured by <strong>clearance</strong> against your altitude (red = at/above you → green = well below). Two
-independent ranges — the <strong>fan distance</strong> scales with speed, and a separate <strong>clearance colour scale</strong>
-(60 / 120 / 250 m, left button). A <strong>REL / PRED</strong> button (right) switches the reference between your
-current altitude and a sink-rate-predicted one. Both buttons appear only while the dock is in
-<strong>edit mode</strong> (long-press a widget), so they don't clutter the display in flight.</p>
+<p>A top-down, track-up terrain display in the style of an airliner's EGPWS: a forward fan coloured
+by clearance against your altitude, red where the ground reaches you. The fan reaches further the
+faster you fly. Its two buttons, the
+clearance scale (60 / 120 / 250 m) and <strong>REL / PRED</strong> (current altitude or the one your sink rate
+predicts), show only while the dock is in edit mode.</p>
 <p><img alt="The Terrain Radar widget" src="../../assets/getting-started/widgets/terrainradar.png" width="252" /></p>
 </details>
 <details class="note">
 <summary>Weather</summary>
-<p>The <strong>forecast wind at your flight height</strong> from a weather model: a blue arrow shows where the wind
-blows relative to the aircraft's nose, an orange triangle on the rim points home. Wind speed, gusts
-near the ground and a weather icon sit above the rose; the scale on the left shows your height
-between the ground and 200 m. The wide size adds the wind for the next 30, 60 and 90 minutes.
-Needs internet. See <strong><a href="../../guides/telemetry-and-display/">Telemetry &amp; display</a></strong>.</p>
+<p>The forecast wind at your flight height from a weather model, relative to the nose, with a pointer
+home; the wide size adds the next 30, 60 and 90 minutes. Needs internet. See
+<strong><a href="../../guides/telemetry-and-display/">Telemetry &amp; display</a></strong>.</p>
 <p><img alt="The Weather widget" src="../../assets/getting-started/widgets/weather.png" width="252" />
 <img alt="The Weather widget in its wide size" src="../../assets/getting-started/widgets/weather_w.png" width="492" /></p>
 </details>
 <details class="note">
 <summary>Video</summary>
-<p>A live <strong>video feed</strong> embedded as a widget — an RTSP stream or a local capture device / camera (e.g. a
-USB capture card), always cropped to fill its tile. <strong>Double-click</strong> it to swap the feed with the
-map. Not available on iPhone at present. See <strong><a href="../../guides/video/">Video</a></strong>.</p>
-<!-- SCREENSHOT: ../assets/getting-started/widgets/video.png -->
+<p>The live video feed as a widget. <strong>Double-click</strong> it to swap it with the map. Not available on
+iPhone at present. See <strong><a href="../../guides/video/">Video</a></strong>.</p>
+<div class="admonition example">
+<p class="admonition-title">SCREENSHOT PLACEHOLDER</p>
+<p><strong>File:</strong> <code>assets/getting-started/widgets/video.png</code> (new) · <strong>Shows:</strong> the Video widget in a dock · <strong>State:</strong> live stream · <strong>Window:</strong> desktop</p>
+</div>
 </details>
 <h2 id="5-map-its-controls">5 · Map &amp; its controls<a class="headerlink" href="#5-map-its-controls" title="Permanent link">&para;</a></h2>
-<p>The map fills the whole background and is always interactive — pan and zoom around it even with a panel
-open. A small cluster of buttons sits in one <strong>corner of the map</strong> (5):</p>
+<p>The map fills the background and stays interactive, also with a panel open. A small cluster of
+buttons sits in one <strong>corner of the map</strong> (5):</p>
 <ul>
-<li><strong>2D / 3D</strong> — switch between the flat moving map and the full 3D globe. (The button shows the mode
-  you'll switch <em>to</em>.)</li>
-<li><strong>Follow mode</strong> — cycles <strong>Free → Follow → Heading-up</strong>: free panning, keep the aircraft centred, or
-  centre <em>and</em> rotate the map to the aircraft's heading.</li>
-<li><strong>Zoom + / −</strong> — zoom the map (the mouse wheel works too).</li>
+<li><strong>2D / 3D</strong>: the flat map or the 3D globe. The button shows the mode you switch <em>to</em>.</li>
+<li><strong>Follow mode</strong>: cycles <strong>Free → Follow → Heading-up</strong>.</li>
+<li><strong>Zoom + / −</strong>, or the mouse wheel.</li>
 </ul>
-<p>The 3D view has more of its own controls — see the <strong><a href="../../guides/map-3d/">3D map guide</a></strong>.</p>
+<p>More in <a href="../../guides/telemetry-and-display/#map-controls">Map controls</a> and the
+<strong><a href="../../guides/map-3d/">3D map guide</a></strong>.</p>
 <h2 id="status-bar">Status bar<a class="headerlink" href="#status-bar" title="Permanent link">&para;</a></h2>
 <p>The thin strip along the very <strong>bottom</strong>:</p>
 <ul>
-<li><strong>Left</strong> — a connection dot (green = connected, red = not) and, once connected, the firmware variant,
-  version and port (e.g. <em>INAV 8.0.0 on COM7</em>). When the aircraft stops sending while the link stays
-  open, the dot turns amber and blinks, and the text reads <strong>Reconnecting…</strong> until data arrives again.</li>
-<li><strong>Right</strong> — the <strong>arming state</strong> (ARMED / DISARMED) while connected.</li>
+<li><strong>Left</strong>: a connection dot (green connected, red not) and, once connected, the firmware, version and
+  port (e.g. <em>INAV 8.0.0 on COM7</em>). When the aircraft stops sending while the link stays open, the dot
+  blinks amber and the text reads <strong>Reconnecting…</strong>; see
+  <a href="../../guides/connecting/#reconnecting">Reconnecting</a>.</li>
+<li><strong>Right</strong>: the <strong>arming state</strong> (ARMED / DISARMED) while connected.</li>
 </ul>
+<p>Errors (a failed connection, an import that did not work) show in a <strong>red box</strong> at the bottom edge,
+above the status bar. It closes after <strong>30 seconds</strong>, or with its <strong>✕</strong>; the time does not run while
+the pointer rests on it or while Kite is in the background. Messages from the flight controller appear in a banner at the top of the
+map instead, see <strong><a href="../../guides/telemetry-and-display/#system-messages">System messages</a></strong>.</p>
 <h2 id="kite-on-a-phone">Kite on a phone<a class="headerlink" href="#kite-on-a-phone" title="Permanent link">&para;</a></h2>
-<p>On a <strong>phone</strong> (Android or iPhone) Kite uses its own <strong>landscape</strong> layout, built for a screen that has
-room for either the map or a widget, rarely both. Tablets keep the desktop layout described above.</p>
+<p>On a <strong>phone</strong> (Android or iPhone) Kite uses its own <strong>landscape</strong> layout: the map fills the screen,
+and the rest floats over it. Tablets keep the desktop layout described above. What a phone or tablet
+does differently beyond the layout is on <strong><a href="../mobile/">Kite on Android, iPhone and iPad</a></strong>.</p>
+<div class="admonition example">
+<p class="admonition-title">SCREENSHOT PLACEHOLDER</p>
+<p><strong>File:</strong> <code>assets/getting-started/phone_layout.png</code> (new) · <strong>Shows:</strong> the phone layout · <strong>State:</strong> connected, widget column on page 1, one widget in each bottom slot, arming chip with sensor warning · <strong>Window:</strong> phone</p>
+</div>
 <ul>
-<li><strong>No top bar, no status bar, no bottom dock.</strong> The map fills the whole screen; the navigation rail's
-  <strong>☰</strong> button sits in the top-left corner. The <strong>arming state</strong> sits in the bottom-left corner, with a
-  <strong>sensor warning</strong> chip next to it that only appears while a sensor is amber or red.</li>
-<li><strong>Connecting</strong> happens in a pop-out: tap the <strong>🔗 chain-link</strong> button at the top-right of the map for
-  protocol and transport on the first row, the port / host / device on the second, <strong>Connect</strong> — and
-  <strong>Relay</strong>, which extends the pop-out with the relay entries. Tap anywhere else to close it. The
-  button's dot is <strong>green</strong> while data flows, <strong>amber</strong> while connected without data and <strong>red</strong> when
-  not connected.</li>
-<li><strong>Widgets</strong> live in a <strong>frosted-glass column</strong> on the right edge, on a grid of 4 rows and up to 2
-  columns, with <strong>two pages</strong> — swipe up or down to switch. The map runs on underneath the glass. A
-  small widget takes one cell, a large one 2 × 2, a wide one (Live AGL, Weather, Video) 2 × 1; the column narrows to one
-  cell when only small widgets are active. Widgets that no longer fit are switched off automatically,
-  and <strong>Settings → HUD widgets</strong> tells you when the grid is full.</li>
-<li><strong>Rearranging widgets</strong>: <strong>long-press</strong> a widget to enter edit mode. Hold a widget briefly and drag
-  it to move it: it sits centred under your finger and takes the row you hold it over, and the others
-  shift live to show where they will settle. Nothing is stored before you let go — let go beside the
-  column and every widget is back where it was. Hold the widget at the column's top or bottom edge to
-  turn the page; a quick flick still turns it too. Tap the corner button to step through the sizes.
-  Tap the map to leave edit mode. The docked video window moves out of the way while edit mode is on.</li>
-<li><strong>Three widget slots on the bottom edge</strong> of the map, centred: a larger one in the middle (30 % of
-  the screen height, square — or 2:1 wide for Live AGL and Weather) and a smaller one on each side (20 %, square).
-  In edit mode the three slots show as dashed frames; drag a widget from the column into a slot, or
-  drag it back. Outside edit mode only the widgets you placed are visible, with their normal card and
-  no bar behind them — an empty middle slot takes no room, so two side widgets sit together in the
-  middle. The widgets keep clear of the arming chip and the map buttons (they shrink a little when all
-  three are in use on a small screen), and the map's follow centre moves up so the aircraft stays in
-  the free part of the map. On an Android phone the docked video window lies over the slots: park it with its button, or
-  use the Video widget in the column when you want both. The Video widget itself cannot go into a
-  slot.</li>
-<li><strong>Map controls</strong>: pinch to zoom (no zoom buttons); the <strong>map search</strong>, <strong>2D / 3D</strong> and <strong>follow</strong>
-  buttons sit at the bottom-right of the map, next to the widget column. The map credits follow the arming chip along the
-  bottom edge.</li>
-<li><strong>Panels and the replay player</strong> get the room they need: the wider panels (logbook, missions and
-  the like) may extend over the widget column to the right screen edge, and when the replay player's
-  full controls are showing on a narrow phone, the widget column slides aside until playback runs and
-  the player folds into its compact strip.</li>
-<li><strong>Video</strong> has no floating window on an Android phone (iPhone has no video at present). Once a source runs (Video panel → Start), a
-  <strong>camera button</strong> appears above the map buttons: it slides a <strong>docked video window</strong> into the
-  bottom-right corner of the map, and slides it out again — behind the widget column and off the
-  screen — so the picture is one tap away and never in the way. The corner marker in the window's
-  top-left toggles between its normal and a compact size. Double-tap the window to swap video
-  and map: the video fills the map area and the small window holds a plain follow map (2D, no
-  panning — tap it to switch heading-up / north-up, slide a finger up or down on it to zoom). In
-  that mode the button turns into a <strong>map button</strong> in the bottom-right
-  corner that hides and shows the small map; double-tap the full-screen video to bring the map back.
-  The <strong>video widget</strong> works as on the desktop (double-tap swaps there too); while it is active, the
-  docked window and its button stay hidden. Whatever is off-screen — a parked window, a widget on the
-  other page — is not rendered, but the stream keeps running, so it is back instantly.</li>
-<li><strong>The screen stays on while the aircraft is armed</strong> (on a tablet too). Connected but disarmed, the
-  screen timeout of the device applies, so the phone can go dark while you wait on the ground. A
-  continuous raw recording, or a telemetry feed that does not report arming, keeps the screen on for
-  the whole connection. Arming does not switch a dark screen back on — wake the phone before
-  take-off, or keep the screen on whenever Kite is open with <strong>Settings → Interface → UI → Stay
-  awake without connection</strong>.</li>
-<li><strong>Not on the phone</strong>: the detached video window, the raw-telemetry popup, and the stick overlay
-  beside the replay player.</li>
+<li><strong>No top bar, status bar or bottom dock.</strong> The navigation rail's <strong>☰</strong> button sits in the top-left
+  corner. The <strong>arming state</strong> sits in the bottom-left corner, with a <strong>sensor warning</strong> chip beside
+  it that appears only while a sensor is amber or red.</li>
+<li><strong>Connecting</strong>: tap the <strong>🔗 chain-link</strong> button at the top right of the map. The pop-out holds
+  protocol and transport, the port / host / device, <strong>Connect</strong>, and <strong>Relay</strong>; tap anywhere else to
+  close it. The button's dot is <strong>green</strong> while data flows, <strong>amber</strong> while connected without data
+  and <strong>red</strong> when not connected.</li>
+<li><strong>Widget column</strong> on the right edge: a grid of 4 rows and up to 2 columns, on <strong>two pages</strong> (swipe up
+  or down). A small widget takes one cell, a large one 2 × 2, a wide one (Live AGL, Weather, Video)
+  2 × 1; with only small widgets the column narrows to one cell. Widgets that no longer fit are
+  switched off, and <a href="../../reference/settings/#hud-widgets">Settings → Interface → HUD Widgets</a> tells
+  you when the grid is full.</li>
+<li><strong>Three widget slots</strong> on the bottom edge of the map: a larger one in the middle (square, or wide
+  for Live AGL and Weather) and a smaller one on each side. Only the widgets you placed show, and an
+  empty middle slot takes no room. The Video widget cannot go into a slot. On an Android phone the
+  docked video window lies over the slots: park it with its button, or use the Video widget in the
+  column when you want both.</li>
+<li><strong>Arranging widgets</strong>: <strong>long-press</strong> a widget to enter edit mode, then hold a widget briefly and
+  drag it: within the column, to the other page (hold it at the column's top or bottom edge, or
+  flick), or into a slot (shown as dashed frames) and back. Nothing is stored before you let go: let
+  go beside the column and every widget is back where it was. The corner button steps through the
+  sizes. Tap the map to leave edit mode.</li>
+<li><strong>Map controls</strong>: pinch to zoom (no zoom buttons). <strong>Map search</strong>, <strong>2D / 3D</strong> and <strong>follow</strong> sit at
+  the bottom right of the map, next to the widget column.</li>
+<li><strong>Panels and the replay player</strong> get the room they need: the wider panels (Logbook, Mission and the
+  like) may extend over the widget column, and while the replay player shows its full controls on a
+  narrow phone, the widget column slides aside until playback runs.</li>
+<li><strong>Video</strong> shows in a docked window at the bottom right of the map instead of a floating window:
+  see <a href="../mobile/#video">Video on mobile</a>.</li>
+<li><strong>The screen stays on while the aircraft is armed</strong>, not while you wait disarmed on the ground, and
+  arming does not wake a dark screen: see <a href="../mobile/#the-screen-while-you-fly">The screen while you fly</a>
+  for the exceptions and the setting that keeps it on.</li>
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
