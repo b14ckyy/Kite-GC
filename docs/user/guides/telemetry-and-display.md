@@ -69,8 +69,10 @@ connection dot, firmware, version and port.
 ## System messages
 
 Text messages from the flight controller appear in a banner at the top of the map, below the top bar
-and beside an open panel rather than over it. They come from **ArduPilot and PX4**; INAV has no such
-message source. Kite's own notices use the same banner, for example a geozone or geofence breach it
+and beside an open panel rather than over it. They arrive over a **MAVLink** link: from ArduPilot and PX4, and
+from INAV when it is connected over MAVLink (MSP/MAV included). INAV sends the system message of its
+OSD this way, on boards with an OSD; from INAV 10.0 also why arming is blocked and flight-mode
+changes. An INAV connected over MSP sends none. Kite's own notices use the same banner, for example a geozone or geofence breach it
 detects while the aircraft is armed.
 
 | Icon | Severity | Tone |
