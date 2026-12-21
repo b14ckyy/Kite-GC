@@ -66,7 +66,8 @@ syntax. Code is split by responsibility:
 - `components/` — self-contained UI via `$props()`
 
 Page components stay thin orchestrators; substantial UI, utilities or heavy CSS are extracted into
-components. The theme follows the INAV Configurator dark style.
+components. The interface has one fixed dark theme, see
+**[UI framework & theme](ui-framework.md)**.
 
 ## Data flow
 
