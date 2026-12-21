@@ -89,9 +89,11 @@ on the flat map but only obstacles in 3D, for example):
 
 - **Airspaces** — controlled/restricted/danger zones and the like, drawn as **class-coloured polygons**
   with their floor/ceiling altitudes. In 2D **all** of them show (subject to zoom, below); in **3D** the
-  ones around the point the camera looks at are drawn as floor-to-ceiling volumes with an outline along
-  floor and ceiling: those with a boundary within about **10 km**, and the one you are inside (up to
-  about 80 km in size) — this keeps the globe readable.
+  nearby ones are drawn as floor-to-ceiling volumes with an outline along floor and ceiling: those with
+  a boundary within about **10 km**, and the one you are inside (up to about 80 km in size). With the
+  follow, orbit or FPV camera that is 10 km around the **aircraft**, so turning the view changes
+  nothing. With the free camera it is around the point you look at, and the range grows as you move
+  the camera away (up to about 60 km) — an overview shows more, a close look stays readable.
 - **Obstacles** — wind turbines, masts, towers, chimneys and cranes, with a type icon and height. In
   **3D** each becomes a **vertical column** from the ground to its top, orange for a published height;
   obstacles without one get a yellow *estimated* column. Critical for low flying.
