@@ -38,7 +38,7 @@
   import { telemetry } from '$lib/stores/telemetry';
   import { connection } from '$lib/stores/connection';
   import { haversineDistance } from '$lib/utils/geo';
-  import { aeroPointInfo, airspaceContainsAt, airspaceIsRelevant, airspaceStyle, isAirspaceHidden } from '$lib/helpers/airspaceStyle';
+  import { aeroPointInfo, airspaceContainsAt, airspaceGivesHint, airspaceStyle } from '$lib/helpers/airspaceStyle';
   import { geozoneColor, geozoneRadiusM } from '$lib/helpers/geozoneStyle';
   import { convertDistance, formatConverted } from '$lib/utils/units';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
@@ -187,7 +187,7 @@
     }
   }
 
-  /** "Show on map": a panel that covers the map gets out of the way. */
+  /** "Show on map": the panel gets out of the way when the map will move (not for an OpenAIP entry while it follows). */
   function showOnMap(lat: number, lon: number, zoom?: number) {
     if (zoom == null || !mapFollows) requestMapAccess();
     focusAero(lat, lon, zoom);
@@ -442,10 +442,8 @@
       .slice(0, LIST_CAP),
   );
   // The airspaces the aircraft is in lead the list: by vertex distance alone a large one would fall off it.
-  // Information regions and classless sectors cover everything and say nothing, so they give no hint.
   function uavInside(a: Airspace): boolean {
-    return uav != null && !isAirspaceHidden(a) && airspaceIsRelevant(a)
-      && airspaceContainsAt(a, uav.lat, uav.lon, uav.altMslM, uav.altAglM);
+    return uav != null && airspaceGivesHint(a) && airspaceContainsAt(a, uav.lat, uav.lon, uav.altMslM, uav.altAglM);
   }
   const nearAirspaces = $derived(
     $aeroData.airspaces
@@ -993,7 +991,8 @@
   .am-item:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
   .am-item:hover { background: rgba(55, 168, 219, 0.12); }
   /* A hint, no alert: the aircraft is in this airspace. */
-  .am-item.inside { background: rgba(245, 166, 35, 0.18); }
+  .am-item.inside, .am-item.inside:nth-child(even) { background: rgba(245, 166, 35, 0.18); }
+  .am-item.inside:hover { background: rgba(245, 166, 35, 0.28); }
   .am-item.inside .am-item-name { color: #f5a623; }
   .am-item.selected { background: rgba(55, 168, 219, 0.22); box-shadow: inset 0 0 0 1px #37a8db; }
   .am-item.selected.inside { background: rgba(245, 166, 35, 0.18); }

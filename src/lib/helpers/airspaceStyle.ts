@@ -116,8 +116,8 @@ export function airspaceContainsPoint(a: Airspace, lat: number, lon: number): bo
   return false;
 }
 
-/** Inside the airspace's box, sideways and in height. A limit over ground is held against the height
- *  over the take-off point, the others against MSL; a height that is not known does not rule it out. */
+/** Inside the outline and between the limits: a limit over ground is held against `altAglM`, the others (FL
+ *  included) against MSL; a height that is not known does not rule it out, nor does a missing ceiling. */
 export function airspaceContainsAt(
   a: Airspace, lat: number, lon: number, altMslM: number | null, altAglM: number | null,
 ): boolean {
@@ -126,7 +126,15 @@ export function airspaceContainsAt(
   const floor = alt(a.lower.datum);
   if (a.lower.valueM > 0 && floor != null && floor < a.lower.valueM) return false;
   const ceiling = alt(a.upper.datum);
-  return ceiling == null || ceiling <= a.upper.valueM;
+  return a.upper.valueM <= 0 || ceiling == null || ceiling <= a.upper.valueM;
+}
+
+// Types that cover everything and restrict nothing: airways, ACC / VFR / FIS sectors, and "Other" without a class.
+const NO_HINT_TYPES = new Set([15, 27, 32, 33]);
+/** Whether being inside this airspace is worth a hint to the pilot. */
+export function airspaceGivesHint(a: Airspace): boolean {
+  if (isAirspaceHidden(a) || NO_HINT_TYPES.has(a.typeId)) return false;
+  return a.typeId !== 0 || CLASSIFIED_ICAO.has(a.icaoClassName);
 }
 
 // ── Click-list relevance ─────────────────────────────────────────────

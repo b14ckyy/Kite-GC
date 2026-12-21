@@ -34,7 +34,7 @@
   import { customMaps, customMapCoverage, customMapName, customTileDebug, type CustomTileDebugEntry } from "$lib/stores/customMaps";
   import { normalizeTileSize } from "$lib/config/mapProviders";
   import { customLayerZoom } from "$lib/helpers/tileTemplate";
-  import { aeroDebug, aeroDebugFetch, type AeroCentre } from "$lib/stores/airspace";
+  import { aeroDebug, aeroDebugFetch, aeroDebugUav, type AeroCentre } from "$lib/stores/airspace";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -628,7 +628,7 @@
     <button class="tab" class:active={tab === 'video'} onclick={() => tab = 'video'}>{$t('debug.tabVideo')}</button>
     <button class="tab" class:active={tab === 'fleet'} onclick={() => tab = 'fleet'}>{$t('debug.tabFleet')}</button>
     <button class="tab" class:active={tab === 'customMaps'} onclick={() => tab = 'customMaps'}>{$t('debug.tabCustomMaps')}</button>
-    <button class="tab" class:active={tab === 'airspace'} onclick={() => tab = 'airspace'}>Airspace</button>
+    {#if import.meta.env.DEV}<button class="tab" class:active={tab === 'airspace'} onclick={() => tab = 'airspace'}>Airspace</button>{/if}
   </div>
 
   <div class="inject-row" class:on={inj.active}>
@@ -1350,7 +1350,7 @@
       </table>
     </div>
   {:else if tab === 'airspace'}
-    <!-- What decided the last 2D airspace draw (Map.svelte updateAirspace) and the centres of the data. -->
+    <!-- Published under import.meta.env.DEV only (Map.svelte updateAirspace, stores/airspace fetchAero, +page). -->
     <div class="perf-tab">
       <div class="perf-section">Fetch centres (data on the maps)</div>
       <div class="stat-group">
@@ -1367,6 +1367,25 @@
         <span class="stat-value">{aeroCentreText($aeroDebugFetch.requested?.extra)}</span>
       </div>
       <div class="perf-hint">Primary: the UAV/GCS reference, else the 2D map centre. Second: the 2D map centre when it is far enough from the reference (AERO_EXTRA_* in +page.svelte).</div>
+      <div class="perf-section">Aircraft for the "inside" hint</div>
+      {#if $aeroDebugUav}
+        {@const u = $aeroDebugUav}
+        <div class="stat-group">
+          <span class="stat-label">Position</span>
+          <span class="stat-value">{u.lat.toFixed(4)}, {u.lon.toFixed(4)}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">MSL</span>
+          <span class="stat-value">{u.altMslM ?? '—'} m</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Terrain</span>
+          <span class="stat-value">{u.groundM == null ? '—' : Math.round(u.groundM)} m</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">AGL ({u.aglFromTerrain ? 'MSL − terrain' : 'over take-off'})</span>
+          <span class="stat-value">{u.altAglM ?? '—'} m</span>
+        </div>
+      {:else}
+        <div class="perf-hint">No aircraft position (not connected, no fix, no GPS inject).</div>
+      {/if}
       {#if $aeroDebug}
         {@const d = $aeroDebug}
         <div class="perf-section">2D view</div>

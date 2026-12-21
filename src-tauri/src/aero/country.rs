@@ -171,8 +171,8 @@ pub fn countries_near(lat: f64, lon: f64, radius_km: f64) -> Vec<String> {
     out
 }
 
-/// The union of `countries_near` over every centre, in centre order; the flag is set when a centre
-/// has no country of its own (off the coast).
+/// The union of `countries_near` over every centre, in centre order; the flag is set when a centre has no
+/// country within the probe radius (off the coast).
 pub fn countries_near_any(centres: &[(f64, f64)], radius_km: f64) -> (Vec<String>, bool) {
     let mut out: Vec<String> = Vec::new();
     let mut off_coast = false;

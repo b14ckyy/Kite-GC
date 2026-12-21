@@ -984,7 +984,7 @@
   let drawnAirspaces: Airspace[] = [];
   let aeroPopup: L.Popup | undefined; // the airspace-list popup; a second map click toggles it off
 
-  /** Rebuild the airspace overlay: all airspaces (few), point features clipped to the current view. */
+  /** Airspace polygons are drawn whole (zoom and size rules only); point features are clipped to the view. */
   function updateAirspace() {
     if (!map) return;
     if (!airspaceLayer) airspaceLayer = L.layerGroup().addTo(map);

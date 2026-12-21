@@ -94,7 +94,7 @@
   import SettingsPanel from "$lib/components/SettingsPanel.svelte";
   import { ensureUserLocation, requestUserLocation, userGeoLocation } from "$lib/helpers/userLocation";
   import { gcsLocation, gcsAccuracyM } from "$lib/stores/gcsLocation";
-  import { fetchAero, resetAero, aeroRetry } from "$lib/stores/airspace";
+  import { fetchAero, resetAero, aeroRetry, aeroDebugUav } from "$lib/stores/airspace";
   import { PlaybackController } from '$lib/controllers/playbackController';
   import { refreshSerialPorts, connectFC, disconnectFC, startBleScan, stopBleScan, startBleDeviceListener, stopBleDeviceListener, clearBleDevices, disconnectLink, recoverBackendLinks } from '$lib/controllers/connectionController';
   import * as logbookCtrl from '$lib/controllers/logbookController';
@@ -1226,7 +1226,7 @@
     const c = get(settings).map.center;
     return { lat: c[0], lon: c[1], radiusKm: cfgKm };
   }
-  // The Debug Monitor's injected position stands in for a connected aircraft (dev builds only).
+  // The Debug Monitor's injected position stands in for a connected aircraft (dev builds and --debug releases).
   const uavPositionLive = $derived(connStatus === 'connected' || $gpsInject.active);
   let radarRefHeld: { lat: number; lon: number } | null = null;
   /** Distance/bearing reference for all tracked vehicles: the connected UAV (valid fix), else the GCS
@@ -1270,10 +1270,13 @@
     if (!h || h.lat !== next.lat || h.lon !== next.lon || h.altMslM !== next.altMslM || h.altAglM !== next.altAglM) airspaceUavHeld = next;
     return airspaceUavHeld;
   });
+  $effect(() => {
+    if (import.meta.env.DEV) aeroDebugUav.set(airspaceUav ? { ...airspaceUav, groundM: uavGroundM, aglFromTerrain: airspaceUav.altMslM != null && uavGroundM != null } : null);
+  });
   /** The same reference unstepped, for the contact list: a formation peer at 30 m needs the exact point. */
   const radarReferenceExact = $derived.by<{ lat: number; lon: number } | null>(() => {
     const t = $telemetry;
-    if (connStatus === 'connected' && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) return { lat: t.lat, lon: t.lon };
+    if (uavPositionLive && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) return { lat: t.lat, lon: t.lon };
     return $gcsLocation;
   });
   /** GCS ground level (m MSL) from terrain data at the GCS location — used as the colour-scale
@@ -1281,7 +1284,7 @@
   let gcsGroundAltM = $state<number | null>(null);
   $effect(() => {
     const g = $gcsLocation;
-    if (connStatus === 'connected' || !g) { gcsGroundAltM = null; return; }
+    if (uavPositionLive || !g) { gcsGroundAltM = null; return; }
     let cancelled = false;
     invoke<number | null>('terrain_elevation', { lat: g.lat, lon: g.lon })
       .then((e) => { if (!cancelled) gcsGroundAltM = e; })
@@ -1292,7 +1295,7 @@
    *  altitude when connected with a fix, else the GCS ground level (null → absolute colours). */
   const radarRefAltM = $derived.by<number | null>(() => {
     const t = $telemetry;
-    if (connStatus === 'connected' && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
+    if (uavPositionLive && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
       return Math.round(t.altMsl / 5) * 5;
     }
     return gcsGroundAltM;
@@ -1371,6 +1374,7 @@
   // when it is far from the reference, while enabled; re-requested when a rounded centre, provider or key
   // changes, or the store asks for a retry.
   let lastAeroFetchKey = '';
+  let aeroFreeCentre: { lat: number; lon: number } | null = null;
   $effect(() => {
     const a = airspaceSettings;
     const ref = radarReference; // re-fetch when the UAV/GCS reference moves
@@ -1381,8 +1385,12 @@
       lastAeroFetchKey = '';
       return;
     }
-    const c = ref ?? mapCentre;
-    const extra = ref && mapZoomed && haversineDistance(ref.lat, ref.lon, mapCentre.lat, mapCentre.lon) > AERO_EXTRA_MIN_KM * 1000
+    // Without a reference the centre follows the map from the same zoom on.
+    if (!ref && (mapZoomed || !aeroFreeCentre)) aeroFreeCentre = mapCentre;
+    const c = ref ?? aeroFreeCentre ?? mapCentre;
+    // A camera that follows the aircraft, and the 3D view, leave the stored 2D centre where the user last put it.
+    const mapIsUsers = map2dViewMode === 'free' && mapViewMode === '2d';
+    const extra = ref && mapIsUsers && mapZoomed && haversineDistance(ref.lat, ref.lon, mapCentre.lat, mapCentre.lon) > AERO_EXTRA_MIN_KM * 1000
       ? mapCentre : null;
     const extraKey = extra ? `${extra.lat.toFixed(1)},${extra.lon.toFixed(1)}` : '-';
     const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}|${extraKey}|${$aeroRetry}`;

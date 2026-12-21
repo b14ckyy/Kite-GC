@@ -154,6 +154,12 @@ export interface AeroDebugFetch {
   applied: { centre: AeroCentre; extra: AeroCentre | null } | null;
 }
 export const aeroDebugFetch = writable<AeroDebugFetch>({ requested: null, applied: null });
+/** Debug Monitor (dev builds only): the heights the "inside this airspace" hint is judged with. */
+export interface AeroDebugUav {
+  lat: number; lon: number; altMslM: number | null; altAglM: number | null;
+  groundM: number | null; aglFromTerrain: boolean;
+}
+export const aeroDebugUav = writable<AeroDebugUav | null>(null);
 
 let progressListener: Promise<unknown> | null = null;
 let inFlight = 0;
