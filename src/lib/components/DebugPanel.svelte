@@ -34,11 +34,16 @@
   import { customMaps, customMapCoverage, customMapName, customTileDebug, type CustomTileDebugEntry } from "$lib/stores/customMaps";
   import { normalizeTileSize } from "$lib/config/mapProviders";
   import { customLayerZoom } from "$lib/helpers/tileTemplate";
+  import { aeroDebug, aeroDebugFetch, type AeroCentre } from "$lib/stores/airspace";
 
   let { onclose }: { onclose: () => void } = $props();
 
-  type Tab = 'msp' | 'mavlink' | 'modes' | 'tunnel' | 'alerts' | 'telemetry' | 'rc' | 'trainer' | 'performance' | 'video' | 'fleet' | 'customMaps';
+  type Tab = 'msp' | 'mavlink' | 'modes' | 'tunnel' | 'alerts' | 'telemetry' | 'rc' | 'trainer' | 'performance' | 'video' | 'fleet' | 'customMaps' | 'airspace';
   let tab = $state<Tab>('msp');
+
+  function aeroCentreText(c: AeroCentre | null | undefined): string {
+    return c ? `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}` : 'none';
+  }
 
   // ── Custom maps: the active map's coverage index + the last resolved tiles ──
   const cmName = $derived.by(() => {
@@ -623,6 +628,7 @@
     <button class="tab" class:active={tab === 'video'} onclick={() => tab = 'video'}>{$t('debug.tabVideo')}</button>
     <button class="tab" class:active={tab === 'fleet'} onclick={() => tab = 'fleet'}>{$t('debug.tabFleet')}</button>
     <button class="tab" class:active={tab === 'customMaps'} onclick={() => tab = 'customMaps'}>{$t('debug.tabCustomMaps')}</button>
+    <button class="tab" class:active={tab === 'airspace'} onclick={() => tab = 'airspace'}>Airspace</button>
   </div>
 
   <div class="inject-row" class:on={inj.active}>
@@ -1342,6 +1348,107 @@
           {/each}
         </tbody>
       </table>
+    </div>
+  {:else if tab === 'airspace'}
+    <!-- What decided the last 2D airspace draw (Map.svelte updateAirspace) and the centres of the data. -->
+    <div class="perf-tab">
+      <div class="perf-section">Fetch centres (data on the maps)</div>
+      <div class="stat-group">
+        <span class="stat-label">Primary</span>
+        <span class="stat-value">{aeroCentreText($aeroDebugFetch.applied?.centre)}</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Second</span>
+        <span class="stat-value">{aeroCentreText($aeroDebugFetch.applied?.extra)}</span>
+      </div>
+      <div class="stat-group">
+        <span class="stat-label">Last request</span>
+        <span class="stat-value">{aeroCentreText($aeroDebugFetch.requested?.centre)}</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-value">{aeroCentreText($aeroDebugFetch.requested?.extra)}</span>
+      </div>
+      <div class="perf-hint">Primary: the UAV/GCS reference, else the 2D map centre. Second: the 2D map centre when it is far enough from the reference (AERO_EXTRA_* in +page.svelte).</div>
+      {#if $aeroDebug}
+        {@const d = $aeroDebug}
+        <div class="perf-section">2D view</div>
+        <div class="stat-group">
+          <span class="stat-label">Zoom</span>
+          <span class="stat-value">{d.zoom.toFixed(1)}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">View width</span>
+          <span class="stat-value">{d.layerOn ? `${d.viewKm.toFixed(1)} km` : '—'}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Heading-up scale</span>
+          <span class="stat-value">{d.layerOn ? d.scale.toFixed(2) : '—'}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Size limit</span>
+          <span class="stat-value">{d.layerOn ? `${d.sizeLimitKm.toFixed(1)} km` : '—'}</span>
+        </div>
+        <div class="stat-group">
+          <span class="stat-label">Loaded</span>
+          <span class="stat-value">{d.loaded}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Drawn</span>
+          <span class="stat-value">{d.drawn}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Hidden type (FIR/UIR)</span>
+          <span class="stat-value">{d.byType}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Below min zoom</span>
+          <span class="stat-value">{d.byZoom}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Too large</span>
+          <span class="stat-value">{d.bySize}</span>
+        </div>
+        {#if !d.layerOn}<div class="perf-hint">The 2D airspace layer is switched off.</div>{/if}
+        <div class="perf-section">Left out by the size rule ({d.bySize})</div>
+        <table class="debug-table">
+          <thead>
+            <tr>
+              <th class="col-name">Name</th>
+              <th class="col-name">Type</th>
+              <th class="col-name">Floor – ceiling</th>
+              <th class="col-num">Extent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each d.sizeRows as r}
+              <tr>
+                <td class="col-name">{r.name}</td>
+                <td class="col-name">{r.type}</td>
+                <td class="col-name">{r.floor} – {r.ceiling}</td>
+                <td class="col-num">{r.extentKm.toFixed(0)} km</td>
+              </tr>
+            {:else}
+              <tr><td class="empty-cell" colspan="4">None.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+        <div class="perf-section">Left out by zoom ({d.byZoom})</div>
+        <table class="debug-table">
+          <thead>
+            <tr>
+              <th class="col-name">Name</th>
+              <th class="col-name">Type</th>
+              <th class="col-name">Floor – ceiling</th>
+              <th class="col-num">Min zoom</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each d.zoomRows as r}
+              <tr>
+                <td class="col-name">{r.name}</td>
+                <td class="col-name">{r.type}</td>
+                <td class="col-name">{r.floor} – {r.ceiling}</td>
+                <td class="col-num">{r.minZoom}</td>
+              </tr>
+            {:else}
+              <tr><td class="empty-cell" colspan="4">None.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      {:else}
+        <div class="perf-hint">The airspace overlay is off.</div>
+      {/if}
     </div>
   {:else if tab === 'fleet'}
     <!-- The multi-vehicle feature gate (stores/fleetMode): on by default in a debug build, else the

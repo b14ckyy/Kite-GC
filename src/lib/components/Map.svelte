@@ -92,7 +92,7 @@
   import { radarVehicles, radarSelection, enrichList, type RadarSnapshot, type EnrichedVehicle } from "$lib/stores/radarTracking";
   import { radarAlertLevels, type AlertLevel } from "$lib/controllers/radarAlerts";
   import { gcsLocation, gcsAccuracyM, gcsWatchPaused, setGcsManual } from "$lib/stores/gcsLocation";
-  import { aeroData, aeroFocus, aeroSelected, selectAirspace, type AeroPoint, type Airspace } from "$lib/stores/airspace";
+  import { aeroData, aeroFocus, aeroSelected, selectAirspace, aeroDebug, type AeroDebugRow, type AeroPoint, type Airspace } from "$lib/stores/airspace";
   import { airspaceStyle, aeroPointIconHtml, aeroPointInfo, airspaceMinZoom, airportMinZoom, obstacleMinZoom, RC_MIN_ZOOM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden, airspaceKeepsZoomRule, airspaceExtentKm } from "$lib/helpers/airspaceStyle";
   import { type RadarMapSettings, type GcsMode } from "$lib/stores/settings";
   import { openContextMenu } from "$lib/stores/contextMenu";
@@ -990,7 +990,10 @@
     if (!airspaceLayer) airspaceLayer = L.layerGroup().addTo(map);
     const group = airspaceLayer;
     group.clearLayers();
-    if (!$settings.airspace.enabled) return;
+    if (!$settings.airspace.enabled) {
+      if (import.meta.env.DEV) aeroDebug.set(null);
+      return;
+    }
     const data = get(aeroData);
     const vis = get(settings).airspace.layers;
     const z = map.getZoom();
@@ -1005,11 +1008,23 @@
       // Heading-up oversizes the container: scaled back to the width the wrapper shows.
       const shown = (mapContainer.parentElement ?? mapContainer).clientWidth / map.getSize().x;
       const viewKm = (bounds.getEast() - bounds.getWest()) * 111.32 * Math.cos((bounds.getCenter().lat * Math.PI) / 180) * shown;
+      let byType = 0;
+      const byZoom: Airspace[] = [];
+      const bySize: Airspace[] = [];
       for (const a of data.airspaces) {
-        if (isAirspaceHidden(a)) continue; // FIR/UIR blanket the country → never drawn / clickable
-        if (z < airspaceMinZoom(a)) continue;
+        if (isAirspaceHidden(a)) { // FIR/UIR blanket the country → never drawn / clickable
+          if (import.meta.env.DEV) byType++;
+          continue;
+        }
+        if (z < airspaceMinZoom(a)) {
+          if (import.meta.env.DEV) byZoom.push(a);
+          continue;
+        }
         // An airspace above the ground that dwarfs the view would only tint the whole map.
-        if (!airspaceKeepsZoomRule(a) && airspaceExtentKm(a) > AIRSPACE_MAX_VIEW_WIDTHS * viewKm) continue;
+        if (!airspaceKeepsZoomRule(a) && airspaceExtentKm(a) > AIRSPACE_MAX_VIEW_WIDTHS * viewKm) {
+          if (import.meta.env.DEV) bySize.push(a);
+          continue;
+        }
         drawnAirspaces.push(a);
         const st = airspaceStyle(a);
         for (const ring of a.outlines) {
@@ -1023,6 +1038,9 @@
           group.addLayer(poly);
         }
       }
+      if (import.meta.env.DEV) publishAeroDebug(z, data.airspaces.length, { viewKm, shown, byType, byZoom, bySize });
+    } else if (import.meta.env.DEV) {
+      publishAeroDebug(z, data.airspaces.length, null);
     }
     drawAirspaceHighlight(group, data.airspaces);
 
@@ -1086,6 +1104,26 @@
   }
 
   const AIRSPACE_MAX_VIEW_WIDTHS = 2;
+
+  const AERO_DEBUG_ROWS = 30;
+  /** Debug Monitor "Airspace" tab (dev builds only); `layer` null = the 2D airspace layer is off. */
+  function publishAeroDebug(
+    z: number, loaded: number,
+    layer: { viewKm: number; shown: number; byType: number; byZoom: Airspace[]; bySize: Airspace[] } | null,
+  ) {
+    const row = (a: Airspace): AeroDebugRow => ({
+      name: a.name, type: a.typeName, floor: a.lower.label, ceiling: a.upper.label,
+      extentKm: airspaceExtentKm(a), minZoom: airspaceMinZoom(a),
+    });
+    const zoomRows = (layer?.byZoom ?? []).map(row).sort((x, y) => x.minZoom - y.minZoom).slice(0, AERO_DEBUG_ROWS);
+    const sizeRows = (layer?.bySize ?? []).map(row).sort((x, y) => y.extentKm - x.extentKm).slice(0, AERO_DEBUG_ROWS);
+    aeroDebug.set({
+      zoom: z, viewKm: layer?.viewKm ?? 0, scale: layer?.shown ?? 1,
+      sizeLimitKm: (layer?.viewKm ?? 0) * AIRSPACE_MAX_VIEW_WIDTHS, layerOn: layer != null,
+      loaded, drawn: drawnAirspaces.length, byType: layer?.byType ?? 0,
+      byZoom: layer?.byZoom.length ?? 0, bySize: layer?.bySize.length ?? 0, zoomRows, sizeRows,
+    });
+  }
   const AIRSPACE_FIT_MAX_ZOOM = 15;
   // Just clear of the highlight's glow: zoom steps are whole levels, a wide margin costs one of them.
   const AIRSPACE_FIT_PAD_PX = 16;
@@ -3317,7 +3355,7 @@
   :global(.aero-pop) { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
   :global(.aero-pop-row) {
     display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; cursor: pointer;
-    padding: 5px 8px; border: none; border-left: 3px solid var(--aero-color); border-radius: 4px;
+    padding: 5px 8px; border: none; border-left: 4px solid var(--aero-color); border-radius: 4px;
     background: rgba(255, 255, 255, 0.03); color: inherit; font-family: inherit;
   }
   :global(.aero-pop-row:hover) { background: rgba(55, 168, 219, 0.12); }

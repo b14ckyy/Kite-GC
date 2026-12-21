@@ -116,6 +116,19 @@ export function airspaceContainsPoint(a: Airspace, lat: number, lon: number): bo
   return false;
 }
 
+/** Inside the airspace's box, sideways and in height. A limit over ground is held against the height
+ *  over the take-off point, the others against MSL; a height that is not known does not rule it out. */
+export function airspaceContainsAt(
+  a: Airspace, lat: number, lon: number, altMslM: number | null, altAglM: number | null,
+): boolean {
+  if (!airspaceContainsPoint(a, lat, lon)) return false;
+  const alt = (datum: string) => (datum === 'gnd' ? altAglM : altMslM);
+  const floor = alt(a.lower.datum);
+  if (a.lower.valueM > 0 && floor != null && floor < a.lower.valueM) return false;
+  const ceiling = alt(a.upper.datum);
+  return ceiling == null || ceiling <= a.upper.valueM;
+}
+
 // ── Click-list relevance ─────────────────────────────────────────────
 // Unclassified airspace (FIR/UIR, FIS/ACC sectors, classless airways) is effectively free-to-use for
 // UAVs — pure clutter when a *classified* airspace covers the same spot. Drop it in that case, but

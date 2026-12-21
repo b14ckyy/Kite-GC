@@ -38,7 +38,7 @@
   import { telemetry } from '$lib/stores/telemetry';
   import { connection } from '$lib/stores/connection';
   import { haversineDistance } from '$lib/utils/geo';
-  import { aeroPointInfo } from '$lib/helpers/airspaceStyle';
+  import { aeroPointInfo, airspaceContainsAt, airspaceIsRelevant, airspaceStyle, isAirspaceHidden } from '$lib/helpers/airspaceStyle';
   import { geozoneColor, geozoneRadiusM } from '$lib/helpers/geozoneStyle';
   import { convertDistance, formatConverted } from '$lib/utils/units';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
@@ -46,8 +46,12 @@
   import { invoke } from '@tauri-apps/api/core';
   import { requestMapAccess } from '$lib/stores/panelYield';
 
-  let { reference = null, distanceUnit = 'metric' }: {
+  let { reference = null, uav = null, mapFollows = false, distanceUnit = 'metric' }: {
     reference?: { lat: number; lon: number } | null;
+    /** The connected aircraft, for the "inside this airspace" hint; null without one. */
+    uav?: { lat: number; lon: number; altMslM: number | null; altAglM: number | null } | null;
+    /** The 2D map follows the aircraft: an OpenAIP entry does not move it, so the panel stays. */
+    mapFollows?: boolean;
     distanceUnit?: DistanceUnit;
   } = $props();
 
@@ -185,11 +189,11 @@
 
   /** "Show on map": a panel that covers the map gets out of the way. */
   function showOnMap(lat: number, lon: number, zoom?: number) {
-    requestMapAccess();
+    if (zoom == null || !mapFollows) requestMapAccess();
     focusAero(lat, lon, zoom);
   }
   function showAirspace(id: string) {
-    requestMapAccess();
+    if (!mapFollows) requestMapAccess();
     selectAirspace(id);
   }
 
@@ -437,10 +441,16 @@
       .sort((x, y) => x.d - y.d)
       .slice(0, LIST_CAP),
   );
+  // The airspaces the aircraft is in lead the list: by vertex distance alone a large one would fall off it.
+  // Information regions and classless sectors cover everything and say nothing, so they give no hint.
+  function uavInside(a: Airspace): boolean {
+    return uav != null && !isAirspaceHidden(a) && airspaceIsRelevant(a)
+      && airspaceContainsAt(a, uav.lat, uav.lon, uav.altMslM, uav.altAglM);
+  }
   const nearAirspaces = $derived(
     $aeroData.airspaces
-      .map((a) => ({ a, d: airspaceDist(a) }))
-      .sort((x, y) => x.d - y.d)
+      .map((a) => ({ a, d: airspaceDist(a), inside: uavInside(a) }))
+      .sort((x, y) => Number(y.inside) - Number(x.inside) || x.d - y.d)
       .slice(0, LIST_CAP),
   );
   const nearAirfields = $derived(
@@ -883,8 +893,15 @@
         <span class="am-group-name">{$t('airspace.layerAirspaces')}</span>
         <span class="am-group-count">{nearAirspaces.length}</span>
       </div>
-      {#each nearAirspaces as { a, d }}
-        <button class="am-item" class:selected={$aeroSelected === a.id} onclick={() => showAirspace(a.id)}>
+      {#each nearAirspaces as { a, d, inside }}
+        <button
+          class="am-item"
+          class:selected={$aeroSelected === a.id}
+          class:inside
+          style:--aero-color={airspaceStyle(a).color}
+          title={inside ? $t('airspace.uavInside') : undefined}
+          onclick={() => showAirspace(a.id)}
+        >
           <span class="am-item-name">{a.name}</span>
           <span class="am-item-sub">{a.typeName} · {a.lower.label}–{a.upper.label}</span>
           <span class="am-item-dist">{fmtDist(d)}</span>
@@ -966,15 +983,20 @@
     text-align: left;
     background: none;
     border: none;
+    border-left: 4px solid var(--aero-color, transparent);
     border-radius: 4px;
-    padding: 7px 4px;
+    padding: 7px 4px 7px 6px;
     cursor: pointer;
     color: inherit;
     font-family: inherit;
   }
   .am-item:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
   .am-item:hover { background: rgba(55, 168, 219, 0.12); }
+  /* A hint, no alert: the aircraft is in this airspace. */
+  .am-item.inside { background: rgba(245, 166, 35, 0.18); }
+  .am-item.inside .am-item-name { color: #f5a623; }
   .am-item.selected { background: rgba(55, 168, 219, 0.22); box-shadow: inset 0 0 0 1px #37a8db; }
+  .am-item.selected.inside { background: rgba(245, 166, 35, 0.18); }
   .am-item-name { grid-area: name; font-size: 12px; color: #e0e0e0; }
   .am-item-sub { grid-area: sub; font-size: 10.5px; color: #949494; }
   .am-item-dist { grid-area: dist; align-self: center; font-size: 11px; color: #37a8db; white-space: nowrap; }

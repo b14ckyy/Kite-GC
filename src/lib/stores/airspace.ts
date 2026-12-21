@@ -120,15 +120,52 @@ export const aeroRetry = writable(0);
 // A little over the backend's two minutes before it asks OpenAIP again.
 const RETRY_AFTER_MS = 125_000;
 
+export interface AeroCentre { lat: number; lon: number }
+
+/** Debug Monitor (dev builds only): one airspace the 2D map leaves out. */
+export interface AeroDebugRow {
+  name: string;
+  type: string;
+  floor: string;
+  ceiling: string;
+  extentKm: number;
+  minZoom: number;
+}
+/** Debug Monitor (dev builds only): what decided the last 2D airspace draw; null = overlay off. */
+export interface AeroDebug {
+  zoom: number;
+  /** Visible map width; `scale` is the heading-up correction already in it. */
+  viewKm: number;
+  scale: number;
+  sizeLimitKm: number;
+  layerOn: boolean;
+  loaded: number;
+  drawn: number;
+  byType: number;
+  byZoom: number;
+  bySize: number;
+  zoomRows: AeroDebugRow[];
+  sizeRows: AeroDebugRow[];
+}
+export const aeroDebug = writable<AeroDebug | null>(null);
+/** Debug Monitor (dev builds only): centres of the last request and of the data on the maps. */
+export interface AeroDebugFetch {
+  requested: { centre: AeroCentre; extra: AeroCentre | null } | null;
+  applied: { centre: AeroCentre; extra: AeroCentre | null } | null;
+}
+export const aeroDebugFetch = writable<AeroDebugFetch>({ requested: null, applied: null });
+
 let progressListener: Promise<unknown> | null = null;
 let inFlight = 0;
 let lastSeq = 0;
 let appliedSeq = 0;
 
-/** Fetch the requested layers around a reference. A first load of a country can take minutes; a call
- *  that resolves after a newer one is dropped, so the map always shows the latest reference. */
+/** Fetch the requested layers around a reference, plus around `extra` when given (the union). A first
+ *  load of a country can take minutes; a call that resolves after a newer one is dropped, so the map
+ *  always shows the latest reference. */
 export async function fetchAero(
   provider: string, apiKey: string, lat: number, lon: number, radiusKm: number, layers: string[],
+  extra: AeroCentre | null = null,
 ): Promise<void> {
   // Events and the command's answer travel separately; a straggler must not revive a finished load.
   progressListener ??= listen<AeroProgress>('aero-progress', (e) => {
@@ -137,10 +174,15 @@ export async function fetchAero(
   await progressListener;
   const seq = ++lastSeq;
   inFlight++;
+  const centres = { centre: { lat, lon }, extra };
+  if (import.meta.env.DEV) aeroDebugFetch.update((d) => ({ ...d, requested: centres }));
   try {
-    const r = await invoke<AeroFetchResult>('aero_fetch', { provider, apiKey, lat, lon, radiusKm, layers });
+    const r = await invoke<AeroFetchResult>('aero_fetch', {
+      provider, apiKey, lat, lon, radiusKm, layers, extraLat: extra?.lat ?? null, extraLon: extra?.lon ?? null,
+    });
     if (seq > appliedSeq) {
       appliedSeq = seq;
+      if (import.meta.env.DEV) aeroDebugFetch.update((d) => ({ ...d, applied: centres }));
       aeroData.set(r.data);
       aeroStatus.update((s) => ({ ...s, issue: r.issue }));
       if (r.issue === 'offline' || r.issue === 'rateLimited' || r.issue === 'failed') {
@@ -162,6 +204,7 @@ export async function fetchAero(
 /** Takes the data off the maps (overlay or provider switched off); a load still running is dropped. */
 export function resetAero(): void {
   appliedSeq = lastSeq;
+  if (import.meta.env.DEV) aeroDebugFetch.set({ requested: null, applied: null });
   aeroData.set({ ...EMPTY });
   aeroSelected.set(null);
   aeroStatus.update((s) => ({ ...s, issue: null }));

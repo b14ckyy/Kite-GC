@@ -607,6 +607,7 @@
     "layerRc": "RC-Plätze",
     "layerAirfields": "Plätze",
     "icaoClass": "Klasse {cls}",
+    "uavInside": "Das Fluggerät befindet sich in diesem Luftraum",
     "loading": "Lade OpenAIP-Daten: {country} · {layer} …",
     "loadingPage": "Lade OpenAIP-Daten: {country} · {layer} · Seite {page} von {pages}",
     "issueKeyRejected": "OpenAIP hat den API-Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → Karte.",
