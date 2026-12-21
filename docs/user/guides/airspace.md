@@ -38,7 +38,8 @@ as a second point**, so a mission planned elsewhere has its airspaces too:
 - **Kept on the device for 7 days.** The data is stored in Kite's app data folder and used from there;
   after 7 days Kite downloads the country again. The older copy stays on the maps while that download
   runs, and without a connection Kite keeps using it.
-  **Settings → Map → Cache → Airspace Data** shows its size and clears it.
+  The panel's settings view (gear button) shows under **Stored data** how much space it takes and for
+  how many countries, and **Clear** deletes it; **Settings → Map → Cache → Airspace Data** does the same.
 - **When nothing shows**, the Nearby view says why: OpenAIP rejected the API key, OpenAIP is limiting
   requests, there is no connection, or the position is in no country (open sea). A failed country is
   asked again after a few minutes at the earliest.

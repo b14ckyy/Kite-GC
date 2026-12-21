@@ -641,6 +641,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       outline along floor and ceiling; obstacle columns are stronger and airfield markers
       larger. A selected airspace glows, the free camera flies an entry into view, and the
       orbit camera turns towards it and returns to its former view afterwards. [#408]
+    - **Airspace Manager: stored data in the panel's settings** — the settings view shows how much
+      space the downloaded data takes and for how many countries, with a button to clear it. [#409]
     - **Error messages are a toast** at the bottom of the window: the text wraps instead of being
       cut after one line, and the message closes after 30 seconds or with its ✕. A failed log
       import is also written to the diagnostics log. [#399]
@@ -1224,3 +1226,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#405]: https://github.com/b14ckyy/Kite-GC/pull/405
 [#407]: https://github.com/b14ckyy/Kite-GC/pull/407
 [#408]: https://github.com/b14ckyy/Kite-GC/pull/408
+[#409]: https://github.com/b14ckyy/Kite-GC/pull/409
