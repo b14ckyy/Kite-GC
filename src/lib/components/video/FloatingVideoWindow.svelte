@@ -69,21 +69,22 @@
     const s = frameEl.offsetWidth ? frameEl.getBoundingClientRect().width / frameEl.offsetWidth : 1;
     return new DOMRect(r.left - m.e * s, r.top - m.f * s, r.width, r.height);
   }
-  /** Narrow derived, not a raw store read in the effect below (that would re-run it on every
-   *  telemetry patch): detaching must skip the slide-out — see there. */
+  /** Narrow deriveds, not raw store reads in the effect below (those would re-run it on every
+   *  video-store patch). Detaching must skip the slide-out — see there. */
   const detached = $derived($videoState.undocked);
+  const nativeSink = $derived($videoState.nativeSink);
   const open = $derived($videoState.floating && active);
 
-  // Mounted lags `open` by one slide (the phone dock's pattern): on close the frame stays in the DOM
-  // (class `parked`) until its transform transition ends, then unmounts; on open it mounts parked and
-  // un-parks a frame later so the slide-in animates.
+  // Mounted lags `open` by one slide; un-parking waits one animation frame, or the slide-in would not animate.
   let mounted = $state(false);
   let parked = $state(true);
   let frameEl = $state<HTMLDivElement | null>(null);
   $effect(() => {
     if (open) {
       mounted = true;
-      requestAnimationFrame(() => { parked = false; });
+      // A hidden WebView defers rAF: a late callback would un-park a window that was closed meanwhile.
+      const raf = requestAnimationFrame(() => { parked = false; });
+      return () => cancelAnimationFrame(raf);
     } else {
       parked = true;
       if (!mounted) return;
@@ -93,12 +94,13 @@
       if (detached || !frameEl) { mounted = false; return; }
       // Mobile, native sink: parked stays mounted off screen (the phone dock's pattern) — the hole just leaves
       // and returns. A DOM video (MJPEG, camera) would keep decoding off screen; the desktop keeps unmounting.
-      if (isMobile && active && $videoState.nativeSink) return;
+      if (isMobile && active && nativeSink) return;
       const el = frameEl;
       const done = () => { el.removeEventListener('transitionend', done); if (parked) mounted = false; };
       el.addEventListener('transitionend', done);
-      // Backstop: a display:none ancestor never fires transitionend.
-      setTimeout(done, 450);
+      // Backstop: no transitionend under a display:none ancestor, or when the frame never left its parked position.
+      const timer = setTimeout(done, 450);
+      return () => { el.removeEventListener('transitionend', done); clearTimeout(timer); };
     }
   });
 

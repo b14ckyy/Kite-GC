@@ -593,7 +593,7 @@ impl NativeRtsp {
                 self.sink.lock().unwrap().as_ref().map(|s| {
                     let size = s.picture_size();
                     // Frames not shown while no surface was on screen: Android's off-screen mode
-                    // (PHONE_VIDEO.md D7) and the Apple sink with no outputs; 0 elsewhere.
+                    // (PHONE_VIDEO.md D7) or lost surface, the Apple sink with no outputs; 0 elsewhere.
                     #[cfg(any(target_os = "android", target_os = "macos", target_os = "ios"))]
                     let dropped_hidden = s.frames_dropped_hidden();
                     #[cfg(not(any(target_os = "android", target_os = "macos", target_os = "ios")))]

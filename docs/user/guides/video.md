@@ -222,7 +222,9 @@ The same feed can appear in several places at once (they all share one stream):
   its top-left** toggles between that size and a compact one (two thirds), for the video and the
   swapped-in map alike; the choice is remembered. A **camera button** above the map buttons slides the
   window off-screen to the right and back — it appears once a source runs and hides while the Video
-  widget is active.
+  widget is active. While a dropped feed is being retried, the window puts itself away and the button
+  turns **amber**: tap it to open the **Video** panel, which shows **"Reconnecting… (n)"** as its status and
+  lets you stop or switch the source.
 - **In a detached window** — the floating window taken **out of the app** into its own window, which
   you can put anywhere: beside Kite, or on a second monitor that then becomes your video screen. It
   **stays on top of other applications** and looks exactly like the frame inside the app.

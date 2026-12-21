@@ -907,8 +907,8 @@ export interface NativeRtspStats {
   rtpLate: number;
   /** Received link bitrate over the last poll interval, kbit/s. */
   kbps: number;
-  /** `droppedHidden`: frames not shown while no surface was on screen. Android decodes and releases
-   *  them (PHONE_VIDEO.md D7), the Apple sink skips decoding; 0 on the other sinks. */
+  /** `droppedHidden`: frames that reached the sink but were not shown — Android: released unrendered while
+   *  hidden (PHONE_VIDEO.md D7) or dropped while its surface is gone; Apple: not decoded; 0 elsewhere. */
   sink: { presentedFps: number; droppedHidden: number; width: number | null; height: number | null; codec: string | null } | null;
 }
 export const nativeRtspStats = writable<NativeRtspStats | null>(null);
@@ -949,9 +949,8 @@ function startKiteStatsMonitor(): void {
         const frames = s.frames ?? 0;
         const bytes = s.bytes ?? 0;
         const presented = s.sink?.presented ?? 0;
-        // Liveness = DECODED frames: while no surface is on screen the sink decodes but drops
-        // (PHONE_VIDEO.md D7), so `presented` stands still without anything being wrong. The fps
-        // readout stays presented-based — 0 while hidden is the honest number.
+        // Liveness = frames that reached the sink: hidden or without a surface, `presented` stands still
+        // without anything being wrong (PHONE_VIDEO.md D7). The fps readout stays presented-based.
         const decoded = presented + (s.sink?.droppedHidden ?? 0);
         const presentedFps = lastPresented >= 0 && dt > 0 ? Math.max(0, (presented - lastPresented) / dt) : 0;
         nativeRtspStats.set({
