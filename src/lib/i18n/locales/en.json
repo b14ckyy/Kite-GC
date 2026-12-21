@@ -606,6 +606,7 @@
     "layerAirports": "Airports",
     "layerRc": "RC fields",
     "layerAirfields": "Airfields",
+    "icaoClass": "Class {cls}",
     "loading": "Loading OpenAIP data: {country} · {layer} …",
     "loadingPage": "Loading OpenAIP data: {country} · {layer} · page {page} of {pages}",
     "issueKeyRejected": "OpenAIP rejected the API key. Check it in Settings → Map.",

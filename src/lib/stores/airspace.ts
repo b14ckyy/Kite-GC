@@ -84,10 +84,25 @@ export const aeroData = writable<AeroData>({ ...EMPTY });
 export const aeroCacheStats = writable<AeroCacheStats | null>(null);
 export const aeroStatus = writable<AeroStatus>({ loading: null, issue: null });
 
-/** Last feature the panel asked to centre on (the 2D map pans to it). */
-export const aeroFocus = writable<{ lat: number; lon: number } | null>(null);
-export function focusAero(lat: number, lon: number): void {
-  aeroFocus.set({ lat, lon });
+/** A large airport fits the view, a small airfield stays recognisable. */
+export const AERO_POINT_ZOOM = 14;
+
+/** What the 2D map moves to: a point (`zoom` absent = keep the zoom, at least 11) or a whole airspace.
+ *  Every request is a new object, so asking for the same target again moves the map again. */
+export type AeroFocus =
+  | { kind: 'point'; lat: number; lon: number; zoom?: number }
+  | { kind: 'airspace'; id: string };
+export const aeroFocus = writable<AeroFocus | null>(null);
+export function focusAero(lat: number, lon: number, zoom?: number): void {
+  aeroFocus.set({ kind: 'point', lat, lon, zoom });
+}
+
+/** Id of the airspace highlighted on the 2D map (panel list or map popup), null = none. */
+export const aeroSelected = writable<string | null>(null);
+/** Selects an airspace and has the 2D map fit it; null clears the selection. */
+export function selectAirspace(id: string | null): void {
+  aeroSelected.set(id);
+  if (id != null) aeroFocus.set({ kind: 'airspace', id });
 }
 
 // Per-layer 2D/3D visibility now lives in the persisted settings store (`settings.airspace.layers`,
@@ -148,6 +163,7 @@ export async function fetchAero(
 export function resetAero(): void {
   appliedSeq = lastSeq;
   aeroData.set({ ...EMPTY });
+  aeroSelected.set(null);
   aeroStatus.update((s) => ({ ...s, issue: null }));
 }
 

@@ -134,20 +134,46 @@ export function isAirspaceHidden(a: Airspace): boolean {
 }
 
 // ── Zoom-density management ─────────────────────────────────────────
-// Each feature appears only at/above a minimum 2D (Leaflet) zoom, by importance/size — so zoomed out
-// you see only the big/important features and detail fills in as you zoom in (à la the OpenAIP map).
-// Leaflet zoom ≈ 2 world · 6 country · 8 region · 11 area · 13 local. Tunable. See AIRSPACE_MANAGER.md.
+// Each feature appears from a minimum Leaflet zoom (≈ 2 world · 6 country · 8 region · 11 area · 13 local);
+// a large airspace above the ground drops out again once it dwarfs the view (Map.svelte updateAirspace).
 
 // Airspaces grouped into importance tiers by OpenAIP `type`.
 const AIRSPACE_TIER_A = new Set([1, 2, 3, 4, 7, 12, 26, 36]); // Prohibited/Restricted/Danger/CTR/TMA/ADIZ/CTA/MCTR
 const AIRSPACE_TIER_B = new Set([5, 6, 13, 14, 17, 18, 19, 23, 24, 25]); // RMZ/TMZ/ATZ/MATZ/Alert/Warning/Protected/TIZ/TIA/MTA
 
+// A floor above the ground but within a UAV's reach (raw metres, any datum) puts an airspace in the
+// overview whatever its type; one from the ground keeps its type's tier.
+const AIRSPACE_LOW_FLOOR_M = 1000;
+
 export function airspaceMinZoom(a: Airspace): number {
   const t = a.typeId;
   if (t === 10 || t === 11) return 6; // FIR / UIR — huge
   if (AIRSPACE_TIER_A.has(t)) return 7;
+  if (a.lower.valueM > 0 && a.lower.valueM <= AIRSPACE_LOW_FLOOR_M) return 7;
   if (AIRSPACE_TIER_B.has(t)) return 9;
-  return 11; // gliding / sporting / VFR-FIS sectors / airways / etc.
+  return 11; // gliding / sporting / VFR-FIS sectors / airways / etc. from the ground or a high floor
+}
+
+/** Airspaces that hold their zoom rule at any size: the ones that reach the ground, and the no-fly types. */
+export function airspaceKeepsZoomRule(a: Airspace): boolean {
+  return a.lower.valueM <= 0 || a.typeId === 1 || a.typeId === 2 || a.typeId === 3;
+}
+
+const extentKm = new WeakMap<Airspace, number>();
+/** Longer side of the airspace's bounding box, km. */
+export function airspaceExtentKm(a: Airspace): number {
+  const known = extentKm.get(a);
+  if (known != null) return known;
+  let s = 90, n = -90, w = 180, e = -180;
+  for (const ring of a.outlines) for (const [lon, lat] of ring) {
+    if (lat < s) s = lat;
+    if (lat > n) n = lat;
+    if (lon < w) w = lon;
+    if (lon > e) e = lon;
+  }
+  const km = Math.max((n - s) * 111.32, (e - w) * 111.32 * Math.cos((((s + n) / 2) * Math.PI) / 180));
+  extentKm.set(a, km);
+  return km;
 }
 
 export function airportMinZoom(p: AeroPoint): number {

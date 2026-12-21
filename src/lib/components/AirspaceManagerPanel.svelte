@@ -4,15 +4,16 @@
 -->
 
 <script lang="ts">
-  // Airspace Manager panel (aeronautical data) on the panel framework — the static counterpart to the
-  // Radar panel. `advanced` two-column: left = per-layer 2D/3D visibility + the render/list ranges;
-  // right = the per-layer grouped nearby list (Obstacles · Airspaces · Airfields). A Compact button
-  // collapses it to the `info` variant (list only). See docs/active/AIRSPACE_MANAGER.md.
+  // Airspace Manager panel: the OpenAIP nearby list, the layer settings and the FC geozone / fence /
+  // rally editors. See Dev-Docs active/AIRSPACE_MANAGER.md.
   import { t } from 'svelte-i18n';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
   import Button from '$lib/components/panel/Button.svelte';
-  import { aeroData, aeroStatus, focusAero, type AeroLayerKey, type AeroProgress, type Airspace } from '$lib/stores/airspace';
+  import {
+    aeroData, aeroStatus, aeroSelected, focusAero, selectAirspace, AERO_POINT_ZOOM,
+    type AeroLayerKey, type AeroProgress, type Airspace,
+  } from '$lib/stores/airspace';
   import {
     geozoneWorking, geozoneDirty, geozoneEditing,
     GEOZONE_TYPE_INCLUSIVE, GEOZONE_TYPE_EXCLUSIVE, GEOZONE_SHAPE_CIRCULAR, GEOZONE_SHAPE_POLYGON,
@@ -182,10 +183,14 @@
     }
   }
 
-  /** "Show on map": the map goes there, and a panel that covers it gets out of the way. */
-  function showOnMap(lat: number, lon: number) {
-    focusAero(lat, lon);
+  /** "Show on map": a panel that covers the map gets out of the way. */
+  function showOnMap(lat: number, lon: number, zoom?: number) {
     requestMapAccess();
+    focusAero(lat, lon, zoom);
+  }
+  function showAirspace(id: string) {
+    requestMapAccess();
+    selectAirspace(id);
   }
 
   /** Representative point of a zone (circle centre / polygon centroid) for the focus-on-click. */
@@ -859,32 +864,47 @@
     {:else if $aeroStatus.issue}
       <div class="am-status am-status-warn">{$t(ISSUE_KEY[$aeroStatus.issue])}</div>
     {/if}
-    <div class="am-group-head">{$t('airspace.layerObstacles')} <span class="am-group-count">{nearObstacles.length}</span></div>
-    {#each nearObstacles as { p, d }}
-      <button class="am-item" onclick={() => showOnMap(p.lat, p.lon)}>
-        <span class="am-item-name">{p.name || p.subtype}</span>
-        <span class="am-item-sub">{p.subtype}{p.heightM != null ? ` · ${Math.round(p.heightM)} m` : ''}</span>
-        <span class="am-item-dist">{fmtDist(d)}</span>
-      </button>
-    {/each}
+    <div class="am-group">
+      <div class="am-group-head">
+        <span class="am-group-name">{$t('airspace.layerObstacles')}</span>
+        <span class="am-group-count">{nearObstacles.length}</span>
+      </div>
+      {#each nearObstacles as { p, d }}
+        <button class="am-item" onclick={() => showOnMap(p.lat, p.lon, AERO_POINT_ZOOM)}>
+          <span class="am-item-name">{p.name || p.subtype}</span>
+          <span class="am-item-sub">{p.subtype}{p.heightM != null ? ` · ${Math.round(p.heightM)} m` : ''}</span>
+          <span class="am-item-dist">{fmtDist(d)}</span>
+        </button>
+      {/each}
+    </div>
 
-    <div class="am-group-head">{$t('airspace.layerAirspaces')} <span class="am-group-count">{nearAirspaces.length}</span></div>
-    {#each nearAirspaces as { a, d }}
-      <button class="am-item" onclick={() => { const o = a.outlines[0]?.[0]; if (o) showOnMap(o[1], o[0]); }}>
-        <span class="am-item-name">{a.name}</span>
-        <span class="am-item-sub">{a.typeName} · {a.lower.label}–{a.upper.label}</span>
-        <span class="am-item-dist">{fmtDist(d)}</span>
-      </button>
-    {/each}
+    <div class="am-group">
+      <div class="am-group-head">
+        <span class="am-group-name">{$t('airspace.layerAirspaces')}</span>
+        <span class="am-group-count">{nearAirspaces.length}</span>
+      </div>
+      {#each nearAirspaces as { a, d }}
+        <button class="am-item" class:selected={$aeroSelected === a.id} onclick={() => showAirspace(a.id)}>
+          <span class="am-item-name">{a.name}</span>
+          <span class="am-item-sub">{a.typeName} · {a.lower.label}–{a.upper.label}</span>
+          <span class="am-item-dist">{fmtDist(d)}</span>
+        </button>
+      {/each}
+    </div>
 
-    <div class="am-group-head">{$t('airspace.layerAirfields')} <span class="am-group-count">{nearAirfields.length}</span></div>
-    {#each nearAirfields as { p, d }}
-      <button class="am-item" onclick={() => showOnMap(p.lat, p.lon)}>
-        <span class="am-item-name">{p.name || p.subtype}</span>
-        <span class="am-item-sub">{p.kind === 'rc' ? 'RC' : p.subtype}{aeroPointInfo(p) ? ` · ${aeroPointInfo(p)}` : ''}</span>
-        <span class="am-item-dist">{fmtDist(d)}</span>
-      </button>
-    {/each}
+    <div class="am-group">
+      <div class="am-group-head">
+        <span class="am-group-name">{$t('airspace.layerAirfields')}</span>
+        <span class="am-group-count">{nearAirfields.length}</span>
+      </div>
+      {#each nearAirfields as { p, d }}
+        <button class="am-item" onclick={() => showOnMap(p.lat, p.lon, AERO_POINT_ZOOM)}>
+          <span class="am-item-name">{p.name || p.subtype}</span>
+          <span class="am-item-sub">{p.kind === 'rc' ? 'RC' : p.subtype}{aeroPointInfo(p) ? ` · ${aeroPointInfo(p)}` : ''}</span>
+          <span class="am-item-dist">{fmtDist(d)}</span>
+        </button>
+      {/each}
+    </div>
   </div>
 {/snippet}
 
@@ -923,14 +943,20 @@
   }
 
 
-  .am-list { display: flex; flex-direction: column; }
-  .am-status { font-size: 11.5px; color: #949494; padding: 6px 4px 2px; }
+  /* Same look as the Radar panel's contact list (RadarPanel .radar-list). */
+  .am-list { display: flex; flex-direction: column; gap: 10px; }
+  .am-status { font-size: 11.5px; color: #949494; padding: 0 4px; }
   .am-status-warn { color: #f5a623; }
+  .am-group { display: flex; flex-direction: column; gap: 2px; }
   .am-group-head {
-    font-size: 11px; font-weight: 700; color: #37a8db; text-transform: uppercase; letter-spacing: 0.5px;
-    padding: 8px 4px 3px; position: sticky; top: 0; background: #2e2e2e; z-index: 1;
+    display: flex; align-items: center; gap: 6px;
+    padding: 2px 2px 4px; border-bottom: 1px solid #3a3a3a; margin-bottom: 2px;
   }
-  .am-group-count { color: #949494; font-weight: 600; }
+  .am-group-name { color: #37a8db; font-weight: 600; font-size: 12px; letter-spacing: 0.3px; }
+  .am-group-count {
+    color: #c7dfe8; font-variant-numeric: tabular-nums; background: rgba(55, 168, 219, 0.15);
+    border-radius: 8px; padding: 0 7px; font-size: 11px;
+  }
   .am-item {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -940,12 +966,15 @@
     text-align: left;
     background: none;
     border: none;
-    border-bottom: 1px solid #272727;
-    padding: 5px 4px;
+    border-radius: 4px;
+    padding: 7px 4px;
     cursor: pointer;
     color: inherit;
+    font-family: inherit;
   }
-  .am-item:hover { background: rgba(55, 168, 219, 0.08); }
+  .am-item:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
+  .am-item:hover { background: rgba(55, 168, 219, 0.12); }
+  .am-item.selected { background: rgba(55, 168, 219, 0.22); box-shadow: inset 0 0 0 1px #37a8db; }
   .am-item-name { grid-area: name; font-size: 12px; color: #e0e0e0; }
   .am-item-sub { grid-area: sub; font-size: 10.5px; color: #949494; }
   .am-item-dist { grid-area: dist; align-self: center; font-size: 11px; color: #37a8db; white-space: nowrap; }
