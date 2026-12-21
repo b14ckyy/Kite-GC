@@ -622,7 +622,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       of the other controls instead of the browser's dark ring. [#405]
     - **Airspace Manager: a clicked airspace is fitted into view and highlighted** — the 2D map
       shows the whole airspace with a glowing outline instead of jumping to its first corner; a
-      click on the map removes the highlight. Obstacles and airfields open at a fixed zoom. The
+      click on the map removes the highlight. Obstacles and airfields open at a fixed zoom, and
+      the obstacle icons are twice as large, to be found on a satellite map. The
       list of airspaces at a clicked map point has the look of the panels, and its entries are
       clickable the same way. [#407]
     - **Large airspaces no longer tint the whole 2D map** — an airspace that starts above the
