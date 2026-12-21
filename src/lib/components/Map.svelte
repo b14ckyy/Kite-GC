@@ -93,7 +93,7 @@
   import { radarAlertLevels, type AlertLevel } from "$lib/controllers/radarAlerts";
   import { gcsLocation, gcsAccuracyM, gcsWatchPaused, setGcsManual } from "$lib/stores/gcsLocation";
   import { aeroData, aeroFocus, aeroSelected, selectAirspace, aeroDebug, type AeroDebugRow, type AeroPoint, type Airspace } from "$lib/stores/airspace";
-  import { airspaceStyle, aeroPointIconHtml, aeroPointInfo, airspaceMinZoom, airportMinZoom, obstacleMinZoom, RC_MIN_ZOOM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden, airspaceKeepsZoomRule, airspaceExtentKm } from "$lib/helpers/airspaceStyle";
+  import { airspaceStyle, aeroPointIconHtml, aeroPointInfo, airspaceMinZoom, airportMinZoom, obstacleMinZoom, RC_MIN_ZOOM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden, airspaceKeepsZoomRule, airspaceExtentKm, OBSTACLE_ICON_PX } from "$lib/helpers/airspaceStyle";
   import { type RadarMapSettings, type GcsMode } from "$lib/stores/settings";
   import { openContextMenu } from "$lib/stores/contextMenu";
   import { t } from "svelte-i18n";
@@ -1052,8 +1052,9 @@
         if (count >= MAX_AERO_MARKERS) break;
         if (z < minZoom(p)) continue;
         if (!bounds.contains([p.lat, p.lon])) continue;
+        const box = p.kind === "obstacle" ? OBSTACLE_ICON_PX : 20;
         const m = L.marker([p.lat, p.lon], {
-          icon: L.divIcon({ className: "aero-divicon", html: aeroPointIconHtml(p), iconSize: [20, 20], iconAnchor: [10, 10] }),
+          icon: L.divIcon({ className: "aero-divicon", html: aeroPointIconHtml(p), iconSize: [box, box], iconAnchor: [box / 2, box / 2] }),
           bubblingMouseEvents: false, // keep marker clicks out of the airspace-list map handler
           interactive: !editingNow,   // editing/pattern → clicks fall through to place a waypoint
         });

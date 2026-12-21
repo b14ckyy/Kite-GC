@@ -34,16 +34,18 @@ export function airspaceStyle(a: Airspace): AirspacePathStyle {
 
 // White outline applied to all child shapes (stroke/paint-order inherit through the SVG).
 const OUTLINE = 'paint-order:stroke;stroke:#fff;stroke-width:1.6;stroke-linejoin:round;';
-const OBST_WRAP = 'display:flex;align-items:center;justify-content:center;width:18px;height:18px;';
+/** Box of an obstacle icon on the 2D map, px: twice the badges, or the dark silhouette is lost on a satellite map. */
+export const OBSTACLE_ICON_PX = 36;
+const OBST_WRAP = `display:flex;align-items:center;justify-content:center;width:${OBSTACLE_ICON_PX}px;height:${OBSTACLE_ICON_PX}px;`;
 
 const WIND_TURBINE_SVG =
-  `<svg viewBox="0 0 24 24" width="17" height="17" fill="#161616" style="${OUTLINE}">` +
+  `<svg viewBox="0 0 24 24" width="34" height="34" fill="#161616" style="${OUTLINE}">` +
   '<rect x="11.2" y="10" width="1.6" height="12"/>' +
   '<g transform="translate(12 8.5)"><circle r="1.8"/>' +
   '<path d="M0 0 L0 -8 L1.7 -2 Z"/><path d="M0 0 L7 4 L2 1 Z"/><path d="M0 0 L-7 4 L-2 1 Z"/></g></svg>';
 // Simple lattice mast/tower silhouette (chimney, building, tower, generic obstacle).
 const TOWER_SVG =
-  `<svg viewBox="0 0 16 16" width="15" height="15" fill="#161616" style="${OUTLINE}">` +
+  `<svg viewBox="0 0 16 16" width="30" height="30" fill="#161616" style="${OUTLINE}">` +
   '<path d="M8 1.5 L11 14 L5 14 Z"/></svg>';
 
 const STAR_PATH = 'M12 2l2 7 7 3-7 1-2 8-2-8-7-1 7-3z'; // OpenAIP-style airport star glyph
