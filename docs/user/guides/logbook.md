@@ -324,4 +324,5 @@ From the logbook toolbar you can open the two libraries that flights link to:
 
 - Set up what gets recorded: **[Settings → Flight Logbook](../reference/settings.md#flight-logbook)**.
 - Replay in 3D: **[3D map](map-3d.md)**.
+- A log does not import? **[Log import problems](../troubleshooting/log-import.md)**.
 - The libraries flights link to: **[Vehicles](vehicles.md)** · **[Batteries](batteries.md)**.

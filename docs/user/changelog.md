@@ -150,7 +150,8 @@ inside the box of the feature release they belong to, so the notes for one relea
         flight-mode change are in the track. Only INAV logs are accepted; a Blackbox log from
         another firmware is refused with a message that names it. If an import goes wrong, starting
         Kite with the environment variable `KITE_BLACKBOX_LEGACY=1` brings back the old decoder for
-        now — please report the log that failed. [#234]
+        now (see [Log import problems](troubleshooting/log-import.md)) — please report the log that
+        failed. [#234]
 
         **High-resolution replay.** A **HI-RES** switch in the player re-decodes the stored onboard
         log at its full rate for the horizon, the instruments and the stick overlay, with
@@ -253,6 +254,11 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Native RTSP video client** — Kite's own RTSP client with the operating system's hardware
       decoder (H.264/H.265) on Windows [#85], Android [#88], Linux [#89], macOS [#126] and iPad
       [#221]. No video on iPhone yet.
+    - **Rotate the video by 180°** — for a camera mounted upside down; beside the mirror switch in
+      the Video panel. [#85]
+    - **RTSP: a stream that cannot play says why** — an unsupported codec, an address that is not
+      `rtsp://`, or a server that refuses the connection type stops with a message instead of
+      reconnecting forever. [#85]
     - **Video in two places at once** — with the native RTSP client the picture runs in the Video
       widget and in the floating window or the fullscreen swap at the same time. Desktop only.
       [#129] · [#132] · [#135]
