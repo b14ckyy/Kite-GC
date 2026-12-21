@@ -28,7 +28,9 @@ an API key. In **Settings → Map → Providers**:
 
 OpenAIP hands out its data **per country**. Kite works out which country you are in — around the
 aircraft, or the ground station, or else the map centre — and every country within **50 km** of
-that point, and downloads the whole country once:
+that point, and downloads the whole country once. When you move the 2D map more than about 50 km away
+from the aircraft or ground station (zoomed in far enough to show airspaces), the **map centre counts
+as a second point**, so a mission planned elsewhere has its airspaces too:
 
 - **The first load of a country takes a while** — about ten requests for Germany, around 45 for the
   USA, a few seconds each. The **Nearby** view shows the progress (country, layer, page). Once a
@@ -53,6 +55,11 @@ large as possible (this changed when the FC airspace editors were added):
   an airfield** and the map centres on it at a fixed zoom that fits a large airport and still shows a
   small airfield. While the map **follows the aircraft**, it stays there: the airspace is only
   highlighted. The map moves to an entry in the **Free** view mode.
+  Every airspace carries the **colour of its type** as a bar on the left, the same as on the map and in
+  the map's click list. **An amber entry** at the top of the list is an airspace the connected aircraft
+  is in, sideways and in height (a limit over ground is compared with the height over the terrain
+  below the aircraft, or over the take-off point where no terrain data is at hand). It is a hint, not
+  an alert: Kite cannot know whether you are cleared to be there.
 - **On the 2D map**, a click lists every airspace stacked at that point, lowest first. The entries of
   that list are clickable in the same way: the airspace is fitted into view and highlighted.
 - **Settings** (the compact view) — the per-layer visibility and ranges (in a **Show on map** group),
@@ -113,8 +120,8 @@ airspaces.
 ///
 
 From the loaded countries Kite takes the **airspaces within 200 km** and the **obstacles, airports and
-RC fields within 50 km** of your position, and picks them again as you move — from memory, without a
-new download.
+RC fields within 50 km** of your position — and of the map centre, when that is the second point — and
+picks them again as you move, from memory, without a new download.
 
 ## The FC airspace editors (cross-reference)
 

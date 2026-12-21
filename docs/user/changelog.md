@@ -630,6 +630,12 @@ inside the box of the feature release they belong to, so the notes for one relea
       its click list when you zoom in; the Nearby list keeps it. Airspaces that reach the ground
       and prohibited, restricted and danger areas are drawn as before, and one with a floor
       within about 1000 m shows in the overview whatever its type. [#407]
+    - **Airspace Manager: the airspace your aircraft is in is marked** — its entry leads the
+      Nearby list in amber, judged sideways and by height. A hint, not an alert. The entries
+      carry the colour of their airspace type as a bar on the left. [#407]
+    - **Airspaces where you plan, not only where you are** — with the 2D map moved away from
+      the aircraft or the ground station, the map centre is a second point the airspace data
+      is loaded around. Before, a mission planned in another region showed none. [#407]
     - **Error messages are a toast** at the bottom of the window: the text wraps instead of being
       cut after one line, and the message closes after 30 seconds or with its ✕. A failed log
       import is also written to the diagnostics log. [#399]
