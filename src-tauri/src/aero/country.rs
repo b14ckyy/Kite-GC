@@ -171,6 +171,23 @@ pub fn countries_near(lat: f64, lon: f64, radius_km: f64) -> Vec<String> {
     out
 }
 
+/// The union of `countries_near` over every centre, in centre order; the flag is set when a centre has no
+/// country within the probe radius (off the coast).
+pub fn countries_near_any(centres: &[(f64, f64)], radius_km: f64) -> (Vec<String>, bool) {
+    let mut out: Vec<String> = Vec::new();
+    let mut off_coast = false;
+    for &(lat, lon) in centres {
+        let near = countries_near(lat, lon, radius_km);
+        off_coast |= near.is_empty();
+        for c in near {
+            if !out.contains(&c) {
+                out.push(c);
+            }
+        }
+    }
+    (out, off_coast)
+}
+
 fn destination(lat: f64, lon: f64, bearing_deg: f64, dist_km: f64) -> (f64, f64) {
     let dr = dist_km / 6371.0;
     let (p1, l1, br) = (lat.to_radians(), lon.to_radians(), bearing_deg.to_radians());
@@ -229,6 +246,20 @@ mod tests {
     #[test]
     fn mid_atlantic_is_no_country() {
         assert!(countries_near(35.0, -40.0, NEIGHBOUR_RADIUS_KM).is_empty());
+    }
+
+    #[test]
+    fn two_centres_union() {
+        // Frankfurt + Basel: DE first, CH and FR added once each.
+        let (c, off_coast) = countries_near_any(&[(50.11, 8.68), (47.56, 7.59)], NEIGHBOUR_RADIUS_KM);
+        assert_eq!(c.first().map(String::as_str), Some("DE"));
+        assert!(c.iter().any(|x| x == "CH") && c.iter().any(|x| x == "FR"), "{c:?}");
+        assert_eq!(c.iter().filter(|x| *x == "DE").count(), 1, "{c:?}");
+        assert!(!off_coast);
+        // A centre at sea adds nothing but is reported.
+        let (c, off_coast) = countries_near_any(&[(50.11, 8.68), (35.0, -40.0)], NEIGHBOUR_RADIUS_KM);
+        assert_eq!(c, vec!["DE".to_string()]);
+        assert!(off_coast);
     }
 
     #[test]

@@ -16,7 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-/// Range (km) of the dense point layers (obstacles / airports / RC) around the reference.
+/// Range (km) of the dense point layers (obstacles / airports / RC) around each fetch centre.
 pub const POINT_RADIUS_KM: f64 = 50.0;
 /// A failed country layer is not requested again before this, so a reference that keeps moving
 /// during an outage or a rate limit does not hammer the API.
@@ -224,9 +224,11 @@ impl AeroCache {
         })
     }
 
-    /// The loaded features of `countries` near the reference, de-duplicated by id.
-    pub fn filter(&self, countries: &[String], layers: &[Layer], lat: f64, lon: f64, radius_km: f64) -> AeroData {
+    /// The loaded features of `countries` near any of the `(lat, lon)` centres, de-duplicated by id.
+    pub fn filter(&self, countries: &[String], layers: &[Layer], centres: &[(f64, f64)], radius_km: f64) -> AeroData {
         let point_km = radius_km.min(POINT_RADIUS_KM);
+        let near_box = |b: &[f64; 4]| centres.iter().any(|&(lat, lon)| bbox_distance_km(b, lat, lon) <= radius_km);
+        let near_point = |p: &PointFeature| centres.iter().any(|&(lat, lon)| haversine_km(lat, lon, p.lat, p.lon) <= point_km);
         let mut out = AeroData::default();
         let mut seen: HashSet<(Layer, &str)> = HashSet::new();
         for c in countries {
@@ -235,7 +237,7 @@ impl AeroCache {
                 match &l.data {
                     LayerData::Airspaces(list) => {
                         for (a, b) in list.iter().zip(&l.bboxes) {
-                            if bbox_distance_km(b, lat, lon) <= radius_km && seen.insert((layer, a.id.as_str())) {
+                            if near_box(b) && seen.insert((layer, a.id.as_str())) {
                                 out.airspaces.push(a.clone());
                             }
                         }
@@ -247,7 +249,7 @@ impl AeroCache {
                             _ => &mut out.rc_airfields,
                         };
                         for p in list {
-                            if haversine_km(lat, lon, p.lat, p.lon) <= point_km && seen.insert((layer, p.id.as_str())) {
+                            if near_point(p) && seen.insert((layer, p.id.as_str())) {
                                 dest.push(p.clone());
                             }
                         }
@@ -518,26 +520,58 @@ mod tests {
         let countries = vec!["DE".to_string(), "FR".to_string()];
         let layers = [Layer::Airspaces, Layer::Obstacles];
 
-        let d = c.filter(&countries, &layers, lat, lon, 200.0);
+        let d = c.filter(&countries, &layers, &[(lat, lon)], 200.0);
         let ids: Vec<&str> = d.airspaces.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(ids, vec!["near", "mid"]);
         assert_eq!(d.obstacles.len(), 1, "point layers stop at {POINT_RADIUS_KM} km and are de-duplicated");
 
-        let d = c.filter(&countries, &layers, lat, lon, 20.0);
+        let d = c.filter(&countries, &layers, &[(lat, lon)], 20.0);
         assert_eq!(d.airspaces.len(), 1);
         assert_eq!(d.obstacles.len(), 1);
 
         // Only the requested countries and layers.
-        let d = c.filter(&["FR".to_string()], &[Layer::Obstacles], lat, lon, 200.0);
+        let d = c.filter(&["FR".to_string()], &[Layer::Obstacles], &[(lat, lon)], 200.0);
         assert!(d.airspaces.is_empty());
         assert_eq!(d.obstacles.len(), 1);
+    }
+
+    #[test]
+    fn two_centres_union_without_duplicates() {
+        let mut c = AeroCache::default();
+        let (lat, lon) = (50.0, 8.0);
+        let (lat2, lon2) = (lat + 3.4, lon); // ~378 km north
+        c.insert("DE", Layer::Airspaces, 1, LayerData::Airspaces(vec![
+            airspace("a", &square(lat, lon, 0.1)),
+            airspace("between", &square(lat + 1.7, lon, 0.1)), // box edge ~178 km from each centre
+            airspace("b", &square(lat2, lon2, 0.1)),
+            airspace("beyond", &square(lat2 + 4.0, lon2, 0.1)),
+        ]));
+        c.insert("DE", Layer::Obstacles, 1, LayerData::Points(vec![
+            point("o-a", "obstacle", lat + 0.1, lon),
+            point("o-b", "obstacle", lat2 - 0.1, lon2),
+            point("o-mid", "obstacle", lat + 1.7, lon), // ~189 km from both: beyond the point range
+        ]));
+        let countries = vec!["DE".to_string()];
+        let layers = [Layer::Airspaces, Layer::Obstacles];
+
+        let d = c.filter(&countries, &layers, &[(lat, lon)], 200.0);
+        let ids: Vec<&str> = d.airspaces.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["a", "between"]);
+
+        let d = c.filter(&countries, &layers, &[(lat, lon), (lat2, lon2)], 200.0);
+        let ids: Vec<&str> = d.airspaces.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, vec!["a", "between", "b"], "in range of both centres, listed once");
+        let ids: Vec<&str> = d.obstacles.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, vec!["o-a", "o-b"]);
+
+        assert!(c.filter(&countries, &layers, &[], 200.0).airspaces.is_empty());
     }
 
     #[test]
     fn reference_inside_a_large_airspace() {
         let mut c = AeroCache::default();
         c.insert("DE", Layer::Airspaces, 1, LayerData::Airspaces(vec![airspace("fir", &square(50.0, 8.0, 3.0))]));
-        let d = c.filter(&["DE".to_string()], &[Layer::Airspaces], 50.0, 8.0, 1.0);
+        let d = c.filter(&["DE".to_string()], &[Layer::Airspaces], &[(50.0, 8.0)], 1.0);
         assert_eq!(d.airspaces.len(), 1);
     }
 

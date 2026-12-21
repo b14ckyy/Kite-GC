@@ -620,6 +620,23 @@ inside the box of the feature release they belong to, so the notes for one relea
       beside the panel title like the logbook's. [#405]
     - **One thin scrollbar everywhere**, and a focused text field or dropdown shows the blue frame
       of the other controls instead of the browser's dark ring. [#405]
+    - **Airspace Manager: a clicked airspace is fitted into view and highlighted** — the 2D map
+      shows the whole airspace with a glowing outline instead of jumping to its first corner; a
+      click on the map removes the highlight. Obstacles and airfields open at a fixed zoom, and
+      the obstacle icons are twice as large, to be found on a satellite map. The
+      list of airspaces at a clicked map point has the look of the panels, and its entries are
+      clickable the same way. [#407]
+    - **Large airspaces no longer tint the whole 2D map** — an airspace that starts above the
+      ground and is more than twice as wide as the visible map is left out of the map and of
+      its click list when you zoom in; the Nearby list keeps it. Airspaces that reach the ground
+      and prohibited, restricted and danger areas are drawn as before, and one with a floor
+      within about 1000 m shows in the overview whatever its type. [#407]
+    - **Airspace Manager: the airspace your aircraft is in is marked** — its entry leads the
+      Nearby list in amber, judged sideways and by height. A hint, not an alert. The entries
+      carry the colour of their airspace type as a bar on the left. [#407]
+    - **Airspaces where you plan, not only where you are** — with the 2D map moved away from
+      the aircraft or the ground station, the map centre is a second point the airspace data
+      is loaded around. Before, a mission planned in another region showed none. [#407]
     - **Error messages are a toast** at the bottom of the window: the text wraps instead of being
       cut after one line, and the message closes after 30 seconds or with its ✕. A failed log
       import is also written to the diagnostics log. [#399]
@@ -1201,3 +1218,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#402]: https://github.com/b14ckyy/Kite-GC/pull/402
 [#404]: https://github.com/b14ckyy/Kite-GC/pull/404
 [#405]: https://github.com/b14ckyy/Kite-GC/pull/405
+[#407]: https://github.com/b14ckyy/Kite-GC/pull/407
