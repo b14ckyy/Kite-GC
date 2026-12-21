@@ -1949,7 +1949,9 @@ yours. Get a key from your OpenAIP account. Data is © OpenAIP contributors.</p>
 <h3 id="how-the-data-is-loaded">How the data is loaded<a class="headerlink" href="#how-the-data-is-loaded" title="Permanent link">&para;</a></h3>
 <p>OpenAIP hands out its data <strong>per country</strong>. Kite works out which country you are in — around the
 aircraft, or the ground station, or else the map centre — and every country within <strong>50 km</strong> of
-that point, and downloads the whole country once:</p>
+that point, and downloads the whole country once. When you move the 2D map more than about 50 km away
+from the aircraft or ground station (zoomed in far enough to show airspaces), the <strong>map centre counts
+as a second point</strong>, so a mission planned elsewhere has its airspaces too:</p>
 <ul>
 <li><strong>The first load of a country takes a while</strong> — about ten requests for Germany, around 45 for the
   USA, a few seconds each. The <strong>Nearby</strong> view shows the progress (country, layer, page). Once a
@@ -1966,9 +1968,25 @@ that point, and downloads the whole country once:</p>
 large as possible (this changed when the FC airspace editors were added):</p>
 <ul>
 <li><strong>Nearby</strong> (the info view) — a list of the features around you, grouped <strong>Obstacles · Airspaces ·
-  Airfields</strong>, distance-sorted and capped to the nearest few per group within range. <strong>Click an entry</strong>
-  to centre the map on it and highlight it. Each entry shows the relevant detail (obstacle height,
-  airspace floor/ceiling, field type).</li>
+  Airfields</strong>, distance-sorted and capped to the nearest few per group within range. Each entry shows
+  the relevant detail (obstacle height, airspace floor/ceiling, field type). <strong>Click an airspace</strong> and
+  the 2D map brings the whole airspace into view and highlights its outline with a glow, so you can
+  tell it from the ones it overlaps; a click on the map removes the highlight. <strong>Click an obstacle or
+  an airfield</strong> and the map centres on it at a fixed zoom that fits a large airport and still shows a
+  small airfield. While the map <strong>follows the aircraft</strong>, it stays there: the airspace is only
+  highlighted. The map moves to an entry in the <strong>Free</strong> view mode.
+  <strong>On the 3D map</strong> the same entries work: a selected airspace gets a glowing outline, also beyond the
+  10 km. The <strong>free camera</strong> flies the airspace, obstacle or airfield into view. The <strong>orbit camera</strong> stays
+  on the aircraft, turns towards the entry, looks down at it when the aircraft is above and zooms to
+  fit; a click on the bare globe clears the selection and brings the camera back to where it was, unless
+  you moved it yourself in between. The follow, FPV and fleet cameras stay as they are.
+  Every airspace carries the <strong>colour of its type</strong> as a bar on the left, the same as on the map and in
+  the map's click list. <strong>An amber entry</strong> at the top of the list is an airspace the connected aircraft
+  is in, sideways and in height (a limit over ground is compared with the height over the terrain
+  below the aircraft, or over the take-off point where no terrain data is at hand). It is a hint, not
+  an alert: Kite cannot know whether you are cleared to be there.</li>
+<li><strong>On the 2D map</strong>, a click lists every airspace stacked at that point, lowest first. The entries of
+  that list are clickable in the same way: the airspace is fitted into view and highlighted.</li>
 <li><strong>Settings</strong> (the compact view) — the per-layer visibility and ranges (in a <strong>Show on map</strong> group),
   plus the FC airspace editors at the top.</li>
 </ul>
@@ -1976,7 +1994,7 @@ large as possible (this changed when the FC airspace editors were added):</p>
 <p><img alt="The Nearby view" src="../../assets/guides/airspace/airspace_nearby.png" /></p>
 <figcaption>
 <p>The Nearby view: features around you grouped into Obstacles, Airspaces and Airfields — click one to
-centre and highlight it on the map.</p>
+bring it into view on the map.</p>
 </figcaption>
 </figure>
 <figure>
@@ -1991,12 +2009,15 @@ centre and highlight it on the map.</p>
 on the flat map but only obstacles in 3D, for example):</p>
 <ul>
 <li><strong>Airspaces</strong> — controlled/restricted/danger zones and the like, drawn as <strong>class-coloured polygons</strong>
-  with their floor/ceiling altitudes. In 2D <strong>all</strong> of them show (subject to zoom, below); in <strong>3D</strong> only
-  the ones <strong>relevant to your aircraft</strong> are drawn as floor-to-ceiling volumes (within ~500 m above, ~5 km
-  laterally, or whichever you're inside) — this keeps the globe readable.</li>
+  with their floor/ceiling altitudes. In 2D <strong>all</strong> of them show (subject to zoom, below); in <strong>3D</strong> the
+  nearby ones are drawn as floor-to-ceiling volumes with an outline along floor and ceiling: those with
+  a boundary within about <strong>10 km</strong>, and the one you are inside (up to about 80 km in size). With the
+  follow, orbit or FPV camera that is 10 km around the <strong>aircraft</strong>, so turning the view changes
+  nothing. With the free camera it is around the point you look at, and the range grows as you move
+  the camera away (up to about 60 km) — an overview shows more, a close look stays readable.</li>
 <li><strong>Obstacles</strong> — wind turbines, masts, towers, chimneys and cranes, with a type icon and height. In
-  <strong>3D</strong> each becomes a <strong>vertical column</strong> from the ground to its top; obstacles with no published
-  height get a clearly-distinct <em>estimated</em> column. Critical for low flying.</li>
+  <strong>3D</strong> each becomes a <strong>vertical column</strong> from the ground to its top, orange for a published height;
+  obstacles without one get a yellow <em>estimated</em> column. Critical for low flying.</li>
 <li><strong>Airports</strong> — typed markers (international / airport / airfield / heliport), as ground markers in 3D.</li>
 <li><strong>RC fields</strong> — model / RC flying sites.</li>
 </ul>
@@ -2014,6 +2035,13 @@ on the flat map but only obstacles in 3D, for example):</p>
   see only the big things (major airspaces, international airports); smaller fields, sectors and obstacles
   fill in as you zoom in. The Nearby list is <strong>not</strong> zoom-filtered — it always browses the closest
   features.</li>
+<li><strong>Airspaces with a low floor show in the overview</strong> — one that starts above the ground with a floor of
+  up to about 1000 m (for example Class E from 1000 ft) is drawn from a wide zoom on, like the major
+  airspaces.</li>
+<li><strong>Large airspaces step aside as you zoom in</strong> — an airspace that starts above the ground and is more
+  than twice as large as the visible map is wide is not drawn on the 2D map and not listed on a map click: it
+  would only tint the whole view. The Nearby list still has it. Airspaces that reach the ground and
+  prohibited, restricted and danger areas are always drawn by the zoom rule.</li>
 </ul>
 <figure>
 <p><img alt="Zoomed in, obstacles appear" src="../../assets/guides/airspace/airspace_obstacles.png" /></p>
@@ -2023,8 +2051,8 @@ airspaces.</p>
 </figcaption>
 </figure>
 <p>From the loaded countries Kite takes the <strong>airspaces within 200 km</strong> and the <strong>obstacles, airports and
-RC fields within 50 km</strong> of your position, and picks them again as you move — from memory, without a
-new download.</p>
+RC fields within 50 km</strong> of your position — and of the map centre, when that is the second point — and
+picks them again as you move, from memory, without a new download.</p>
 <h2 id="the-fc-airspace-editors-cross-reference">The FC airspace editors (cross-reference)<a class="headerlink" href="#the-fc-airspace-editors-cross-reference" title="Permanent link">&para;</a></h2>
 <p>The same panel hosts the editors for the airspace your <strong>flight controller</strong> enforces:</p>
 <ul>

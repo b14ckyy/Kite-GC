@@ -2311,6 +2311,27 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   beside the panel title like the logbook's. <a href="https://github.com/b14ckyy/Kite-GC/pull/405">#405</a></li>
 <li><strong>One thin scrollbar everywhere</strong>, and a focused text field or dropdown shows the blue frame
   of the other controls instead of the browser's dark ring. <a href="https://github.com/b14ckyy/Kite-GC/pull/405">#405</a></li>
+<li><strong>Airspace Manager: a clicked airspace is fitted into view and highlighted</strong> — the 2D map
+  shows the whole airspace with a glowing outline instead of jumping to its first corner; a
+  click on the map removes the highlight. Obstacles and airfields open at a fixed zoom, and
+  the obstacle icons are twice as large, to be found on a satellite map. The
+  list of airspaces at a clicked map point has the look of the panels, and its entries are
+  clickable the same way. <a href="https://github.com/b14ckyy/Kite-GC/pull/407">#407</a></li>
+<li><strong>Large airspaces no longer tint the whole 2D map</strong> — an airspace that starts above the
+  ground and is more than twice as wide as the visible map is left out of the map and of
+  its click list when you zoom in; the Nearby list keeps it. Airspaces that reach the ground
+  and prohibited, restricted and danger areas are drawn as before, and one with a floor
+  within about 1000 m shows in the overview whatever its type. <a href="https://github.com/b14ckyy/Kite-GC/pull/407">#407</a></li>
+<li><strong>Airspace Manager: the airspace your aircraft is in is marked</strong> — its entry leads the
+  Nearby list in amber, judged sideways and by height. A hint, not an alert. The entries
+  carry the colour of their airspace type as a bar on the left. <a href="https://github.com/b14ckyy/Kite-GC/pull/407">#407</a></li>
+<li><strong>Airspaces where you plan, not only where you are</strong> — with the 2D map moved away from
+  the aircraft or the ground station, the map centre is a second point the airspace data
+  is loaded around. Before, a mission planned in another region showed none. <a href="https://github.com/b14ckyy/Kite-GC/pull/407">#407</a></li>
+<li><strong>Airspaces on the 3D map are easier to see</strong> — drawn from 10 km instead of 5, with an
+  outline along floor and ceiling; obstacle columns are stronger and airfield markers
+  larger. A selected airspace glows, the free camera flies an entry into view, and the
+  orbit camera turns towards it and returns to its former view afterwards. <a href="https://github.com/b14ckyy/Kite-GC/pull/408">#408</a></li>
 <li><strong>Error messages are a toast</strong> at the bottom of the window: the text wraps instead of being
   cut after one line, and the message closes after 30 seconds or with its ✕. A failed log
   import is also written to the diagnostics log. <a href="https://github.com/b14ckyy/Kite-GC/pull/399">#399</a></li>
