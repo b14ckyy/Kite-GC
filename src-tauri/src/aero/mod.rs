@@ -11,7 +11,7 @@ pub mod openaip;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
@@ -342,8 +342,9 @@ impl AeroCache {
 pub struct AeroStore {
     pub ram: Mutex<AeroCache>,
     pub load: tokio::sync::Mutex<()>,
-    /// One disk pass at a time, so two requests do not parse the same files side by side.
-    pub disk: tokio::sync::Mutex<()>,
+    /// One disk read per country at a time: two requests never parse the same files side by side, and a
+    /// large country does not hold up another one.
+    disk: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Set by a cache clear: a running load stops at its next page.
     pub cancel: AtomicBool,
 }
@@ -355,8 +356,9 @@ fn lock_ram(store: &AeroStore) -> std::sync::MutexGuard<'_, AeroCache> {
 /// Brings the disk file of every (country, layer) missing in RAM into RAM, a stale one included. Takes
 /// no load lock, so it does not wait behind a running download.
 pub async fn load_from_disk(store: &AeroStore, dir: PathBuf, countries: &[String], layers: &[Layer]) {
-    let _guard = store.disk.lock().await;
     for country in countries {
+        let lock = store.disk.lock().unwrap_or_else(|e| e.into_inner()).entry(country.clone()).or_default().clone();
+        let _guard = lock.lock().await;
         for &layer in layers {
             let generation = {
                 let ram = lock_ram(store);
