@@ -858,6 +858,10 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Fixed**
 
+    - **Diagnostics log: a stream URL with user name and password was written in full.** A video
+      source such as `rtsp://user:password@camera/…` appeared like that in the log file, also in
+      a log sent in for support. The log now shows `rtsp://***@camera/…`. Logs written before
+      this still hold the credentials. [#413]
     - **Portable copy: RC control profiles went into the user profile.** A portable copy kept its
       controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
       now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
@@ -1248,3 +1252,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#407]: https://github.com/b14ckyy/Kite-GC/pull/407
 [#408]: https://github.com/b14ckyy/Kite-GC/pull/408
 [#409]: https://github.com/b14ckyy/Kite-GC/pull/409
+[#413]: https://github.com/b14ckyy/Kite-GC/pull/413
