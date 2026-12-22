@@ -182,7 +182,7 @@ pub struct AeroCache {
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct AeroCacheStats {
-    /// Countries with at least one layer in RAM, sorted.
+    /// Countries with a cache file on disk, sorted; filled by the command like the disk totals.
     pub countries: Vec<String>,
     pub airspaces: usize,
     pub obstacles: usize,
@@ -294,7 +294,7 @@ impl AeroCache {
     }
 
     pub fn stats(&self, now_ms: u64) -> AeroCacheStats {
-        let mut s = AeroCacheStats { countries: self.countries(), ..Default::default() };
+        let mut s = AeroCacheStats::default();
         let mut oldest: Option<u64> = None;
         for ((_, layer), l) in &self.loaded {
             let n = match &l.data {
@@ -658,7 +658,7 @@ mod tests {
         assert!(!c.all_fresh(&countries, &[Layer::Airports, Layer::Rc], now));
         assert!(!c.all_fresh(&countries, &[Layer::Airports], now - 1000 + cache::REFRESH_AFTER_MS));
         let s = c.stats(now);
-        assert_eq!(s.countries, vec!["DE".to_string()]);
+        assert_eq!(c.countries(), vec!["DE".to_string()]);
         assert_eq!((s.airports, s.total, s.age_ms), (1, 1, 1000));
         c.clear();
         assert_eq!(c.stats(now).total, 0);

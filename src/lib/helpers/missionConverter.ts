@@ -9,6 +9,7 @@ import {
   MAV_CMD_DO_JUMP, MAV_CMD_NAV_LOITER_TURNS, MAV_CMD_NAV_TAKEOFF,
   MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
 } from '$lib/stores/missionArdupilot';
+import { CMD } from '$lib/helpers/arduCommandCatalog';
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -105,6 +106,11 @@ export function arduToInavIndexed(wps: ArduWaypoint[]): { waypoints: Waypoint[];
       case MAV_CMD_DO_JUMP:
         out.push({ ...base, action: WpAction.Jump, p1: Math.round(wp.param1), p2: Math.round(wp.param2) });
         break;
+      case CMD.DO_JUMP_TAG: {
+        const tag = wps.findIndex((t) => t.command === CMD.JUMP_TAG && Math.round(t.param1) === Math.round(wp.param1));
+        out.push({ ...base, action: WpAction.Jump, p1: tag + 1, p2: Math.round(wp.param2) });
+        break;
+      }
       case MAV_CMD_NAV_TAKEOFF:
         // INAV auto-launches; nearest equivalent is a waypoint at the takeoff point.
         out.push({ ...base, action: WpAction.Waypoint });
@@ -115,6 +121,12 @@ export function arduToInavIndexed(wps: ArduWaypoint[]): { waypoints: Waypoint[];
         break;
     }
     if (out.length > before) srcIdx.push(i); // each command emits at most one waypoint
+  });
+  // A jump names a mission item (1-based). Commands were dropped, so the target sits elsewhere in this
+  // list: the first waypoint kept at or after that item, 0 (no target) when there is none.
+  out.forEach((w, j) => {
+    if (w.action !== WpAction.Jump) return;
+    out[j] = { ...w, p1: w.p1 > 0 ? srcIdx.findIndex((s) => s >= w.p1 - 1) + 1 : 0 };
   });
   return { waypoints: out, srcIdx };
 }

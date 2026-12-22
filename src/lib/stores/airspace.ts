@@ -47,7 +47,7 @@ export interface AeroData {
 }
 
 export interface AeroCacheStats {
-  /** Countries with data in RAM, sorted. */
+  /** Countries with stored data on disk, sorted. */
   countries: string[];
   airspaces: number;
   obstacles: number;

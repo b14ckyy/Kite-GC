@@ -93,11 +93,11 @@ detects while the aircraft is armed.
 - A text that arrives again while it is still shown is not repeated: a **×N** counter counts the
   repeats, and its 20 seconds start over.
 - **System Messages** in **[Settings → Interface → Alerts](../reference/settings.md#alerts)** sets which
-  severities are shown (default *Warnings*, *Off* shows none). The tones follow the lines shown; there
-  is no separate sound switch.
+  severities are shown (default *Warnings*, *Off* shows none). The tones follow the lines shown;
+  **System Message Sound** below it switches them off.
 
 **A red line pinned at the top**, **Telemetry lost — no data for …** with a running timer, is Kite's
-notice that a connected link has gone silent. It ignores the System Messages setting and sounds an
+notice that a connected link has gone silent. It ignores both System Messages settings and sounds an
 alarm every minute until data returns or you disconnect; see
 **[Reconnecting](connecting.md#reconnecting)**.
 

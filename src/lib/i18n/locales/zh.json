@@ -344,7 +344,7 @@
     "showOnMap": "在地图上显示",
     "notLoaded": "无安全家数据 — 连接到INAV飞控。",
     "connectHint": "连接到INAV以编辑安全家和自动降落设置。",
-    "notValidated": "INAV {version} 版本高于已验证范围 (7.1–9.1) — 自动降落配置可能不匹配。",
+    "notValidated": "INAV {version} 版本高于已验证范围 (7.1–10.0) — 自动降落配置可能不匹配。",
     "autolandConfig": "自动降落配置",
     "maxDistance": "最大距离",
     "loiterRadius": "盘旋半径",
@@ -708,7 +708,6 @@
     "saveConfirm": "保存",
     "saveFailed": "保存到飞控失败：{error}",
     "paramsNotWritten": "围栏已保存，但以下参数未写入：{params}",
-    "armedLocked": "解锁时禁止编辑围栏。",
     "breach": "电子围栏违规"
   },
   "rally": {
@@ -727,8 +726,7 @@
     "saveMsg": "将所有集结点和参数写入飞控？",
     "saveConfirm": "保存",
     "saveFailed": "保存到飞控失败：{error}",
-    "paramsNotWritten": "集结点已保存，但以下参数未写入：{params}",
-    "armedLocked": "解锁时禁止编辑集结点。"
+    "paramsNotWritten": "集结点已保存，但以下参数未写入：{params}"
   },
   "about": {
     "button": "关于",
@@ -790,9 +788,9 @@
     "alertsGroup": "警报",
     "onlineService": "在线服务",
     "alertStage1": "阶段 1 — 注意",
-    "alertStage1Desc": "当联系人在警告半径内（5 km，±2000 m）且距离正在减小时发出注意。",
+    "alertStage1Desc": "当联系人在警告半径内（{radius}，±{vsep}）且距离正在减小时发出注意。",
     "alertStage2": "阶段 2 — 碰撞警告",
-    "alertStage2Desc": "根据两个3D轨迹（航向+升降率）预测最近接近点；在可能冲突时警告（错过距离 < 1000 m / 250 m 在45秒内）。",
+    "alertStage2Desc": "根据两个3D轨迹（航向+升降率）预测最近接近点；在可能冲突时警告（错过距离 < {radius} / {height} 在{seconds}秒内）。",
     "alertSound": "警报声音",
     "alertVoice": "警报语音",
     "alertProximityRadius": "接近半径",

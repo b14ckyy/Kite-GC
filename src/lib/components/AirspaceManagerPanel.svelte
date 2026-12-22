@@ -865,7 +865,7 @@
           <span class="am-range-label" title={storedCountries.join(', ')}>
             {$t('airspace.storedData')}: {fmtSize($aeroCacheStats?.diskBytes ?? 0)} · {$t('airspace.storedCountries', { values: { n: storedCountries.length } })}
           </span>
-          <Button variant="standard" size="sm" onclick={clearAeroCache} disabled={!$aeroCacheStats?.diskFiles} title={$t('airspace.storedDataClearTip')}>{$t('settings.clear')}</Button>
+          <Button variant="standard" onclick={clearAeroCache} disabled={!$aeroCacheStats?.diskFiles} title={$t('airspace.storedDataClearTip')}>{$t('settings.clear')}</Button>
         </div>
       </div>
     </div>

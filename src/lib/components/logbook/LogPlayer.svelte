@@ -14,6 +14,7 @@
   import { showMission, geoWaypoints } from '$lib/stores/mission';
   import StickOverlay from '$lib/components/sticks/StickOverlay.svelte';
   import { computeStickData } from '$lib/helpers/stickInput';
+  import { flightFirmware } from '$lib/helpers/flightlogHelpers';
   import SegmentedToggle, { type SegOption } from '$lib/components/panel/SegmentedToggle.svelte';
   import Button from '$lib/components/panel/Button.svelte';
 
@@ -343,7 +344,7 @@
       <div class="log-player-title">
         {selectedFlight.craft_name || $t('logbook.unknownCraft')}
         {#if selectedFlight.fc_variant || selectedFlight.fc_version}
-          <span class="log-player-firmware">- {selectedFlight.fc_variant} {selectedFlight.fc_version}</span>
+          <span class="log-player-firmware">- {flightFirmware(selectedFlight.fc_variant, selectedFlight.fc_version)}</span>
         {/if}
       </div>
       {#if logClock}

@@ -344,7 +344,7 @@
     "showOnMap": "Zobraziť na mape",
     "notLoaded": "Žiadne dáta bezpečných domovov. Pripojte sa k letovému kontroléru INAV.",
     "connectHint": "Na úpravu bezpečných domovov a nastavení automatického pristátia sa pripojte k INAV.",
-    "notValidated": "INAV {version} je novší ako overený rozsah (7.1–9.1). Konfigurácia automatického pristátia nemusí sedieť.",
+    "notValidated": "INAV {version} je novší ako overený rozsah (7.1–10.0). Konfigurácia automatického pristátia nemusí sedieť.",
     "autolandConfig": "Konfigurácia automatického pristátia",
     "maxDistance": "Max. vzdialenosť",
     "loiterRadius": "Polomer kruženia",
@@ -708,7 +708,6 @@
     "saveConfirm": "Uložiť",
     "saveFailed": "Uloženie do FC zlyhalo: {error}",
     "paramsNotWritten": "Plot je uložený, ale tieto parametre sa nezapísali: {params}",
-    "armedLocked": "Pri aktivovaných motoroch nie je úprava plotu možná.",
     "breach": "Narušenie geoplotu"
   },
   "rally": {
@@ -727,8 +726,7 @@
     "saveMsg": "Zapísať všetky rally body a parametre do letového kontroléra?",
     "saveConfirm": "Uložiť",
     "saveFailed": "Uloženie do FC zlyhalo: {error}",
-    "paramsNotWritten": "Rally body sú uložené, ale tieto parametre sa nezapísali: {params}",
-    "armedLocked": "Pri aktivovaných motoroch nie je úprava rally bodov možná."
+    "paramsNotWritten": "Rally body sú uložené, ale tieto parametre sa nezapísali: {params}"
   },
   "about": {
     "button": "O aplikácii",
@@ -790,9 +788,9 @@
     "alertsGroup": "Upozornenia",
     "onlineService": "Online služba",
     "alertStage1": "Stupeň 1: pozor",
-    "alertStage1Desc": "Upozorní, keď je kontakt v polomere varovania (5 km, ±2000 m) a vzdialenosť sa zmenšuje.",
+    "alertStage1Desc": "Upozorní, keď je kontakt v polomere varovania ({radius}, ±{vsep}) a vzdialenosť sa zmenšuje.",
     "alertStage2": "Stupeň 2: varovanie pred zrážkou",
-    "alertStage2Desc": "Z oboch 3D trás (smer + stúpanie/klesanie) predpovedá bod najväčšieho priblíženia. Varuje pri pravdepodobnom konflikte (minutie < 1000 m / 250 m do 45 s).",
+    "alertStage2Desc": "Z oboch 3D trás (smer + stúpanie/klesanie) predpovedá bod najväčšieho priblíženia. Varuje pri pravdepodobnom konflikte (minutie < {radius} / {height} do {seconds} s).",
     "alertSound": "Zvuk upozornenia",
     "alertVoice": "Hlasové upozornenie",
     "alertProximityRadius": "Polomer priblíženia",

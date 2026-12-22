@@ -170,6 +170,7 @@ function beep(freq: number, startMs: number, durMs: number, gainVal: number): vo
 }
 
 function playTone(level: StatusTextLevel): void {
+  if (get(settings).systemMessageSound === false) return;
   const now = Date.now();
   if (now - lastSoundAt < SOUND_MIN_GAP_MS) return; // throttle bursts
   lastSoundAt = now;

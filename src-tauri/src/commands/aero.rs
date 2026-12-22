@@ -118,7 +118,9 @@ pub async fn aero_fetch(
 #[tauri::command]
 pub fn aero_cache_stats(state: State<'_, AppState>) -> Result<AeroCacheStats, String> {
     let mut stats = state.aero.ram.lock().map_err(|e| e.to_string())?.stats(now_ms());
-    (stats.disk_bytes, stats.disk_files) = cache::disk_usage(&cache::default_dir());
+    let dir = cache::default_dir();
+    (stats.disk_bytes, stats.disk_files) = cache::disk_usage(&dir);
+    stats.countries = cache::disk_countries(&dir);
     Ok(stats)
 }
 
