@@ -18,6 +18,11 @@ ArduPilot and PX4**.
     offline. Out of coverage, or offline in a new area, the panel shows *Terrain data unavailable*.
     Everything here is a **planning and analysis aid**: it never commands the aircraft.
 
+!!! warning "Data from external providers"
+    Kite shows the elevation data as the source delivers it and cannot guarantee that it is accurate,
+    complete or current. The model describes the ground, coarsely: trees, buildings, masts and power
+    lines are not in it, and a ridge can be higher than the model says. Plan your clearance with a margin.
+
 ---
 
 ## Reading the profile
@@ -31,7 +36,7 @@ Two toggles in the header choose what the chart shows:
 | Datum | **MSL** | absolute height above mean sea level, with the **RF loss field** (see [RF link analysis](#rf-link-analysis-msl-view)) |
 | | **AGL** | height above the ground directly below, with the **line-of-sight clearance line** instead |
 
-![Terrain analysis — flight path over the sampled ground profile](../assets/guides/safety/terrain_analysis.png)
+![Terrain analysis — flight path over the sampled ground profile](../assets/guides/safety/terrain_analysis.webp)
 /// caption
 The profile: your path (blue) over the sampled terrain (brown), with the clearance floor and any
 below-clearance stretch flagged.
@@ -44,6 +49,12 @@ The chart draws:
 - **Clearance floor** (dashed): the terrain **plus** your **Ground Clearance**. A stretch of the path
   below it is drawn red as **Below clearance**.
 - **Logged RSSI** (Track mode, when the flight has it).
+- **Jumps** (Waypoints mode, purple dashed): a `JUMP` in the mission is followed once. The leg back to
+  its target is drawn and checked against the terrain like every other leg, and it counts for **Min
+  clearance**. It ends in a **↩** marker with the number of the target; a vertical line then cuts the
+  profile, and it continues from the waypoint before the jump, as the mission does once the jump is
+  used up. Other common ground stations leave that leg out of their profile or run it on without a
+  mark; here it is set apart, so you see which part of the profile only the jump flies.
 
 Below the chart: **Min clearance** (⚠ when it breaks the floor), **Max climb** angle and **Distance**.
 Hover the chart for distance, terrain, altitude and clearance at that point, with a marker on the map.
@@ -67,7 +78,8 @@ flight stacks. Pick a mode:
 | **Check** | only **raises** waypoints below the target, never lowers one | a hand-planned mission that should be made safe, not reshaped |
 
 A **green dashed line** previews the corrected path; the panel shows **Changed** (how many waypoints
-move) and the resulting min clearance. Tune it with:
+move) and the resulting min clearance. The legs flown through a jump are corrected too; a waypoint the
+route passes twice keeps one altitude. Tune it with:
 
 - **Range (WP)**: limit the correction to a range of waypoint numbers. It covers the whole mission until
   you narrow it.
@@ -142,10 +154,22 @@ compare with the modelled link.
 strip shows only the chart; mode, datum, ground clearance and the readouts are set in the full view,
 so press **Map** again to change them.
 
-![The terrain strip above the 2D map during a replay, with the replay player below it](../assets/guides/safety/terrain_strip_replay.png)
+![The terrain strip above the 2D map during a replay, with the replay player below it](../assets/guides/safety/terrain_strip_replay.webp)
 /// caption
 The strip during a replay: flight path, terrain and logged RSSI over the distance flown, the replay
 player and the stick display below it.
+///
+
+![The strip in Waypoints and in Track mode](../assets/guides/safety/terrain_compact.webp)
+/// caption
+The strip in both modes: a planned mission across a mountain (top) and the live track in the climb
+(bottom, following the aircraft).
+///
+
+![The strip in flight](../assets/guides/telemetry/terrain_live.webp)
+/// caption
+In flight: the strip in Track mode above the map, the Live AGL and Terrain Radar widgets with the
+same ground ahead of the aircraft.
 ///
 
 The strip ties chart and map together:

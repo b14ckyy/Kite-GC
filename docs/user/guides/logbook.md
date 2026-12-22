@@ -26,9 +26,10 @@ If the app is closed or the link drops mid-flight, the next start offers to **re
 recording (save / continue / discard) so the flight isn't lost — note that a recording continued after
 an interruption will have a **gap** for the time the link was down.
 
-![The post-flight summary](../assets/guides/logbook/logbook_postflight.png)
+![The post-flight summary](../assets/guides/logbook/logbook_postflight.webp)
 /// caption
-The post-flight summary — save or discard, link the battery (one or several serials) and the mission, add notes.
+The post-flight summary: the totals of the flight, the vehicle and the battery it belongs to, notes, then
+save or discard.
 ///
 
 ## The flight list
@@ -57,7 +58,7 @@ duration; pick one to open its details.
 | **Notes**, **Pilot** | editable |
 | **Source** | live recording or import, and what the flight takes in the database: **≈ size**, an estimate of its recorded data, and **File**, the stored original log on top of that. A linked pair shows each part with its own size. **Raw File** deletes the stored original log; exporting it is the **Blackbox** button above the details (see [Exporting](#exporting)) |
 
-![The flight list and the selected flight's details](../assets/guides/logbook/logbook_detail.png)
+![The flight list and the selected flight's details](../assets/guides/logbook/logbook_detail.webp)
 /// caption
 The logbook view: the flight list (left) and the selected flight's details (right).
 ///
@@ -85,18 +86,31 @@ For a flight from an onboard log (INAV Blackbox, ArduPilot Dataflash, PX4 ULog),
 beside the player shows the recorded stick positions. Live recordings, `.tlog` and `.rawmsp` carry no
 RC channels, so they have none.
 
-![Replaying a flight](../assets/guides/logbook/logbook_replay.png)
+![Replaying a flight](../assets/guides/logbook/logbook_replay.webp)
 /// caption
-Replaying a recorded flight — the player (play / pause, timeline, speed) drives the same instruments and map.
+Replaying a linked flight from its onboard log: the player with the source (**REC** / **BBX**), **10 Hz** /
+**HI-RES**, the **MISSION** switch and the flight-mode legend, and the stick overlay beside it.
 ///
-
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/logbook/logbook_replay.png` (replaces existing) · **Shows:** replay player over the map · **State:** paused replay of a linked pair from an INAV Blackbox (REC / BBX both selectable, BBX active), 10 Hz / HI-RES switch, MISSION toggle, times below the buttons, track colouring with legend, 3D model selector, stick overlay beside the player · **Window:** desktop
 
 While playback **runs**, the player folds into a slim strip under the top bar that shows the
 progress. Hover over it, or tap it, to get the full player back; while playback is **paused** the
 full player stays open. A click on the map collapses the Logbook panel to its info card to make
 room for the replay.
+
+![The player folded into a strip](../assets/guides/logbook/logbook_player_compact.webp)
+/// caption
+While playback runs: the player as a strip with the progress, the stick overlay beside it.
+///
+
+![The info card of a flight](../assets/guides/logbook/logbook_infocard.webp){ width="330" }
+/// caption
+The Logbook panel collapsed to the info card of the flight.
+///
+
+![A replay with its video recording](../assets/guides/logbook/logbook_replay_video.webp)
+/// caption
+A flight with a video recording: the recording plays along in the video window.
+///
 
 ### High-resolution replay
 
@@ -181,6 +195,11 @@ A linked pair is **one flight** in the logbook:
   the player.
 
 A link cannot be undone in the app.
+
+![A linked pair in the logbook](../assets/guides/logbook/logbook_linked.webp)
+/// caption
+A linked pair: one entry in the list, marked 🔗, and a **Source** row with the size of each part.
+///
 
 ## Selecting several flights
 

@@ -27,9 +27,16 @@ A cluster of buttons in a corner of the map:
   centre *and* turn the map to the aircraft's heading.
 - **Zoom + / −**, or the mouse wheel.
 
-![The map control cluster in its different states](../assets/guides/telemetry/map_controls.png)
+![The map control cluster in its different states](../assets/guides/telemetry/map_controls.webp)
 /// caption
-The map controls — the 2D/3D, follow-mode and zoom buttons (shown here in several states).
+The map controls in every state: the three follow modes of the 2D map on the left, the four camera modes
+of the 3D map on the right.
+///
+
+![Heading-up with the direction indicators](../assets/guides/telemetry/heading_follow.webp)
+/// caption
+Heading-up in a loiter: the heading line, the course over ground (dashed) and the predicted-turn arc
+ahead of the aircraft.
 ///
 
 ### Map search
@@ -94,8 +101,10 @@ notice that a connected link has gone silent. It ignores the System Messages set
 alarm every minute until data returns or you disconnect; see
 **[Reconnecting](connecting.md#reconnecting)**.
 
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/telemetry/system_messages.png` (new) · **Shows:** the system-message banner at the top of the map · **State:** ArduPilot link, one error, one warning with a ×N counter, one info line · **Window:** desktop
+![The system-message banner](../assets/guides/telemetry/system_messages.webp)
+/// caption
+The system-message banner below the top bar, each line in the colour of its severity.
+///
 
 ## Widgets & the docks
 
@@ -117,16 +126,17 @@ arranged with the same long-press; see **Kite on a phone** in the
 
 The layout (dock and size of each widget) is remembered.
 
-![Live AGL, wide](../assets/getting-started/widgets/liveagl.png){ width="328" }
-![Live AGL, large](../assets/getting-started/widgets/liveagl_l.png){ width="168" }
-![Live AGL, small](../assets/getting-started/widgets/liveagl_s.png){ width="104" }
+![Live AGL, wide](../assets/getting-started/widgets/liveagl.webp){ width="328" }
+![Live AGL, large](../assets/getting-started/widgets/liveagl_l.webp){ width="168" }
+![Live AGL, small](../assets/getting-started/widgets/liveagl_s.webp){ width="104" }
 /// caption
 The three sizes of a wide widget: wide, large and small.
 ///
 
-![A widget dock in edit mode](../assets/guides/telemetry/widget_edit_mode.png)
+![A widget dock in edit mode](../assets/guides/telemetry/widget_edit_mode.webp)
 /// caption
-Edit mode — drag widgets to reorder them or move them between the docks.
+Edit mode: every widget shows its grip and its size button (top); a picked-up widget and the mark where
+it will land (bottom).
 ///
 
 ### The widgets
@@ -146,6 +156,11 @@ Edit mode — drag widgets to reorder them or move them between the docks.
 | **Terrain Radar** | a top-down, track-up terrain display (EGPWS-style): a forward fan coloured by clearance against your altitude; **range** and **REL / PRED** mode button in dock edit mode |
 | **Weather** | the forecast wind at the aircraft's height, see below |
 | **Video** | the live video, see **[Video](video.md)** |
+
+![Live AGL and Terrain Radar in flight](../assets/guides/telemetry/terrain_widgets.webp){ width="742" }
+/// caption
+Terrain Radar and Live AGL in flight towards rising ground.
+///
 
 Speed, altitude, distance, vertical speed and temperature units are global and set under
 **[Settings → Interface → Units](../reference/settings.md#units)**; every widget and map readout
@@ -218,7 +233,7 @@ The **UAV Info** tool on the navigation rail shows *what you are connected to*:
   over MAVLink (**MSP/MAV**, see **[Connecting](connecting.md#inav-over-mavlink-mspmav)**) MSP-RC,
   AUX-RC and ADS-B stay unlit, with *Not available over MSP/MAV* as their tooltip.
 
-![The UAV Info panel](../assets/guides/telemetry/uav_info.png)
+![The UAV Info panel](../assets/guides/telemetry/uav_info.webp)
 /// caption
 The UAV Info panel on an INAV link — flight-controller identity and the version-gated feature badges.
 ///

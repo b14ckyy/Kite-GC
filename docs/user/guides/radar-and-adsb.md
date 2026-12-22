@@ -10,6 +10,11 @@ or a ground service, already broadcast. The name is borrowed from the hobby (INA
 
 The **Radar** tool is on the navigation rail while **Radar Tracking** is switched on (the default).
 
+!!! warning "Data from external providers"
+    Kite shows this data as the source delivers it and cannot guarantee that it is accurate, complete or
+    current. An aircraft without a transponder, or one the source does not report, never appears; a
+    position can be seconds old. Treat the radar as an aid and keep visual watch.
+
 ## Turning it on
 
 In **[Settings → Data → Telemetry](../reference/settings.md#telemetry)**:
@@ -28,7 +33,7 @@ In **[Settings → Data → Telemetry](../reference/settings.md#telemetry)**:
 
 The arrow at the right end of the header folds the panel down to the list and opens it again.
 
-![The Radar panel](../assets/guides/radar/radar_panel.png)
+![The Radar panel](../assets/guides/radar/radar_panel.webp)
 /// caption
 The Radar panel: the source configuration for the selected system on the left, all tracked vehicles
 (grouped by system) on the right.
@@ -169,7 +174,7 @@ The **Map** tab controls what is drawn; the list keeps every contact:
 | **Max altitude** | hides ADS-B contacts above it from the map, e.g. airliners at cruise level; a contact no more than 2 km above you is drawn regardless |
 | **ADS-B**, **FormationFlight** | show or hide a system on the map, independent of tracking it |
 
-![Contacts on the map with the altitude colour scale](../assets/guides/radar/radar_map.png)
+![Contacts on the map with the altitude colour scale](../assets/guides/radar/radar_map.webp)
 /// caption
 Traffic on the map: silhouettes coloured by altitude relative to you, with the legend and the 3D
 drop-lines for near-level contacts.
@@ -195,10 +200,14 @@ An alert shows as:
 The banner never covers an open panel. Where a panel hides it (a small window, a phone), the panel's
 **title bar turns red or amber** instead; park the panel to see the banner.
 
-![A collision alert](../assets/guides/radar/radar_alert.png)
+![A collision alert](../assets/guides/radar/radar_alert.webp)
 /// caption
 A collision alert: the banner over the map and the pulsing highlight on the conflicting contact.
 ///
+
+!!! note "The alerts in the screenshots are simulated"
+    The collision alerts and the low-flying contacts in the screenshots on this page come from a test
+    source set up for the pictures. None of them was a real encounter.
 
 !!! warning "An aid, not separation"
     These alerts help you spot converging traffic. They are **not** an anti-collision system and do

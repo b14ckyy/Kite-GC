@@ -9,9 +9,9 @@ Number fields with **+ / −** buttons also take the mouse wheel: click into the
 wheel — up increases, down decreases, and turning fast steps in bigger increments. A field you haven't
 clicked into ignores the wheel, so scrolling the panel never changes a value by accident.
 
-![The Settings panel](../assets/getting-started/panels/settings.png)
+![The Settings panel](../assets/getting-started/panels/settings.webp)
 /// caption
-The Settings panel, grouped into labelled sections.
+The Settings panel on its **Interface** tab, in full length.
 ///
 
 ## Interface tab
@@ -104,6 +104,11 @@ App Store tell you about new versions themselves, and GitHub releases have no iO
 
 ## Map tab { #map }
 
+![The Map tab of the Settings panel](../assets/getting-started/panels/settings_map.webp){ width="406" }
+/// caption
+The **Map** tab.
+///
+
 ### 3D View
 
 | Setting | What it does | Default |
@@ -141,6 +146,11 @@ See **[Missions](../guides/missions.md)**.
 | **Airspace Data** | The OpenAIP data of the [Airspace Manager](../guides/airspace.md), kept on disk per country and downloaded again after 7 days. Size read-out, the countries loaded in this session, and **Clear** (deletes the files; while the Airspace Manager is on, Kite downloads the countries around you again right away). | — |
 
 ## Data tab
+
+![The Data tab of the Settings panel](../assets/getting-started/panels/settings_data.webp){ width="406" }
+/// caption
+The **Data** tab.
+///
 
 ### Telemetry
 

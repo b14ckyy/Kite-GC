@@ -21,7 +21,7 @@ button is there whether or not an aircraft is connected. The panel has two parts
   is coming in.
 - **Relays**: one row per relay. **+ Relay** adds one, ✕ removes it.
 
-![The Telemetry Relay panel](../assets/guides/relay/relay_panel.png)
+![The Telemetry Relay panel](../assets/guides/relay/relay_panel.webp)
 /// caption
 The Relay panel under the connection bar: the LINK diagnostics on top and a configured relay row below
 (protocol, output, status).

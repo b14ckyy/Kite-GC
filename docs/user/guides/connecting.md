@@ -6,7 +6,7 @@ This page covers every way Kite can link to an aircraft. For the first USB conne
 The connection controls sit on the right of the **top bar** while no aircraft is connected. Once
 connected, they give way to the link status and a **Disconnect** button.
 
-![The connection controls in the top bar](../assets/getting-started/connection_bar_main.png)
+![The connection controls in the top bar](../assets/getting-started/connection_bar_main.webp)
 /// caption
 The connection controls: **protocol**, **transport**, and the transport-specific fields, then **Connect**.
 ///
@@ -16,8 +16,10 @@ The connection controls: **protocol**, **transport**, and the transport-specific
     map. The pop-out holds the same controls plus the **Relay** button. A fresh install on a phone or
     tablet starts on **MAVLink** over **UDP** port `14550`, the usual Wi-Fi telemetry setup.
 
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/connecting/phone_connection_popout.png` (new) · **Shows:** phone layout with the connection pop-out open below the 🔗 button · **State:** disconnected, MAVLink over UDP, port 14550 · **Window:** phone
+![The connection pop-out on a phone](../assets/guides/connecting/phone_connection_popout.webp)
+/// caption
+The connection pop-out on a phone, here set to MSP over TCP, with the **Relay** button beside it.
+///
 
 ## Protocol and transport
 
@@ -41,7 +43,7 @@ passive telemetry over a serial adapter.
 Android offers **Serial** for a USB cable on an OTG adapter. **iPhone and iPad have no Serial
 transport**; use BLE, TCP or UDP there.
 
-![The transport dropdown](../assets/guides/connecting/transport_dropdown.png)
+![The transport dropdown](../assets/guides/connecting/transport_dropdown.webp)
 /// caption
 The transport dropdown: **Serial**, **TCP**, **UDP**, or **BLE**.
 ///
@@ -122,7 +124,7 @@ Telemetry sent to the original port still lands in the other program: if the han
 error names the busy port. Close the other program's UDP connection, or point the vehicle (or the
 other program's MAVLink forward) at a port Kite can own.
 
-![The host and port fields for a network link](../assets/guides/connecting/network_fields.png)
+![The host and port fields for a network link](../assets/guides/connecting/network_fields.webp)
 /// caption
 With TCP or UDP selected, the port fields become a **host** and a **port**.
 ///
@@ -144,7 +146,7 @@ With the **Telemetry** protocol a BLE device needs none of these profiles: Kite 
 notification the device sends. That is how a radio whose Bluetooth is set to telemetry (a FrSky radio
 on ETHOS, for example) is connected.
 
-![The BLE device list during a scan](../assets/guides/connecting/ble_device_list.png)
+![The BLE device list during a scan](../assets/guides/connecting/ble_device_list.webp)
 /// caption
 The live BLE scan: each device shows its name, matched profile, and signal strength.
 ///

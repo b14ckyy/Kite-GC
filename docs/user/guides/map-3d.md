@@ -26,10 +26,14 @@ zoom. Real terrain needs a free **Cesium Ion token** (below).
 - **3D Buildings (OSM)** shows the OpenStreetMap buildings, streamed from Cesium Ion, as blocks on the
   globe. It needs the token as well; see [Settings](#settings).
 
-![The 3D view with the flight track and terrain](../assets/guides/map-3d/track_3d.png)
+![The 3D view with the flight track and terrain](../assets/guides/map-3d/track_3d.webp)
 /// caption
-The 3D globe: real terrain, the altitude-coloured flight track with its curtain to the ground, and the
-mission overlay.
+The 3D globe in the follow view: real terrain, the aircraft with its flown track and the mission overlay.
+///
+
+![3D buildings on the globe](../assets/guides/map-3d/buildings_3d.webp)
+/// caption
+**3D Buildings (OSM)** switched on: a power plant as blocks, geozones in the background.
 ///
 
 ## What the globe shows
@@ -85,9 +89,14 @@ The **camera** button in the corner cycles through four modes; its icon shows th
 | **Orbit** | Locked onto the aircraft | Orbit around it freely |
 | **FPV** | A cockpit view at the aircraft, looking along the flight direction, with a **HUD**: attitude (artificial horizon), heading, speed, altitude and a **flight-path marker** | Scroll for the field of view |
 
-![The FPV cockpit view with its HUD](../assets/guides/map-3d/fpv.png)
+![The FPV cockpit view with its HUD](../assets/guides/map-3d/fpv.webp)
 /// caption
 FPV mode: an onboard view along the flight path with an attitude/heading/speed HUD and flight-path marker.
+///
+
+![The FPV view on a phone](../assets/getting-started/phone_fpv.webp)
+/// caption
+The FPV view on a phone, with geozones drawn as walls.
 ///
 
 ## Settings
@@ -98,7 +107,7 @@ In **[Settings → Map → 3D View](../reference/settings.md#3d-view)**:
 |---|---|---|
 | **Altitude Curtain (3D)** | The vertical wall under the track | Off |
 | **3D Buildings (OSM)** | OpenStreetMap buildings on the globe; greyed out without a Cesium Ion token | Off |
-| **Real Daytime and Lighting (3D)** | Lights the globe with the real sun position (day / night, shadows) | On |
+| **Real Daytime and Lighting (3D)** | Lights the globe with the real sun position (day / night, shadows). With a low winter sun the globe looks dim at midday too; switch it off for an evenly lit map | On |
 | **Log Replay Time (3D)** | In replay, takes that lighting from the log's time of day, so a dusk flight looks like dusk | On |
 | **High-Resolution 3D** | Renders at the display's native pixel density (on) or at half of it (off). On for a sharp globe on a high-DPI screen, off to give a weak integrated GPU room | On (desktop) · Off (phone / tablet) |
 
