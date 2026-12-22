@@ -8,3 +8,4 @@ pub mod ap_passthrough;
 pub mod crsf;
 pub mod frsky;
 pub mod ltm;
+pub mod mavlink;

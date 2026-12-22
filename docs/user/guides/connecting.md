@@ -187,7 +187,7 @@ A link that goes quiet is **not** dropped; Kite keeps it and picks up as soon as
 | What happens | What Kite does |
 |---|---|
 | MSP or MAVLink: no data for **3 seconds** | status bar shows **Reconnecting…** (amber dot), the link stays open |
-| passive SmartPort, CRSF or LTM: no data from the flight controller for **5 seconds** | the same, even while the receiver keeps sending its own link data |
+| passive SmartPort, CRSF, LTM or MAVLink: no data from the flight controller for **5 seconds** | the same, even while the receiver keeps sending its own link data |
 | a link that had delivered data is silent for **5 seconds** | a red **Telemetry lost** line with a running timer is pinned above the [system messages](telemetry-and-display.md#system-messages), whatever **System Messages** is set to, with an alarm tone every minute; on the phone the dot of the **🔗** button turns amber. It stays until data returns or you disconnect |
 | a **TCP or Bluetooth connection breaks** (bridge or module restarted, out of range for a while) | Kite connects to the same address or device again in the background, every few seconds, and carries on |
 | the **transport is lost**: USB cable unplugged, Bluetooth switched off, no network left to reach the address, or a TCP connection that breaks before any data arrived | the connection ends. If a flight was being recorded, **Device connection lost** asks what to do with it: **Discard**, **Save Incomplete** or **Continue on Reconnect** |
@@ -236,7 +236,8 @@ Use it when you have no full control link, or do not want one. Kite detects the 
 - **FrSky SmartPort**
 - **TBS Crossfire (CRSF)**
 - **LTM** (Light Telemetry)
-- **MAVLink**: decoded without a heartbeat or any data request from Kite
+- **MAVLink**: decoded without a heartbeat or any data request from Kite. With several vehicles on
+  the link, Kite follows the flight controller whose heartbeat arrives first
 
 There is no handshake: Kite decodes as soon as frames arrive, and the connection status shows the
 detected format once it locks. On **Serial**, set the **baud rate to match the telemetry source**
