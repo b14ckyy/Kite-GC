@@ -32,6 +32,7 @@
   import { aglTerrainGapsActive } from '$lib/stores/missionTerrain';
   import { jumpErrorsActive } from '$lib/stores/missionJumps';
   import { get } from 'svelte/store';
+  import { parseDegreesField } from '$lib/helpers/coordinateParse';
   import { settings } from '$lib/stores/settings';
   import type { InterfaceSettings } from '$lib/stores/settings';
   import { convertAltitude, toAltitudeM, convertSpeed, toSpeedMs } from '$lib/utils/units';
@@ -353,8 +354,8 @@
 
     const latDeg = toDeg(wp.lat).toFixed(7);
     const lonDeg = toDeg(wp.lon).toFixed(7);
-    html += `<div class="wpe-row"><label>${$t('missionLayer.lat')}</label><input type="number" data-field="lat" value="${latDeg}" step="0.0000001" min="-90" max="90" class="wpe-coord-input"/></div>`;
-    html += `<div class="wpe-row"><label>${$t('missionLayer.lon')}</label><input type="number" data-field="lon" value="${lonDeg}" step="0.0000001" min="-180" max="180" class="wpe-coord-input"/></div>`;
+    html += `<div class="wpe-row"><label>${$t('missionLayer.lat')}</label><input type="text" data-field="lat" value="${latDeg}" class="wpe-coord-input"/></div>`;
+    html += `<div class="wpe-row"><label>${$t('missionLayer.lon')}</label><input type="text" data-field="lon" value="${lonDeg}" class="wpe-coord-input"/></div>`;
 
     if (wp.action === WpAction.Waypoint || wp.action === WpAction.Land) {
       const spd = spdDisp(wp.p1);
@@ -502,8 +503,8 @@
     const latInput = el.querySelector('input[data-field="lat"]') as HTMLInputElement | null;
     const lonInput = el.querySelector('input[data-field="lon"]') as HTMLInputElement | null;
     function applyCoordChange() {
-      const newLat = parseFloat(latInput?.value ?? '');
-      const newLon = parseFloat(lonInput?.value ?? '');
+      const newLat = parseDegreesField(latInput?.value ?? '', 90);
+      const newLon = parseDegreesField(lonInput?.value ?? '', 180);
       if (isNaN(newLat) || isNaN(newLon)) return;
       missionUpdateWp(idx, { ...live(idx, wp), lat: fromDeg(newLat), lon: fromDeg(newLon) });
       map.panTo(L.latLng(newLat, newLon));

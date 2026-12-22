@@ -22,6 +22,7 @@
   import { buildMissionInput } from '$lib/helpers/missionLibrary';
   import { buildArduMissionInput } from '$lib/helpers/missionLibraryArdu';
   import { compassPointKey } from '$lib/helpers/compassPoint';
+  import { flightFirmware } from '$lib/helpers/flightlogHelpers';
   import { get } from 'svelte/store';
   import { videoState } from '$lib/stores/video';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
@@ -664,7 +665,7 @@
       {/if}
     </span>
     <span class="fc-label">{$t('logbook.firmware')}</span>
-    <span class="fc-value">{(flight.fc_variant || flight.fc_version) ? `${flight.fc_variant} ${flight.fc_version}`.trim() : $t('logbook.notAvailable')}</span>
+    <span class="fc-value">{flightFirmware(flight.fc_variant, flight.fc_version) || $t('logbook.notAvailable')}</span>
     {#if flight.fc_uid}
       <span class="fc-label">{$t('logbook.fcUid')}</span>
       <span class="fc-value"><FcUidChip uid={flight.fc_uid} /></span>
@@ -676,18 +677,21 @@
       {formatFlightSource(flight.source)}
       {#if !minimized}<span class="flight-id-tag">#{flight.id}</span>{/if}
       {#if flight.linked_flight_id} 🔗 #{flight.linked_flight_id}{/if}
-      {#if !minimized}
-        {#each dataSizes as s (s.flight_id)}
-          <span class="raw-size" title={$t('logbook.dataSizeTip')}>{dataSizes.length > 1 ? `${formatFlightSource(s.source)} ` : ''}≈ {formatBytes(s.bytes)}</span>
-        {/each}
-      {/if}
-      {#if !minimized && blackboxFile}
-        <span class="raw-size" title={blackboxFile.filename}>{$t('logbook.rawFileSize', { values: { size: formatBytes(blackboxFile.size_bytes) } })}</span>
-        {#if editable && onDeleteBlackbox}
-          <span class="raw-del"><Button variant="danger" size="inline" icon="delete" onclick={onDeleteBlackbox} title={$t('logbook.deleteBlackboxTitle')}>{$t('logbook.rawFile')}</Button></span>
-        {/if}
-      {/if}
     </span>
+    {#if !minimized && (dataSizes.length > 0 || blackboxFile)}
+      <span class="fc-label">{$t('logbook.storage')}</span>
+      <span class="fc-value storage-row">
+        {#each dataSizes as s (s.flight_id)}
+          <span title={$t('logbook.dataSizeTip')}>{dataSizes.length > 1 ? `${formatFlightSource(s.source)} ` : ''}≈ {formatBytes(s.bytes)}</span>
+        {/each}
+        {#if blackboxFile}
+          <span title={blackboxFile.filename}>{$t('logbook.rawFileSize', { values: { size: formatBytes(blackboxFile.size_bytes) } })}</span>
+          {#if editable && onDeleteBlackbox}
+            <Button variant="danger" size="inline" icon="delete" onclick={onDeleteBlackbox} title={$t('logbook.deleteBlackboxTitle')}>{$t('logbook.rawFile')}</Button>
+          {/if}
+        {/if}
+      </span>
+    {/if}
     {#if videos.length}
       <span class="fc-label">{$t('logbook.video')}</span>
       <span class="fc-value video-list">
@@ -961,7 +965,6 @@
     margin-left: 2px;
   }
 
-  /* Raw-log size badge + small inline delete button next to the Source line. */
   .raw-size {
     font-size: 10px;
     color: #949494;
@@ -970,7 +973,7 @@
   .video-list { display: flex; flex-direction: column; gap: 2px; }
   .video-file { overflow-wrap: anywhere; }
   .video-file.missing { color: #949494; text-decoration: line-through; }
-  .raw-del { margin-left: 6px; }
+  .storage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-weight: 400; }
 
   .battery-missing {
     font-size: 10px;

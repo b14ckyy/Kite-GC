@@ -344,7 +344,7 @@
     "showOnMap": "Afficher sur la carte",
     "notLoaded": "Aucune donnée safehome — connectez un contrôleur INAV.",
     "connectHint": "Connectez-vous à INAV pour modifier les safehomes et l'atterrissage automatique.",
-    "notValidated": "INAV {version} dépasse la plage validée (7.1–9.1) — la config autoland peut différer.",
+    "notValidated": "INAV {version} dépasse la plage validée (7.1–10.0) — la config autoland peut différer.",
     "autolandConfig": "Configuration autoland",
     "maxDistance": "Distance max",
     "loiterRadius": "Rayon d'orbite",
@@ -708,7 +708,6 @@
     "saveConfirm": "Enregistrer",
     "saveFailed": "Échec de l'enregistrement dans le FC : {error}",
     "paramsNotWritten": "Geofence enregistrée, mais ces paramètres n'ont pas été écrits : {params}",
-    "armedLocked": "L'édition de la géofence est désactivée lorsque le drone est armé.",
     "breach": "Violation de géofence"
   },
   "rally": {
@@ -727,8 +726,7 @@
     "saveMsg": "Écrire tous les points de ralliement et paramètres sur le contrôleur de vol ?",
     "saveConfirm": "Enregistrer",
     "saveFailed": "Échec de l'enregistrement dans le FC : {error}",
-    "paramsNotWritten": "Points de ralliement enregistrés, mais ces paramètres n'ont pas été écrits : {params}",
-    "armedLocked": "L'édition des points de ralliement est désactivée lorsque le drone est armé."
+    "paramsNotWritten": "Points de ralliement enregistrés, mais ces paramètres n'ont pas été écrits : {params}"
   },
   "about": {
     "button": "À propos",
@@ -790,9 +788,9 @@
     "alertsGroup": "Alertes",
     "onlineService": "Service en ligne",
     "alertStage1": "Niveau 1 — Prudence",
-    "alertStage1Desc": "Alerte lorsqu'un contact est dans le rayon d'alerte (5 km, ±2000 m) et que la distance diminue.",
+    "alertStage1Desc": "Alerte lorsqu'un contact est dans le rayon d'alerte ({radius}, ±{vsep}) et que la distance diminue.",
     "alertStage2": "Niveau 2 — Alerte collision",
-    "alertStage2Desc": "Prédit le point de rapprochement le plus proche à partir des deux trajectoires 3D (cap + montée/descente) ; alerte d'un conflit probable (écart < 1000 m / 250 m sous 45 s).",
+    "alertStage2Desc": "Prédit le point de rapprochement le plus proche à partir des deux trajectoires 3D (cap + montée/descente) ; alerte d'un conflit probable (écart < {radius} / {height} sous {seconds} s).",
     "alertSound": "Son d'alerte",
     "alertVoice": "Annonce vocale",
     "alertProximityRadius": "Rayon de proximité",

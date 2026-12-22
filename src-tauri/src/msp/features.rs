@@ -111,9 +111,8 @@ pub struct FeatureSet {
     pub version: InavVersion,
     /// Individual feature availability
     pub autoland_config: bool,
-    /// Autoland config is within the GCS-validated INAV range (7.1.0..=9.1.x). Outside it (a newer
-    /// INAV) the editor still works but the frontend shows a "not validated" hint — the INAV config
-    /// scheme is expected to change and will be re-gated then.
+    /// Autoland config is within the validated INAV range (7.1.0..=10.0.x). On a newer INAV the editor
+    /// still works and the frontend shows a "not validated" hint.
     pub autoland_validated: bool,
     pub geozones: bool,
     pub msp_rc: bool,
@@ -155,9 +154,9 @@ pub fn is_version_supported(version: InavVersion) -> bool {
 }
 
 /// Highest INAV minor the autoland config UI has been validated against (inclusive of all its patches).
-const AUTOLAND_VALIDATED_MAX: (u8, u8) = (9, 1);
+const AUTOLAND_VALIDATED_MAX: (u8, u8) = (10, 0);
 
-/// True when autoland config is both available (≥7.1.0) and within the validated range (≤ 9.1.x).
+/// True when autoland config is both available (≥7.1.0) and within the validated range (≤ 10.0.x).
 pub fn autoland_validated(version: InavVersion) -> bool {
     version.is_at_least(Feature::AutolandConfig.min_version())
         && (version.major, version.minor) <= AUTOLAND_VALIDATED_MAX
@@ -166,6 +165,14 @@ pub fn autoland_validated(version: InavVersion) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn autoland_validated_range() {
+        assert!(!autoland_validated(InavVersion::new(7, 0, 0)));
+        assert!(autoland_validated(InavVersion::new(7, 1, 0)));
+        assert!(autoland_validated(InavVersion::new(10, 0, 3)));
+        assert!(!autoland_validated(InavVersion::new(10, 1, 0)));
+    }
 
     #[test]
     fn test_version_parse() {

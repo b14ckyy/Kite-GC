@@ -893,7 +893,7 @@
         </div>
         {#if aggregate && aggregate.flight_count > 0}
           <div class="section-heading">{$t('vehicleMgr.records')}</div>
-          <div class="veh-records">
+          <div class="fc-info-grid">
             {@render recordRow($t('vehicleMgr.maxFlightTime'), aggregate.max_flight_time_sec != null ? formatDurationSec(aggregate.max_flight_time_sec) : '—', aggregate.max_flight_time_flight_id)}
             {@render recordRow($t('vehicleMgr.maxDistance'), fmtDist(aggregate.max_distance_m), aggregate.max_distance_flight_id)}
             {@render recordRow($t('vehicleMgr.maxAltitude'), fmtAlt(aggregate.max_altitude_m), aggregate.max_altitude_flight_id)}
@@ -988,13 +988,13 @@
 {/snippet}
 
 {#snippet recordRow(label: string, value: string, flightId: number | null)}
-  <div class="veh-record">
-    <span class="fc-label">{label}</span>
-    <span class="fc-value">{value}</span>
+  <span class="fc-label">{label}</span>
+  <span class="fc-value used-at">
+    {value}
     {#if flightId != null}
       <Button variant="standard" icon="open" onclick={() => openFlight(flightId)} title={$t('vehicleMgr.openFlight')} />
     {/if}
-  </div>
+  </span>
 {/snippet}
 
 {#snippet vehicleRow(v: Vehicle)}
@@ -1256,7 +1256,10 @@
   .vmv-delete-msg { font-size: 12px; color: #bbb; line-height: 1.5; margin-bottom: 10px; }
   .veh-badge-sm { font-size: 9px; color: #e0b050; border: 1px solid rgba(224, 176, 80, 0.4); border-radius: 999px; padding: 0 5px; text-transform: uppercase; }
 
-  .vmv-detail { display: flex; flex-direction: column; gap: 6px; }
+  .vmv-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; }
+  /* One label column for the whole sheet; an engine without subgrid keeps a column per section. */
+  .vmv-detail > :global(*) { grid-column: 1 / -1; }
+  .vmv-detail > .fc-info-grid { grid-template-columns: subgrid; align-items: baseline; }
   .veh-title { font-size: 14px; font-weight: 600; color: #fff; margin-top: 2px; display: flex; align-items: center; gap: 8px; }
   .veh-badge { font-size: 10px; color: #e0b050; border: 1px solid rgba(224, 176, 80, 0.4); border-radius: 999px; padding: 1px 7px; text-transform: uppercase; }
 
@@ -1295,8 +1298,6 @@
   .vmv-baseline-hint { margin-top: 4px; font-size: 11px; color: #949494; }
 
   .used-at { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .veh-records { display: flex; flex-direction: column; gap: 4px; }
-  .veh-record { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; font-size: 12px; }
 
   .det-flights { border-top: 1px solid #333; padding-top: 8px; }
 

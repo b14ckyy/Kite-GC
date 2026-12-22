@@ -179,6 +179,14 @@ export function stripLogNumber(error: string, logNumber: number): string {
   return error.startsWith(own) ? error.slice(own.length) : error;
 }
 
+/** Firmware line of a flight; a Blackbox header's version already starts with the variant. */
+export function flightFirmware(variant: string | null | undefined, version: string | null | undefined): string {
+  const va = (variant ?? '').trim();
+  const ve = (version ?? '').trim();
+  if (!va || ve.toLowerCase().startsWith(va.toLowerCase())) return ve || va;
+  return `${va} ${ve}`.trim();
+}
+
 export function formatDurationSec(durationSec: number | null): string {
   if (durationSec == null || durationSec <= 0) return '0m';
   const h = Math.floor(durationSec / 3600);

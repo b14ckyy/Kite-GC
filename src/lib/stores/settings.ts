@@ -121,7 +121,7 @@ export interface RadarSettings {
   radio: { enabled: boolean };
   /** Map rendering of foreign contacts (2D + 3D). */
   map: RadarMapSettings;
-  /** Conflict-alert stage switches (see RADAR_ALERTS.md). Numeric thresholds live in code for now. */
+  /** Conflict-alert switches and thresholds (see RADAR_ALERTS.md). */
   alerts: RadarAlertSettings;
   /** Dev-only synthetic source (ignored by release backend). */
   sim: boolean;
@@ -136,8 +136,7 @@ export interface RadarFormationFlightSettings extends RadarLinkFields {
   nodeName: string;
 }
 
-/** Conflict-alert toggles. Only the two stage switches are user-facing for now; the numeric parameters
- *  stay in `ALERT_CONFIG` (controllers/radarAlerts.ts) until per-user tuning is added (RADAR_ALERTS §5). */
+/** Conflict-alert settings; the thresholds override `ALERT_CONFIG` (controllers/radarAlerts.ts). */
 export interface RadarAlertSettings {
   /** Stage 1 — proximity warn-zone (caution). */
   stage1Enabled: boolean;
@@ -297,7 +296,7 @@ export interface TelemetryApiSettings {
   tcp: boolean;
   /** GET snapshot / health on TCP 27301. */
   http: boolean;
-  /** Subscription server on UDP 27300: a client sends any datagram and is fed while it keeps sending. */
+  /** Subscription server on UDP 27300: a client sends the word `subscribe` and is fed while it repeats it. */
   udp: boolean;
   /** Bind on all interfaces (reachable on the network) instead of loopback only. */
   lan: boolean;
@@ -423,6 +422,8 @@ export interface AppSettings {
   gpsWidgetMode: 'ekf' | 'cycle';
   /** Which FC system messages (MAVLink STATUSTEXT) surface as on-screen toasts. */
   systemMessages: SystemMessagesLevel;
+  /** Tones with the shown system messages; the "Telemetry lost" alarm is not one of them. */
+  systemMessageSound: boolean;
   /** Backend diagnostic file-log verbosity (applied to the Rust logger on startup + on change). */
   logLevel: LogLevel;
   // Global UI options (display-only conversions)
@@ -528,6 +529,7 @@ const defaults: AppSettings = {
   batterySelect: {},
   gpsWidgetMode: 'ekf',
   systemMessages: 'warning',
+  systemMessageSound: true,
   logLevel: 'warning',
   interface: {
     speedUnit: 'kmh',

@@ -247,11 +247,10 @@
     <p class="radar-hint">{$t('radar.noSystems')}</p>
   {:else if activeSys === 'adsb'}
     <div class="src-block">
-      <!-- Conflict alerts (ADS-B only for now). Numeric thresholds are fixed in code (RADAR_ALERTS.md);
-           the stage descriptions live in the ⓘ tooltips. -->
+      <!-- Conflict alerts (ADS-B only). The ⓘ tooltips quote the thresholds set below, in display units. -->
       <p class="src-head">{$t('radar.alertsGroup')}</p>
       <div class="src-row">
-        <span class="src-label">{$t('radar.alertStage1')}<span class="src-info" title={$t('radar.alertStage1Desc')}>ⓘ</span></span>
+        <span class="src-label">{$t('radar.alertStage1')}<span class="src-info" title={$t('radar.alertStage1Desc', { values: { radius: fmtDist(radar.alerts.proximityRadiusM), vsep: fmtAlt(radar.alerts.verticalSepM) } })}>ⓘ</span></span>
         <Toggle checked={radar.alerts.stage1Enabled} onchange={(c) => patchAlerts({ stage1Enabled: c })} />
       </div>
       {#if radar.alerts.stage1Enabled}
@@ -265,7 +264,7 @@
         </div>
       {/if}
       <div class="src-row">
-        <span class="src-label">{$t('radar.alertStage2')}<span class="src-info" title={$t('radar.alertStage2Desc')}>ⓘ</span></span>
+        <span class="src-label">{$t('radar.alertStage2')}<span class="src-info" title={$t('radar.alertStage2Desc', { values: { radius: fmtDist(radar.alerts.cpaRadiusM), height: fmtAlt(radar.alerts.cpaHeightM), seconds: radar.alerts.cpaLookAheadS } })}>ⓘ</span></span>
         <Toggle checked={radar.alerts.stage2Enabled} onchange={(c) => patchAlerts({ stage2Enabled: c })} />
       </div>
       {#if radar.alerts.stage2Enabled}

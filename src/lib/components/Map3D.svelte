@@ -354,11 +354,12 @@
   // ── FPV (first-person view) ──
   const FPV_FOV_MIN = 30;            // narrowest "lens" (deg, horizontal)
   const FPV_FOV_MAX = 120;           // widest "lens"
+  const FPV_PINCH_PER_STEP = 8;      // pinch travel per zoom step, in Cesium's quarter pixels
   const FPV_EYE_HEIGHT_M = 0.5;      // raise the eye slightly above the track to avoid trail clipping
   const FPV_MIN_CLEARANCE_M = 1.5;   // never let the eye dip below the loaded terrain surface
   const FPV_TRACK_ALPHA = 0.4;       // flight track is dimmed so it doesn't fill the view
   let fpvFov = $state(60);           // horizontal field of view (deg), the FPV "zoom"
-  let fpvWheelHandler: Cesium.ScreenSpaceEventHandler | undefined;
+  let fpvZoomHandler: Cesium.ScreenSpaceEventHandler | undefined;
   // Live HUD data (raw SI) for the FPV overlay — updated from the active source (replay/live).
   let hud = $state({ heading: 0, pitch: 0, roll: 0, altM: 0, speedMs: 0, speedIsAir: false, fpmGamma: 0, fpmCrab: 0, fpmShown: false });
   let hudSpeedUnit = $state<SpeedUnit>('kmh');
@@ -982,6 +983,7 @@
     Cesium.Ion.defaultAccessToken = t;
     try {
       viewer.scene.setTerrain(worldTerrain());
+      viewer.scene.globe.depthTestAgainstTerrain = true;
       // What was drawn without terrain sits at ground 0.
       void waitForTerrain(viewer).then((tp) => { if (tp) { scheduleMissionRender(); updateSafehome3D(); updateGeozones3D(); updateFence3D(); updateObstacles3D(); } });
       viewer.scene.requestRender();
@@ -1762,7 +1764,7 @@
     if (decoTrailingTimer != null) clearTimeout(decoTrailingTimer);
     if (decoRebuildTimer != null) clearTimeout(decoRebuildTimer);
     if (camDragHandler) { camDragHandler.destroy(); camDragHandler = undefined; }
-    uninstallFpvWheel();
+    uninstallFpvZoom();
     closeGuided3d();
     unsubTelemetry?.();
     unsubRadar3d?.();
@@ -5589,14 +5591,21 @@
     }
   }
 
-  function installFpvWheel() {
-    if (fpvWheelHandler || !viewer) return;
-    fpvWheelHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+  function installFpvZoom() {
+    if (fpvZoomHandler || !viewer) return;
+    fpvZoomHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
     // Wheel up = zoom in = narrower lens; wheel down = wider.
-    fpvWheelHandler.setInputAction((delta: number) => zoom3D(delta > 0 ? 1 : -1), Cesium.ScreenSpaceEventType.WHEEL);
+    fpvZoomHandler.setInputAction((delta: number) => zoom3D(delta > 0 ? 1 : -1), Cesium.ScreenSpaceEventType.WHEEL);
+    // Camera inputs are off in FPV, so the pinch is handled here. Cesium's typings describe another event:
+    // a pinch move carries the previous and the current finger distance (x 0.25) in `distance`.
+    fpvZoomHandler.setInputAction((m: Cesium.ScreenSpaceEventHandler.TwoPointMotionEvent) => {
+      const { startPosition, endPosition } = (m as unknown as { distance: Cesium.ScreenSpaceEventHandler.MotionEvent }).distance;
+      const d = endPosition.y - startPosition.y;
+      if (d !== 0) applyZoom3D(d > 0 ? 1 : -1, Math.abs(d) / FPV_PINCH_PER_STEP);
+    }, Cesium.ScreenSpaceEventType.PINCH_MOVE);
   }
-  function uninstallFpvWheel() {
-    if (fpvWheelHandler) { fpvWheelHandler.destroy(); fpvWheelHandler = undefined; }
+  function uninstallFpvZoom() {
+    if (fpvZoomHandler) { fpvZoomHandler.destroy(); fpvZoomHandler = undefined; }
   }
 
   function enterFpv() {
@@ -5610,7 +5619,7 @@
     applyFpvFov();
     setModelHiddenForFpv(true);
     setTrackOpacity(true);
-    installFpvWheel();
+    installFpvZoom();
     // Initial snap from the current smoothed attitude (works even when paused at a point).
     if (smEntity && pHas) {
       const q = (smEntity.orientation as Cesium.ConstantProperty).getValue(viewer.clock.currentTime) as Cesium.Quaternion | undefined;
@@ -5627,7 +5636,7 @@
     restoreFov();
     setModelHiddenForFpv(false);
     setTrackOpacity(false);
-    uninstallFpvWheel();
+    uninstallFpvZoom();
     viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
     viewer.scene.requestRender();
   }
