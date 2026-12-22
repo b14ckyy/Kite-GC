@@ -3503,11 +3503,11 @@
       ? selectedTrackWithPosition[selectedTrackWithPosition.length - 1].timestamp_ms - playbackBaseMs
       : 0,
   );
-  const logbookHasFlightOnMap = $derived(activeTab === 'logbook' && selectedFlight != null && !isPrimaryConnected);
+  const logbookHasFlightOnMap = $derived(activeTab === 'logbook' && playbackActive && selectedFlight != null && !isPrimaryConnected);
   // The replayed flight's recording follows the replay (controllers/videoReplay.ts). Only for the flight's
   // own track: a linked partner's track runs on another clock.
   $effect(() => {
-    const onMap = selectedFlight != null && !isPrimaryConnected && activeReplayTrack === selectedFlightTrack && selectedFlightTrack.length > 1;
+    const onMap = playbackActive && selectedFlight != null && !isPrimaryConnected && activeReplayTrack === selectedFlightTrack && selectedFlightTrack.length > 1;
     // The continuous clock still holds the old time for a frame after a jump or a scrub: only trust it
     // near the 10 Hz step, or the video would go back there once.
     const stepMs = playbackPoint?.timestamp_ms ?? 0;
