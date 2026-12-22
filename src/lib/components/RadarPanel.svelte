@@ -15,7 +15,9 @@
   import SegmentedToggle, { type SegOption } from '$lib/components/panel/SegmentedToggle.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import RadarLinkRow from '$lib/components/RadarLinkRow.svelte';
+  import { get } from 'svelte/store';
   import { radarVehicles, radarAdsbStatus, radarSelection, enrichList, type EnrichedVehicle } from '$lib/stores/radarTracking';
+  import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { BUILTIN_ADSB_PROVIDERS } from '$lib/stores/settings';
   import { panelState } from '$lib/stores/panelState';
   import type { AppSettings, RadarSettings, InterfaceSettings } from '$lib/stores/settings';
@@ -151,6 +153,37 @@
   });
 
   const variant = $derived(compact ? 'info' : 'advanced');
+  const setCompact = (on: boolean) => panelState.patch({ radarCompact: on });
+
+  // A parked panel is still mounted: a map press must not fold it.
+  $effect(() => {
+    if (compact) return;
+    const onDown = (e: PointerEvent) => {
+      if (document.querySelector('.panels-hidden')) return;
+      const el = e.target instanceof Element ? e.target : null;
+      if (!el?.closest('.leaflet-container, .cesium-container') || el.closest('.ps')) return;
+      // A typed field saves on `change`: blur it while it is still in the page, the fold removes it.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      setCompact(true);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  });
+
+  // A click on the selected row centres it (the maps act on that only from their free camera) and drops
+  // the row's frame; the selection stays.
+  let centredId = $state<string | null>(null);
+  $effect(() => {
+    if (centredId && $radarSelection !== centredId) centredId = null;
+  });
+  function pickRow(v: EnrichedVehicle) {
+    if (get(radarSelection) === v.id) {
+      focusWaypointOnMap(v.lat, v.lon, 'radar', v.altM);
+      centredId = v.id;
+    } else {
+      radarSelection.set(v.id);
+    }
+  }
 
   // ── Formatting helpers (display units) ────────────────────────────
   // formatConverted() already appends the unit — don't add it again.
@@ -187,38 +220,23 @@
   {variant}
   title={$t('radar.title')}
   detailTitle={$t('radar.vehicles')}
-  toolbar={compact ? undefined : toolbarSnip}
-  detailToolbar={compact ? undefined : detailToolbarSnip}
-  body={compact ? compactBody : sourcesPane}
+  headerActions={compact ? expandButton : toolbarSnip}
+  detailActions={compact ? undefined : compactButton}
+  body={compact ? vehicleList : sourcesPane}
   detail={compact ? undefined : vehicleList}
 />
 
-{#snippet detailToolbarSnip()}
-  <!-- Compact collapses the panel to the info variant (list only). Right-aligned, on the detail
-       toolbar row (same level as the tab switcher on the left). Left chevron = collapse leftward. -->
-  <div class="rt-right">
-    <Button variant="standard" size="sm" onclick={() => panelState.patch({ radarCompact: true })}>← {$t('radar.compact')}</Button>
-  </div>
+{#snippet expandButton()}
+  <Button icon="chevronRight" onclick={() => setCompact(false)} title={$t('radar.expand')} />
 {/snippet}
 
-{#snippet compactBody()}
-  <!-- Info variant: no button — clicking the panel re-expands it (like the logbook). It does NOT
-       auto-collapse (we may want full-panel map interactions later). -->
-  <div
-    class="rt-compact"
-    role="button"
-    tabindex="0"
-    title={$t('radar.expand')}
-    onclick={() => panelState.patch({ radarCompact: false })}
-    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); panelState.patch({ radarCompact: false }); } }}
-  >
-    {@render vehicleList()}
-  </div>
+{#snippet compactButton()}
+  <Button icon="chevronLeft" onclick={() => setCompact(true)} title={$t('radar.compact')} />
 {/snippet}
 
 {#snippet toolbarSnip()}
   {#if tabOptions.length > 1}
-    <SegmentedToggle options={tabOptions} value={activeSys} size="sm" onchange={(v) => (activeSys = v)} />
+    <SegmentedToggle options={tabOptions} value={activeSys} onchange={(v) => (activeSys = v)} />
   {/if}
 {/snippet}
 
@@ -229,11 +247,10 @@
     <p class="radar-hint">{$t('radar.noSystems')}</p>
   {:else if activeSys === 'adsb'}
     <div class="src-block">
-      <!-- Conflict alerts (ADS-B only for now). Numeric thresholds are fixed in code (RADAR_ALERTS.md);
-           the stage descriptions live in the ⓘ tooltips. -->
+      <!-- Conflict alerts (ADS-B only). The ⓘ tooltips quote the thresholds set below, in display units. -->
       <p class="src-head">{$t('radar.alertsGroup')}</p>
       <div class="src-row">
-        <span class="src-label">{$t('radar.alertStage1')}<span class="src-info" title={$t('radar.alertStage1Desc')}>ⓘ</span></span>
+        <span class="src-label">{$t('radar.alertStage1')}<span class="src-info" title={$t('radar.alertStage1Desc', { values: { radius: fmtDist(radar.alerts.proximityRadiusM), vsep: fmtAlt(radar.alerts.verticalSepM) } })}>ⓘ</span></span>
         <Toggle checked={radar.alerts.stage1Enabled} onchange={(c) => patchAlerts({ stage1Enabled: c })} />
       </div>
       {#if radar.alerts.stage1Enabled}
@@ -247,7 +264,7 @@
         </div>
       {/if}
       <div class="src-row">
-        <span class="src-label">{$t('radar.alertStage2')}<span class="src-info" title={$t('radar.alertStage2Desc')}>ⓘ</span></span>
+        <span class="src-label">{$t('radar.alertStage2')}<span class="src-info" title={$t('radar.alertStage2Desc', { values: { radius: fmtDist(radar.alerts.cpaRadiusM), height: fmtAlt(radar.alerts.cpaHeightM), seconds: radar.alerts.cpaLookAheadS } })}>ⓘ</span></span>
         <Toggle checked={radar.alerts.stage2Enabled} onchange={(c) => patchAlerts({ stage2Enabled: c })} />
       </div>
       {#if radar.alerts.stage2Enabled}
@@ -332,7 +349,7 @@
         <div class="src-card">
           <div class="src-card-head">
             {#if !p.enabled}
-              <button class="src-del" title={$t('radar.removeSource')} onclick={() => removeProvider(i)} aria-label={$t('radar.removeSource')}>✕</button>
+              <Button variant="danger" icon="delete" title={$t('radar.removeSource')} onclick={() => removeProvider(i)} />
               <input
                 class="src-input src-input-name"
                 placeholder={$t('radar.providerName')}
@@ -364,7 +381,7 @@
           {/if}
         </div>
       {/each}
-      <Button variant="standard" size="sm" full icon="add" onclick={addProvider}>{$t('radar.addSource')}</Button>
+      <Button variant="standard" full icon="add" onclick={addProvider}>{$t('radar.addSource')}</Button>
 
       <!-- Local hardware receivers (MAVLink over serial / TCP / UDP). -->
       <p class="src-head">{$t('radar.localSources')}</p>
@@ -373,7 +390,7 @@
         <div class="src-card">
           <div class="src-card-head">
             {#if !l.enabled}
-              <button class="src-del" title={$t('radar.removeSource')} onclick={() => removeLocal(i)} aria-label={$t('radar.removeSource')}>✕</button>
+              <Button variant="danger" icon="delete" title={$t('radar.removeSource')} onclick={() => removeLocal(i)} />
               <input
                 class="src-input src-input-name"
                 placeholder={$t('radar.providerName')}
@@ -403,7 +420,7 @@
           {/if}
         </div>
       {/each}
-      <Button variant="standard" size="sm" full icon="add" onclick={addLocal}>{$t('radar.addLocalSource')}</Button>
+      <Button variant="standard" full icon="add" onclick={addLocal}>{$t('radar.addLocalSource')}</Button>
     </div>
   {:else if activeSys === 'map'}
     <!-- Map rendering controls + altitude colour legend. -->
@@ -496,10 +513,11 @@
                 class="radar-row"
                 class:compact
                 class:selected={$radarSelection === v.id}
+                class:centred={centredId === v.id}
                 role="button"
                 tabindex="0"
-                onclick={() => radarSelection.update((cur) => (cur === v.id ? null : v.id))}
-                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); radarSelection.update((cur) => (cur === v.id ? null : v.id)); } }}
+                onclick={() => pickRow(v)}
+                onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickRow(v); } }}
               >
                 <span class="r-call">{label(v)}</span>
                 {#if !compact}
@@ -526,9 +544,6 @@
 <style>
   .radar-hint { color: #949494; font-size: 12px; line-height: 1.5; margin: 4px 2px; }
 
-  .rt-right { margin-left: auto; display: flex; }
-  /* Info variant: the whole list is clickable to re-expand. */
-  .rt-compact { cursor: pointer; }
 
   /* ── ADS-B sources pane ── */
   .src-block { display: flex; flex-direction: column; gap: 4px; }
@@ -578,30 +593,17 @@
   .src-input {
     box-sizing: border-box;
     width: 100%;
-    height: 26px;
-    padding: 0 7px;
-    background: #1f1f1f;
-    border: 1px solid #444;
+    height: 28px;
+    padding: 0 8px;
+    background: #434343;
+    border: 1px solid #555;
     border-radius: 4px;
     color: #e0e0e0;
-    font-size: 11px;
+    font-size: 12px;
     font-family: 'Segoe UI', Tahoma, sans-serif;
   }
   .src-input-name { flex: 1; font-weight: 600; }
   .src-sub { color: #949494; font-weight: 400; }
-  .src-del {
-    flex-shrink: 0;
-    width: 24px;
-    height: 24px;
-    border: 1px solid #6a3030;
-    border-radius: 4px;
-    background: rgba(212, 0, 0, 0.12);
-    color: #e88;
-    cursor: pointer;
-    font-size: 12px;
-    line-height: 1;
-  }
-  .src-del:hover { background: rgba(212, 0, 0, 0.25); color: #fff; }
 
   .radar-list { display: flex; flex-direction: column; gap: 10px; }
   .radar-group { display: flex; flex-direction: column; gap: 2px; }
@@ -630,7 +632,7 @@
     grid-template-columns: 1.25fr 0.55fr 0.85fr 0.6fr 0.95fr 0.9fr 0.42fr;
     gap: 6px;
     align-items: center;
-    padding: 4px 4px;
+    padding: 7px 4px;
     border-radius: 4px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -639,6 +641,7 @@
   .radar-row { cursor: pointer; text-align: left; }
   .radar-row:hover { background: rgba(55, 168, 219, 0.12); }
   .radar-row.selected { background: rgba(55, 168, 219, 0.22); box-shadow: inset 0 0 0 1px #37a8db; }
+  .radar-row.selected.centred { box-shadow: none; }
   /* Info view: call · dist · brg · alt — dist + alt wide enough for 4-digit km / >10 000 m (no wrap). */
   .radar-row.compact { grid-template-columns: 1.15fr 1.1fr 0.55fr 1.1fr; }
   .r-call { color: #e8e8e8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

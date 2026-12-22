@@ -10,7 +10,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { get } from 'svelte/store';
-  import { open } from '@tauri-apps/plugin-dialog';
+  import { open } from '$lib/helpers/fileDialog';
   import { invoke } from '@tauri-apps/api/core';
   import { t, locale } from 'svelte-i18n';
   import {
@@ -23,14 +23,12 @@
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     serializeWaypoints, parseWaypoints, parsePlanFile, planVehicleClass, loadArduMissionFromFile,
     type ArduWaypoint,
-    framesForUpload,
+    framesForUpload, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
   import { onMissionDownloadProgress, onMissionUploadProgress } from '$lib/stores/mission';
   import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
-  import { buildArduWaypointMenu } from '$lib/helpers/arduWaypointMenu';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
-  import { contextMenu } from '$lib/actions/contextMenu';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { arduWpDetailLines } from '$lib/helpers/missionWpDetails';
   import { frameMissionOnMap, focusWaypointOnMap } from '$lib/stores/mapCamera';
@@ -289,8 +287,10 @@
   // on the number badge toggles. Multi-select gestures are edit-mode only.
   function onRowClick(e: MouseEvent, i: number) {
     if (currentEditing && e.shiftKey && selAnchor >= 0) {
+      arduWpListPick.pending = true;
       arduSelectWpRange(selAnchor, i);
     } else if (currentEditing && (e.ctrlKey || e.metaKey)) {
+      arduWpListPick.pending = true;
       arduToggleWpSelection(i);
       selAnchor = i;
     } else if (!currentEditing && currentSelIdx === i) {
@@ -304,25 +304,19 @@
     }
   }
   /** A row without a position of its own (modifier) stands for the waypoint of its group. */
-  function focusRowOnMap(i: number) {
+  function focusRowOnMap(i: number, source: 'list' | 'edit' = 'list') {
     const located = (w: ArduWaypoint | null | undefined) => !!w && cmdHasLocation(w.command) && (w.lat !== 0 || w.lon !== 0);
     const wp = located(currentMission[i]) ? currentMission[i] : groups.find((g) => g.modifiers.some((m) => m.idx === i))?.anchor;
-    if (located(wp)) focusWaypointOnMap(wp!.lat / 1e7, wp!.lon / 1e7, 'list');
+    if (located(wp)) focusWaypointOnMap(wp!.lat / 1e7, wp!.lon / 1e7, source);
   }
   function onBadgeClick(e: MouseEvent, i: number) {
     e.stopPropagation();
-    if (currentEditing) arduToggleWpSelection(i);
+    if (currentEditing) { arduWpListPick.pending = true; arduToggleWpSelection(i); }
     else if (currentSelIdx === i) arduClearWpSelection();
     else { arduSelectWpSingle(i); focusRowOnMap(i); }
     selAnchor = i;
   }
   function removeSelected() { if (currentSel.size > 0) arduRemoveSelectedWps(); }
-  // Right-click / long-press a row → waypoint context menu (Batch Edit for a multi-selection). Selects
-  // the row first if it isn't part of the current selection, so the menu acts on the right target.
-  function wpMenuFor(i: number) {
-    if (!currentSel.has(i)) arduSelectWpSingle(i);
-    return buildArduWaypointMenu();
-  }
 
   async function handleFcDownload() {
     statusMessage = $t('arduMission.downloading');
@@ -437,14 +431,11 @@
     {#if currentEditing}
       <Button variant="mode" active={showPatternPanel} icon="map" onclick={togglePattern}>{$t('survey.pattern')}</Button>
     {/if}
-    {#if currentEditing && !showPatternPanel}
-      <Button variant="standard" icon="undo" disabled={!$arduCanUndo} onclick={() => arduUndo()} title={$t('mission.undo')} />
-      <Button variant="standard" icon="redo" disabled={!$arduCanRedo} onclick={() => arduRedo()} title={$t('mission.redo')} />
+    {#if !currentEditing}
+      <Button variant="standard" icon="library" onclick={() => missionManagerOpen.set(true)} title={$t('mission.missionManager')}>
+        {$t('mission.manager')}
+      </Button>
     {/if}
-    <!-- Always reachable (also while editing) — it is where saved missions are loaded, exported and deleted. -->
-    <Button variant="standard" icon="library" onclick={() => missionManagerOpen.set(true)} title={$t('mission.missionManager')}>
-      {$t('mission.missionManager')}
-    </Button>
     <div class="tb-spacer"></div>
     {#if showVehicleSelect}
       <select
@@ -462,7 +453,7 @@
     {#if currentEditing && currentSel.size > 0}
       <Button variant="danger" icon="close" onclick={removeSelected} title={$t('mission.removeWp')} />
     {/if}
-    <Button variant="standard" icon="delete" onclick={handleClear} title={$t('mission.clearMission')} />
+    <Button variant="danger" icon="delete" onclick={handleClear} title={$t('mission.clearMission')} />
   </div>
 {/snippet}
 
@@ -501,7 +492,7 @@
                   ondragover={(e) => onRowDragOver(e, g.anchorIdx)}
                   ondrop={(e) => onRowDrop(e, g.anchorIdx)}
                   ondragend={onRowDragEnd}
-                  onclick={(e) => onRowClick(e, g.anchorIdx)} use:contextMenu={() => wpMenuFor(g.anchorIdx)}>
+                  onclick={(e) => onRowClick(e, g.anchorIdx)}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <td class="col-num"><span class="wp-num-badge" onclick={(e) => onBadgeClick(e, g.anchorIdx)}>{g.anchorIdx + 1}</span></td>
@@ -514,7 +505,7 @@
               </tr>
             {/if}
             {#each g.modifiers as m}
-              <tr class="wp-row wp-mod-row" class:selected={currentSel.has(m.idx)} onclick={(e) => onRowClick(e, m.idx)} use:contextMenu={() => wpMenuFor(m.idx)}>
+              <tr class="wp-row wp-mod-row" class:selected={currentSel.has(m.idx)} onclick={(e) => onRowClick(e, m.idx)}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <td class="col-num"><span class="wp-num-badge mod" onclick={(e) => onBadgeClick(e, m.idx)}>{m.idx + 1}</span></td>
@@ -541,7 +532,13 @@
     {#if currentSelIdx >= 0 && currentSelIdx < currentMission.length}
       {@const wp = currentMission[currentSelIdx]}
       <div class="wp-detail">
-        <div class="detail-header">WP {currentSelIdx + 1} — {cmdName(wp.command)}</div>
+        <div class="detail-header">
+          WP {currentSelIdx + 1} — {cmdName(wp.command)}
+          {#if !currentEditing && groups.some((g) => g.anchor && (g.anchorIdx === currentSelIdx || g.modifiers.some((m) => m.idx === currentSelIdx)))}
+            <Button variant="mode" icon="edit" active={$arduTempEditWp === currentSelIdx} title={$t('mission.editWpTemp')}
+              onclick={() => { const on = $arduTempEditWp !== currentSelIdx; arduTempEditWp.set(on ? currentSelIdx : null); if (on) { requestMapAccess(); focusRowOnMap(currentSelIdx, 'edit'); } }} />
+          {/if}
+        </div>
         {#each arduWpDetailLines(wp, $t) as p}
           <div class="detail-row"><span class="detail-label">{p.label}</span><span class="detail-value">{p.value}</span></div>
         {/each}
@@ -590,7 +587,14 @@
 {:else}
   <div class="amv2">
     <PanelShell variant="compact" title={$t('nav.mission')} {toolbar} {body} {footer}>
-      {#snippet headerActions()}<AutopilotSelect />{/snippet}
+      {#snippet headerActions()}
+        <!-- In the title row: the vehicle select and the delete buttons fill the toolbar row while editing. -->
+        {#if currentEditing && !showPatternPanel}
+          <Button variant="standard" icon="undo" disabled={!$arduCanUndo} onclick={() => arduUndo()} title={$t('mission.undo')} />
+          <Button variant="standard" icon="redo" disabled={!$arduCanRedo} onclick={() => arduRedo()} title={$t('mission.redo')} />
+        {/if}
+        <AutopilotSelect />
+      {/snippet}
     </PanelShell>
   </div>
 {/if}
@@ -644,7 +648,7 @@
   /* No internal scroll: the PanelShell footer is pinned and the column scrolls as a last resort, so a
      full WP's params show without a spurious inner scrollbar (the detail is bounded — a handful of rows). */
   .wp-detail { padding: 6px 8px; border: 1px solid #333; border-radius: 4px; background: #1e1e1e; }
-  .detail-header { font-weight: bold; font-size: 13px; color: #37a8db; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #333; }
+  .detail-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: bold; font-size: 13px; color: #37a8db; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #333; }
   .detail-row { display: flex; justify-content: space-between; padding: 1px 0; font-size: 12px; }
   .detail-label { color: #888; font-size: 11px; }
   .detail-value { color: #ccc; font-size: 12px; }

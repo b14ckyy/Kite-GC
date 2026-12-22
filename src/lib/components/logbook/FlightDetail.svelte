@@ -22,13 +22,15 @@
   import { buildMissionInput } from '$lib/helpers/missionLibrary';
   import { buildArduMissionInput } from '$lib/helpers/missionLibraryArdu';
   import { compassPointKey } from '$lib/helpers/compassPoint';
+  import { flightFirmware } from '$lib/helpers/flightlogHelpers';
   import { get } from 'svelte/store';
   import { videoState } from '$lib/stores/video';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { isMobile } from '$lib/platform';
   import { locale } from 'svelte-i18n';
   import WeatherEditor from './WeatherEditor.svelte';
-  import Button from '$lib/components/panel/Button.svelte';
+  import { weatherTempDisplayFromC, weatherWindDisplayFromMs, canonicalWeatherDescription } from '$lib/helpers/weather';
+  import Button, { iconSvg } from '$lib/components/panel/Button.svelte';
 
   let {
     flight,
@@ -46,14 +48,11 @@
     onSaveCraftName,
     onSavePlatformType,
     onSavePilot,
-    onDeleteFlight,
-    onExportTrack,
     blackboxFile = null,
     onDeleteBlackbox,
     dbPath,
     readOnly = false,
     onImportOpenedFlight = undefined,
-    onDismissOpenedFlight = undefined,
   }: {
     flight: Flight;
     trackCount: number;
@@ -70,8 +69,6 @@
     onSaveCraftName: (name: string) => void;
     onSavePlatformType: (platformType: number) => void;
     onSavePilot: (pilotName: string, pilotId: string) => void;
-    onDeleteFlight: () => void;
-    onExportTrack: () => void;
     /** Stored original blackbox file (filename + size) for an inline delete button next to the
      *  Source line, or null when none is stored. */
     blackboxFile?: { filename: string; size_bytes: number } | null;
@@ -81,9 +78,8 @@
     dbPath: string;
     /** Opened-file mode: everything displays, nothing edits/links/deletes. */
     readOnly?: boolean;
-    /** Opened-file mode actions on this one flight (shown instead of Save/Delete). */
+    /** Opened-file mode: imports just this flight (shown instead of Save Notes). */
     onImportOpenedFlight?: () => void;
-    onDismissOpenedFlight?: () => void;
   } = $props();
 
   // Edit affordances exist only in the full (non-minimized) card and never in read-only mode.
@@ -444,6 +440,7 @@
   // Open the Vehicle Manager's create form pre-filled from this flight (craft name, FC id); the flight
   // is linked to the new vehicle when it is saved.
   function createVehicleFromFlight() {
+    vehicleEditing = false;
     vehicleManagerCreatePrefill.set({ craftName: flight.craft_name ?? '', fcUid: flight.fc_uid, flightId: flight.id, platformType: flight.platform_type });
     vehicleManagerOpen.set(true);
   }
@@ -486,6 +483,32 @@
     node.focus();
   }
 
+  // A click outside an open editor (`data-edit` scope) cancels it without saving. Judged at pointerdown, as a
+  // picked dropdown entry unmounts before its click; the click itself rules out a touch scroll.
+  let pressedOutside: string[] = [];
+  $effect(() => {
+    if (!platformEditing && !pilotEditing && !batteryEditing && !weatherEditing) return;
+    const onDown = (e: PointerEvent) => {
+      const el = e.target instanceof Element ? e.target : null;
+      pressedOutside = ['type', 'pilot', 'battery', 'weather'].filter((k) => !el?.closest(`[data-edit="${k}"]`));
+    };
+    const onClick = (e: MouseEvent) => {
+      const outside = pressedOutside;
+      pressedOutside = [];
+      if (e.detail === 0) return;
+      if (outside.includes('type')) platformEditing = false;
+      if (outside.includes('pilot')) pilotEditing = false;
+      if (outside.includes('battery')) { batteryEditing = false; batteryListOpen = false; }
+      if (outside.includes('weather')) cancelWeatherEdit();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('click', onClick, true);
+    };
+  });
+
   function formatWeatherTemp(tempC: number | null | undefined): string {
     if (tempC == null) return '';
     const converted = convertTemperature(tempC, interfaceSettings.temperatureUnit);
@@ -524,6 +547,16 @@
     return $t('logbook.sourceLive');
   }
 
+  // Leaving the weather editor without the check button drops the draft: back to the flight's values.
+  function cancelWeatherEdit() {
+    weatherEditing = false;
+    if (!flight) return;
+    weatherTempC = weatherTempDisplayFromC(flight.weather_temp_c != null ? String(flight.weather_temp_c) : '', interfaceSettings);
+    weatherWindMs = weatherWindDisplayFromMs(flight.weather_wind_ms != null ? String(flight.weather_wind_ms) : '', interfaceSettings);
+    weatherWindDir = flight.weather_wind_deg != null ? String(flight.weather_wind_deg) : '';
+    weatherDesc = canonicalWeatherDescription(flight.weather_desc ?? '');
+  }
+
   let tempUnitLabel = $derived(interfaceSettings.temperatureUnit === 'f' ? '°F' : '°C');
   let windUnitLabel = $derived(convertSpeed(1, interfaceSettings.speedUnit).unit);
 
@@ -540,6 +573,11 @@
   }
 </script>
 
+<!-- Free-text fields: the grey pencil. A value picked from a list gets the Edit button. -->
+{#snippet pencil(onclick: () => void, title: string)}
+  <button class="edit-pencil" {onclick} {title} aria-label={title}>{@html iconSvg('edit')}</button>
+{/snippet}
+
 <div class="logbook-detail" class:logbook-detail-minimized={minimized}>
   <div class="fc-info-grid">
     <span class="fc-label">{$t('logbook.craft')}</span>
@@ -550,34 +588,40 @@
           type="text"
           bind:value={craftNameDraft}
           onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') saveCraftName(); if (e.key === 'Escape') cancelCraftNameEdit(); }}
-          onblur={() => { if (craftNameEditing) saveCraftName(); }}
+          onblur={cancelCraftNameEdit}
           use:focusOnMount
         />
       {:else}
         <span>{flight.craft_name || $t('logbook.unnamedCraft')}</span>
-        {#if editable}<button class="weather-edit-btn" onclick={startCraftNameEdit} title={$t('logbook.editCraftName')}>✎</button>{/if}
+        {#if editable}{@render pencil(startCraftNameEdit, $t('logbook.editCraftName'))}{/if}
       {/if}
     </span>
     <span class="fc-label">{$t('logbook.vehicle')}</span>
     <span class="fc-value craft-value-row">
       {#if vehicleEditing}
-        <select class="platform-select" value={linkedVehicleId ?? ''} onchange={changeVehicle} onblur={() => (vehicleEditing = false)} disabled={vehicleBusy} use:focusOnMount>
-          <option value="">{$t('logbook.vehicleNone')}</option>
-          {#each vehicleOptions as v (v.id)}<option value={v.id}>{vehiclePickLabel(v)}</option>{/each}
-        </select>
-      {:else if linkedVehicle}
-        <Button variant="compact" icon="drone" onclick={openVehicle} title={$t('logbook.openVehicle')}>{linkedVehicle.name}</Button>
-        {#if editable}<button class="weather-edit-btn" onclick={startVehicleEdit} title={$t('logbook.editVehicle')}>✎</button>{/if}
+        <!-- Closes when the focus leaves the pair. The create button keeps the focus on the select
+             (macOS WebKit does not focus a clicked button), so the pair is still there when its click lands. -->
+        <span class="craft-value-row" onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) vehicleEditing = false; }}>
+          <select class="platform-select" value={linkedVehicleId ?? ''} onchange={changeVehicle} disabled={vehicleBusy} use:focusOnMount>
+            <option value="">{$t('logbook.vehicleNone')}</option>
+            {#each vehicleOptions as v (v.id)}<option value={v.id}>{vehiclePickLabel(v)}</option>{/each}
+          </select>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <span class="keep-focus" onmousedown={(e) => e.preventDefault()}>
+            <Button variant="compact" icon="add" onclick={createVehicleFromFlight} title={$t('logbook.createVehicleTip')}>{$t('logbook.createVehicle')}</Button>
+          </span>
+        </span>
       {:else}
-        <span class="vehicle-none">{$t('logbook.notInLibrary')}</span>
-        {#if editable}
-          <Button variant="compact" icon="add" onclick={createVehicleFromFlight} title={$t('logbook.createVehicleTip')}>{$t('logbook.createVehicle')}</Button>
-          <button class="weather-edit-btn" onclick={startVehicleEdit} title={$t('logbook.editVehicle')}>✎</button>
+        {#if linkedVehicle}
+          <Button variant="compact" icon="drone" onclick={openVehicle} title={$t('logbook.openVehicle')}>{linkedVehicle.name}</Button>
+        {:else}
+          <span class="vehicle-none">{$t('logbook.notInLibrary')}</span>
         {/if}
+        {#if editable}<Button variant="compact" icon="edit" onclick={startVehicleEdit} title={$t('logbook.editVehicle')} />{/if}
       {/if}
     </span>
     <span class="fc-label">{$t('logbook.type')}</span>
-    <span class="fc-value craft-value-row">
+    <span class="fc-value craft-value-row" data-edit="type">
       {#if platformEditing}
         <select class="platform-select" onchange={changePlatformType} use:focusOnMount>
           {#each PLATFORM_OPTIONS as pt}
@@ -586,11 +630,11 @@
         </select>
       {:else}
         <span>{platformLabel(flight.platform_type)}</span>
-        {#if editable}<button class="weather-edit-btn" onclick={() => (platformEditing = true)} title={$t('logbook.editType')}>✎</button>{/if}
+        {#if editable}<Button variant="compact" icon="edit" onclick={() => (platformEditing = true)} title={$t('logbook.editType')} />{/if}
       {/if}
     </span>
     <span class="fc-label">{$t('logbook.pilot')}</span>
-    <span class="fc-value craft-value-row">
+    <span class="fc-value craft-value-row" data-edit="pilot">
       {#if pilotEditing}
         <input
           class="craft-name-input"
@@ -602,11 +646,11 @@
         />
       {:else}
         <span>{flight.pilot_name || $t('logbook.pilotNone')}</span>
-        {#if editable}<button class="weather-edit-btn" onclick={startPilotEdit} title={$t('logbook.editPilot')}>✎</button>{/if}
+        {#if editable}{@render pencil(startPilotEdit, $t('logbook.editPilot'))}{/if}
       {/if}
     </span>
     <span class="fc-label">{$t('logbook.pilotId')}</span>
-    <span class="fc-value craft-value-row">
+    <span class="fc-value craft-value-row" data-edit="pilot">
       {#if pilotEditing}
         <input
           class="craft-name-input"
@@ -615,13 +659,13 @@
           bind:value={pilotIdDraft}
           onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') savePilot(); if (e.key === 'Escape') cancelPilotEdit(); }}
         />
-        <button class="weather-edit-btn" onclick={savePilot} title={$t('logbook.savePilot')}>✓</button>
+        <Button variant="compact" icon="check" onclick={savePilot} title={$t('logbook.savePilot')} />
       {:else}
         <span>{flight.pilot_id || '—'}</span>
       {/if}
     </span>
     <span class="fc-label">{$t('logbook.firmware')}</span>
-    <span class="fc-value">{(flight.fc_variant || flight.fc_version) ? `${flight.fc_variant} ${flight.fc_version}`.trim() : $t('logbook.notAvailable')}</span>
+    <span class="fc-value">{flightFirmware(flight.fc_variant, flight.fc_version) || $t('logbook.notAvailable')}</span>
     {#if flight.fc_uid}
       <span class="fc-label">{$t('logbook.fcUid')}</span>
       <span class="fc-value"><FcUidChip uid={flight.fc_uid} /></span>
@@ -633,20 +677,21 @@
       {formatFlightSource(flight.source)}
       {#if !minimized}<span class="flight-id-tag">#{flight.id}</span>{/if}
       {#if flight.linked_flight_id} 🔗 #{flight.linked_flight_id}{/if}
-      {#if !minimized}
-        {#each dataSizes as s (s.flight_id)}
-          <span class="raw-size" title={$t('logbook.dataSizeTip')}>{dataSizes.length > 1 ? `${formatFlightSource(s.source)} ` : ''}≈ {formatBytes(s.bytes)}</span>
-        {/each}
-      {/if}
-      {#if !minimized && blackboxFile}
-        <span class="raw-size" title={blackboxFile.filename}>{$t('logbook.rawFileSize', { values: { size: formatBytes(blackboxFile.size_bytes) } })}</span>
-        {#if editable && onDeleteBlackbox}
-          <button class="raw-del-btn" onclick={onDeleteBlackbox} title={$t('logbook.deleteBlackboxTitle')}>
-            🗑 {$t('logbook.deleteBlackbox')}
-          </button>
-        {/if}
-      {/if}
     </span>
+    {#if !minimized && (dataSizes.length > 0 || blackboxFile)}
+      <span class="fc-label">{$t('logbook.storage')}</span>
+      <span class="fc-value storage-row">
+        {#each dataSizes as s (s.flight_id)}
+          <span title={$t('logbook.dataSizeTip')}>{dataSizes.length > 1 ? `${formatFlightSource(s.source)} ` : ''}≈ {formatBytes(s.bytes)}</span>
+        {/each}
+        {#if blackboxFile}
+          <span title={blackboxFile.filename}>{$t('logbook.rawFileSize', { values: { size: formatBytes(blackboxFile.size_bytes) } })}</span>
+          {#if editable && onDeleteBlackbox}
+            <Button variant="danger" size="inline" icon="delete" onclick={onDeleteBlackbox} title={$t('logbook.deleteBlackboxTitle')}>{$t('logbook.rawFile')}</Button>
+          {/if}
+        {/if}
+      </span>
+    {/if}
     {#if videos.length}
       <span class="fc-label">{$t('logbook.video')}</span>
       <span class="fc-value video-list">
@@ -669,7 +714,7 @@
       {/if}
       {#if editable}
         {#if linkedMission}
-          <Button variant="compact" icon="close" onclick={unlinkMission} disabled={linkBusy} title={$t('logbook.unlinkMission')} />
+          <Button variant="warning" size="inline" icon="close" onclick={unlinkMission} disabled={linkBusy} title={$t('logbook.unlinkMission')} />
         {:else}
           <Button variant="compact" icon="link" onclick={linkMission} disabled={linkBusy || !canLink} title={canLink ? $t('logbook.linkMissionTip') : $t('logbook.linkMissionDisabledTip')}>{$t('logbook.linkMission')}</Button>
         {/if}
@@ -680,7 +725,7 @@
       <span class="fc-value">{missionWpCount}</span>
     {/if}
     <span class="fc-label">{$t('logbook.battery')}</span>
-    <span class="fc-value craft-value-row">
+    <span class="fc-value craft-value-row" data-edit="battery">
       {#if batteryEditing}
         <span class="craft-combo">
           <input
@@ -723,7 +768,7 @@
         {/each}
         {#if editable}
           <Button variant="compact" icon="edit" onclick={startBatteryEdit} title={$t('logbook.batteryEdit')} />
-          <Button variant="compact" icon="close" onclick={unlinkBattery} disabled={batteryBusy} title={$t('logbook.batteryUnlink')} />
+          <Button variant="warning" size="inline" icon="close" onclick={unlinkBattery} disabled={batteryBusy} title={$t('logbook.batteryUnlink')} />
         {/if}
       {:else}
         <span>{$t('logbook.missionNone')}</span>
@@ -749,7 +794,7 @@
     <span class="fc-label">{$t('logbook.trackPoints')}</span>
     <span class="fc-value">{trackCount}</span>
     <span class="fc-label">{$t('logbook.weather')}</span>
-    <span class="fc-value" class:weather-value-row={!minimized}>
+    <span class="fc-value" class:weather-value-row={!minimized} data-edit="weather">
       <span>
         {#if flight.weather_temp_c != null || flight.weather_desc}
           {formatWeatherTemp(flight.weather_temp_c)}
@@ -761,21 +806,23 @@
         {/if}
       </span>
       {#if editable}
-        <button class="weather-edit-btn" onclick={() => { weatherEditing = !weatherEditing; }} title={$t('logbook.editWeather')}>✎</button>
+        <Button variant="compact" icon="edit" onclick={() => { if (weatherEditing) cancelWeatherEdit(); else weatherEditing = true; }} title={$t('logbook.editWeather')} />
+        {#if weatherEditing}<Button variant="compact" icon="check" onclick={onSaveWeather} title={$t('logbook.saveWeather')} />{/if}
       {/if}
     </span>
   </div>
 
   {#if editable && weatherEditing}
-    <WeatherEditor
-      bind:weatherTempC
-      bind:weatherWindMs
-      bind:weatherWindDir
-      bind:weatherDesc
-      {tempUnitLabel}
-      {windUnitLabel}
-      onSave={onSaveWeather}
-    />
+    <div class="edit-scope" data-edit="weather">
+      <WeatherEditor
+        bind:weatherTempC
+        bind:weatherWindMs
+        bind:weatherWindDir
+        bind:weatherDesc
+        {tempUnitLabel}
+        {windUnitLabel}
+      />
+    </div>
   {/if}
 
   <div class="setting-row setting-row-stack">
@@ -790,17 +837,11 @@
     ></textarea>
   </div>
 
+  <!-- The flight's other actions live in the panel's detail header (LogbookPanel). -->
   {#if !minimized}
-    <!-- Save Notes on the left; Export Track + Delete are one group that wraps to a second row as a
-         unit when the detail column is too narrow (phone) — the row never scrolls sideways. -->
-    <div class="setting-row actions-row">
+    <div class="setting-row">
       {#if editable}<Button variant="standard" icon="save" onclick={onSaveNotes}>{$t('logbook.saveNotes')}</Button>{/if}
       {#if readOnly && onImportOpenedFlight}<Button variant="data" icon="import" onclick={onImportOpenedFlight}>{$t('logbook.importOpenedFlight')}</Button>{/if}
-      <div class="actions-group">
-        <Button variant="data" icon="export" onclick={onExportTrack}>{$t('logbook.exportTrack')}</Button>
-        {#if editable}<Button variant="danger" icon="delete" onclick={onDeleteFlight} title={$t('logbook.deleteFlight')} />{/if}
-        {#if readOnly && onDismissOpenedFlight}<Button variant="danger" icon="close" onclick={onDismissOpenedFlight}>{$t('logbook.dismissOpenedFlight')}</Button>{/if}
-      </div>
     </div>
   {/if}
 </div>
@@ -872,6 +913,8 @@
   }
 
   .vehicle-none { color: #949494; font-weight: 400; }
+  .edit-scope { display: contents; }
+  .keep-focus { display: inline-flex; }
 
   /* Matches the app's dark form-control convention; color-scheme:dark keeps the native
      option popup dark too (it's rendered by the WebView outside the DOM). */
@@ -895,18 +938,24 @@
     border-color: #37a8db;
   }
 
-  .weather-edit-btn {
+  .edit-pencil {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 16px;
+    padding: 0;
     background: none;
     border: none;
     color: #777;
     cursor: pointer;
-    font-size: 13px;
-    padding: 0 2px;
-    line-height: 1;
     flex-shrink: 0;
   }
-
-  .weather-edit-btn:hover {
+  .edit-pencil :global(svg) {
+    width: 13px;
+    height: 13px;
+  }
+  .edit-pencil:hover {
     color: #37a8db;
   }
 
@@ -916,7 +965,6 @@
     margin-left: 2px;
   }
 
-  /* Raw-log size badge + small inline delete button next to the Source line. */
   .raw-size {
     font-size: 10px;
     color: #949494;
@@ -925,24 +973,7 @@
   .video-list { display: flex; flex-direction: column; gap: 2px; }
   .video-file { overflow-wrap: anywhere; }
   .video-file.missing { color: #949494; text-decoration: line-through; }
-  .raw-del-btn {
-    margin-left: 6px;
-    padding: 1px 6px;
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 1.4;
-    color: #f3b5b5;
-    background: rgba(212, 0, 0, 0.14);
-    border: 1px solid #d40000;
-    border-radius: 4px;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background-color 0.15s, color 0.15s;
-  }
-  .raw-del-btn:hover {
-    background: rgba(212, 0, 0, 0.28);
-    color: #ffd9d9;
-  }
+  .storage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-weight: 400; }
 
   .battery-missing {
     font-size: 10px;
@@ -962,17 +993,6 @@
     align-items: stretch;
     gap: 6px;
   }
-  .actions-row {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .actions-group {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-  }
-
   .setting-label {
     font-size: 12px;
     color: #e0e0e0;

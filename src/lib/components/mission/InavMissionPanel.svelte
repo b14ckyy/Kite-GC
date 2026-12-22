@@ -3,12 +3,8 @@
   Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 -->
 
-<!-- InavMissionPanel.svelte
-     INAV MSP mission planner on the panel framework (docs/active/PANEL_FRAMEWORK.md): a `compact`
-     PanelShell. Header = title + autopilot select; toolbar = edit/manager/undo/redo/pattern/clear;
-     content field = multi-mission tabs + WP table; footer = selected-WP detail + FC/EEPROM/file
-     controls. Renders MissionManager when the library view is open.
--->
+<!-- INAV MSP mission planner on the panel framework (Dev-Docs archive/PANEL_FRAMEWORK.md); shows MissionManager
+     while the library view is open. -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import {
@@ -24,7 +20,7 @@
     hasLocation, isModifier, missionFlags, missionModified, toDeg,
     loadedMissionId, markMissionSynced, markAllMissionsSynced,
     filledMissionCount, combinedMissionWaypoints, missionSetSize,
-    onMissionDownloadProgress, onMissionUploadProgress,
+    onMissionDownloadProgress, onMissionUploadProgress, tempEditWp, wpListPick,
   } from '$lib/stores/mission';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MissionSaveDialog from '$lib/components/mission/MissionSaveDialog.svelte';
@@ -37,16 +33,15 @@
   import AutopilotSelect from '$lib/components/mission/AutopilotSelect.svelte';
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { aglTerrainGaps, aglTerrainGapsActive } from '$lib/stores/missionTerrain';
+  import { jumpErrors, jumpErrorsActive } from '$lib/stores/missionJumps';
   import { buildMissionInput, missionContentHash, computeMissionStats } from '$lib/helpers/missionLibrary';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import { locale } from 'svelte-i18n';
-  import { isFlyByHome, findPreviousGeoWp } from '$lib/helpers/missionGeometry';
+  import { isFlyByHome, findPreviousGeoWp, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
-  import { contextMenu } from '$lib/actions/contextMenu';
   import { requestMapAccess } from '$lib/stores/panelYield';
-  import { buildWaypointMenu } from '$lib/helpers/waypointMenu';
   import { connection, hasMsp } from '$lib/stores/connection';
   import { telemetry, type TelemetryData } from '$lib/stores/telemetry';
   import { get } from 'svelte/store';
@@ -54,7 +49,7 @@
   import type { InterfaceSettings } from '$lib/stores/settings';
   import { convertAltitude, convertSpeed, convertDistance, formatConverted } from '$lib/utils/units';
   import { inavWpDetailLines } from '$lib/helpers/missionWpDetails';
-  import { open } from '@tauri-apps/plugin-dialog';
+  import { open } from '$lib/helpers/fileDialog';
   import { t } from 'svelte-i18n';
   // Helper: untyped $t wrapper for dynamic params (svelte-i18n types are too strict)
   function _t(id: string, params?: Record<string, string>): string {
@@ -121,6 +116,18 @@
     const where = $missionCount > 1 ? `${$t('mission.missionN', { values: { index: String(g.mission) } })}: ` : '';
     return `${where}${$t('mission.noTerrainWp', { values: { number: String(g.shown) } })}\n${$t('mission.noTerrainLock')}`;
   });
+  // A jump INAV would not arm with locks the FC upload, not the files: it can be corrected later.
+  const jumpErrorText = (e: { shown: number; kind: 'target' | 'self' }) =>
+    $t(e.kind === 'self' ? 'mission.jumpSelf' : 'mission.jumpNoTarget', { values: { number: String(e.shown) } });
+  const jumpLocked = $derived($jumpErrors.length > 0);
+  const jumpLockText = $derived.by(() => {
+    const e = $jumpErrors[0];
+    if (!e) return '';
+    const where = $missionCount > 1 ? `${$t('mission.missionN', { values: { index: String(e.mission) } })}: ` : '';
+    return `${where}${jumpErrorText(e)}\n${$t('mission.jumpLock')}`;
+  });
+  const uploadLocked = $derived(terrainLocked || jumpLocked);
+  const uploadLockText = $derived(terrainLocked ? terrainLockText : jumpLockText);
   let eepromSaveLoading = $state(false);
   let eepromLoadLoading = $state(false);
   let statusMessage = $state('');
@@ -404,8 +411,10 @@
   // on the number badge toggles too. Multi-select gestures are edit-mode only.
   function onRowClick(e: MouseEvent, i: number) {
     if (currentEditing && e.shiftKey && selAnchor >= 0) {
+      wpListPick.pending = true;
       selectWpRange(selAnchor, i);
     } else if (currentEditing && (e.ctrlKey || e.metaKey)) {
+      wpListPick.pending = true;
       toggleWpSelection(i);
       selAnchor = i;
     } else if (!currentEditing && currentSelIdx === i) {
@@ -419,21 +428,17 @@
     }
   }
   /** A row without a position of its own (modifier) stands for the waypoint it belongs to. */
-  function focusRowOnMap(i: number) {
+  function focusRowOnMap(i: number, source: 'list' | 'edit' = 'list') {
     const wps = currentMission.waypoints;
     const wp = wps[i] && hasLocation(wps[i].action) ? wps[i] : findPreviousGeoWp(wps, i);
-    if (wp && (wp.lat !== 0 || wp.lon !== 0)) focusWaypointOnMap(toDeg(wp.lat), toDeg(wp.lon), 'list');
+    if (wp && (wp.lat !== 0 || wp.lon !== 0)) focusWaypointOnMap(toDeg(wp.lat), toDeg(wp.lon), source);
   }
   function onBadgeClick(e: MouseEvent, i: number) {
     e.stopPropagation();
-    if (currentEditing) toggleWpSelection(i);
+    if (currentEditing) { wpListPick.pending = true; toggleWpSelection(i); }
     else if (currentSelIdx === i) clearWpSelection();
     else { selectWpSingle(i); focusRowOnMap(i); }
     selAnchor = i;
-  }
-  function wpMenuFor(i: number) {
-    if (!currentSel.has(i)) selectWpSingle(i);
-    return buildWaypointMenu();
   }
   async function removeSelected() { if (currentSel.size > 0) await removeSelectedWps(); }
 
@@ -457,7 +462,7 @@
   function formatParam(wp: Waypoint): string {
     switch (wp.action) {
       case WpAction.PosholdTime: return `${wp.p1}s`;
-      case WpAction.Jump:        return `→${wp.p1} ×${wp.p2 === -1 ? '∞' : wp.p2}`;
+      case WpAction.Jump:        return `→${jumpTargetDisplayNum(currentMission.waypoints, wp.p1) || '?'} ×${wp.p2 === -1 ? '∞' : wp.p2}`;
       case WpAction.SetHead:     return wp.p1 === -1 ? 'Free' : `${wp.p1}°`;
       case WpAction.Waypoint:
       case WpAction.Land:        return wp.p1 > 0 ? fmtSpeed(wp.p1) : '';
@@ -534,15 +539,11 @@
     </Button>
     {#if !currentEditing}
       <Button variant="standard" icon="library" onclick={() => missionManagerOpen.set(true)} title={$t('mission.missionManager')}>
-        {$t('mission.missionManager')}
+        {$t('mission.manager')}
       </Button>
       {#if showSafehomeBtn}
         <Button variant="standard" icon="home" onclick={() => safeHomeManagerOpen.set(true)} title={$t('safehome.title')} />
       {/if}
-    {/if}
-    {#if currentEditing && !showPatternPanel}
-      <Button variant="standard" icon="undo" disabled={!canUndoNow} onclick={() => undo()} title={$t('mission.undo')} />
-      <Button variant="standard" icon="redo" disabled={!canRedoNow} onclick={() => redo()} title={$t('mission.redo')} />
     {/if}
     {#if currentEditing}
       <Button variant="mode" active={showPatternPanel} icon="map" onclick={togglePattern}>{$t('survey.pattern')}</Button>
@@ -551,7 +552,7 @@
     {#if currentEditing && currentSel.size > 0}
       <Button variant="danger" icon="close" onclick={removeSelected} title={$t('mission.removeWp')} />
     {/if}
-    <Button variant="standard" icon="delete" onclick={handleClear} title={$t('mission.clearMission')} />
+    <Button variant="danger" icon="delete" onclick={handleClear} title={$t('mission.clearMission')} />
   </div>
 {/snippet}
 
@@ -586,7 +587,7 @@
       {:catch error}
         <div class="pattern-error">
           {_t('survey.error', { error: String(error?.message || error) })}
-          <button onclick={() => showPatternPanel = false}>Schließen</button>
+          <Button variant="standard" onclick={() => (showPatternPanel = false)}>{_t('window.close')}</Button>
         </div>
       {/await}
     {:else if currentMission.waypoints.length === 0}
@@ -604,7 +605,7 @@
         <tbody>
           {#each currentMission.waypoints as wp, i}
             {#if isFlyByHome(wp)}
-              <tr class="wp-row modifier fbh" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)} use:contextMenu={() => wpMenuFor(i)}>
+              <tr class="wp-row modifier fbh" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <td class="col-num"><span class="wp-num-badge fbh-num" onclick={(e) => onBadgeClick(e, i)}>{displayNums.get(i) ?? ''}</span></td>
@@ -613,14 +614,19 @@
                 <td class="col-param">→ {$t('mission.home')}</td>
               </tr>
             {:else if isModifier(wp.action)}
-              <tr class="wp-row modifier" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)} use:contextMenu={() => wpMenuFor(i)}>
+              <tr class="wp-row modifier" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
                 <td class="col-num"></td>
                 <td class="col-type mod-indent">↳ {shortType(wp.action)}</td>
                 <td class="col-alt">—</td>
-                <td class="col-param">{formatParam(wp)}</td>
+                {#if $jumpErrorsActive.has(i + 1)}
+                  {@const jumpError = $jumpErrorsActive.get(i + 1)}
+                  <td class="col-param jump-error" title={jumpError ? jumpErrorText(jumpError) : ''}>{formatParam(wp)} ⚠</td>
+                {:else}
+                  <td class="col-param">{formatParam(wp)}</td>
+                {/if}
               </tr>
             {:else}
-              <tr class="wp-row" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)} use:contextMenu={() => wpMenuFor(i)}>
+              <tr class="wp-row" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <td class="col-num"><span class="wp-num-badge" onclick={(e) => onBadgeClick(e, i)}>{displayNums.get(i) ?? ''}</span></td>
@@ -642,8 +648,14 @@
     {#if currentSelIdx >= 0 && currentSelIdx < currentMission.waypoints.length}
       {@const wp = currentMission.waypoints[currentSelIdx]}
       <div class="wp-detail">
-        <div class="detail-header">{isModifier(wp.action) ? '' : `WP ${displayNums.get(currentSelIdx) ?? ''} — `}{isFlyByHome(wp) ? $t('mission.flagFbh') : $t(WP_ACTION_KEYS[wp.action])}</div>
-        {#each inavWpDetailLines(wp, $t, iface) as p}
+        <div class="detail-header">
+          {isModifier(wp.action) ? '' : `WP ${displayNums.get(currentSelIdx) ?? ''} — `}{isFlyByHome(wp) ? $t('mission.flagFbh') : $t(WP_ACTION_KEYS[wp.action])}
+          {#if !currentEditing && !isModifier(wp.action) && !(missionEndIdx >= 0 && currentSelIdx > missionEndIdx)}
+            <Button variant="mode" icon="edit" active={$tempEditWp === currentSelIdx} title={$t('mission.editWpTemp')}
+              onclick={() => { const on = $tempEditWp !== currentSelIdx; tempEditWp.set(on ? currentSelIdx : null); if (on) { requestMapAccess(); focusRowOnMap(currentSelIdx, 'edit'); } }} />
+          {/if}
+        </div>
+        {#each inavWpDetailLines(wp, $t, iface, currentMission.waypoints) as p}
           <div class="detail-row"><span class="detail-label">{p.label}</span><span class="detail-value">{p.value}</span></div>
         {/each}
         {#if currentEditing}<div class="detail-hint">{$t('mission.clickMarkerHint')}</div>{/if}
@@ -653,11 +665,11 @@
     {#if !showPatternPanel}
       <div class="ctrl-row">
         <Button variant="data" icon="download" full disabled={downloadLoading} onclick={handleDownload}>{$t('mission.fcDownload')}</Button>
-        <Button variant="data" icon="upload" full disabled={uploadLoading || terrainLocked} title={terrainLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
+        <Button variant="data" icon="upload" full disabled={uploadLoading || uploadLocked} title={uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
       </div>
       <div class="ctrl-row">
         <Button variant="warning" icon="download" full disabled={eepromLoadLoading} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>
-        <Button variant="warning" icon="save" full disabled={eepromSaveLoading || isArmed() || terrainLocked} title={terrainLocked ? terrainLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
+        <Button variant="warning" icon="save" full disabled={eepromSaveLoading || isArmed() || uploadLocked} title={uploadLocked ? uploadLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
       </div>
       <div class="ctrl-row">
         <Button variant="data" icon="library" full disabled={$totalWpCount === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
@@ -667,6 +679,7 @@
         <Button variant="standard" icon="save" full disabled={$aglTerrainGapsActive.size > 0} title={$aglTerrainGapsActive.size > 0 ? terrainLockText : ''} onclick={handleSaveFile}>{$t('mission.save')}</Button>
       </div>
       {#if terrainLocked}<div class="terrain-lock">{terrainLockText}</div>{/if}
+      {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
     {/if}
 
     {#if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}
@@ -705,7 +718,13 @@
 {:else}
   <div class="imv2">
     <PanelShell variant="compact" title={$t('nav.mission')} {toolbar} {body} {footer}>
-      {#snippet headerActions()}<AutopilotSelect />{/snippet}
+      {#snippet headerActions()}
+        {#if currentEditing && !showPatternPanel}
+          <Button variant="standard" icon="undo" disabled={!canUndoNow} onclick={() => undo()} title={$t('mission.undo')} />
+          <Button variant="standard" icon="redo" disabled={!canRedoNow} onclick={() => redo()} title={$t('mission.redo')} />
+        {/if}
+        <AutopilotSelect />
+      {/snippet}
     </PanelShell>
   </div>
 {/if}
@@ -759,7 +778,7 @@
   /* No internal scroll: the PanelShell footer is pinned and the column scrolls as a last resort, so a
      full WP's params show without a spurious inner scrollbar (the detail is bounded — a handful of rows). */
   .wp-detail { padding: 6px 8px; border: 1px solid #333; border-radius: 4px; background: #1e1e1e; }
-  .detail-header { font-weight: bold; font-size: 13px; color: #37a8db; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #333; }
+  .detail-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: bold; font-size: 13px; color: #37a8db; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #333; }
   .detail-row { display: flex; justify-content: space-between; padding: 1px 0; font-size: 12px; color: #ccc; }
   .detail-label { color: #888; font-size: 11px; }
   .detail-value { color: #ccc; font-size: 12px; }
@@ -768,6 +787,7 @@
   .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
   .terrain-lock { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; white-space: pre-line; }
   .col-alt.no-terrain { color: #f39c12; font-weight: 600; }
+  .col-param.jump-error { color: #f39c12; font-weight: 600; cursor: help; }
   .mission-summary { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 3px; font-size: 12px; color: #888; flex-wrap: wrap; }
   .mission-stats { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 3px 0; font-size: 12px; color: #9ad0e8; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
   .mission-stats .stat { white-space: nowrap; cursor: default; }

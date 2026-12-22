@@ -1047,7 +1047,7 @@ where
         .map_err(|e| format!("Failed to store ArduPilot GPS receiver records: {}", e))?;
 
     report(92, "archive", "Archiving original DataFlash file...");
-    db::insert_blackbox_file(
+    db::archive_original(
         conn,
         flight_id,
         &file_path

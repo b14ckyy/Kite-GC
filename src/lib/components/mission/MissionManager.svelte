@@ -12,13 +12,12 @@
 <script lang="ts">
   import { t, locale } from 'svelte-i18n';
   import { get } from 'svelte/store';
-  import { open } from '@tauri-apps/plugin-dialog';
+  import { open } from '$lib/helpers/fileDialog';
   import { invoke } from '@tauri-apps/api/core';
   import { settings } from '$lib/stores/settings';
   import {
     missionDbList, missionDbFlights, missionDbDelete, missionDbSetMeta,
     missionExportFileFromJson, missionFileWrite, missionDbGeocode, missionDbSave,
-    formatDurationSec,
   } from '$lib/stores/flightlog';
   import type { LibraryMission, FlightSummary } from '$lib/stores/flightlogTypes';
   import { serializeWaypoints } from '$lib/stores/missionArdupilot';
@@ -49,6 +48,8 @@
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import LinkedFlights from '$lib/components/logbook/LinkedFlights.svelte';
+  import { withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MissionPreviewMap from '$lib/components/mission/MissionPreviewMap.svelte';
 
@@ -334,7 +335,7 @@
   }
 
   async function deleteMission(m: LibraryMission) {
-    const count = linkedFlights.length;
+    const count = withoutPairPartners(linkedFlights).length;
     const ans = await confirmDialog.show({
       title: $t('missionMgr.deleteTitle'),
       message: count > 0
@@ -484,10 +485,6 @@
     if (m == null) return '—';
     return formatConverted(convertAltitude(m, ui.altitudeUnit), 1);
   }
-  function fmtDateTime(value: string): string {
-    return new Date(value).toLocaleString();
-  }
-
   /** Jump to a flight in the Logbook (request handled by +page). */
   function openFlight(id: number) {
     requestOpenFlightId.set(id);
@@ -634,14 +631,14 @@
       </div>
 
       <div class="det-flights">
-        <div class="section-heading">{$t('missionMgr.linkedFlights')} ({linkedFlights.length})</div>
-        {#each linkedFlights as f (f.id)}
-          <button class="flight-row" onclick={() => openFlight(f.id)} title={$t('missionMgr.openFlight')}>
-            <span class="flight-name">{f.craft_name || $t('missionMgr.unnamed')}</span>
-            <span class="flight-meta">{fmtDateTime(f.start_time)} · {formatDurationSec(f.duration_sec)}</span>
-          </button>
-        {/each}
-        {#if linkedFlights.length === 0}<div class="flight-none">{$t('missionMgr.noFlights')}</div>{/if}
+        <LinkedFlights
+          flights={linkedFlights}
+          levels={['location']}
+          stateKey={`mission:${selected.id}`}
+          rowTitle={$t('missionMgr.openFlight')}
+          emptyText={$t('missionMgr.noFlights')}
+          onopen={openFlight}
+        />
       </div>
     </div>
   {/if}
@@ -663,7 +660,6 @@
 
   .mmv2-detail-actions { display: flex; flex: 1; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 
-  .section-heading { margin: 8px 0 6px 0; font-size: 11px; font-weight: 600; color: #37a8db; text-transform: uppercase; letter-spacing: 0.5px; }
 
   .mmv2-dropzone { position: relative; min-height: 100%; }
 
@@ -671,7 +667,7 @@
   .panel-empty-icon { font-size: 28px; opacity: 0.4; }
 
   .tree-node { margin-bottom: 4px; }
-  .tree-toggle { width: 100%; text-align: left; border: 1px solid #555; border-radius: 4px; background: #353535; color: #ddd; cursor: pointer; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 5px 7px; font-size: 12px; font-weight: 600; }
+  .tree-toggle { width: 100%; text-align: left; border: 1px solid #555; border-radius: 4px; background: #353535; color: #ddd; cursor: pointer; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 7px 7px; font-size: 12px; font-weight: 600; }
   .tree-toggle:hover { border-color: #37a8db; }
   .tree-caret { color: #9cc6d9; font-size: 11px; line-height: 1; }
   .tree-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -681,7 +677,7 @@
   .lib-item { display: flex; align-items: stretch; width: calc(100% - 12px); border: 1px solid #555; border-radius: 4px; background: #383838; color: #ddd; margin-bottom: 4px; }
   .lib-item:hover { border-color: #37a8db; }
   .lib-item.selected { border-color: #37a8db; background: rgba(55, 168, 219, 0.18); }
-  .lib-item-main { flex: 1 1 auto; min-width: 0; text-align: left; padding: 6px; background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; }
+  .lib-item-main { flex: 1 1 auto; min-width: 0; text-align: left; padding: 8px 6px; background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; }
   .lib-item-title { font-size: 12px; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lib-item-meta { margin-top: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 10px; color: #aaa; }
   .multi-badge { color: #e8c98a; background: rgba(245, 166, 35, 0.14); border-color: rgba(245, 166, 35, 0.4); }
@@ -702,11 +698,6 @@
   .fc-value { color: #e0e0e0; font-weight: 600; overflow-wrap: anywhere; }
 
   .det-flights { border-top: 1px solid #333; padding-top: 8px; }
-  .flight-row { width: 100%; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #e0e0e0; padding: 4px 6px; background: none; border: none; border-radius: 4px; cursor: pointer; text-align: left; }
-  .flight-row:hover { background: rgba(55, 168, 219, 0.15); }
-  .flight-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .flight-meta { color: #888; flex-shrink: 0; }
-  .flight-none { color: #777; font-size: 12px; padding: 4px 0; }
 
 
   .mmv2-status { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1001; padding: 6px 12px; font-size: 11px; color: #f39c12; background: rgba(0, 0, 0, 0.8); border-radius: 6px; }

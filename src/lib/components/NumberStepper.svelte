@@ -240,6 +240,10 @@
     outline: none;
     min-height: 22px;
   }
+  /* The stepper as tall as the md Button (--ctl-h): outside panels the input is content-box (minus padding
+     and the stepper's borders), panels make it border-box (minus the borders only). */
+  :global(.ctl-flight) .ns-input { min-height: calc(var(--ctl-h) - 8px); }
+  :global(.ps) .ns-input { min-height: calc(var(--ctl-h, 28px) - 2px); }
 
   .ns-input::-webkit-inner-spin-button,
   .ns-input::-webkit-outer-spin-button {

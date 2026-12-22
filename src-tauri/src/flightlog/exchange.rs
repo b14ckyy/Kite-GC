@@ -251,7 +251,8 @@ fn create_export_db(path: &Path) -> Result<Connection, String> {
             source_before_link TEXT,
             mission_id      INTEGER,
             alt_relative    INTEGER,
-            logged_wp_count INTEGER
+            logged_wp_count INTEGER,
+            extra_json      TEXT
         );
 
         CREATE TABLE IF NOT EXISTS missions (
@@ -436,7 +437,7 @@ fn copy_flight_column(
     if !db::column_exists(src, "flights", column)? {
         return Ok(());
     }
-    let v: Option<i64> =
+    let v: rusqlite::types::Value =
         src.query_row(&format!("SELECT {column} FROM flights WHERE id = ?1"), params![old_id], |r| r.get(0))?;
     dst.execute(&format!("UPDATE flights SET {column} = ?1 WHERE id = ?2"), params![v, new_id])?;
     Ok(())
@@ -580,11 +581,10 @@ fn copy_flight(
             .map_err(|e| format!("Insert battery records: {}", e))?;
     }
 
-    // Mobile databases never archive originals (ANDROID_SUPPORT.md §4); the desktop copy still has them.
-    if cfg!(any(target_os = "android", target_os = "ios")) {
-        log::info!("Import: flight {flight_id} — archived original log files are not stored on mobile");
-    } else {
+    if db::KEEPS_ORIGINAL_LOGS {
         copy_blackbox_files(src, dst, flight_id, new_id)?;
+    } else {
+        log::info!("Import: flight {flight_id} — archived original log files are not stored on mobile");
     }
 
     // Best effort, each on its own: data this version cannot read must not cost the flight.
@@ -592,6 +592,7 @@ fn copy_flight(
         ("gps / weather / video rows", copy_child_rows(src, dst, flight_id, new_id)),
         ("alt_relative", copy_flight_column(src, dst, "alt_relative", flight_id, new_id)),
         ("logged_wp_count", copy_flight_column(src, dst, "logged_wp_count", flight_id, new_id)),
+        ("extra_json", copy_flight_column(src, dst, "extra_json", flight_id, new_id)),
         ("linked mission", copy_flight_mission(src, dst, flight_id, new_id)),
     ];
     for (what, result) in extras {
@@ -684,22 +685,30 @@ pub struct ImportResult {
     pub imported_ids: Vec<i64>,
 }
 
-/// Import flights from a .kflight file; duplicates (same craft_name + start_time ±10s) are skipped.
-pub fn import_flights(
+#[cfg(test)]
+pub fn import_flights(target_conn: &Connection, kflight_path: &Path) -> Result<ImportResult, String> {
+    import_flights_with(target_conn, kflight_path, &mut |_, _| {})
+}
+
+/// Import flights from a .kflight file; a flight the database already holds (`find_duplicate`) is
+/// skipped. `progress(done, total)` after every flight of the file, skipped ones included.
+pub fn import_flights_with(
     target_conn: &Connection,
     kflight_path: &Path,
+    progress: &mut dyn FnMut(usize, usize),
 ) -> Result<ImportResult, String> {
     if !kflight_path.exists() {
         return Err("File not found".into());
     }
-    with_kflight_copy(kflight_path, |src| import_from(target_conn, src, kflight_path))
+    with_kflight_copy(kflight_path, |src| import_from(target_conn, src, kflight_path, progress))
 }
 
-/// `import_flights` on the open working copy `src` (`kflight_path` names the user's file in the log).
+/// `import_flights_with` on the open working copy `src` (`kflight_path` names the user's file in the log).
 fn import_from(
     target_conn: &Connection,
     src: &Connection,
     kflight_path: &Path,
+    progress: &mut dyn FnMut(usize, usize),
 ) -> Result<ImportResult, String> {
     // No meta table, no version row, or one that does not parse: an old or foreign file, not a newer one.
     let file_version: u32 = src
@@ -727,10 +736,12 @@ fn import_from(
     let src_flights = db::list_flights(src)
         .map_err(|e| format!("Failed to list flights in .kflight: {}", e))?;
 
-    // Duplicates are checked only against the flights present BEFORE the import, or linked pairs inside
-    // the same file would conflict with themselves.
+    // Duplicates are checked against the flights present before the import only: two log flights of the
+    // file within ±10 s of each other must both arrive.
     let baseline_target_flights = db::list_flights(target_conn)
         .map_err(|e| format!("Failed to list existing target flights: {}", e))?;
+    let baseline_own = own_sources(target_conn)
+        .map_err(|e| format!("Failed to read the existing flights' sources: {}", e))?;
 
     // old source ID -> target ID (newly imported OR matched existing duplicate)
     let mut id_map: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
@@ -744,28 +755,32 @@ fn import_from(
         imported_ids: Vec::new(),
     };
 
-    for summary in &src_flights {
-        if let Some(existing_id) = find_duplicate_in_summaries(&baseline_target_flights, summary) {
+    for (index, summary) in src_flights.iter().enumerate() {
+        let own = own_source_in_file(src, summary);
+        if let Some(existing_id) = find_duplicate(&baseline_target_flights, &baseline_own, summary, &own) {
             result.skipped += 1;
             id_map.insert(summary.id, existing_id);
             log::info!("Import: skipping duplicate flight {} ({})", summary.id, summary.start_time);
-            continue;
-        }
-
-        match copy_flight(src, target_conn, summary.id, true) {
-            Ok(new_id) => {
-                result.imported += 1;
-                id_map.insert(summary.id, new_id);
-                imported_ids.push(new_id);
+        } else {
+            match copy_flight(src, target_conn, summary.id, true) {
+                Ok(new_id) => {
+                    result.imported += 1;
+                    id_map.insert(summary.id, new_id);
+                    imported_ids.push(new_id);
+                }
+                Err(e) => {
+                    log::warn!("Import: failed to import flight {}: {}", summary.id, e);
+                    result.errors.push(format!("Flight {}: {}", summary.id, e));
+                }
             }
-            Err(e) => {
-                log::warn!("Import: failed to import flight {}: {}", summary.id, e);
-                result.errors.push(format!("Flight {}: {}", summary.id, e));
-            }
         }
+        progress(index + 1, src_flights.len());
     }
 
-    // Restore the file's links via the old → target id map (also when one side matched an existing duplicate).
+    // Restore the file's links via the old → target id map. A link the target already has is never
+    // touched: a pair is linked only when one side is new and the existing side is free.
+    let already_linked: std::collections::HashSet<i64> =
+        baseline_target_flights.iter().filter(|f| f.linked_flight_id.is_some()).map(|f| f.id).collect();
     let mut linked_pairs_done: std::collections::HashSet<(i64, i64)> = std::collections::HashSet::new();
     for summary in &src_flights {
         let Some(old_linked_id) = summary.linked_flight_id else {
@@ -787,6 +802,10 @@ fn import_from(
             (target_b, target_a)
         };
         if linked_pairs_done.contains(&pair) {
+            continue;
+        }
+        let is_new = |id: &i64| imported_ids.contains(id);
+        if (!is_new(&pair.0) && !is_new(&pair.1)) || already_linked.contains(&pair.0) || already_linked.contains(&pair.1) {
             continue;
         }
 
@@ -877,22 +896,46 @@ fn add_missing_columns(conn: &Connection) {
     }
 }
 
-fn find_duplicate_in_summaries(
-    baseline: &[FlightSummary],
-    incoming: &FlightSummary,
-) -> Option<i64> {
-    let lower = incoming.start_time - chrono::Duration::seconds(10);
-    let upper = incoming.start_time + chrono::Duration::seconds(10);
+/// Each flight's own source (`live` or `blackbox`), also behind a `both`.
+fn own_sources(conn: &Connection) -> rusqlite::Result<std::collections::HashMap<i64, String>> {
+    conn.prepare(&format!(
+        "SELECT id, CASE WHEN source = 'both' THEN {} ELSE source END FROM flights",
+        db::OWN_SOURCE_SQL
+    ))?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect()
+}
 
+/// `own_sources` for one flight of a `.kflight`. A file from before v21 lacks `source_before_link`: there
+/// the value is derived (`source_before_link`). Unknown counts as `live`, whose exact match at worst
+/// imports a flight twice instead of dropping it.
+fn own_source_in_file(src: &Connection, summary: &FlightSummary) -> String {
+    if summary.source != "both" {
+        return summary.source.clone();
+    }
+    let own = if db::column_exists(src, "flights", "source_before_link").unwrap_or(false) {
+        src.query_row(&format!("SELECT {} FROM flights WHERE id = ?1", db::OWN_SOURCE_SQL), params![summary.id], |r| r.get(0))
+            .ok()
+    } else {
+        db::get_flight(src, summary.id).ok().flatten().and_then(|f| source_before_link(src, summary.id, &f).ok().flatten())
+    };
+    own.unwrap_or_else(|| "live".into())
+}
+
+/// The flight of `baseline` that `incoming` is a copy of: same craft name and own source (a live flight
+/// and its log are a pair, not duplicates). A recording's start travels unchanged and two aircraft of a
+/// group start seconds apart under one name: exact for `live`, ±10 s for a log decoded again.
+fn find_duplicate(
+    baseline: &[FlightSummary],
+    baseline_own: &std::collections::HashMap<i64, String>,
+    incoming: &FlightSummary,
+    incoming_own: &str,
+) -> Option<i64> {
+    let window = chrono::Duration::seconds(if incoming_own == "live" { 0 } else { 10 });
     baseline
         .iter()
-        // Keep behavior aligned with find_duplicate_flight(): only blackbox/both are duplicate sources.
-        .filter(|f| f.source == "blackbox" || f.source == "both")
-        .find(|f| {
-            f.craft_name == incoming.craft_name
-                && f.start_time >= lower
-                && f.start_time <= upper
-        })
+        .filter(|f| baseline_own.get(&f.id).is_some_and(|own| own == incoming_own))
+        .find(|f| f.craft_name == incoming.craft_name && (f.start_time - incoming.start_time).abs() <= window)
         .map(|f| f.id)
 }
 
@@ -1247,7 +1290,7 @@ mod tests {
         conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0)).unwrap()
     }
 
-    /// The linked mission, the v22 child tables and `alt_relative` travel with the flight; two flights
+    /// The linked mission, the v22 child tables, `alt_relative` and `extra_json` travel with the flight; two flights
     /// of one mission share its row, and a target that already holds the mission keeps its own row.
     #[test]
     fn kflight_round_trip_carries_the_mission_and_the_v22_tables() {
@@ -1264,7 +1307,11 @@ mod tests {
             db::link_flight_mission(&src, a, m).unwrap();
             db::link_flight_mission(&src, b, m).unwrap();
             assert_ne!(unlinked, m);
-            src.execute("UPDATE flights SET alt_relative = 1, logged_wp_count = 7 WHERE id = ?1", params![a]).unwrap();
+            src.execute(
+                "UPDATE flights SET alt_relative = 1, logged_wp_count = 7, extra_json = '{\"k\":1}' WHERE id = ?1",
+                params![a],
+            )
+            .unwrap();
             db::insert_weather_record(&src, a, 2000, 48.1, 11.5, "open-meteo", "{\"steps\":[]}").unwrap();
             db::insert_weather_record(&src, a, 302000, 48.1, 11.5, "open-meteo", "{\"steps\":[1]}").unwrap();
             src.execute(
@@ -1312,13 +1359,16 @@ mod tests {
         assert_eq!((m.content_hash.as_str(), m.vehicle_class.as_deref()), ("hash-a", Some("plane")));
         assert_eq!(m.extra_json.as_deref(), Some("{\"pattern\":1}"));
         assert_eq!((m.created_at.as_str(), m.location_name.as_deref()), ("2026-10-01 08:00:00", Some("Testfeld")));
-        let extra = |id: i64| -> (Option<i64>, Option<i64>) {
-            dst.query_row("SELECT alt_relative, logged_wp_count FROM flights WHERE id = ?1", params![id], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+        let extra = |id: i64| -> (Option<i64>, Option<i64>, Option<String>) {
+            dst.query_row(
+                "SELECT alt_relative, logged_wp_count, extra_json FROM flights WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
             .unwrap()
         };
-        assert_eq!((extra(a), extra(b)), ((Some(1), Some(7)), (None, None)));
+        assert_eq!(extra(a), (Some(1), Some(7), Some("{\"k\":1}".into())));
+        assert_eq!(extra(b), (None, None, None));
         for (table, cols) in CHILD_TABLES {
             let mut listed: Vec<String> = cols.split(',').map(|c| c.trim().to_string()).collect();
             let mut real: Vec<String> = dst
@@ -1384,7 +1434,8 @@ mod tests {
             let k = Connection::open(&file).unwrap();
             k.execute_batch(
                 "DROP TABLE missions; DROP TABLE gps_records; DROP TABLE weather_records; DROP TABLE flight_videos;
-                 ALTER TABLE flights DROP COLUMN mission_id; ALTER TABLE flights DROP COLUMN alt_relative;",
+                 ALTER TABLE flights DROP COLUMN mission_id; ALTER TABLE flights DROP COLUMN alt_relative;
+                 ALTER TABLE flights DROP COLUMN extra_json;",
             )
             .unwrap();
         }
@@ -1393,6 +1444,82 @@ mod tests {
         assert_eq!((r.imported, r.errors.len()), (2, 0));
         assert_eq!((count(&old, "missions"), count(&old, "weather_records")), (0, 0));
         drop(old);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file imported twice adds nothing the second time: live flights are duplicates too, and each
+    /// side of a pair matches its own record. Another aircraft's live flight seconds later is none.
+    #[test]
+    fn kflight_imported_twice_skips_every_flight() {
+        let dir = temp_dir("twice");
+        let file = dir.join("all.kflight");
+        {
+            let src = db::open_database(&dir.join("src").join("flights.db")).unwrap();
+            let (live, log) = (at(&src, 9, 1, "live", "MSP"), at(&src, 9, 1, "blackbox", "MSP"));
+            db::link_flights(&src, live, log).unwrap();
+            let ids = [live, log, at(&src, 9, 5, "live", "MAVLink"), at(&src, 9, 9, "blackbox", "ULOG")];
+            assert_eq!(export_flights(&src, &ids, &file).unwrap(), 4);
+        }
+        let dst = db::open_database(&dir.join("dst").join("flights.db")).unwrap();
+        let mut steps = Vec::new();
+        let r = import_flights_with(&dst, &file, &mut |done, total| steps.push((done, total))).unwrap();
+        assert_eq!((r.imported, r.skipped), (4, 0));
+        assert_eq!(steps, [(1, 4), (2, 4), (3, 4), (4, 4)]);
+        let pair: Vec<(i64, Option<i64>)> = db::list_flights(&dst)
+            .unwrap()
+            .iter()
+            .filter(|f| f.linked_flight_id.is_some())
+            .map(|f| (f.id, f.linked_flight_id))
+            .collect();
+
+        let r = import_flights(&dst, &file).unwrap();
+        assert_eq!((r.imported, r.skipped, r.errors.len()), (0, 4, 0));
+        assert_eq!(count(&dst, "flights"), 4);
+        let after: Vec<(i64, Option<i64>)> = db::list_flights(&dst)
+            .unwrap()
+            .iter()
+            .filter(|f| f.linked_flight_id.is_some())
+            .map(|f| (f.id, f.linked_flight_id))
+            .collect();
+        assert_eq!(after, pair, "the pair stays as it was");
+
+        let near = Flight {
+            start_time: chrono::DateTime::parse_from_rfc3339("2026-11-01T09:05:03Z").unwrap().with_timezone(&chrono::Utc),
+            protocol: "MAVLink".into(),
+            ..flight("Wing", None)
+        };
+        let other = dir.join("other.kflight");
+        {
+            let src = db::open_database(&dir.join("src-2").join("flights.db")).unwrap();
+            let id = db::insert_flight(&src, &near).unwrap();
+            assert_eq!(export_flights(&src, &[id], &other).unwrap(), 1);
+        }
+        assert_eq!(import_flights(&dst, &other).unwrap().imported, 1);
+        drop(dst);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A link the target already has stays: the file's log for a live flight that is linked to another
+    /// log here arrives as a single flight.
+    #[test]
+    fn kflight_import_leaves_existing_links_alone() {
+        let dir = temp_dir("keep-links");
+        let file = dir.join("pair.kflight");
+        {
+            let src = db::open_database(&dir.join("src").join("flights.db")).unwrap();
+            let (live, log) = (at(&src, 8, 1, "live", "MSP"), at(&src, 8, 2, "blackbox", "BLACKBOX"));
+            db::link_flights(&src, live, log).unwrap();
+            assert_eq!(export_flights(&src, &[live, log], &file).unwrap(), 2);
+        }
+        let dst = db::open_database(&dir.join("dst").join("flights.db")).unwrap();
+        let (live, own_log) = (at(&dst, 8, 1, "live", "MSP"), at(&dst, 8, 5, "blackbox", "BLACKBOX"));
+        db::link_flights(&dst, live, own_log).unwrap();
+        let r = import_flights(&dst, &file).unwrap();
+        assert_eq!((r.imported, r.skipped, r.errors.len()), (1, 1, 0));
+        assert_eq!(db::get_flight(&dst, live).unwrap().unwrap().linked_flight_id, Some(own_log));
+        assert_eq!(db::get_flight(&dst, own_log).unwrap().unwrap().linked_flight_id, Some(live));
+        assert_eq!(source_of(&dst, r.imported_ids[0]), ("blackbox".into(), None));
+        drop(dst);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

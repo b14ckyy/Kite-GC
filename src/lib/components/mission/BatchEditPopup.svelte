@@ -4,13 +4,12 @@
 -->
 
 <script lang="ts">
-  // Batch-edit popup for selected INAV waypoints: one APPLY (undo-friendly), "---" where values differ; a field
-  // applies to ALL applicable WPs. Altitude + relative change, alt-mode toggle (blocked when modes differ),
-  // speed, hold time, User-Action bits — unit-aware, metric base internally.
+  // Batch edit for the selected INAV waypoints: one Apply = one undo step; "---" marks values that differ.
   import { t } from 'svelte-i18n';
   import {
     mission, selectedWpIndices, missionUpdateWp, WpAction, hasLocation,
     ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL, beginUndoGroup, endUndoGroup, type Waypoint,
+    missionCount, activeMissionIndex, moveSelectedWpsToMission,
   } from '$lib/stores/mission';
   import { batchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
@@ -52,7 +51,7 @@
   let initSpeedCms = NaN;
   let initHoldS = NaN;
   let busy = $state(false);
-  let loaded = false;
+  let loadedKey = '';
 
   /** Common raw value across a list, or NaN if they differ / empty. */
   function commonRaw(vals: number[]): number {
@@ -73,14 +72,11 @@
     }
   }
 
-  // Load once when the popup opens.
+  // Load when the popup opens and when the selection changes while it is open; value edits keep the fields.
   $effect(() => {
-    if ($batchEdit && !loaded) {
-      load();
-      loaded = true;
-    } else if (!$batchEdit) {
-      loaded = false;
-    }
+    const key = $batchEdit ? selWps.map((x) => x.i).join(',') : '';
+    if (key && key !== loadedKey) load();
+    loadedKey = key;
   });
 
   // Close if the selection empties (e.g. leaving edit mode clears it).
@@ -95,13 +91,37 @@
     if (s !== lastSystem) { lastSystem = s; closeBatchEdit(); }
   });
 
-  // Click / tap anywhere outside the popup closes it (the opening context-menu click already fired its
-  // pointerdown before the popup existed, so it never self-closes).
+  // Click / tap outside closes it, except on the map and the waypoint table: picks there change the
+  // selection, and the layer moves or closes the popup with it.
   let popupEl: HTMLDivElement | undefined = $state();
   function onWinPointerDown(e: PointerEvent) {
     if (!$batchEdit) return;
     if (popupEl && e.target instanceof Node && popupEl.contains(e.target)) return;
+    if (e.target instanceof Element && e.target.closest('.leaflet-container, .wp-row')) return;
     closeBatchEdit();
+  }
+
+  // Right of the marker, or left of it where the window ends.
+  let popW = $state(0);
+  let popH = $state(0);
+  const pos = $derived.by(() => {
+    const a = $batchEdit;
+    if (!a) return { x: 0, y: 0 };
+    const x = a.right + 8 + popW > window.innerWidth ? a.left - 8 - popW : a.right + 8;
+    return { x: Math.max(0, Math.min(x, window.innerWidth - popW)), y: Math.max(0, Math.min(a.top, window.innerHeight - popH)) };
+  });
+
+  const otherMissions = $derived(Array.from({ length: $missionCount }, (_, k) => k + 1).filter((n) => n !== $activeMissionIndex));
+  let moveTarget = $state(0);
+  async function moveToMission() {
+    if (busy || !moveTarget) return;
+    busy = true;
+    try {
+      await moveSelectedWpsToMission(moveTarget);
+    } finally {
+      busy = false;
+      moveTarget = 0;
+    }
   }
 
   function cycleUa(b: number) {
@@ -197,7 +217,7 @@
 
 {#if $batchEdit}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="batch-popup" bind:this={popupEl} style="left:{$batchEdit.x}px; top:{$batchEdit.y}px;">
+  <div class="batch-popup ctl-flight" bind:this={popupEl} bind:offsetWidth={popW} bind:offsetHeight={popH} style="left:{pos.x}px; top:{pos.y}px;">
     <div class="bp-header">
       <span class="bp-title">{$t('mission.batchEdit')} · {selWps.length}</span>
       <button class="bp-x" onclick={closeBatchEdit} title={$t('video.close')}>✕</button>
@@ -270,6 +290,18 @@
       </div>
     {/if}
 
+    {#if otherMissions.length}
+      <div class="bp-row bp-move">
+        <select class="bp-select" bind:value={moveTarget} disabled={busy}>
+          <option value={0}>{$t('mission.moveToMission')}</option>
+          {#each otherMissions as n}
+            <option value={n}>{$t('mission.missionN', { values: { index: n } })}</option>
+          {/each}
+        </select>
+        <button class="bp-toggle" onclick={moveToMission} disabled={busy || !moveTarget}>{$t('mission.moveWp')}</button>
+      </div>
+    {/if}
+
     <div class="bp-actions">
       <button class="bp-apply" onclick={apply} disabled={busy}>{$t('batch.apply')}</button>
     </div>
@@ -338,19 +370,42 @@
     flex-shrink: 0;
   }
   .bp-toggle {
+    box-sizing: border-box;
+    height: var(--ctl-h);
     flex-shrink: 0;
     min-width: 46px;
     background: #333;
     color: #cfe8f5;
     border: 1px solid rgba(55, 168, 219, 0.4);
     border-radius: 4px;
-    padding: 4px 6px;
+    padding: 0 6px;
     font-size: 11px;
     cursor: pointer;
   }
   .bp-toggle:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+  .bp-move {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #444;
+  }
+  .bp-move .bp-select,
+  .bp-move .bp-toggle {
+    font-size: 12px;
+  }
+  .bp-select {
+    box-sizing: border-box;
+    height: var(--ctl-h);
+    flex: 1;
+    background: #333;
+    color: #e0e0e0;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 11px;
+    color-scheme: dark;
   }
   .bp-warn {
     color: #f1c40f;
@@ -364,6 +419,8 @@
     flex: 1;
   }
   .bp-ua-btn {
+    box-sizing: border-box;
+    height: var(--ctl-h);
     flex: 1;
     background: #2a2a2a;
     color: #999;
@@ -390,11 +447,13 @@
     border-top: 1px solid #444;
   }
   .bp-apply {
+    box-sizing: border-box;
+    height: var(--ctl-h);
     background: rgba(55, 168, 219, 0.18);
     color: #cfe8f5;
     border: 1px solid rgba(55, 168, 219, 0.5);
     border-radius: 5px;
-    padding: 5px 14px;
+    padding: 0 14px;
     font-weight: 600;
     cursor: pointer;
   }

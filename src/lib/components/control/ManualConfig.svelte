@@ -14,6 +14,7 @@
   import { hidSnapshot } from '$lib/stores/hid';
   import { rcManual, type ManualMap } from '$lib/stores/rcManual';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
+  import Button from '$lib/components/panel/Button.svelte';
 
   const STICKS = ['roll', 'pitch', 'throttle', 'yaw'] as const;
   type Stick = (typeof STICKS)[number];
@@ -135,9 +136,7 @@
         <option value="">—</option>
         {#each axisLabels as lbl (lbl)}<option value={lbl}>{lbl}</option>{/each}
       </select>
-      <button class="mc-learn" class:armed={learnEq(learn, { kind: 'stick', key })} onclick={() => armLearn({ kind: 'stick', key })}>
-        {learnEq(learn, { kind: 'stick', key }) ? $t('rc.learning') : $t('rc.learn')}
-      </button>
+      <Button variant="mode" active={learnEq(learn, { kind: 'stick', key })} onclick={() => armLearn({ kind: 'stick', key })}>{learnEq(learn, { kind: 'stick', key }) ? $t('rc.learning') : $t('rc.learn')}</Button>
       <label class="mc-inv" title={$t('rc.invert')}>
         <input type="checkbox" checked={cfg.invert} onchange={(e) => setStick(key, { invert: (e.currentTarget as HTMLInputElement).checked })} />
         {$t('rc.invert')}
@@ -157,18 +156,16 @@
         <option value="">—</option>
         {#each axisLabels as lbl (lbl)}<option value={lbl}>{lbl}</option>{/each}
       </select>
-      <button class="mc-learn" class:armed={learnEq(learn, { kind: 'aux', i })} onclick={() => armLearn({ kind: 'aux', i })}>
-        {learnEq(learn, { kind: 'aux', i }) ? $t('rc.learning') : $t('rc.learn')}
-      </button>
+      <Button variant="mode" active={learnEq(learn, { kind: 'aux', i })} onclick={() => armLearn({ kind: 'aux', i })}>{learnEq(learn, { kind: 'aux', i }) ? $t('rc.learning') : $t('rc.learn')}</Button>
       <label class="mc-inv" title={$t('rc.invert')}>
         <input type="checkbox" checked={a.invert} onchange={(e) => setAux(i, { invert: (e.currentTarget as HTMLInputElement).checked })} />
         {$t('rc.invert')}
       </label>
-      <button class="mc-del" title={$t('rc.remove')} onclick={() => removeAux(i)}>✕</button>
+      <Button variant="danger" icon="delete" title={$t('rc.remove')} onclick={() => removeAux(i)} />
     </div>
   {/each}
   {#if $rcManual.aux.length < 6}
-    <button class="mc-add" onclick={addAux}>+ {$t('rc.manual.addAux')}</button>
+    <div class="mc-addrow"><Button onclick={addAux}>+ {$t('rc.manual.addAux')}</Button></div>
   {/if}
 
   <!-- Buttons -->
@@ -180,9 +177,7 @@
         <option value="">—</option>
         {#each buttonLabels as lbl (lbl)}<option value={lbl}>{lbl}</option>{/each}
       </select>
-      <button class="mc-learn" class:armed={learnEq(learn, { kind: 'button', i })} onclick={() => armLearn({ kind: 'button', i })}>
-        {learnEq(learn, { kind: 'button', i }) ? $t('rc.learning') : $t('rc.learn')}
-      </button>
+      <Button variant="mode" active={learnEq(learn, { kind: 'button', i })} onclick={() => armLearn({ kind: 'button', i })}>{learnEq(learn, { kind: 'button', i }) ? $t('rc.learning') : $t('rc.learn')}</Button>
       <span class="mc-btnlbl">{$t('rc.manual.button')}</span>
       <NumberStepper
         bind:value={buttonDraft[i]}
@@ -192,10 +187,10 @@
         decimals={0}
         onchange={() => setButton(i, { button: Math.max(1, Math.min(32, buttonDraft[i] || 1)) })}
       />
-      <button class="mc-del" title={$t('rc.remove')} onclick={() => removeButton(i)}>✕</button>
+      <Button variant="danger" icon="delete" title={$t('rc.remove')} onclick={() => removeButton(i)} />
     </div>
   {/each}
-  <button class="mc-add" onclick={addButton}>+ {$t('rc.manual.addButton')}</button>
+  <div class="mc-addrow"><Button onclick={addButton}>+ {$t('rc.manual.addButton')}</Button></div>
 </div>
 
 <style>
@@ -209,28 +204,13 @@
   .mc-stick { display: flex; align-items: center; gap: 6px; }
   .mc-name { color: #cfcfcf; font-size: 11px; width: 64px; flex: none; }
   .mc-input {
-    flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px; background: #2a2a2a; color: #e0e0e0;
-    border: 1px solid #444; border-radius: 4px;
+    flex: 1; min-width: 0; height: 28px; padding: 0 8px; font-size: 12px; background: #434343; color: #e0e0e0;
+    border: 1px solid #555; border-radius: 4px;
   }
-  .mc-learn {
-    flex: none; padding: 4px 10px; font-size: 11px; border-radius: 4px; cursor: pointer;
-    background: #2a2a2a; color: #cfcfcf; border: 1px solid #444; white-space: nowrap;
-  }
-  .mc-learn:hover { border-color: #37a8db; color: #37a8db; }
-  .mc-learn.armed { background: rgba(55, 168, 219, 0.2); color: #37a8db; border-color: #37a8db; }
   .mc-inv {
     flex: none; display: flex; align-items: center; gap: 4px; color: #949494; font-size: 10px; white-space: nowrap;
   }
   .mc-inv input { accent-color: #37a8db; }
   .mc-btnlbl { flex: none; color: #949494; font-size: 10px; }
-  .mc-del {
-    flex: none; width: 24px; height: 24px; font-size: 11px; line-height: 1; border-radius: 4px; cursor: pointer;
-    background: #2a2a2a; color: #c97070; border: 1px solid #5a3030;
-  }
-  .mc-del:hover { background: #3a2020; color: #e08080; }
-  .mc-add {
-    align-self: flex-start; padding: 4px 10px; font-size: 11px; border-radius: 4px; cursor: pointer;
-    background: #2a2a2a; color: #cfcfcf; border: 1px solid #444;
-  }
-  .mc-add:hover { border-color: #37a8db; color: #37a8db; }
+  .mc-addrow { display: flex; }
 </style>

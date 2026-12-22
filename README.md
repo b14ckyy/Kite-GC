@@ -10,8 +10,9 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/License-GPLv3-blue.svg"></a>
   <a href="https://b14ckyy.github.io/Kite-GC/"><img alt="Documentation" src="https://img.shields.io/badge/docs-online-37a8db"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-555">
-  <a href="https://github.com/b14ckyy/Kite-GC/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/b14ckyy/Kite-GC?label=release&color=59aa29"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android%20%7C%20iOS-555">
+  <a href="https://github.com/b14ckyy/Kite-GC/releases/latest"><img alt="Stable release" src="https://img.shields.io/github/v/release/b14ckyy/Kite-GC?label=stable&color=59aa29"></a>
+  <a href="https://github.com/b14ckyy/Kite-GC/releases"><img alt="Newest pre-release" src="https://img.shields.io/github/v/release/b14ckyy/Kite-GC?include_prereleases&label=pre-release&color=e8a33d"></a>
   <a href="https://discord.gg/3FM7EWhkg9"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
   <a href="https://paypal.me/b14ckyy"><img alt="Donate via PayPal" src="https://img.shields.io/badge/Donate-PayPal-00457C?logo=paypal&logoColor=white"></a>
 </p>
@@ -19,25 +20,28 @@
 ---
 ## Development state
 
-**Kite 2.0 is in beta, and beta 2 is its feature freeze.** What 2.0.0-b2 contains is what 2.0 ships
-with: Android and iOS apps, native video decoding with recording, a new flight-database schema, INAV
-planning over MAVLink-only links, and more — see the
-[changelog](https://b14ckyy.github.io/Kite-GC/dev/changelog/). From here on 2.0 only takes fixes, through
-the release candidates to the final. **Kite 1.0 stays the stable version** until then.
+**Kite 2.0 is feature-complete and in its pre-release phase.** Beta 2 was the feature freeze: from
+there the 2.0 line only takes fixes, through the release candidates to the final. **Kite 1.0 stays the
+stable version** until then.
 
-- **New features** → pull request against **`development`**, the always-current trunk. They reach
-  `master` as tested snapshots and go into the version after 2.0.
-- **A fix for 2.0** → the release line **`release/2.0.x`** is cut from `master` as soon as beta 2 is
-  published. From then on a 2.0 fix is a pull request against that branch; it carries the release
-  candidates, the final and the patches, and is merged forward into `development`. Until the branch
-  exists, fixes go to `development` like everything else.
-- **A fix for the released 1.0** → pull request against **`release/1.0.x`**. Patch releases are tagged
-  from it, and it is merged forward through the newer lines. 1.0 stays maintained until 2.1.0 ships —
-  see **[Release support](https://b14ckyy.github.io/Kite-GC/release-support/)** for the policy.
+**This page describes Kite 2.0.** What is new against 1.0 is in the [changelog](https://b14ckyy.github.io/Kite-GC/2.0/changelog/),
+and the [2.0 documentation](https://b14ckyy.github.io/Kite-GC/2.0/) is online next to the one for 1.0.
+
+| Version | Branch | Status | What goes there |
+| --- | --- | --- | --- |
+| **1.0** | `release/1.0.x` | Stable, maintained until 2.1.0 ships | Fixes for the released 1.0 |
+| **2.0** | `release/2.0.x` | Pre-release, features complete | Fixes for 2.0 |
+| **2.1** | `development` | In development | New features |
+
+- **A fix** is a pull request against the **oldest release line it affects** and is merged forward
+  through the newer ones, so it is made once.
+- **A new feature** is a pull request against **`development`**.
+- **`master`** is a tested snapshot of `development`: release lines are cut from it, nothing is released
+  from it.
 
 Nobody commits to any of these branches directly — see
-**[Contributing](https://b14ckyy.github.io/Kite-GC/for-developers/contributing/)** for the full
-branching model.
+**[Contributing](https://b14ckyy.github.io/Kite-GC/dev/for-developers/contributing/)** for the full branching model and
+**[Release support](https://b14ckyy.github.io/Kite-GC/latest/release-support/)** for how long a version receives fixes.
 
 --- 
 **Kite Ground Control (Kite GC)** is a modern, cross-platform ground control station for **INAV**,
@@ -50,7 +54,7 @@ Built with [Tauri 2.0](https://tauri.app/) (Rust backend) and [Svelte 5](https:/
 (TypeScript frontend).
 
 <p align="center">
-  <img alt="Kite Ground Control in 3D mode" src="docs/user/assets/main_interface_3d.png" width="820">
+  <img alt="Kite Ground Control in 3D mode" src="docs/user/assets/main_interface_3d.webp" width="820">
 </p>
 
 <p align="center">
@@ -67,6 +71,10 @@ Built with [Tauri 2.0](https://tauri.app/) (Rust backend) and [Svelte 5](https:/
   3D mission overlay, an FPV cockpit camera and real-time day/night lighting; switch 2D ⇄ 3D seamlessly.
 - **🚁 One GCS for INAV, ArduPilot & PX4** — plan, fly and log across all three autopilots with a
   consistent interface, including passive (listen-only) and relay link modes.
+- **📱 Desktop, tablet and phone** — native on Windows, macOS, Linux, Android and iPhone / iPad, with an
+  interface of its own for phones.
+- **🎥 Live video with recording** — a low-latency RTSP stream on the system's hardware decoder,
+  recorded per flight and played back in step with the replay.
 - **🏭 Fleet, Battery & Mission managers** — keep a library of your aircraft and batteries with full
   build sheets and lifetime stats, plus a reusable mission library — all linked to your flight log.
 - **⚡ Fast & intuitive** — a performance-oriented interface with dockable widgets and panels that
@@ -78,13 +86,19 @@ Everything you'd expect from a ground station:
 
 - **Live telemetry & HUD** — attitude, altitude, speed (incl. airspeed), a compass with wind and
   ground-track indicators, GPS/sensor health, link quality and flight-mode display.
-- **Customisable widget dashboard** — drag-and-drop flight widgets docked to the side and bottom.
+- **Customisable widget dashboard** — drag-and-drop flight widgets in two or three sizes, docked to the
+  side and bottom, a weather widget with the forecast wind at flight height, and one view with every
+  raw telemetry value.
 - **2D moving map** — aircraft, track, home and mission, with heading-up mode and day/night shading.
 - **Mission planning** — create, upload, download and edit missions; undo/redo; a survey-pattern
   generator; terrain-following / AGL waypoints.
 - **Vehicle control** — arm/disarm, flight-mode changes, takeoff/RTL/loiter and more (ArduPilot/PX4).
 - **Comfort** — a multi-language interface (English, German, French, Bulgarian, Chinese, Slovak and Spanish) with persistent
-  window, layout and settings between sessions.
+  window, layout and settings between sessions, and updates that install themselves on the desktop.
+
+<p align="center">
+  <img alt="Mission editing on the 2D map" src="docs/user/assets/guides/missions/editing.webp" width="820">
+</p>
 
 ## What makes Kite special
 
@@ -92,9 +106,10 @@ Everything you'd expect from a ground station:
   camera with a conformal HUD, and live day/night lighting.
 - **Terrain awareness** — AGL (above-ground) waypoints, a terrain-profile analysis for your mission,
   and live *terrain radar* / AGL widgets in flight.
-- **Flight Logbook** — automatic recording with replay, plus import of INAV blackbox, **ArduPilot
-  Dataflash**, MAVLink `.tlog` and **MWPTools-compatible raw-MSP** logs — unified into one searchable
-  flight history. 2.0 decodes Blackbox logs itself and adds PX4 `.ulg` logs.
+- **Flight Logbook** — automatic recording with replay, plus import of INAV Blackbox, **ArduPilot
+  DataFlash**, **PX4 ULog**, MAVLink `.tlog` and **MWPTools-compatible raw-MSP** logs — unified into one
+  searchable flight history. Onboard logs replay at their full rate with slow motion, and the whole
+  logbook travels as one file.
 - **Fleet (Vehicle) Manager** — a build sheet per aircraft (airframe, propulsion, FC, sensors, photo)
   with lifetime statistics, auto-linked to your flights; export/import as `.kvehicle`.
 - **Battery Manager** — track each pack by serial: cycles, lifetime usage and health, with `.kbatt`
@@ -102,14 +117,26 @@ Everything you'd expect from a ground station:
 - **Safety suite** — geofences (ArduPilot/PX4), geozones (INAV), safe-home & fixed-wing autoland,
   airspace overlays (airports, controlled airspace, obstacles) and **foreign-vehicle radar** with
   ADS-B proximity & conflict alerts.
-- **Live video** — a local capture device (webcam / USB capture card) or a low-latency RTSP stream,
-  shown alongside (or behind) the map, with one-click map ⇄ video swapping. 2.0 decodes RTSP with the
-  system's hardware decoder and records the stream per flight, played back in sync with the replay.
+- **Live video** — a local capture device (webcam / USB capture card) or a low-latency RTSP stream
+  decoded by the system's hardware decoder, shown alongside (or behind) the map or in a window of its
+  own on a second monitor, with one-click map ⇄ video swapping. The RTSP stream is recorded per flight
+  and plays back in sync with the replay.
+- **INAV on MAVLink-only links** — with INAV 10.0, missions, safe homes and geozones also work over
+  ELRS and mLRS in MAVLink mode, SiK radios and Wi-Fi bridges: MSP travels inside the MAVLink stream.
+- **Your own maps** — any online tile service with your own key, and offline tiles from a folder on
+  the desktop.
 - **Telemetry relay** — re-encode and forward live telemetry to other ground stations, handsets or an
   antenna tracker.
-- **RC control** — fly from the GCS with a gamepad/joystick (HID); from 2.0 also with a radio in
-  Bluetooth trainer mode, without a cable.
+- **Telemetry API** — live telemetry as JSON for your own programs and scripts, read-only, over TCP,
+  HTTP and UDP.
+- **RC control** — fly from the GCS with a gamepad / joystick (HID) or with a radio in Bluetooth
+  trainer mode, without a cable (desktop).
 - **RF link analysis** — visualise signal quality to find the best antenna setup.
+
+<p align="center">
+  <img alt="FPV view in 3D with airspaces" src="docs/user/assets/guides/airspace/airspace_3d.webp" width="405">
+  <img alt="Replay of a flight with its recorded video" src="docs/user/assets/guides/logbook/logbook_replay_video.webp" width="405">
+</p>
 
 ## Supported setups
 
@@ -118,32 +145,50 @@ Everything you'd expect from a ground station:
 - **Connections:** USB / serial, Bluetooth (SPP & BLE), TCP, UDP.
 - **Link modes:** live control link, **passive** listen-only telemetry, or a **relay** that
   re-broadcasts to other ground stations.
-- **Platforms:** Windows, macOS (universal, signed and notarized) and Linux (x86-64 / ARM64).
-  2.0 adds **Android** (tablets and phones; in the beta as an APK download) and **iPhone / iPad**
-  (through the App Store, which follows later).
+- **Platforms:** Windows, macOS (universal, signed and notarized), Linux (x86-64 / ARM64), **Android**
+  (tablets and phones; an APK download during the pre-releases, Google Play follows) and
+  **iPhone / iPad** (public beta on [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App
+  Store version follows later).
+
+<p align="center">
+  <img alt="The phone interface" src="docs/user/assets/getting-started/phone_layout.webp" width="640">
+</p>
 
 ## Download
 
-Grab the latest installer for your platform from the
-[**Releases**](https://github.com/b14ckyy/Kite-GC/releases) page, or [build from source](#building-from-source)
-below.
+All packages are on the [**Releases**](https://github.com/b14ckyy/Kite-GC/releases) page:
+
+- **Kite 1.0, stable** — the [latest release](https://github.com/b14ckyy/Kite-GC/releases/latest); see
+  [Installation](https://b14ckyy.github.io/Kite-GC/latest/getting-started/installation/) for your platform.
+- **Kite 2.0, pre-release** — the newest entry marked *Pre-release*, with the Android `.apk`; iPhone and
+  iPad through [TestFlight](https://testflight.apple.com/join/nHHaavXa). See
+  [Installation](https://b14ckyy.github.io/Kite-GC/2.0/getting-started/installation/) in the 2.0 documentation.
+
+> **Before you try 2.0:** it upgrades the flight database to a new schema. Kite writes a backup next to
+> it first (`flights.pre-migration-backup.db`), but Kite 1.0 cannot open the upgraded database any more.
+
+Or [build from source](#building-from-source).
 
 ## Documentation
 
-Full documentation is online at **[b14ckyy.github.io/Kite-GC](https://b14ckyy.github.io/Kite-GC/)**:
+Full documentation is online at **[b14ckyy.github.io/Kite-GC](https://b14ckyy.github.io/Kite-GC/)**. The site is versioned: it opens
+with the stable release, and the version menu in its header switches to 2.0 or to Dev (the state of
+`development`). The links below lead to the 2.0 documentation.
 
-- **Getting started:** [Installation](https://b14ckyy.github.io/Kite-GC/getting-started/installation/) ·
-  [First connection](https://b14ckyy.github.io/Kite-GC/getting-started/first-connection/) ·
-  [Quick tour](https://b14ckyy.github.io/Kite-GC/getting-started/quick-tour/)
-- **Guides:** [Missions](https://b14ckyy.github.io/Kite-GC/guides/missions/) ·
-  [Telemetry & display](https://b14ckyy.github.io/Kite-GC/guides/telemetry-and-display/) ·
-  [Logbook](https://b14ckyy.github.io/Kite-GC/guides/logbook/) · [Safety](https://b14ckyy.github.io/Kite-GC/guides/safety/) ·
-  [3D map](https://b14ckyy.github.io/Kite-GC/guides/map-3d/) · [Video](https://b14ckyy.github.io/Kite-GC/guides/video/)
-- **Trouble connecting?** [Troubleshooting → Connection](https://b14ckyy.github.io/Kite-GC/troubleshooting/connection/)
-- **For developers:** [Overview](https://b14ckyy.github.io/Kite-GC/for-developers/) ·
-  [Architecture](https://b14ckyy.github.io/Kite-GC/for-developers/architecture/) ·
-  [Building from source](https://b14ckyy.github.io/Kite-GC/for-developers/building/) ·
-  [Contributing](https://b14ckyy.github.io/Kite-GC/for-developers/contributing/)
+- **Getting started:** [Installation](https://b14ckyy.github.io/Kite-GC/2.0/getting-started/installation/) ·
+  [First connection](https://b14ckyy.github.io/Kite-GC/2.0/getting-started/first-connection/) ·
+  [Quick tour](https://b14ckyy.github.io/Kite-GC/2.0/getting-started/quick-tour/) ·
+  [Phones and tablets](https://b14ckyy.github.io/Kite-GC/2.0/getting-started/mobile/)
+- **Guides:** [Missions](https://b14ckyy.github.io/Kite-GC/2.0/guides/missions/) ·
+  [Telemetry & display](https://b14ckyy.github.io/Kite-GC/2.0/guides/telemetry-and-display/) ·
+  [Logbook](https://b14ckyy.github.io/Kite-GC/2.0/guides/logbook/) · [Safety](https://b14ckyy.github.io/Kite-GC/2.0/guides/safety/) ·
+  [3D map](https://b14ckyy.github.io/Kite-GC/2.0/guides/map-3d/) · [Video](https://b14ckyy.github.io/Kite-GC/2.0/guides/video/) ·
+  [Your own maps](https://b14ckyy.github.io/Kite-GC/2.0/guides/custom-maps/) · [Telemetry API](https://b14ckyy.github.io/Kite-GC/2.0/reference/telemetry-api/)
+- **Trouble connecting?** [Troubleshooting → Connection](https://b14ckyy.github.io/Kite-GC/2.0/troubleshooting/connection/)
+- **For developers:** [Overview](https://b14ckyy.github.io/Kite-GC/dev/for-developers/) ·
+  [Architecture](https://b14ckyy.github.io/Kite-GC/dev/for-developers/architecture/) ·
+  [Building from source](https://b14ckyy.github.io/Kite-GC/dev/for-developers/building/) ·
+  [Contributing](https://b14ckyy.github.io/Kite-GC/dev/for-developers/contributing/)
 
 ## Community
 
@@ -156,7 +201,7 @@ Discord (English):
 
 Ask in `#help` when something does not work — a confirmed bug then becomes a
 [GitHub issue](https://github.com/b14ckyy/Kite-GC/issues) (see
-[Reporting a problem](https://b14ckyy.github.io/Kite-GC/troubleshooting/reporting-issues/) for what to include).
+[Reporting a problem](https://b14ckyy.github.io/Kite-GC/2.0/troubleshooting/reporting-issues/) for what to include).
 
 ## Support development
 
@@ -173,7 +218,7 @@ support its development, a donation is hugely appreciated — thank you! 💛
 - [Node.js](https://nodejs.org/) LTS (v20 or v24)
 - [Rust](https://rustup.rs/) (via rustup)
 - [just](https://github.com/casey/just) — the primary task runner
-- Platform toolchain & system dependencies — see the [Build Guide](https://b14ckyy.github.io/Kite-GC/for-developers/building/)
+- Platform toolchain & system dependencies — see the [Build Guide](https://b14ckyy.github.io/Kite-GC/dev/for-developers/building/)
 
 ### Develop
 ```bash
@@ -191,13 +236,13 @@ just build-linux     # Linux release (on Linux)
 
 > **Tip:** install `just` for the best developer experience (see the `justfile` in the project root).
 > More detail — setup, troubleshooting and CI — is in the
-> [Building from source](https://b14ckyy.github.io/Kite-GC/for-developers/building/) guide, and the
-> [Architecture overview](https://b14ckyy.github.io/Kite-GC/for-developers/architecture/) explains how Kite fits together.
+> [Building from source](https://b14ckyy.github.io/Kite-GC/dev/for-developers/building/) guide, and the
+> [Architecture overview](https://b14ckyy.github.io/Kite-GC/dev/for-developers/architecture/) explains how Kite fits together.
 
 ## Contributing
 
 Issues and pull requests are welcome — see
-**[Contributing](https://b14ckyy.github.io/Kite-GC/for-developers/contributing/)** for the branching
+**[Contributing](https://b14ckyy.github.io/Kite-GC/dev/for-developers/contributing/)** for the branching
 model and coding conventions. CI runs `svelte-check`, `cargo check`, clippy and the Rust tests on
 Windows, macOS and Linux for every pull request. Recommended IDE:
 [VS Code](https://code.visualstudio.com/) with the

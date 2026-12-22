@@ -26,7 +26,7 @@ The connection controls live in the **top bar** (right-hand side) whenever you'r
     the transport to **Serial** yourself. iPhone and iPad have no USB serial — connect over **BLE** or Wi-Fi (TCP / UDP)
     instead, as described in the **[Connecting guide](../guides/connecting.md)**.
 
-![The connection controls in the top bar](../assets/getting-started/connection_bar_main.png)
+![The connection controls in the top bar](../assets/getting-started/connection_bar_main.webp)
 /// caption
 The connection controls in the top bar: protocol, transport, port, baud, and **Connect**.
 ///
@@ -50,7 +50,7 @@ The connection controls in the top bar: protocol, transport, port, baud, and **C
         Not sure which one it is? Open the dropdown, unplug the FC, reopen it — the entry that
         disappears is your board. Plug it back in and select it. The list refreshes on its own.
 
-    ![The open port dropdown](../assets/getting-started/serial_dropdown_open.png)
+    ![The open port dropdown](../assets/getting-started/serial_dropdown_open.webp)
 
     *Here: a Virtual COM Port (the flight controller), a Bluetooth COM port, and a CH340 USB-serial
     adapter — pick the one that matches your board.*
@@ -62,7 +62,7 @@ The connection controls in the top bar: protocol, transport, port, baud, and **C
 
 ## What you should see
 
-![Connected state in the top bar](../assets/getting-started/serial_connected.png)
+![Connected state in the top bar](../assets/getting-started/serial_connected.webp)
 /// caption
 Connected: the link indicator turns green and **Connect** becomes **Disconnect**.
 ///
@@ -77,9 +77,9 @@ That's it — you're connected. 🎉
 ## Disconnect
 
 Click **Disconnect** in the top bar. Kite remembers your **port, baud, protocol and transport**, so
-next time you can usually just press **Connect** straight away. (Always fly the same link? Pin it under
-**Settings → Interface → UI → Default Protocol**, and Kite starts on that protocol whatever the last session
-used.)
+next time you can usually just press **Connect** straight away. Always fly the same link? Pin it with
+**Default Protocol** in **[Settings → Interface → UI](../reference/settings.md#ui)**, and Kite starts on
+that protocol whatever the last session used.
 
 ## It didn't connect?
 

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::sync::mpsc;
 use tauri::{AppHandle, Manager};
 
-use crate::aero::AeroCache;
+use crate::aero::AeroStore;
 use crate::flightlog::group::GroupCoordinator;
 use crate::flightlog::recorder::{FlightRecorderHandle, SessionSlotsHandle, SystemClock};
 use crate::mavlink_proto::handler::MavlinkCommand;
@@ -120,8 +120,8 @@ pub struct AppState {
     /// Stop handle for the live BLE scan session (Some while scanning). Dropping/replacing the
     /// sender ends the session — see `commands::connection::ble_scan_start` / `ble_scan_stop`.
     pub ble_scan_stop: Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
-    /// Airspace Manager (aeronautical data) — last fetched region cached in RAM, or None.
-    pub aero: Mutex<Option<AeroCache>>,
+    /// Airspace Manager (aeronautical data): parsed country layers in RAM and the load lock.
+    pub aero: AeroStore,
     /// Per-vehicle recording slots shared by every recorder: pending sessions (ADR-041), the continue-on-
     /// reconnect queue (ADR-042) and the live-path registry. See `recorder::SessionSlots`.
     pub sessions: SessionSlotsHandle,
@@ -149,7 +149,7 @@ impl AppState {
             radar_msp_enabled: Arc::new(AtomicBool::new(false)),
             rc_tx: Arc::new(Mutex::new(RcTxState::default())),
             ble_scan_stop: Mutex::new(None),
-            aero: Mutex::new(None),
+            aero: AeroStore::default(),
             sessions,
             recorders: Mutex::new(HashMap::new()),
             groups,

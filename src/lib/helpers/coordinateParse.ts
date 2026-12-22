@@ -125,6 +125,13 @@ function pair(a: Component, b: Component): ParsedCoordinates | null {
   return { lat, lon };
 }
 
+/** A typed coordinate field in decimal degrees, point or comma; NaN when it is no number or beyond `limit`. */
+export function parseDegreesField(text: string, limit: number): number {
+  const s = text.trim().replace(',', '.');
+  const n = s === '' ? NaN : Number(s);
+  return Math.abs(n) <= limit ? n : NaN;
+}
+
 /** A latitude/longitude pair from free text, or null when the text is not one (see the file header). */
 export function parseCoordinates(input: string): ParsedCoordinates | null {
   const fields = tokenize(input);

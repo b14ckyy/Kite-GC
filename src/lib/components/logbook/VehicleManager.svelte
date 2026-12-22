@@ -13,7 +13,7 @@
   import { exportFile } from '$lib/helpers/exportFile';
   import { vehicleTypeForPlatform } from '$lib/helpers/vehicleTypes';
   import { get } from 'svelte/store';
-  import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
+  import { open as openFileDialog } from '$lib/helpers/fileDialog';
   import { settings } from '$lib/stores/settings';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import {
@@ -28,6 +28,9 @@
   } from '$lib/stores/vehicleManager';
   import { offerLinkExistingFlights, vehiclePickLabel, vehicleToInput } from '$lib/controllers/vehicleLinkController';
   import { shortFcUid } from '$lib/helpers/fcUid';
+  import {
+    CUSTOM_SENSOR_MAX_LEN, addCustomSensor, customSensorChoices, customSensorsOf, withCustomSensors,
+  } from '$lib/helpers/vehicleExtra';
   import { requestOpenFlightId } from '$lib/stores/missionManager';
   import { hasMsp } from '$lib/stores/connection';
   import FcUidChip from '../FcUidChip.svelte';
@@ -35,9 +38,12 @@
   import { setInavCraftName, readInavStats } from '$lib/controllers/connectionController';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import LinkedFlights from './LinkedFlights.svelte';
+  import { listedFlightAt, withoutPairPartners } from '$lib/helpers/flightlogHelpers';
   import ConfirmDialog, { type DialogOptions } from '$lib/components/ConfirmDialog.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
+  import Dialog from '$lib/components/panel/Dialog.svelte';
 
   let { onBack }: { onBack: () => void } = $props();
 
@@ -64,8 +70,11 @@
     rx: string; vtx: string; camera: string; gimbalCamera: string; datalink: string;
     sensorAirspeed: boolean; sensorRangefinder: boolean; sensorOpticalFlow: boolean;
     sensorGps: boolean; sensorRtk: boolean; sensorCompass: boolean;
+    customSensors: string[];
     fcModel: string; fcManufacturer: string; fcFirmware: string; fcFirmwareVersion: string;
     blackboxAvailable: boolean; fcUid: string;
+    /** The stored `extra_json` as loaded: Save merges into it, so keys this form does not edit survive. */
+    extraJson: string | null;
   }
   let editing = $state(false);
   let isCreate = $state(false);
@@ -121,9 +130,9 @@
       motors: '', props: '', esc: '', recommendedCells: '', recommendedCapacityMah: NaN,
       rx: '', vtx: '', camera: '', gimbalCamera: '', datalink: '',
       sensorAirspeed: false, sensorRangefinder: false, sensorOpticalFlow: false,
-      sensorGps: false, sensorRtk: false, sensorCompass: false,
+      sensorGps: false, sensorRtk: false, sensorCompass: false, customSensors: [],
       fcModel: '', fcManufacturer: '', fcFirmware: '', fcFirmwareVersion: '', blackboxAvailable: false,
-      fcUid: '',
+      fcUid: '', extraJson: null,
     };
   }
 
@@ -165,15 +174,15 @@
       fc_firmware_version: strOrNull(form.fcFirmwareVersion),
       blackbox_available: form.blackboxAvailable,
       fc_uid: strOrNull(form.fcUid),
+      extra_json: withCustomSensors(form.extraJson, form.customSensors),
     };
   }
 
-  // Search filter (name / craft name / model / type / notes / FC).
   let filtered = $derived.by(() => {
     const q = $vehicleSearchQuery.trim().toLowerCase();
     if (!q) return vehicles;
     return vehicles.filter((v) =>
-      [v.name, v.craft_name, v.model, v.vehicle_type, v.notes, v.fc_model, v.fc_manufacturer, v.fc_uid]
+      [v.name, v.craft_name, v.model, v.vehicle_type, v.notes, v.fc_model, v.fc_manufacturer, v.fc_uid, ...customSensorsOf(v.extra_json)]
         .some((f) => f != null && f.toLowerCase().includes(q))
     );
   });
@@ -236,6 +245,7 @@
     form = blankForm();
     formBaseline = null;
     createForFlightId = null;
+    sensorAdding = false;
     isCreate = true;
     editing = true;
   }
@@ -254,16 +264,58 @@
       rx: v.rx ?? '', vtx: v.vtx ?? '', camera: v.camera ?? '', gimbalCamera: v.gimbal_camera ?? '', datalink: v.datalink ?? '',
       sensorAirspeed: v.sensor_airspeed, sensorRangefinder: v.sensor_rangefinder, sensorOpticalFlow: v.sensor_optical_flow,
       sensorGps: v.sensor_gps, sensorRtk: v.sensor_rtk, sensorCompass: v.sensor_compass,
+      customSensors: customSensorsOf(v.extra_json),
       fcModel: v.fc_model ?? '', fcManufacturer: v.fc_manufacturer ?? '', fcFirmware: v.fc_firmware ?? '',
       fcFirmwareVersion: v.fc_firmware_version ?? '', blackboxAvailable: v.blackbox_available,
-      fcUid: v.fc_uid ?? '',
+      fcUid: v.fc_uid ?? '', extraJson: v.extra_json,
     };
     formBaseline = null;
+    sensorAdding = false;
     isCreate = false;
     editing = true;
   }
 
+  // A copy is a second aircraft: craft name and FC id identify one vehicle and stay with the original.
+  function startDuplicate() {
+    if (!selected) return;
+    startEdit();
+    form.name = $t('vehicleMgr.duplicateName', { values: { name: form.name } });
+    form.craftName = '';
+    form.fcUid = '';
+    form.status = 'active';
+    createForFlightId = null;
+    isCreate = true;
+  }
+
   function cancelEdit() { editing = false; }
+
+  let sensorAdding = $state(false);
+  let sensorDraft = $state('');
+  let sensorListOpen = $state(false);
+  const sensorChoices = $derived.by(() => {
+    if (!sensorAdding) return [];
+    const own = isCreate ? null : selected?.id;
+    const all = customSensorChoices(vehicles.filter((v) => v.id !== own).map((v) => v.extra_json), form.customSensors);
+    const q = sensorDraft.trim().toLowerCase();
+    return (q ? all.filter((s) => s.toLowerCase().includes(q)) : all).slice(0, 8);
+  });
+
+  function startSensorAdd() {
+    sensorDraft = '';
+    sensorListOpen = true;
+    sensorAdding = true;
+  }
+  function cancelSensorAdd() {
+    sensorAdding = false;
+    sensorListOpen = false;
+  }
+  function confirmSensorAdd(name: string = sensorDraft) {
+    form.customSensors = addCustomSensor(form.customSensors, name);
+    cancelSensorAdd();
+  }
+  function removeSensor(i: number) {
+    form.customSensors = form.customSensors.filter((_, j) => j !== i);
+  }
 
   // Read the FC `stats` lifetime totals and stage them as the pending baseline (applied on save).
   async function adoptFcStats() {
@@ -280,7 +332,17 @@
     }
   }
 
+  // A second click while the insert runs would create the record twice.
+  let saving = false;
   async function saveForm() {
+    if (saving) return;
+    saving = true;
+    try { await writeForm(); } finally { saving = false; }
+  }
+
+  async function writeForm() {
+    // A sensor name typed but not confirmed is what the user meant to save.
+    if (sensorAdding) confirmSensorAdd();
     const input = formToInput();
     if (!input.name) { statusMessage = $t('vehicleMgr.nameRequired'); return; }
     const before = isCreate ? null : selected;
@@ -318,7 +380,6 @@
         return;
       }
       if (moveUid && uid) await vehicleDbSetFcUid(targetId, uid, dbPath());
-      // Apply a freshly adopted/imported baseline (overwrites the stored one); else leave it untouched.
       if (formBaseline) {
         const b = formBaseline;
         await vehicleDbSetBaseline(targetId, b.flight_count, b.total_time_s, b.total_dist_m, b.total_energy, dbPath());
@@ -334,7 +395,6 @@
     // as a failed save, and the list / details / listeners are refreshed regardless.
     let linked = 0;
     try {
-      // The flight this vehicle was created from belongs to it.
       if (forFlight != null) await flightSetVehicle(forFlight, targetId, dbPath());
       // Offer to link existing flights by craft name and FC id — for a new vehicle, a changed craft name or a newly
       // entered FC id. A REPLACED FC id (FC swap) offers by the new id only; at count 0 there is no prompt, and the
@@ -364,7 +424,7 @@
   async function deleteVehicle() {
     if (!selected) return;
     const v = selected;
-    const count = linkedFlights.length;
+    const count = withoutPairPartners(linkedFlights).length;
     if (count > 0) {
       transferTo = null;
       deleteAsk = { vehicle: v, count };
@@ -381,7 +441,9 @@
   async function doDelete(v: Vehicle, target: Vehicle | null) {
     deleteBusy = true;
     try {
-      const moved = target ? await vehicleDbTransferFlights(v.id, target.id, dbPath()) : 0;
+      // Pairs once, as the question counted them; the transfer itself moves every record.
+      const moved = withoutPairPartners(linkedFlights).length;
+      if (target) await vehicleDbTransferFlights(v.id, target.id, dbPath());
       await vehicleDbDelete(v.id, dbPath());
       deleteAsk = null;
       vehicleManagerSelectedId.set(null);
@@ -563,6 +625,8 @@
 
   // ── Formatting ──────────────────────────────────────────────────────
   function fmtDateTime(value: string | null): string { return value ? new Date(value).toLocaleString() : '—'; }
+  /** first/last used are MIN/MAX(start_time) of these same flights: one matches once both have loaded. */
+  const flightAt = (value: string | null) => listedFlightAt(linkedFlights, value);
   function typeLabel(ty: string): string { return $t(`vehicleMgr.typeVal.${ty}`); }
   function statusLabel(s: string): string { return $t(`vehicleMgr.statusVal.${s}`); }
   function fmtAlt(m: number | null): string {
@@ -726,19 +790,19 @@
   {/if}
 {/snippet}
 
-<!-- Detail (right) column toolbar: Export flush right. -->
-{#snippet detailToolbar()}
-  <div class="vmv-detail-actions">
-    <Button variant="data" icon="export" onclick={exportVehicle} title={$t('vehicleMgr.export')} />
-  </div>
+<!-- Same order as the logbook's detail header: the export beside the delete, the delete last. -->
+{#snippet detailActions()}
+  <Button variant="standard" icon="edit" onclick={startEdit}>{$t('vehicleMgr.edit')}</Button>
+  <Button variant="standard" icon="copy" onclick={startDuplicate}>{$t('vehicleMgr.duplicate')}</Button>
+  <Button variant="data" icon="export" onclick={exportVehicle} title={$t('vehicleMgr.export')} />
+  <Button variant="danger" icon="delete" onclick={deleteVehicle} title={$t('vehicleMgr.delete')} />
 {/snippet}
 
-<!-- Detail (right) column field: image header · build sheet · stats · linked flights. -->
 {#snippet detail()}
   {#if selected}
     {@const v = selected}
+    {@const customSensors = customSensorsOf(v.extra_json)}
     <div class="vmv-detail">
-      <!-- Image frame on top (like the WP mission preview header). -->
       <div class="vmv-image-frame">
         {#if v.image}
           <img class="vmv-image" src={v.image} alt={v.name} />
@@ -788,7 +852,7 @@
         </div>
       {/if}
 
-      {#if any(v.sensor_airspeed, v.sensor_rangefinder, v.sensor_optical_flow, v.sensor_gps, v.sensor_rtk, v.sensor_compass)}
+      {#if any(v.sensor_airspeed, v.sensor_rangefinder, v.sensor_optical_flow, v.sensor_gps, v.sensor_rtk, v.sensor_compass) || customSensors.length > 0}
         <div class="section-heading">{$t('vehicleMgr.sensors')}</div>
         <div class="veh-sensor-tags">
           {#if v.sensor_gps}<span class="veh-tag">{$t('vehicleMgr.sensorGps')}</span>{/if}
@@ -797,6 +861,7 @@
           {#if v.sensor_airspeed}<span class="veh-tag">{$t('vehicleMgr.sensorAirspeed')}</span>{/if}
           {#if v.sensor_rangefinder}<span class="veh-tag">{$t('vehicleMgr.sensorRangefinder')}</span>{/if}
           {#if v.sensor_optical_flow}<span class="veh-tag">{$t('vehicleMgr.sensorOpticalFlow')}</span>{/if}
+          {#each customSensors as name (name)}<span class="veh-tag">{name}</span>{/each}
         </div>
       {/if}
 
@@ -816,7 +881,6 @@
         <div class="vmv-notes-field">{v.notes}</div>
       {/if}
 
-      <!-- Stats: lifetime totals (FC baseline + logged flights) + per-flight records (flight-derived). -->
       {#if lifetime}
         <div class="section-heading">{$t('vehicleMgr.stats')}{#if lifetime.hasBaseline}<span class="veh-baseline-tag" title={$t('vehicleMgr.baselineTip')}>{$t('vehicleMgr.baselineTag')}</span>{/if}</div>
         <div class="fc-info-grid">
@@ -824,12 +888,12 @@
           <span class="fc-label">{$t('vehicleMgr.totalTime')}</span><span class="fc-value">{formatDurationSec(lifetime.timeS)}</span>
           <span class="fc-label">{$t('vehicleMgr.totalDistance')}</span><span class="fc-value">{fmtDist(lifetime.distM)}</span>
           {#if lifetime.energy > 0}<span class="fc-label">{$t('vehicleMgr.totalEnergy')}</span><span class="fc-value">{(lifetime.energy / 1000).toFixed(1)} Wh</span>{/if}
-          <span class="fc-label">{$t('vehicleMgr.firstUsed')}</span><span class="fc-value">{fmtDateTime(lifetime.firstUsed)}</span>
-          <span class="fc-label">{$t('vehicleMgr.lastUsed')}</span><span class="fc-value">{fmtDateTime(lifetime.lastUsed)}</span>
+          <span class="fc-label">{$t('vehicleMgr.firstUsed')}</span>{@render usedAt(lifetime.firstUsed)}
+          <span class="fc-label">{$t('vehicleMgr.lastUsed')}</span>{@render usedAt(lifetime.lastUsed)}
         </div>
         {#if aggregate && aggregate.flight_count > 0}
           <div class="section-heading">{$t('vehicleMgr.records')}</div>
-          <div class="veh-records">
+          <div class="fc-info-grid">
             {@render recordRow($t('vehicleMgr.maxFlightTime'), aggregate.max_flight_time_sec != null ? formatDurationSec(aggregate.max_flight_time_sec) : '—', aggregate.max_flight_time_flight_id)}
             {@render recordRow($t('vehicleMgr.maxDistance'), fmtDist(aggregate.max_distance_m), aggregate.max_distance_flight_id)}
             {@render recordRow($t('vehicleMgr.maxAltitude'), fmtAlt(aggregate.max_altitude_m), aggregate.max_altitude_flight_id)}
@@ -838,95 +902,74 @@
       {/if}
 
       <div class="det-flights">
-        <div class="vmv-veh-actions">
-          <Button variant="standard" icon="edit" onclick={startEdit}>{$t('vehicleMgr.edit')}</Button>
-          <Button variant="danger" icon="delete" onclick={deleteVehicle} title={$t('vehicleMgr.delete')} />
-        </div>
-        <div class="section-heading">{$t('vehicleMgr.linkedFlights')} ({linkedFlights.length})</div>
-        {#each linkedFlights as f (f.id)}
-          <button class="flight-row" onclick={() => openFlight(f.id)} title={$t('vehicleMgr.openFlight')}>
-            <span class="flight-name">{f.craft_name || $t('vehicleMgr.unnamed')}</span>
-            <span class="flight-meta">{fmtDateTime(f.start_time)} · {formatDurationSec(f.duration_sec)}</span>
-          </button>
-        {/each}
-        {#if linkedFlights.length === 0}
-          <div class="flight-none">{$t('vehicleMgr.noFlights')}</div>
-        {/if}
+        <LinkedFlights
+          flights={linkedFlights}
+          levels={['location']}
+          stateKey={`vehicle:${selected.id}`}
+          rowTitle={$t('vehicleMgr.openFlight')}
+          emptyText={$t('vehicleMgr.noFlights')}
+          onopen={openFlight}
+        />
       </div>
     </div>
   {/if}
 {/snippet}
 
 <div class="vmv">
-  <PanelShell {variant} title={$t('vehicleMgr.toVehicles')} {toolbar} {body} {detailToolbar} {detail} />
+  <PanelShell {variant} title={$t('vehicleMgr.toVehicles')} {toolbar} {body} {detailActions} {detail} />
 </div>
 
-<!-- Create / edit modal. -->
 {#if editing}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={cancelEdit}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      {@render editForm()}
-    </div>
-  </div>
+  <Dialog title={isCreate ? $t('vehicleMgr.newTitle') : $t('vehicleMgr.editTitle')} width={600} zIndex={1000} onclose={cancelEdit}>
+    {@render editForm()}
+    {#snippet buttons()}
+      <Button variant="standard" onclick={cancelEdit}>{$t('vehicleMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      <Button variant="data" icon="save" onclick={saveForm}>{$t('vehicleMgr.save')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
-<!-- Import preview modal. -->
 {#if importFile}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={cancelImport}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      <div class="section-heading">{$t('vehicleMgr.importTitle')}</div>
-      <div class="vmv-image-frame vmv-image-frame-sm">
-        {#if importFile.vehicle.image}
-          <img class="vmv-image" src={importFile.vehicle.image} alt={importFile.vehicle.name} />
-        {:else}
-          <div class="vmv-image-placeholder"><span>🛩️</span></div>
-        {/if}
-      </div>
-      <div class="fc-info-grid">
-        <span class="fc-label">{$t('vehicleMgr.name')}</span><span class="fc-value">{importFile.vehicle.name}</span>
-        <span class="fc-label">{$t('vehicleMgr.type')}</span><span class="fc-value">{typeLabel(importFile.vehicle.vehicle_type)}</span>
-        <span class="fc-label">{$t('vehicleMgr.craftName')}</span><span class="fc-value">{importFile.vehicle.craft_name || '—'}</span>
-        {#if importFile.vehicle.model}<span class="fc-label">{$t('vehicleMgr.model')}</span><span class="fc-value">{importFile.vehicle.model}</span>{/if}
-      </div>
-      <div class="form-actions">
-        <Button variant="data" icon="import" disabled={importBusy || !importFile.vehicle.name.trim()} onclick={applyImport}>{$t('vehicleMgr.importDo')}</Button>
-        <Button variant="standard" onclick={cancelImport}>{$t('vehicleMgr.cancel')}</Button>
-      </div>
+  <Dialog title={$t('vehicleMgr.importTitle')} width={600} zIndex={1000} onclose={cancelImport}>
+    <div class="vmv-image-frame vmv-image-frame-sm">
+      {#if importFile.vehicle.image}
+        <img class="vmv-image" src={importFile.vehicle.image} alt={importFile.vehicle.name} />
+      {:else}
+        <div class="vmv-image-placeholder"><span>🛩️</span></div>
+      {/if}
     </div>
-  </div>
+    <div class="fc-info-grid">
+      <span class="fc-label">{$t('vehicleMgr.name')}</span><span class="fc-value">{importFile.vehicle.name}</span>
+      <span class="fc-label">{$t('vehicleMgr.type')}</span><span class="fc-value">{typeLabel(importFile.vehicle.vehicle_type)}</span>
+      <span class="fc-label">{$t('vehicleMgr.craftName')}</span><span class="fc-value">{importFile.vehicle.craft_name || '—'}</span>
+      {#if importFile.vehicle.model}<span class="fc-label">{$t('vehicleMgr.model')}</span><span class="fc-value">{importFile.vehicle.model}</span>{/if}
+    </div>
+    {#snippet buttons()}
+      <Button variant="standard" onclick={cancelImport}>{$t('vehicleMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      <Button variant="data" icon="import" disabled={importBusy || !importFile?.vehicle.name.trim()} onclick={applyImport}>{$t('vehicleMgr.importDo')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 <!-- Delete a vehicle with linked flights: transfer them, or delete without a transfer. -->
 {#if deleteAsk}
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" use:escapeKey={() => { if (!deleteBusy) deleteAsk = null; }}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
-      <div class="section-heading">{$t('vehicleMgr.deleteTitle')}: {deleteAsk.vehicle.name}</div>
-      <div class="vmv-delete-msg">{$t('vehicleMgr.deleteMsgLinked', { values: { count: deleteAsk.count } })}</div>
-      <label class="fld"><span class="fld-label">{$t('vehicleMgr.deleteTransferTo')}</span>
-        <select class="fld-input" bind:value={transferTo} disabled={deleteBusy || transferTargets.length === 0}>
-          <option value={null}>{transferTargets.length ? $t('vehicleMgr.deleteTransferPick') : $t('vehicleMgr.deleteTransferNoTarget')}</option>
-          {#each transferTargets as x (x.id)}<option value={x.id}>{vehiclePickLabel(x)}</option>{/each}
-        </select>
-      </label>
-      <div class="vmv-delete-actions">
-        <Button variant="standard" disabled={deleteBusy} onclick={() => (deleteAsk = null)}>{$t('vehicleMgr.cancel')}</Button>
-        <Button variant="danger" icon="delete" disabled={deleteBusy} onclick={() => { const a = deleteAsk; if (a) void doDelete(a.vehicle, null); }}>{$t('vehicleMgr.deleteNoTransfer')}</Button>
-        <Button variant="data" disabled={deleteBusy || transferTo == null} onclick={confirmDeleteWithTransfer}>{$t('vehicleMgr.deleteTransferYes')}</Button>
-      </div>
-    </div>
-  </div>
+  <Dialog title={`${$t('vehicleMgr.deleteTitle')}: ${deleteAsk.vehicle.name}`} width={600} zIndex={1000} onclose={() => { if (!deleteBusy) deleteAsk = null; }}>
+    <div class="vmv-delete-msg">{$t('vehicleMgr.deleteMsgLinked', { values: { count: deleteAsk.count } })}</div>
+    <label class="fld"><span class="fld-label">{$t('vehicleMgr.deleteTransferTo')}</span>
+      <select class="fld-input" bind:value={transferTo} disabled={deleteBusy || transferTargets.length === 0}>
+        <option value={null}>{transferTargets.length ? $t('vehicleMgr.deleteTransferPick') : $t('vehicleMgr.deleteTransferNoTarget')}</option>
+        {#each transferTargets as x (x.id)}<option value={x.id}>{vehiclePickLabel(x)}</option>{/each}
+      </select>
+    </label>
+    {#snippet buttons()}
+      <Button variant="standard" disabled={deleteBusy} onclick={() => (deleteAsk = null)}>{$t('vehicleMgr.cancel')}</Button>
+      <span class="kdlg-spacer"></span>
+      <Button variant="danger" icon="delete" disabled={deleteBusy} onclick={() => { const a = deleteAsk; if (a) void doDelete(a.vehicle, null); }}>{$t('vehicleMgr.deleteNoTransfer')}</Button>
+      <Button variant="data" disabled={deleteBusy || transferTo == null} onclick={confirmDeleteWithTransfer}>{$t('vehicleMgr.deleteTransferYes')}</Button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 {#if statusMessage}<div class="veh-status">{statusMessage}</div>{/if}
@@ -934,14 +977,24 @@
 <ConfirmDialog bind:this={confirmDialog} />
 
 <!-- ── Snippets ────────────────────────────────────────────────────── -->
-{#snippet recordRow(label: string, value: string, flightId: number | null)}
-  <div class="veh-record">
-    <span class="fc-label">{label}</span>
-    <span class="fc-value">{value}</span>
+{#snippet usedAt(value: string | null)}
+  {@const flightId = flightAt(value)}
+  <span class="fc-value used-at">
+    {fmtDateTime(value)}
     {#if flightId != null}
-      <button class="veh-record-link" onclick={() => openFlight(flightId)} title={$t('vehicleMgr.openFlight')}>↗</button>
+      <Button variant="standard" icon="open" onclick={() => openFlight(flightId)} title={$t('vehicleMgr.openFlight')} />
     {/if}
-  </div>
+  </span>
+{/snippet}
+
+{#snippet recordRow(label: string, value: string, flightId: number | null)}
+  <span class="fc-label">{label}</span>
+  <span class="fc-value used-at">
+    {value}
+    {#if flightId != null}
+      <Button variant="standard" icon="open" onclick={() => openFlight(flightId)} title={$t('vehicleMgr.openFlight')} />
+    {/if}
+  </span>
 {/snippet}
 
 {#snippet vehicleRow(v: Vehicle)}
@@ -965,9 +1018,6 @@
 {/snippet}
 
 {#snippet editForm()}
-  <div class="section-heading">{isCreate ? $t('vehicleMgr.newTitle') : $t('vehicleMgr.editTitle')}</div>
-
-  <!-- Image picker + preview. -->
   <div class="vmv-image-edit">
     <div class="vmv-image-frame vmv-image-frame-sm">
       {#if form.image}
@@ -1078,6 +1128,48 @@
     <label class="vmv-sensor"><Toggle bind:checked={form.sensorRangefinder} /><span>{$t('vehicleMgr.sensorRangefinder')}</span></label>
     <label class="vmv-sensor"><Toggle bind:checked={form.sensorOpticalFlow} /><span>{$t('vehicleMgr.sensorOpticalFlow')}</span></label>
   </div>
+  <div class="veh-sensor-tags vmv-custom-sensors">
+    {#each form.customSensors as name, i (name)}
+      <button type="button" class="veh-tag vmv-tag-remove" onclick={() => removeSensor(i)} title={$t('vehicleMgr.customSensorRemove', { values: { name } })}>
+        {name}<span class="vmv-tag-x">✕</span>
+      </button>
+    {/each}
+    {#if sensorAdding}
+      <!-- Its own Escape scope: cancels this input, not the edit modal underneath. -->
+      <div class="vmv-sensor-add" use:escapeKey={cancelSensorAdd}>
+        <div class="vmv-sensor-combo">
+          <!-- svelte-ignore a11y_autofocus -->
+          <input
+            class="fld-input"
+            type="text"
+            placeholder={$t('vehicleMgr.customSensorPlaceholder')}
+            maxlength={CUSTOM_SENSOR_MAX_LEN}
+            autocomplete="off"
+            spellcheck="false"
+            autofocus
+            bind:value={sensorDraft}
+            onfocus={() => (sensorListOpen = true)}
+            oninput={() => (sensorListOpen = true)}
+            onblur={() => setTimeout(() => (sensorListOpen = false), 120)}
+            onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); confirmSensorAdd(); } }}
+          />
+          {#if sensorListOpen && sensorChoices.length > 0}
+            <ul class="vmv-sensor-dropdown">
+              {#each sensorChoices as name (name)}
+                <li>
+                  <button type="button" class="vmv-sensor-opt" onmousedown={(e) => { e.preventDefault(); confirmSensorAdd(name); }}>{name}</button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+        <Button variant="standard" icon="check" onclick={() => confirmSensorAdd()} title={$t('vehicleMgr.customSensorConfirm')} />
+        <Button variant="standard" icon="close" onclick={cancelSensorAdd} title={$t('vehicleMgr.cancel')} />
+      </div>
+    {:else}
+      <Button variant="standard" icon="add" onclick={startSensorAdd} title={$t('vehicleMgr.customSensorAdd')} />
+    {/if}
+  </div>
 
   <div class="section-heading">{$t('vehicleMgr.flightController')}</div>
   <div class="form-grid">
@@ -1121,11 +1213,6 @@
     <textarea class="fld-input fld-area" rows="2" bind:value={form.notes}
       oninput={(e) => autoResize(e.target as HTMLTextAreaElement)} use:notesAutoSize={form.notes ?? ''}></textarea>
   </label>
-
-  <div class="form-actions">
-    <Button variant="data" icon="save" onclick={saveForm}>{$t('vehicleMgr.save')}</Button>
-    <Button variant="standard" onclick={cancelEdit}>{$t('vehicleMgr.cancel')}</Button>
-  </div>
 {/snippet}
 
 <style>
@@ -1133,7 +1220,6 @@
   .vmv-toolbtns { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
   .tb-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .tb-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  .vmv-detail-actions { display: flex; flex: 1; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 
   .setting-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
   .setting-input { height: 28px; padding: 0 8px; background: #434343; border: 1px solid #555; border-radius: 4px; color: #e0e0e0; font-size: 12px; }
@@ -1147,7 +1233,7 @@
   .panel-empty-icon { font-size: 28px; opacity: 0.4; }
 
   .tree-node { margin-bottom: 4px; }
-  .tree-toggle { width: 100%; text-align: left; border: 1px solid #555; border-radius: 4px; background: #353535; color: #ddd; cursor: pointer; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 5px 7px; font-size: 12px; font-weight: 600; }
+  .tree-toggle { width: 100%; text-align: left; border: 1px solid #555; border-radius: 4px; background: #353535; color: #ddd; cursor: pointer; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 7px 7px; font-size: 12px; font-weight: 600; }
   .tree-toggle:hover { border-color: #37a8db; }
   .tree-special > .tree-toggle { background: #2a2a2a; color: #b0b0b0; border-style: dashed; }
   .tree-caret { color: #9cc6d9; font-size: 11px; line-height: 1; }
@@ -1155,7 +1241,7 @@
   .tree-count { font-size: 10px; color: #8fb4c5; background: rgba(55, 168, 219, 0.12); border: 1px solid rgba(55, 168, 219, 0.32); border-radius: 999px; padding: 1px 6px; }
   .tree-items { margin-top: 4px; margin-left: 12px; }
 
-  .lib-item { width: calc(100% - 4px); text-align: left; border: 1px solid #555; border-radius: 4px; background: #383838; color: #ddd; margin-bottom: 4px; padding: 6px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+  .lib-item { width: calc(100% - 4px); text-align: left; border: 1px solid #555; border-radius: 4px; background: #383838; color: #ddd; margin-bottom: 4px; padding: 8px 6px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
   .lib-item:hover { border-color: #37a8db; }
   .lib-item.selected { border-color: #37a8db; background: rgba(55, 168, 219, 0.18); }
   .lib-thumb { width: 40px; height: 40px; flex-shrink: 0; object-fit: cover; border-radius: 4px; background: #1f1f1f; }
@@ -1168,10 +1254,12 @@
   .veh-sep { margin: 0 5px; color: #666; }
 
   .vmv-delete-msg { font-size: 12px; color: #bbb; line-height: 1.5; margin-bottom: 10px; }
-  .vmv-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 12px; }
   .veh-badge-sm { font-size: 9px; color: #e0b050; border: 1px solid rgba(224, 176, 80, 0.4); border-radius: 999px; padding: 0 5px; text-transform: uppercase; }
 
-  .vmv-detail { display: flex; flex-direction: column; gap: 6px; }
+  .vmv-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; }
+  /* One label column for the whole sheet; an engine without subgrid keeps a column per section. */
+  .vmv-detail > :global(*) { grid-column: 1 / -1; }
+  .vmv-detail > .fc-info-grid { grid-template-columns: subgrid; align-items: baseline; }
   .veh-title { font-size: 14px; font-weight: 600; color: #fff; margin-top: 2px; display: flex; align-items: center; gap: 8px; }
   .veh-badge { font-size: 10px; color: #e0b050; border: 1px solid rgba(224, 176, 80, 0.4); border-radius: 999px; padding: 1px 7px; text-transform: uppercase; }
 
@@ -1194,8 +1282,6 @@
     border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45;
   }
 
-  .vmv-veh-actions { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-
   .fc-info-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: 12px; }
   .fc-label { color: #949494; }
   .fc-value { color: #e0e0e0; font-weight: 600; overflow-wrap: anywhere; }
@@ -1211,25 +1297,16 @@
   .vmv-baseline-clear:hover { color: #e0e0e0; }
   .vmv-baseline-hint { margin-top: 4px; font-size: 11px; color: #949494; }
 
-  .veh-records { display: flex; flex-direction: column; gap: 4px; }
-  .veh-record { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; font-size: 12px; }
-  .veh-record-link { background: none; border: none; color: #37a8db; cursor: pointer; font-size: 13px; padding: 0 4px; }
-  .veh-record-link:hover { color: #6fc4e8; }
+  .used-at { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
   .det-flights { border-top: 1px solid #333; padding-top: 8px; }
-  .flight-row { width: 100%; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #e0e0e0; padding: 4px 6px; background: none; border: none; border-radius: 4px; cursor: pointer; text-align: left; }
-  .flight-row:hover { background: rgba(55, 168, 219, 0.15); }
-  .flight-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .flight-meta { color: #888; flex-shrink: 0; }
-  .flight-none { color: #777; font-size: 12px; padding: 4px 0; }
 
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   .fld { display: block; }
   .fld-label { display: block; font-size: 11px; font-weight: 600; color: #949494; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
-  .fld-input { box-sizing: border-box; width: 100%; padding: 5px 7px; font-size: 12px; color: #e0e0e0; background: #1f1f1f; border: 1px solid #444; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  .fld-input { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; font-size: 12px; color: #e0e0e0; background: #434343; border: 1px solid #555; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
   .fld-input:focus { outline: none; border-color: #37a8db; }
-  .fld-area { resize: vertical; }
-  .form-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .fld-area { height: auto; padding: 5px 8px; resize: vertical; }
 
   .vmv-craft-fld { grid-column: 1 / -1; }
   .vmv-craft-row { display: flex; gap: 6px; align-items: stretch; }
@@ -1239,8 +1316,25 @@
   .vmv-sensor { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #e0e0e0; }
   .vmv-sensor-fc { grid-column: 1 / -1; }
 
-  .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-  .modal-card { background: #2e2e2e; border: 1px solid rgba(55, 168, 219, 0.35); border-radius: 8px; padding: 14px; width: min(600px, 100%); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
+  .vmv-custom-sensors { margin-top: 8px; gap: 6px; align-items: center; }
+  .vmv-tag-remove { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; font-size: 12px; font-family: inherit; cursor: pointer; }
+  .vmv-tag-remove:hover { color: #f3c5c5; background: rgba(212, 0, 0, 0.12); border-color: rgba(212, 0, 0, 0.6); }
+  .vmv-tag-x { font-size: 11px; opacity: 0.7; }
+  .vmv-sensor-add { display: flex; align-items: center; gap: 6px; }
+  .vmv-sensor-combo { position: relative; width: 200px; }
+  .vmv-sensor-dropdown {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
+    margin: 2px 0 0; padding: 4px; list-style: none;
+    max-height: 120px; overflow-y: auto;
+    background: #262626; border: 1px solid #444; border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+  .vmv-sensor-opt {
+    display: block; width: 100%;
+    padding: 5px 8px; border: none; border-radius: 3px; background: transparent;
+    color: #e0e0e0; font-size: 12px; font-family: inherit; text-align: left; cursor: pointer;
+  }
+  .vmv-sensor-opt:hover { background: rgba(55, 168, 219, 0.18); }
 
   .veh-status { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1001; padding: 6px 12px; font-size: 11px; color: #f39c12; background: rgba(0, 0, 0, 0.8); border-radius: 6px; }
   /* Phone: centre on the map area — a screen-centred pill runs under the widget column. */

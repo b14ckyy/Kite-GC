@@ -86,9 +86,8 @@ archive without that ticket, which keeps the unsigned CI build out of the in-app
 
 ### Android
 
-Mobile is **not part of the 1.0 line** — nothing mobile builds on `release/1.0.x`, and both mobile ports
-target a release after 1.0. The iOS / iPadOS port lives on `development` (see the iOS notes above);
-Android is described here.
+The mobile ports ship from **2.0** on — nothing mobile builds on `release/1.0.x`. Android is described
+here, iOS / iPadOS [below](#ios-ipados).
 
 Android runs the full app: tablets use the desktop layout, phones a dedicated landscape layout
 (widget column, connection pop-out, docked video). Links: **USB serial** (OTG), **Bluetooth LE**
@@ -247,21 +246,39 @@ up itself, so only the bare `cargo check` needs it. (On Windows the prebuilt dir
 | UDP / TCP links | ✅ works | Plain sockets. |
 | USB serial (CDC-ACM, CP210x) | ✅ works | Android USB Host API, driver in `UsbSerial.kt`. Needs an OTG cable. |
 | USB serial (FTDI, CH340) | ❌ not implemented | Those two chips need their own driver; the devices are not listed as ports. |
-| Flight log, missions, fleet & battery manager | ✅ works | SQLite in app-private storage (`android::app_data_dir`). |
+| Flight log, missions, vehicle & battery manager | ✅ works | SQLite in app-private storage (`android::app_data_dir`). |
 | Maps, terrain, weather | ✅ works | Network + the same tile cache as desktop. |
 | Widget layout editing by touch | ✅ works | Drag widgets between the docks with a finger in edit mode, same as with a mouse on desktop. |
 | Screen stays on while armed | ✅ works | The display does not time out while the aircraft is armed, during a continuous raw recording, with a telemetry feed that carries no arming state, or always with *Stay awake without connection*; otherwise the normal OS timeout applies. |
 | Bluetooth LE | ✅ works | Native GATT via `BleSerial.kt`; the same serial profiles as desktop. Listen-only mode (the GATT dump) is not implemented yet. |
-| Joystick / HID RC control | ❌ not implemented | The backend is per-OS (WGI / evdev / IOKit); Android has none, so no device is ever listed. |
-| Log import (.kflight / .rawmsp / .tlog) | ✅ works | Parsed in-process. A `.kflight` brings the flight, its track and its records; the archived original log files inside it (INAV blackbox, ArduPilot dataflash) are left behind — the mobile database never stores originals. ArduPilot `.bin` and PX4 `.ulg` import are desktop-only. |
-| Blackbox import (.txt / .bbl / .bfl) | ❌ desktop-only | Not offered, like ArduPilot `.bin` and PX4 `.ulg` — the mobile database keeps no original log files. Import on a desktop and bring flights over as `.kflight`. |
-| Video: camera / OTG capture device | ✅ works (tablets) | The WebView's own capture path (`getUserMedia`), no helper involved. Hidden on phones until the phone UI decides. |
+| Joystick / HID RC control | ❌ not offered | The backend is per-OS (WGI / evdev / IOKit) and has no Android implementation; mobile builds hide the RC tool and its Settings switch (`hasRcControl` in `src/lib/platform.ts`). |
+| Log import (all formats) | ✅ works | Parsed in-process, like on desktop. The picked `content://` document is copied into app-private scratch under its display name (the importers take format, craft name and file time from it) and removed after the import (`user_file::with_picked_file`). The mobile database never stores original log files — neither from a log import nor from a `.kflight` — so those flights have no HI-RES replay and no original-log export. |
+| Video: camera / OTG capture device | ✅ works | The WebView's own capture path (`getUserMedia`), no helper involved. Offered on phones and tablets (`KINDS` in `VideoPanel.svelte`). |
 | Video: RTSP (MJPEG / H.264 / HEVC) | ✅ works | Runs entirely on Kite's built-in RTSP client — no engine helpers (an Android app cannot spawn them, so the desktop engines are not offered). H.264/HEVC decode in device hardware onto a native surface below the WebView; MJPEG rides the multipart path. Native capture (ffmpeg) is not offered — the OS's own capture devices arrive through the camera kind. |
 | Raw-log folder | ✅ move | Browse grants ONE folder via the system picker (scoped storage — no permission). The raw writers need real paths, which a SAF grant cannot provide, so they write app-private and the closed files are **moved into the folder at session end** (size read back, then the local file is deleted). The database stays app-private; it leaves and returns as a file (Settings → Data → Export / Import database). |
 | Exports to `Documents/` | ⚠️ different | Scoped storage makes Documents a MediaStore collection, not a path — exports go through the system share/save dialog instead. |
 
 Where a feature is missing the backend returns a clear message rather than failing to build, so the
 rest of the app is unaffected.
+
+### iOS / iPadOS
+
+Needs a Mac with the full **Xcode** (not only the Command Line Tools), Node.js and Rust, plus an Apple
+ID with a signing team set in the Xcode project (target → *Signing & Capabilities* → *Automatically
+manage signing*); distribution builds need an Apple Developer account. Two scripts drive the whole
+Tauri iOS flow — web UI, Rust core as a static library, Xcode wrapper:
+
+```bash
+scripts/run-ipad.sh                 # dev run with live reload on a connected device (auto-picked)
+scripts/run-ipad.sh "My iPad"       # target a device by name
+scripts/build-ios.sh                # signed release .ipa
+```
+
+`src-tauri/gen/apple` is **generated and gitignored**, unlike the Android project: the scripts create
+it on the first run (`FORCE_INIT=1` regenerates it, e.g. after changing the minimum iOS version in
+`tauri.conf.json` → `bundle.iOS.minimumSystemVersion`) and re-apply the project fixes from
+`scripts/lib/ios-project.sh` every time. The device needs Developer Mode switched on and must trust the
+Mac.
 
 ## Workflow
 
@@ -275,10 +292,17 @@ Other useful commands:
 ```bash
 just --list          # list all commands
 just check           # svelte-check + cargo check
+just check-watch     # svelte-check in watch mode
+just check-android   # cargo check of the Rust backend for Android (needs NDK_HOME)
 just build           # production build for the current platform
 just build-windows   # explicit Windows release build
 just build-linux     # explicit Linux release build
 just build-macos     # explicit macOS universal build (unsigned; adds mac targets + ffmpeg)
+just notarize-macos  # sign + notarize the built macOS bundle (Apple Developer account)
+just build-android   # Android APKs, arm64 + armv7
+just build-android-aab  # Android App Bundle for Google Play (maintainer)
+just dev-android     # Android dev build on a connected device / emulator, hot reload
+just update-manifest # sign the release/ files + write latest.json (maintainer, needs the updater key)
 just clean           # clean build artifacts
 ```
 
@@ -325,8 +349,9 @@ just check
 
 runs `npm run check` (svelte-check + TypeScript) and `cargo check`. `just check` / `just clean` have
 platform-specific variants (via just's `[windows]` / `[unix]` attributes) and pick the right one
-automatically. CI runs the same checks (plus clippy) on every push and pull request; full release builds
-are not run in CI.
+automatically. CI runs the same checks on Windows, Linux and macOS on every push and pull request,
+plus clippy (informational), `cargo test`, a `cargo check` for iOS (`aarch64-apple-ios`, on the macOS
+runner) and one for Android (`aarch64-linux-android`); full release builds are not run in CI.
 
 ## Troubleshooting
 

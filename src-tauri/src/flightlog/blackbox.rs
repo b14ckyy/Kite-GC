@@ -47,6 +47,8 @@ struct HeaderMetadata {
     /// Waypoint count from `H waypoints:<count>,<flag>` (only the count is used).
     logged_wp_count: Option<i64>,
     start_time: Option<DateTime<Utc>>,
+    /// The header time had no UTC offset and is taken as local time at the flight location.
+    start_time_is_local: bool,
     /// Heuristic platform type (0=multirotor, 1=airplane) derived from the logged field set.
     platform_type: u8,
 }
@@ -101,8 +103,8 @@ where
     let (start_time, start_time_from_header) = resolve_start_time(&header, file_path);
     eprintln!("[BBX-HEADER] craft={:?}, header_start_time={:?}, resolved_start_time={}", craft_name, header.start_time, start_time.to_rfc3339());
 
-    // The duplicate check runs AFTER decode + the UTC correction below: the stored start_time is true UTC
-    // (ADR-048), and the offset needs the decoded GPS start position.
+    // The duplicate check runs after the decode: a header time without a UTC offset is corrected with
+    // the location's offset, which needs the decoded GPS start position.
 
     // A flash download imports log by log; an error says which one failed.
     let numbered = |e: String| match log_index {
@@ -198,23 +200,22 @@ where
     eprintln!("[BBX-DISTANCE] total_distance_m={:.2}, max_distance_m={:.2}, start_lat={:?}, start_lon={:?}, prev_lat={:?}, prev_lon={:?}",
         total_distance_m, max_distance_m, start_lat, start_lon, prev_lat, prev_lon);
 
-    // Capture before constructing Flight (which moves other header fields out).
     let logged_wp_count = header.logged_wp_count;
 
-    // INAV Blackbox stores the pilot's LOCAL time in the header: resolve the location's offset and back-
-    // compute the true-UTC start (ADR-048); the 3D sun lighting reads `start_time` as true UTC.
+    // INAV writes the header time with its UTC offset (`tz_offset`, 0 by default), so it is already an
+    // absolute instant, as is the file-time fallback. Only a header time without an offset is local
+    // time and gets the flight location's offset subtracted (ADR-048).
     let utc_offset_min = match (start_lat, start_lon) {
         (Some(la), Some(lo)) => super::timezone::offset_min_at(la, lo, start_time),
         _ => None,
     };
     let start_time = match utc_offset_min {
-        Some(off) => start_time - Duration::minutes(off as i64),
-        None => start_time,
+        Some(off) if header.start_time_is_local => start_time - Duration::minutes(off as i64),
+        _ => start_time,
     };
     let end_time = start_time + Duration::microseconds(duration_us);
 
-    // Duplicate check on the *corrected* (true-UTC) start_time — the same value stored below, so a
-    // re-import of the same log matches regardless of the header's local-time offset (ADR-048).
+    // Same value as stored below, so a re-import of the same log matches.
     if !force_import {
         report(70, "check-dup", "Checking for duplicate flights...");
         eprintln!("[DUP-CHECK] craft_name={:?}, start_time={}, force_import={}", craft_name, start_time.to_rfc3339(), force_import);
@@ -303,7 +304,7 @@ where
     report(96, "archive", "Archiving original Blackbox file...");
     // Only this log's bytes (a flash download holds every flight); the slice is cut exactly where
     // blackbox_decode splits, so it is a valid standalone log.
-    db::insert_blackbox_file(
+    db::archive_original(
         conn,
         flight_id,
         &file_path
@@ -971,12 +972,14 @@ fn extract_header_metadata(log: &[u8]) -> HeaderMetadata {
         .collect::<Vec<_>>()
         .join("\n");
 
+    let header_time = find_header_datetime(&header_text);
     HeaderMetadata {
         craft_name: find_header_value(&header_text, &["Craft name", "Pilot name", "Name"]),
         fc_version: find_header_value(&header_text, &["Firmware revision", "Firmware version"]),
         board_id: find_header_value(&header_text, &["Board information", "Board"]),
         logged_wp_count: parse_waypoint_count(&header_text),
-        start_time: find_header_datetime(&header_text),
+        start_time: header_time.map(|(time, _)| time),
+        start_time_is_local: header_time.is_some_and(|(_, is_local)| is_local),
         platform_type: parse_platform_type(&header_text),
     }
 }
@@ -1048,15 +1051,15 @@ fn find_header_value(text: &str, labels: &[&str]) -> Option<String> {
     None
 }
 
-fn find_header_datetime(text: &str) -> Option<DateTime<Utc>> {
+/// The header's start time and whether it is local time (no UTC offset in the header).
+fn find_header_datetime(text: &str) -> Option<(DateTime<Utc>, bool)> {
     let candidates = ["Log start datetime", "Datetime", "Date"];
     for label in candidates {
         if let Some(value) = find_header_value(text, &[label]) {
-            eprintln!("[BBX-DATETIME] raw header '{}' = {:?}", label, value);
-            if let Some(parsed) = parse_header_datetime(&value) {
-                eprintln!("[BBX-DATETIME] parsed = {}", parsed.to_rfc3339());
+            if let Some((parsed, is_local)) = parse_header_datetime(&value) {
+                log::info!("Blackbox header '{label}' = {value} -> {} (local: {is_local})", parsed.to_rfc3339());
                 if (MIN_PLAUSIBLE_YEAR..=MAX_PLAUSIBLE_YEAR).contains(&parsed.year()) {
-                    return Some(parsed);
+                    return Some((parsed, is_local));
                 }
                 log::warn!(
                     "Blackbox header '{label}' is {value} (year {}) — outside {MIN_PLAUSIBLE_YEAR}..={MAX_PLAUSIBLE_YEAR}, \
@@ -1069,21 +1072,16 @@ fn find_header_datetime(text: &str) -> Option<DateTime<Utc>> {
     None
 }
 
-fn parse_header_datetime(raw: &str) -> Option<DateTime<Utc>> {
-    let formats = [
-        "%Y-%m-%dT%H:%M:%S%.fZ",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y/%m/%d %H:%M:%S",
-        "%d.%m.%Y %H:%M:%S",
-    ];
-    for format in formats {
-        if let Ok(parsed) = NaiveDateTime::parse_from_str(raw, format) {
-            return Some(Utc.from_utc_datetime(&parsed));
-        }
+/// The flag is true when the value has no UTC offset; its clock time is then returned as UTC.
+fn parse_header_datetime(raw: &str) -> Option<(DateTime<Utc>, bool)> {
+    if let Ok(parsed) = DateTime::parse_from_rfc3339(raw) {
+        return Some((parsed.with_timezone(&Utc), false));
     }
-    DateTime::parse_from_rfc3339(raw)
-        .ok()
-        .map(|value| value.with_timezone(&Utc))
+    let local_formats = ["%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M:%S", "%d.%m.%Y %H:%M:%S"];
+    local_formats
+        .iter()
+        .find_map(|format| NaiveDateTime::parse_from_str(raw, format).ok())
+        .map(|parsed| (Utc.from_utc_datetime(&parsed), true))
 }
 
 /// Flight start time, plus whether it came from the log's own header. A header time is per-log; the
@@ -1134,4 +1132,29 @@ pub(crate) fn find_decoder() -> Option<PathBuf> {
     }
 
     None
+}
+
+#[cfg(test)]
+mod header_time_tests {
+    use super::*;
+
+    #[test]
+    fn a_header_time_with_utc_offset_is_an_absolute_instant() {
+        let (time, is_local) = parse_header_datetime("2026-11-27T14:32:10.000-08:00").unwrap();
+        assert_eq!(time.to_rfc3339(), "2026-11-27T22:32:10+00:00");
+        assert!(!is_local);
+        let (time, is_local) = parse_header_datetime("2026-11-27T22:32:10.000+00:00").unwrap();
+        assert_eq!(time.to_rfc3339(), "2026-11-27T22:32:10+00:00");
+        assert!(!is_local);
+        let (time, is_local) = parse_header_datetime("2026-11-27T22:32:10.000Z").unwrap();
+        assert_eq!(time.to_rfc3339(), "2026-11-27T22:32:10+00:00");
+        assert!(!is_local);
+    }
+
+    #[test]
+    fn a_header_time_without_offset_is_local() {
+        let (time, is_local) = parse_header_datetime("2026-11-27 14:32:10").unwrap();
+        assert_eq!(time.to_rfc3339(), "2026-11-27T14:32:10+00:00");
+        assert!(is_local);
+    }
 }

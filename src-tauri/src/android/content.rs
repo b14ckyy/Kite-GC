@@ -58,11 +58,27 @@ fn parse_uri<'l>(env: &mut jni::JNIEnv<'l>, uri: &str) -> Result<JObject<'l>, St
 /// The file name the provider shows for document `uri` (`OpenableColumns.DISPLAY_NAME`); the URI
 /// itself need not contain it. `None` when the provider gives none.
 pub fn display_name(uri: &str) -> Result<Option<String>, String> {
+    query_column(uri, "_display_name")
+}
+
+/// Size in bytes of document `uri` (`OpenableColumns.SIZE`), when the provider knows it.
+pub fn size(uri: &str) -> Result<Option<u64>, String> {
+    Ok(query_column(uri, "_size")?.and_then(|s| s.trim().parse().ok()))
+}
+
+/// Last change of document `uri` in ms since the epoch (`Document.COLUMN_LAST_MODIFIED`), when the
+/// provider has one. Asked on its own: a provider that does not serve the column may reject the query.
+pub fn last_modified_ms(uri: &str) -> Result<Option<i64>, String> {
+    Ok(query_column(uri, "last_modified")?.and_then(|s| s.trim().parse().ok()))
+}
+
+/// One column of document `uri`'s row, read as a string (a cursor converts numbers).
+fn query_column(uri: &str, column_name: &str) -> Result<Option<String>, String> {
     let mut env = jvm::env()?;
     let resolver = resolver(&mut env)?;
     let juri = parse_uri(&mut env, uri)?;
 
-    let r = env.new_string("_display_name");
+    let r = env.new_string(column_name);
     let column = jvm::check(&mut env, r, "building the column name")?;
     let r = env.new_object_array(1, "java/lang/String", &column);
     let projection = jvm::check(&mut env, r, "building the projection")?;
@@ -87,16 +103,16 @@ pub fn display_name(uri: &str) -> Result<Option<String>, String> {
     }
 
     let r = env.call_method(&cursor, "moveToFirst", "()Z", &[]).and_then(|v| v.z());
-    let name = match jvm::check(&mut env, r, "Cursor.moveToFirst") {
+    let value = match jvm::check(&mut env, r, "Cursor.moveToFirst") {
         Ok(true) => {
             let r = env
                 .call_method(&cursor, "getString", "(I)Ljava/lang/String;", &[JValue::Int(0)])
                 .and_then(|v| v.l());
             match jvm::check(&mut env, r, "Cursor.getString") {
                 Ok(obj) if !obj.is_null() => {
-                    let jname = JString::from(obj);
-                    let r = env.get_string(&jname).map(String::from);
-                    jvm::check(&mut env, r, "reading the display name").map(Some)
+                    let jvalue = JString::from(obj);
+                    let r = env.get_string(&jvalue).map(String::from);
+                    jvm::check(&mut env, r, "reading the column").map(Some)
                 }
                 Ok(_) => Ok(None),
                 Err(e) => Err(e),
@@ -108,7 +124,7 @@ pub fn display_name(uri: &str) -> Result<Option<String>, String> {
     // An unclosed cursor leaks its window in the provider's process.
     let r = env.call_method(&cursor, "close", "()V", &[]).map(|_| ());
     let closed = jvm::check(&mut env, r, "Cursor.close");
-    name.and_then(|n| closed.map(|_| n))
+    value.and_then(|v| closed.map(|_| v))
 }
 
 /// Copy the file at `src` into the document `uri`, replacing its contents.

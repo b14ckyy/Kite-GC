@@ -30,7 +30,6 @@
   <SegmentedToggle
     options={OPTIONS}
     value={system}
-    size="sm"
     disabled={locked}
     onchange={(v) => setAutopilotSystem(v as AutopilotSystem)}
   />

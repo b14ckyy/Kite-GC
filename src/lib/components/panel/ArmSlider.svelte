@@ -24,14 +24,16 @@
   } = $props();
 
   const THRESHOLD = 0.92;
-  const KNOB = 30; // px
 
   let track: HTMLDivElement;
+  let knob: HTMLButtonElement;
+  // The knob follows the track height (--ctl-h), so its size is read, not assumed.
+  const knobSize = () => knob?.offsetWidth ?? 30;
   let dragging = $state(false);
   let pos = $state(0); // 0..1 knob position fraction
 
   function maxTravel(): number {
-    return Math.max(1, (track?.clientWidth ?? 1) - KNOB);
+    return Math.max(1, (track?.clientWidth ?? 1) - knobSize());
   }
 
   function start(e: PointerEvent) {
@@ -44,7 +46,9 @@
   function move(e: PointerEvent) {
     if (!dragging || !track) return;
     const rect = track.getBoundingClientRect();
-    const x = e.clientX - rect.left - KNOB / 2;
+    // The rect is in screen px (UI scale applied), the sizes in layout px.
+    const scale = rect.width / track.offsetWidth || 1;
+    const x = (e.clientX - rect.left) / scale - knobSize() / 2;
     pos = Math.min(1, Math.max(0, x / maxTravel()));
   }
 
@@ -68,6 +72,7 @@
 >
   <span class="hint" style="opacity: {1 - pos * 1.4}">{label}</span>
   <button
+    bind:this={knob}
     class="knob"
     style="transform: translateX({pos * maxTravel()}px)"
     class:dragging
@@ -89,7 +94,7 @@
     display: flex;
     align-items: center;
     width: 100%;
-    height: 34px;
+    height: var(--ctl-h, 34px);
     border-radius: 18px;
     border: 1px solid var(--as-border, #37a8db);
     background: var(--as-bg, rgba(55, 168, 219, 0.1));
@@ -123,8 +128,8 @@
     position: absolute;
     left: 2px;
     top: 1px;
-    width: 30px;
-    height: 30px;
+    width: calc(var(--ctl-h, 34px) - 4px);
+    height: calc(var(--ctl-h, 34px) - 4px);
     border-radius: 50%;
     border: none;
     background: var(--as-knob, #37a8db);

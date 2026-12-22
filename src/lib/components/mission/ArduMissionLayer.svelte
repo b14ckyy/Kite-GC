@@ -13,6 +13,7 @@
   import { onDestroy } from 'svelte';
   import L from 'leaflet';
   import { get } from 'svelte/store';
+  import { parseDegreesField } from '$lib/helpers/coordinateParse';
   import { wrapLng } from '$lib/utils/geo';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
@@ -24,10 +25,9 @@
     groupArduMission, groupEndIndex, type ArduGroup,
     MAV_CMD_NAV_WAYPOINT,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    type ArduWaypoint, type MavFrame,
+    type ArduWaypoint, type MavFrame, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
-  import { openContextMenu } from '$lib/stores/contextMenu';
-  import { buildArduWaypointMenu } from '$lib/helpers/arduWaypointMenu';
+  import { arduBatchEdit, openArduBatchEdit, closeArduBatchEdit } from '$lib/stores/arduBatchEdit';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
   import {
     CMD,
@@ -207,7 +207,7 @@
     const def = cmdDef(wp.command);
     const displayNum = idx + 1;
 
-    let html = `<div class="wp-editor-popup wp-editor-popup-ardu">`;
+    let html = `<div class="wp-editor-popup wp-editor-popup-ardu ctl-flight">`;
     html += `<div class="wpe-header"><span class="wpe-num">WP${displayNum}</span>${primaryCmdSelectHtml(wp.command, vehicle)}</div>`;
     html += `<div class="wpe-canonical-line"><span class="wpe-canonical">${cmdRawName(wp.command)}</span></div>`;
 
@@ -221,8 +221,8 @@
       if (!def.isTakeoff || wp.lat !== 0 || wp.lon !== 0 || !connected) {
         const latDeg = (wp.lat / 1e7).toFixed(7);
         const lonDeg = (wp.lon / 1e7).toFixed(7);
-        html += `<div class="wpe-row"><label>${$t('missionLayer.lat')}</label><input type="number" data-field="lat" value="${latDeg}" step="0.0000001" min="-90" max="90" class="wpe-coord-input"/></div>`;
-        html += `<div class="wpe-row"><label>${$t('missionLayer.lon')}</label><input type="number" data-field="lon" value="${lonDeg}" step="0.0000001" min="-180" max="180" class="wpe-coord-input"/></div>`;
+        html += `<div class="wpe-row"><label>${$t('missionLayer.lat')}</label><input type="text" data-field="lat" value="${latDeg}" class="wpe-coord-input"/></div>`;
+        html += `<div class="wpe-row"><label>${$t('missionLayer.lon')}</label><input type="text" data-field="lon" value="${lonDeg}" class="wpe-coord-input"/></div>`;
       }
     }
 
@@ -276,7 +276,15 @@
       for (const m of g.modifiers) flat.push(m.wp);
     }
     arduMission.set(flat);
-    arduSelectedWpIndex.set(newAnchor);
+    reselect(newAnchor);
+  }
+
+  /** Re-point the editor after a structural edit; a view-mode edit follows it. */
+  function reselect(i: number, edit: () => void = () => {}) {
+    const temp = get(arduTempEditWp) !== null;
+    edit();
+    arduSelectedWpIndex.set(i);
+    if (temp) arduTempEditWp.set(i);
   }
 
   function attachGroupEditorEvents(popup: L.Popup, group: ArduGroup) {
@@ -304,8 +312,8 @@
     const latInput = el.querySelector('input[data-field="lat"]') as HTMLInputElement | null;
     const lonInput = el.querySelector('input[data-field="lon"]') as HTMLInputElement | null;
     function applyCoordChange() {
-      const newLat = parseFloat(latInput?.value ?? '');
-      const newLon = parseFloat(lonInput?.value ?? '');
+      const newLat = parseDegreesField(latInput?.value ?? '', 90);
+      const newLon = parseDegreesField(lonInput?.value ?? '', 180);
       if (isNaN(newLat) || isNaN(newLon)) return;
       const cur = wp(); if (!cur) return;
       arduUpdateWp(idx, { ...cur, lat: Math.round(newLat * 1e7), lon: Math.round(newLon * 1e7) });
@@ -326,8 +334,8 @@
 
     el.querySelectorAll('button[data-modremove]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        arduRemoveWp(Number((btn as HTMLElement).dataset.modremove));
-        arduSelectedWpIndex.set(idx);
+        const removed = Number((btn as HTMLElement).dataset.modremove);
+        reselect(removed < idx ? idx - 1 : idx, () => arduRemoveWp(removed));
       });
     });
 
@@ -352,7 +360,7 @@
       updated.splice(at, 0, mod);
       arduMission.set(updated);
       // Inserting before the anchor shifts it down one; keep the editor on the same waypoint.
-      arduSelectedWpIndex.set(leading ? idx + 1 : idx);
+      reselect(leading ? idx + 1 : idx);
     });
 
     // Advanced-params expander(s): toggle the sibling body AND remember the state in `expandedAdv`, so a
@@ -486,13 +494,6 @@
           else if (currentSelIdx === i) arduClearWpSelection();
           else { arduSelectWpSingle(i); focusWaypointOnMap(latLng.lat, latLng.lng, 'marker'); }
         });
-        marker.on('contextmenu', (e: L.LeafletMouseEvent) => {
-          if (patternActive) return; // non-interactive while the pattern generator is open
-          // Right-click on an unselected marker selects it; on a selected one keeps the
-          // (multi-)selection so the menu can act on all of it.
-          if (!currentSelSet.has(i)) arduSelectWpSingle(i);
-          openContextMenu(e.originalEvent.clientX, e.originalEvent.clientY, buildArduWaypointMenu());
-        });
         if (draggable) {
           // Group drag: when the dragged marker is part of a multi-selection, every other selected
           // marker follows live (same offset) and the store commit moves them all in ONE undo step —
@@ -612,7 +613,7 @@
         updated.splice(bestInsertIdx, 0, newWaypointAt(e.latlng));
         arduRecordUndo();
         arduMission.set(updated);
-        arduSelectedWpIndex.set(bestInsertIdx);
+        arduSelectWpSingle(bestInsertIdx);
       };
 
       for (let s = 0; s < fpPositions.length - 1; s++) {
@@ -625,10 +626,11 @@
       }
     }
 
-    // Editor popup for the selected group (anchored on its primary waypoint) — shared framework with
-    // the content-signature redraw guard, so live redraws don't close an open dropdown.
-    const anchorLatLng = editing && selGroup?.anchor ? wpDisplayLatLng(selGroup.anchor, wps, home) : null;
-    if (editing && !patternActive && selGroup?.anchor && anchorLatLng) {
+    // Editor popup for the selected group, anchored on its primary waypoint; in view mode only after the
+    // panel's pencil.
+    const popupOn = editing || (selIdx >= 0 && $arduTempEditWp === selIdx);
+    const anchorLatLng = popupOn && selGroup?.anchor ? wpDisplayLatLng(selGroup.anchor, wps, home) : null;
+    if (popupOn && !patternActive && selGroup?.anchor && anchorLatLng) {
       const g = selGroup;
       renderEditorPopup(
         map, popupState, g.anchorIdx, anchorLatLng,
@@ -658,6 +660,42 @@
     };
   }
 
+  /** The marker of item `idx`, or of the waypoint a modifier belongs to. */
+  function markerForIdx(idx: number): L.Marker | undefined {
+    for (let i = idx; i >= 0; i--) if (markersByIdx.has(i)) return markersByIdx.get(i);
+    return undefined;
+  }
+
+  // Multi-selection in edit mode: the batch editor sits at the item picked last. Closed by hand, it stays
+  // shut until the selection changes.
+  let batchSelKey = '';
+  let batchIdx = -1;
+  function placeBatchPopup() {
+    const r = get(arduBatchEdit) && markerForIdx(batchIdx)?.getElement()?.getBoundingClientRect();
+    if (r) openArduBatchEdit({ left: r.left, right: r.right, top: r.top });
+  }
+  function syncBatchPopup() {
+    const listPick = arduWpListPick.pending;
+    arduWpListPick.pending = false;
+    const sel = [...currentSelSet];
+    // The 2D map stays mounted but hidden under the 3D view, which has no batch edit.
+    const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
+    if (!currentEditing || hidden || activeSurveyPattern.isActive || sel.length < 2) {
+      batchSelKey = '';
+      if (get(arduBatchEdit)) closeArduBatchEdit();
+      return;
+    }
+    const key = sel.join(',');
+    if (key === batchSelKey) { placeBatchPopup(); return; }
+    batchSelKey = key;
+    batchIdx = sel[sel.length - 1];
+    const marker = markerForIdx(batchIdx);
+    if (!marker) return;
+    if (listPick) map.panBy(map.latLngToContainerPoint(marker.getLatLng()).subtract(editorMarkerTarget(map)), { animate: true });
+    const r = marker.getElement()?.getBoundingClientRect();
+    if (r) openArduBatchEdit({ left: r.left, right: r.right, top: r.top });
+  }
+
   function onMapClick(e: L.LeafletMouseEvent) {
     if (!currentEditing) {
       // Outside edit mode a tap on empty map deselects the current waypoint.
@@ -673,19 +711,22 @@
 
   // svelte-ignore state_referenced_locally
   map.on('click', onMapClick);
+  // svelte-ignore state_referenced_locally
+  map.on('move zoomend', placeBatchPopup);
 
   $effect(() => {
     void activeSurveyPattern.isActive; // re-render (clear / restore) when entering or leaving pattern mode
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
-    void currentWps; void currentSelIdx; void currentEditing; void currentHome; void currentVehicle; void connected;
-    const render = () => renderMission(currentWps, currentSelIdx, currentEditing, currentHome, currentVehicle, currentActiveWp, connected);
+    void currentWps; void currentSelIdx; void currentEditing; void currentHome; void currentVehicle; void connected; void $arduTempEditWp;
+    const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, currentHome, currentVehicle, currentActiveWp, connected); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
 
   onDestroy(() => {
     unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubSystem(); unsubConn();
     map.off('click', onMapClick);
+    map.off('move zoomend', placeBatchPopup);
     closeEditorPopup(map, popupState);
     missionGroup.clearLayers();
     map.removeLayer(missionGroup);

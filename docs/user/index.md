@@ -1,6 +1,6 @@
 <p align="center" markdown>
-  ![Kite Ground Control](assets/branding/kitegc-logo-full.svg#only-light){ width="480" }
-  ![Kite Ground Control](assets/branding/kitegc-logo-full-light.svg#only-dark){ width="480" }
+  ![Kite Ground Control](assets/branding/kitegc-logo-full.svg#only-light){ width="480" .no-zoom }
+  ![Kite Ground Control](assets/branding/kitegc-logo-full-light.svg#only-dark){ width="480" .no-zoom }
 </p>
 
 **Kite Ground Control (Kite GC)** is a modern, cross-platform ground control station for
@@ -9,7 +9,7 @@ boats. It combines everything you expect from a GCS with a fast, intuitive inter
 you won't find anywhere else — like a full 3D flight view, a fleet & battery manager, and live video
 right next to the map.
 
-![Kite Ground Control in 3D mode](assets/main_interface_3d.png)
+![Kite Ground Control in 3D mode](assets/main_interface_3d.webp)
 /// caption
 Kite Ground Control flying in 3D mode.
 ///
@@ -50,8 +50,8 @@ Kite Ground Control flying in 3D mode.
 
 ## Supported setups
 
-- **Platforms:** Windows, Linux and macOS, Android phones and tablets, and iPhone / iPad (built from
-  source for now — see **[Installation](getting-started/installation.md)**).
+- **Platforms:** Windows, Linux and macOS, Android phones and tablets, and iPhone / iPad (public beta
+  on TestFlight — see **[Installation](getting-started/installation.md)**).
 - **Autopilots:** INAV (7.0+), ArduPilot (4.1+), and PX4.
 - **Aircraft:** fixed-wing, flying-wing, VTOL, multirotor, helicopter, rover, boat.
 - **Connections:** USB / serial, Bluetooth (SPP & BLE), TCP, and UDP.

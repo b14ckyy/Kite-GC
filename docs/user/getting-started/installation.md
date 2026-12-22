@@ -1,53 +1,28 @@
 # Installation
 
-Kite Ground Control is a small, self-contained desktop app (a few tens of MB — it uses your system's
-web view rather than bundling a whole browser). Grab the build for your platform from the
-[**Releases**](https://github.com/b14ckyy/Kite-GC/releases) page and you're ready to connect.
+Kite Ground Control is a small, self-contained app (a few tens of MB — it uses your system's web view
+rather than bundling a whole browser). Pick your platform, install it, and you're ready to connect.
 
 ## Downloads
 
-Every asset follows one naming scheme — `KiteGC_<OS>_<arch>_<version>_<type>` — so it's clear what you're
-grabbing:
+<!-- kite:downloads -->
 
-| Platform | Installer | Standalone | Portable |
-|---|---|---|---|
-| **Windows** (x64) | `..._installer.exe` (NSIS — install for you or all users) | — | `..._portable.zip` |
-| **Linux** (x64 / arm64) | `..._installer.deb` (Debian/Ubuntu) or `..._installer.rpm` (Fedora/openSUSE) | — | `..._portable.zip` |
-| **macOS** (universal) | `..._installer.dmg` | `..._standalone.zip` (the `.app`) | — |
-| **Android** | `KiteGC_Android_arm64_<version>_installer.apk`, or `..._armv7_...` if the arm64 one does not install (32-bit Android) | — | — |
+Release files are named `KiteGC_<OS>_<arch>_<version>_<type>`, where the type is one of:
 
-- **Installer** — integrates with your system (Start menu / app launcher, uninstaller).
-- **Standalone** — the macOS `.app`, zipped; runs without an install.
-- **Portable** — the bare executable, zipped **with an empty `.portable` marker** already inside, so all
-  data stays in a `data/` folder next to it (see [Installed vs portable mode](#installed-vs-portable-mode)).
+- `installer`
+- `portable`: Windows and Linux, see [Installed vs portable mode](#installed-vs-portable-mode)
+- `standalone`: the macOS `.app`, zipped — it runs without an install
 
-The macOS release also carries a `..._update.tar.gz` — the app bundle packed for Kite's in-app updater
-(**Update and Restart**, see [Settings → Updates](../reference/settings.md#updates)). You don't need to
-download it yourself.
+The macOS `..._update.tar.gz` belongs to the in-app updater
+([Settings → Updates](../reference/settings.md#updates)); you don't need to download it.
 
-!!! note "macOS: signed and notarized"
-    The macOS build is **universal** (Apple Silicon + Intel), **signed and notarized** since 1.0.0, so it
-    opens like any other app — no Gatekeeper warning, no right-click → Open. If you are still running a
-    beta or release candidate, replace it with the release build.
+## Platform notes
 
-!!! warning "macOS 13 (Ventura) or newer"
-    The macOS build targets **macOS 13**. Older systems are not supported — on macOS 11 or 12 the app
-    installs but does not start.
+### Windows
 
-### Android
+Run the installer — it installs for you or for all users — or unzip the portable ZIP anywhere.
 
-Download the `.apk` on the device and open it; Android asks once to allow installs from that browser
-or file manager. Phones get a dedicated landscape layout, tablets the desktop one. Links: **USB serial**
-over an OTG cable (Android asks per device — pick Kite in the dialog when you plug the cable in),
-**Bluetooth LE** (the first scan asks for the *Nearby devices* permission) and **Wi-Fi** (UDP / TCP).
-Data lives in the app's private storage; **Settings → Data** exports the flight database as a file
-and can move the raw logs to a shared folder. See [Connecting](../guides/connecting.md) for what happens while
-Kite is in the background.
-
-**iPhone / iPad**: no public download yet — the app builds from source (see
-[Building from source](../for-developers/building.md)).
-
-### Linux quick install
+### Linux
 
 ```bash
 # Debian / Ubuntu
@@ -61,45 +36,59 @@ unzip KiteGC_Linux_*_portable.zip -d kite-gc
 ./kite-gc/kite-gc
 ```
 
-There is no AppImage from Kite 2.0 on. The portable ZIP is the download that runs without an install;
-it uses your system's WebKitGTK 4.1 and GStreamer, which the `.deb` and `.rpm` ask your package
-manager for.
+The portable ZIP uses your system's WebKitGTK 4.1 and GStreamer, which the `.deb` and `.rpm` ask your
+package manager for. There is no AppImage from Kite 2.0 on.
 
-!!! warning "Linux: your distribution needs to be reasonably current"
-    The Linux downloads are compiled on Ubuntu 24.04 and need **glibc 2.39 or newer** — Ubuntu 24.04+,
-    Debian 13 (Trixie), Raspberry Pi OS Trixie, Fedora 40+ or a current rolling release. On an older
-    system they refuse to start with a message like `version 'GLIBC_2.39' not found`. **Debian 12,
-    Raspberry Pi OS Bookworm and Ubuntu 22.04 are below that line.** It applies to every Linux
-    download, the portable ZIP included.
+!!! warning "Linux: needs a current distribution (glibc 2.39 or newer)"
+    Every Linux download, the portable ZIP included, is compiled on Ubuntu 24.04. They run on Ubuntu
+    24.04+, Debian 13 (Trixie), Raspberry Pi OS Trixie, Fedora 40+ or a current rolling release. On
+    **Debian 12, Raspberry Pi OS Bookworm and Ubuntu 22.04** they refuse to start with a message like
+    `version 'GLIBC_2.39' not found`.
 
-    **On those same older systems, video has a problem we cannot package around.** They ship
-    WebKitGTK 2.50, and Kite runs inside that engine. In the 2.50 series a stopped video stream can
-    leave the engine spinning — we measured a permanently busy CPU core that only quits when the app
-    does. Debian 13 and Ubuntu 24.04 carry 2.52, where this does not happen. So an older distribution
-    is not merely unsupported by these downloads; it is a system on which Kite's video would misbehave
-    however you installed it.
+    You can **[build Kite yourself](../for-developers/building.md)** on such a system, but video
+    misbehaves there however you installed it: those systems ship WebKitGTK 2.50, in which a stopped
+    video stream can leave a CPU core permanently busy until Kite is closed. WebKitGTK 2.52 (Debian 13,
+    Ubuntu 24.04) does not do this. The only real fix is a newer distribution.
 
-    You can still **[build Kite yourself](../for-developers/building.md)** on an older distribution and
-    everything else will work — but the video issue comes from your system's browser engine, so a
-    self-built copy has it too. The only real fix is a newer distribution.
+### macOS
+
+One **universal** build for Apple Silicon and Intel, **signed and notarized**: it opens like any other
+app, without a Gatekeeper warning. If you are still running a beta or release candidate, replace it
+with the release build.
+
+It needs **macOS 13 (Ventura) or newer** — on macOS 11 or 12 the app installs but does not start.
+
+### Android
+
+Kite needs **Android 7.0 or newer**.
+
+To install an `.apk` by hand, download it on the device and open it; Android asks once to allow
+installs from that browser or file manager. Kite keeps its data in the app's private storage, so
+uninstalling the app deletes your flights: export them first, see
+[Logbook and logs](mobile.md#logbook-and-logs), which also covers moving the raw logs to a folder of
+your own.
+
+Layouts, connections and what differs from the desktop:
+[Kite on Android, iPhone and iPad](mobile.md).
+
+### iPhone and iPad
+
+The app is a public beta on **TestFlight**: install Apple's TestFlight app, then open the
+[invitation link](https://testflight.apple.com/join/nHHaavXa) on the device. The App Store version
+follows later. It needs **iOS / iPadOS 16 or newer**. See [Kite on Android, iPhone and iPad](mobile.md).
 
 ## Installed vs portable mode
 
-You can run Kite two ways:
+- **Installed** (`.exe` / `.deb` / `.rpm` / `.dmg`) — integrates with your system (Start menu / app
+  launcher / Applications, uninstaller) and keeps its data in your user profile.
+- **Portable** (Windows and Linux) — the ZIP holds the executable **and** an empty file named
+  **`.portable`**. With that file next to the executable Kite keeps **everything** — flight database,
+  raw logs, video recordings, RC control profiles, downloaded helper tools — in a `data/` folder
+  beside it and writes nothing to your user profile. Good for a USB stick or a folder you move between PCs.
 
-- **Installed** (the `.exe` / `.deb` / `.rpm` / `.dmg`) — integrates with your system (Start menu / app
-  launcher / Applications, uninstaller) and stores its data in your user profile (see
-  [below](#where-your-data-is-stored)).
-- **Portable** — unzip the `..._portable.zip`: it already contains the executable **and** an empty file
-  named **`.portable`**, so Kite keeps **everything** — the flight database, raw logs, and any downloaded
-  helper tools — in a single `data/` folder **next to the executable**, writing nothing to your user
-  profile. (You can also add a `.portable` file next to the executable yourself.)
-
-!!! tip "When to go portable"
-    Portable mode is ideal for a USB stick or a self-contained folder you can move between PCs, or when
-    you want zero footprint outside the app's own directory. To switch a portable copy back to a normal
-    install, just delete the `.portable` file (your data stays in `data/`). Portable mode applies to the
-    **Windows** and **Linux** builds; on macOS the app runs from `/Applications` as a normal install.
+Delete the `.portable` file to turn a portable copy into a normal install (your data stays in
+`data/`); add one next to the executable to do the opposite. On macOS the app always runs as a normal
+install.
 
 ## Where your data is stored
 
@@ -110,21 +99,24 @@ In a normal install Kite follows each OS's conventions; in portable mode everyth
 |---|---|---|---|---|
 | Flight database (`flights.db`) | `%APPDATA%\kite-gc\` | `~/.local/share/kite-gc/` | `~/Library/Application Support/kite-gc/` | `<app>/data/` |
 | Raw logs (`.tlog`, raw-MSP) | `Documents\KiteGC\` | `~/Documents/KiteGC/` (XDG) | `~/Documents/KiteGC/` | `<app>/data/` |
+| Video recordings (default location) | `Videos\KiteGC\` | `~/Videos/KiteGC/` (XDG) | `~/Movies/KiteGC/` | `<app>/data/Videos/` |
+| [RC control profiles](../guides/rc-control.md) | `Documents\KiteGC\HID-Profiles\` | `~/Documents/KiteGC/HID-Profiles/` (XDG) | `~/Documents/KiteGC/HID-Profiles/` | `<app>/data/HID-Profiles/` |
+| Airspace data, terrain cache, replay work files (`aero-cache`, `terrain`, `sessions`, `hires-cache`, `scratch`) | `%APPDATA%\kite-gc\` | `~/.local/share/kite-gc/` | `~/Library/Application Support/kite-gc/` | `<app>/data/` |
 | Downloaded helper tools | `%APPDATA%\kite-gc\bin\` | `~/.local/share/kite-gc/bin/` | `~/Library/Application Support/kite-gc/bin/` | `<app>/data/bin/` |
 | [Custom maps](../guides/custom-maps.md#the-map-folder) (default location) | `%APPDATA%\kite-gc\custom_maps\` | `~/.local/share/kite-gc/custom_maps/` | `~/Library/Application Support/kite-gc/custom_maps/` | `<app>/data/custom_maps/` |
 | Preferences & layout (settings, widget/panel layout) | web-view storage in your user profile | web-view storage in your user profile | web-view storage in your user profile | `<app>/data/` |
 | Window size & position | `%APPDATA%\com.kitegc.app\` | `~/.config/com.kitegc.app/` | `~/Library/Application Support/com.kitegc.app/` | not saved in portable mode |
 
-Your **preferences and layout** are kept in the web view's local storage — Microsoft **WebView2** on
-Windows, **WebKitGTK** on Linux, **WKWebView** on macOS — **not inside the program file**. In **portable
-mode** Kite redirects that storage into the `data/` folder next to the executable, so a portable copy
-carries its settings with it. (One exception: on Windows, portable mode doesn't restore the **window
-size/position**, because that path can't be redirected.)
+**Preferences and layout** live in the web view's local storage (WebView2 on Windows, WebKitGTK on
+Linux, WKWebView on macOS). Portable mode redirects that storage into `data/`, so a portable copy
+carries its settings with it. One exception: a portable copy does not restore the window size and
+position, because that path cannot be redirected.
 
 !!! note "Custom locations"
     The **database folder** and the **raw-log folder** are independent and can each be pointed
-    anywhere in **Settings** — handy for putting the database on a larger or faster drive. On Windows
-    the Documents path follows a OneDrive relocation automatically.
+    anywhere in **[Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook)** —
+    handy for putting the database on a larger or faster drive. On Windows the Documents path follows
+    a OneDrive relocation automatically.
 
 ## Memory requirements
 
@@ -135,6 +127,7 @@ with the size of the window in pixels. The 3D view and a larger screen need more
 |---|---|---|
 | **Android** | 1 GB | 2 GB |
 | **Desktop** (Windows, Linux, macOS) | 2 GB | 4 GB |
+| **Raspberry Pi 4 / 5** | a model with 4 GB | a model with 8 GB |
 
 "Free" means available to Kite while it runs, on top of the system and your other apps. The recommended
 values also cover 4K and ultrawide screens with headroom.
@@ -143,21 +136,21 @@ values also cover 4K and ultrawide screens with headroom.
 
 The app itself is small. What grows over time is your flight data:
 
-- **Flight database** — grows with recorded telemetry (a time-series per flight). Typical flights are
-  modest; a large library built over many flights can reach tens to a few hundred MB.
-- **Imported onboard logs** (INAV Blackbox, ArduPilot Dataflash, PX4 ULog) keep the **original log file
-  inside the database** — these are the biggest single contributor. You can **delete the stored
-  original** for a flight at any time (from its logbook entry) to reclaim that space while keeping the
-  decoded data.
-- **Raw logs** (`.tlog` / raw-MSP) are written separately under `Documents/KiteGC` and grow with use —
-  housekeep them as you like; they're independent of the database.
+- **Flight database** — a time series per flight. A large library built over many flights can reach
+  tens to a few hundred MB.
+- **Imported onboard logs** (INAV Blackbox, ArduPilot Dataflash, PX4 ULog) keep the **original log
+  file inside the database** and are the biggest single contributor. You can delete the stored
+  original of a flight from its logbook entry and keep the decoded data.
+- **Raw logs** (`.tlog` / raw-MSP) are written separately under `Documents/KiteGC`, independent of the
+  database.
 
-Keeping it tidy:
+To get space back:
 
-- Deleting flights reclaims space incrementally (the database auto-shrinks over time).
-- **Settings → Data → Compact Database** (desktop) rebuilds the whole file for maximum reclaim.
-  Kite is blocked while it runs (minutes on a slow drive), so do it between flights.
-- Move the database to another drive via **Settings** if space is tight.
+- **Deleting flights** shrinks the database over time.
+- **Compact Database** (desktop) in
+  [Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook) rebuilds the whole file
+  at once. Kite is blocked while it runs (minutes on a slow drive), so do it between flights.
+- **Database Folder** (desktop) in the same place moves the database to another drive.
 
 ## External dependencies & automatic downloads
 

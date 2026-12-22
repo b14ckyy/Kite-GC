@@ -65,12 +65,11 @@ struct Shared {
     /// stepper, read by the decode loop per frame.
     buffer_frames: AtomicU32,
     stopping: AtomicBool,
-    /// No surface on screen (frontend `set_visible(false)`: the docked window parked, the
-    /// widget on the other grid page). The decoder keeps running — stopping it would cost a
-    /// keyframe wait on return — but decoded frames are released WITHOUT rendering
-    /// (PHONE_VIDEO.md D7): no surface queue, no composition for a picture nobody sees.
+    /// No surface on screen (frontend `set_visible(false)`): the decoder keeps running — a stop
+    /// would cost a keyframe wait on return — but releases frames unrendered (PHONE_VIDEO.md D7).
     hidden: AtomicBool,
-    /// Frames released unrendered while hidden (Debug Monitor readout).
+    /// Frames that arrived but were not shown: released unrendered while hidden, or dropped while
+    /// the surface the sink once had is gone (app in the background). Liveness for the watchdog.
     dropped_hidden: AtomicU64,
 }
 
@@ -152,7 +151,7 @@ impl AndroidVideoSink {
         }
     }
 
-    /// Frames decoded but released unrendered while no surface was on screen.
+    /// Frames that arrived while no surface was on screen or none existed.
     pub fn frames_dropped_hidden(&self) -> u64 {
         self.shared.dropped_hidden.load(Ordering::Relaxed)
     }
@@ -193,19 +192,20 @@ impl Drop for AndroidVideoSink {
 /// The decode thread: (re)acquire surface → build decoder → pump AUs until stop or surface
 /// loss. One iteration of the outer loop = one decoder session on one surface.
 fn decode_loop(mime: &'static str, rx: &Receiver<Cmd>, shared: &Shared) {
-    // A resumed session starts clean on the next IDR/IRAP; the very first session takes the
-    // stream as it comes (the depacketizer prepends parameter sets and the client starts
-    // delivery on an intra frame where the source provides one).
+    // A rebuilt session starts clean on the next IDR/IRAP. The first one takes the stream as it
+    // comes: its start is dropped while the new view gets its surface, so it usually begins mid-GOP.
     let mut wait_for_idr = false;
+    let mut had_surface = false;
     // Current orientation, kept across decoder sessions (the frontend syncs it right after
     // the sink starts, so it can arrive while we still wait for the first surface).
     let mut orient = (false, false);
 
     'session: loop {
-        let window = match wait_for_surface(rx, shared, &mut orient) {
+        let window = match wait_for_surface(rx, shared, &mut orient, had_surface) {
             Some(w) => w,
             None => return, // stopped (or initial timeout — error already recorded)
         };
+        had_surface = true;
         let generation = view_host::generation().unwrap_or(0);
 
         let Some(codec) = MediaCodec::from_decoder_type(mime) else {
@@ -315,6 +315,7 @@ fn wait_for_surface(
     rx: &Receiver<Cmd>,
     shared: &Shared,
     orient: &mut (bool, bool),
+    had_surface: bool,
 ) -> Option<NativeWindow> {
     let started = Instant::now();
     let mut reported_first_timeout = false;
@@ -331,10 +332,8 @@ fn wait_for_surface(
             }
         }
         // The INITIAL surface must arrive quickly (the view is one UI hop away); report a
-        // clear error if it never does. Presentation counter > 0 means we ran before — then
-        // this is a background/rebuild wait, which is open-ended by design.
-        let ran_before = shared.presented.load(Ordering::Relaxed) > 0;
-        if !ran_before && started.elapsed() > FIRST_SURFACE_TIMEOUT && !reported_first_timeout {
+        // clear error if it never does. A wait for a surface to come back is open-ended by design.
+        if !had_surface && started.elapsed() > FIRST_SURFACE_TIMEOUT && !reported_first_timeout {
             reported_first_timeout = true;
             shared.fail("no output surface appeared".to_string());
             return None;
@@ -342,7 +341,13 @@ fn wait_for_surface(
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(Cmd::Stop) | Err(RecvTimeoutError::Disconnected) => return None,
             Ok(Cmd::Orient { mirror, rotate180 }) => *orient = (mirror, rotate180),
-            Ok(Cmd::Frame(..)) => {} // dropped — nothing to decode onto yet
+            // Dropped — nothing to decode onto yet. Counted once the sink had a surface: the source
+            // is alive, only the surface is away.
+            Ok(Cmd::Frame(..)) => {
+                if had_surface {
+                    shared.dropped_hidden.fetch_add(1, Ordering::Relaxed);
+                }
+            }
             Err(RecvTimeoutError::Timeout) => {}
         }
     }

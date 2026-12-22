@@ -9,9 +9,9 @@ Number fields with **+ / −** buttons also take the mouse wheel: click into the
 wheel — up increases, down decreases, and turning fast steps in bigger increments. A field you haven't
 clicked into ignores the wheel, so scrolling the panel never changes a value by accident.
 
-![The Settings panel](../assets/getting-started/panels/settings.png)
+![The Settings panel](../assets/getting-started/panels/settings.webp)
 /// caption
-The Settings panel, grouped into labelled sections.
+The Settings panel on its **Interface** tab, in full length.
 ///
 
 ## Interface tab
@@ -21,16 +21,20 @@ The Settings panel, grouped into labelled sections.
 | Setting | What it does | Default |
 |---|---|---|
 | **Map Provider** | The map imagery source — used by **both the 2D map and the 3D globe**. After the built-in maps the list shows your custom online providers under **Custom online maps**; on the desktop it ends with your offline maps under **Custom offline maps**, each marked **▦**. Both are set up under **[Providers](#providers)** (Map tab). See **[Your own maps](../guides/custom-maps.md)**. | ESRI Hybrid |
-| **Night Mode** | Dim the 2D map at night — Off / Auto (by local time) / On. | Auto |
+| **Night Mode** | Dim the 2D map at night — Off / Auto / On. **Auto** dims gradually with the height of the sun at your position (*Your Location*, else the aircraft's home position, else the last map centre); **On** dims fully. | Auto |
 | **Power Saving** | Saves battery and graphics load — Off / On / Auto (on while running on battery). While active the map draws the moving aircraft at 20 instead of 60 frames per second, in the 2D and the 3D view; panels, scrolling and the widgets keep their pace. It also drops the smooth bar animations in the speed and battery widgets, so those read the current value directly, and the frosted-glass blur behind panels and widgets. On phones and tablets the glass blur over the map is always off; only the panels keep it. | Auto |
 | **Your Location** | Your detected position (used as a fallback reference). **Detect** re-runs OS geolocation. | — |
-| **GCS marker** | How the ground-station position is sourced — Off / Manual (draggable — place it once; **Reset** snaps it back to *Your Location*) / Continuous (live). Used as the reference when no aircraft fix is available. While your own position is still unknown, the aircraft's home position stands in for it. | Continuous |
+| **GCS marker** | How the ground-station position is sourced — Off / Manual (draggable — place it once, or right-click the 2D map and choose **Set GCS here**; **Reset** snaps it back to *Your Location*) / Continuous (live). Used as the reference when no aircraft fix is available. While your own position is still unknown, the aircraft's home position stands in for it. | Continuous |
 
 ### HUD Widgets
 
 Toggle each **widget** on or off; the indicator shows which dock it currently lives in. For what each
 widget shows, see the **[Quick tour](../getting-started/quick-tour.md)**. By default Battery, Speed, AHI,
 Altitude and Compass sit in the bottom dock and Home, RC Link and GPS in the right dock; the rest are off.
+
+On a phone the indicator reads **Page 1** / **Page 2** (the widget column), **Bottom left**,
+**Bottom centre**, **Bottom right** or **Off**. When the widget grid is full on both pages, switching
+another widget on shows **No free slot** — shrink or switch off another widget first.
 
 ### Units
 
@@ -51,7 +55,8 @@ These are **global** — every widget, map read-out and panel follows them. See
 |---|---|---|
 | **Altitude** | The altitude above which the aircraft is flagged (also the reference for altitude track-colouring). | 120 m |
 | **Battery alert** | The charge % at which the battery widget enters its alert state (and multi-battery AUTO drops to the lowest pack). See **[Batteries](../guides/batteries.md)**. | 30 % |
-| **System Messages** | How many in-app notifications to show — Off / Errors / Warnings / All / Debug (verbose). *All* shows everything up to the firmware's info level; *Debug (verbose)* adds its developer-level texts (MAVLink severity *debug* — ArduPilot's "Sending unknown message …", for example), without a sound. **Currently MAVLink (ArduPilot / PX4) only** — INAV has no equivalent message source. | Warnings |
+| **System Messages** | How many in-app notifications to show — Off / Errors / Warnings / All / Debug (verbose). *All* shows everything up to the firmware's info level; *Debug (verbose)* adds its developer-level texts (MAVLink severity *debug* — ArduPilot's "Sending unknown message …", for example), without a sound. **MAVLink links only** (ArduPilot, PX4, and INAV when connected over MAVLink); an INAV connected over MSP sends no such messages. See **[System messages](../guides/telemetry-and-display.md#system-messages)**. | Warnings |
+| **System Message Sound** | The tones that come with the system messages shown. The **Telemetry lost** alarm sounds either way. | On |
 
 ### UI
 
@@ -100,6 +105,11 @@ App Store tell you about new versions themselves, and GitHub releases have no iO
 
 ## Map tab { #map }
 
+![The Map tab of the Settings panel](../assets/getting-started/panels/settings_map.webp){ width="406" }
+/// caption
+The **Map** tab.
+///
+
 ### 3D View
 
 | Setting | What it does | Default |
@@ -134,8 +144,14 @@ See **[Missions](../guides/missions.md)**.
 |---|---|---|
 | **Tile Cache** | On-disk cache size for the map imagery (**No Cache**, 100 MB … 5 GB), with a usage bar and **Clear**. Used by **both 2D and 3D**, and what makes the map work **offline**. Custom online providers use it like the built-in maps; custom offline maps are read from disk and never go into this cache. | 200 MB |
 | **Terrain Cache** | Disk cache for the Copernicus terrain used by terrain analysis (size read-out + **Clear**). | — |
+| **Airspace Data** | The OpenAIP data of the [Airspace Manager](../guides/airspace.md), kept on disk per country and downloaded again after 7 days. Size read-out, the countries loaded in this session, and **Clear** (deletes the files; while the Airspace Manager is on, Kite downloads the countries around you again right away). | — |
 
 ## Data tab
+
+![The Data tab of the Settings panel](../assets/getting-started/panels/settings_data.webp){ width="406" }
+/// caption
+The **Data** tab.
+///
 
 ### Telemetry
 
@@ -152,7 +168,7 @@ how smooth the instruments feel; the rest is automatic.
 | **Wind estimate** | Request wind-estimate telemetry (shown on the compass widget). Live wind needs **ArduPilot** or **PX4**, or **INAV 10.0+** — on older INAV the toggle stays without effect. Replay always shows the wind a log recorded. | Off |
 | **Direction indicators** | Draw the heading / course / predicted-turn lines at the aircraft on the map. | On |
 | **Full MAVLink Telemetry** | MAVLink only — hand rate control to the flight controller (streams everything at its own rates, ignoring the two rates above). For fast links / full `.tlog` capture. See **[Telemetry & display](../guides/telemetry-and-display.md)**. | Off |
-| **Telemetry API** | Serve the live telemetry to other programs as JSON, read-only: a **TCP stream** (port 27300), an **HTTP snapshot** (port 27301) and/or **UDP subscribers** (port 27300, a client subscribes by sending the word `subscribe`); **Reachable on the network** switches the listeners from loopback to all interfaces; **Update rate** 1–10 Hz. The status line shows the endpoints and connected clients. Full contract: **[Telemetry API](telemetry-api.md)**. | Off |
+| **Telemetry API** | Serve the live telemetry to other programs as JSON, read-only: a **TCP stream** (port 27300), an **HTTP snapshot** (port 27301) and/or **UDP subscribers** (port 27300, a client subscribes by sending the word `subscribe`); **Reachable on the network** switches the listeners from loopback to all interfaces; **Update rate** 1–10 Hz. The status line shows the endpoints and connected clients. Once switched on: TCP and HTTP on, UDP off, *Reachable on the network* off, 5 Hz. Full contract: **[Telemetry API](telemetry-api.md)**. | Off |
 | **Radar Tracking** | Master switch for foreign-vehicle radar, with per-system enables (**ADS-B**, **FormationFlight**). See **[Radar & ADS-B](../guides/radar-and-adsb.md)**. | On (ADS-B on) |
 | **RC Control** *(desktop only)* | Enable GCS RC control (reveals the RC tool). See **[RC control](../guides/rc-control.md)**. | Off |
 
@@ -163,18 +179,18 @@ switch them off to save bandwidth on a slow over-the-air radio, and on when the 
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Enable Flight Logbook** | Record a flight-summary entry per flight in the logbook. | On |
-| **Enable Flight Recording** | Record the full telemetry track for replay. | On |
-| **Save Raw Data Logs** | Also keep the raw MSP/MAVLink stream (`.rawmsp` / `.tlog`) for each recording. | Off |
+| **Enable Flight Logbook** | Record a flight-summary entry per flight in the logbook. Off also hides the Logbook tool. | On |
+| **Enable Flight Recording** | Record the full telemetry track for replay. Off switches **Save Raw Data Logs** off and greys out both raw-log switches. | On |
+| **Save Raw Data Logs** | Also keep the raw MSP/MAVLink stream (`.rawmsp` / `.tlog`) for each recording. With **Enable Flight Logbook** off and **Enable Flight Recording** on it is forced on and locked: the raw log is then the only record. | Off |
 | **Continuous Raw Logging** | Record the raw stream the whole time connected, not just while armed. | Off |
 | **Record Weather with Flights** | While a flight is recorded, fetch the forecast wind by height every five minutes and store it with the flight; also fetch the current weather for a stored flight. The position is sent to Open-Meteo rounded to two decimals (about 1 km). With a **Weather** widget on screen the wind is fetched and recorded in any case. | On |
 | **Auto-Detect Flight Location** | Look up the place name of a flight's start point at OpenStreetMap Nominatim when a flight is stored, imported or opened without one. Off: a flight without a place name stays without one. | On |
-| **Database Folder** *(desktop only)* | Where the logbook database lives — **Choose** a folder or **Use Default**. Kite asks whether to move the database along, see [Logbook](../guides/logbook.md#changing-the-database-folder). | default path |
+| **Database Folder** *(desktop only)* | Where the logbook database lives — **Choose** a folder or **Use Default**. Kite asks whether to move the database along, see [Logbook](../guides/logbook.md#changing-the-database-folder). Both buttons are greyed out while a vehicle is connected. | default path |
 | **Export database** | Saves a copy of the whole flight database (flights, vehicles, batteries, missions) as one file. Not while a vehicle is connected. See [Logbook](../guides/logbook.md#exporting-and-importing-the-whole-database). | — |
 | **Import database** *(Android, iOS)* | Replaces the flight database with a file from **Export database**, after a confirmation. Not while a vehicle is connected. | — |
 | **Export all flights** | Writes every flight into one `.kflight` file. | — |
 | **Original log files** *(Android, iOS)* | Shown only when the database holds original log files — one imported from a desktop install — with their size. **Remove** deletes them after a confirmation; flights, tracks and telemetry stay. | — |
-| **Compact Database** *(desktop only)* | **Compact now** rebuilds the database file to reclaim space (rarely needed — deleting flights already frees space in the background). Kite shows a blocking notice until it is done; on a hard disk or an SD card this can take several minutes. If a flight is being recorded or an import is running, Kite refuses with a message. While it runs it needs free space: up to the size of the database next to the database file, and about the same again in the system's temporary folder. On Android and iOS the button is not shown: the database holds no original log files there, and deleting flights already gives the space back. | — |
+| **Compact Database** *(desktop only)* | **Compact now** rebuilds the database file to reclaim space (rarely needed — deleting flights already frees space in the background). Kite shows a blocking notice until it is done; on a hard disk or an SD card this can take several minutes. When it is done, Kite names the new size and how much space was freed. If a flight is being recorded or an import is running, Kite refuses with a message. While it runs it needs free space: up to the size of the database next to the database file, and about the same again in the system's temporary folder. On Android and iOS the button is not shown: the database holds no original log files there, and deleting flights already gives the space back. | — |
 | **Database size** | The size of the flight database file. What a single flight takes is shown in its detail view in the logbook. | — |
 | **Database backup (pre-update)** | Shown only once a backup exists: the backup Kite wrote before it last upgraded the database format, with its size and a **Delete** button. See **[Flight logbook](../guides/logbook.md#the-database-updates-and-the-automatic-backup)**. | — |
 | **Raw Log Folder** | Where raw `.rawmsp` / `.tlog` files are written. On Android they are written in the app's storage and moved into the chosen folder when the vehicle disconnects. | default path |
@@ -186,8 +202,14 @@ See **[Flight logbook](../guides/logbook.md)** for how these are used.
 | Setting | What it does | Default |
 |---|---|---|
 | **Log Level** | How much Kite writes to its diagnostic log file — Off / Errors / Warnings / Debug (verbose). Raise it when reporting a problem. | Warnings |
-| **Log File** | **Open Folder** opens the folder containing the diagnostic log in your file manager. Kite writes one file per day and keeps the last 30 days; a file stops at 50 MB and the log continues in a second file for that day (see [Getting a diagnostic log](../troubleshooting/connection.md#getting-a-diagnostic-log)). | — |
-| **Log File** → **Share log file** (Android) | Replaces **Open Folder** there — the log folder is app-private, no file manager can reach it. Opens a list of the day files, newest first, each with its date and size and the one this session writes tagged **current**; tap one to hand it to the Android share sheet (mail, messenger, a text editor). **Close** dismisses the list. | — |
+| **Log File** | **Open Folder** opens the folder containing the diagnostic log in your file manager. Kite writes one file per day and keeps the last 30 days; a file stops at 50 MB and the log continues in a second file for that day (see [Getting a diagnostic log](../troubleshooting/connection.md#getting-a-diagnostic-log)). The path of the current log file is always shown below the button, so you can reach it by hand when no file manager opens. | — |
+| **Log File** → **Share log file** (Android, iOS) | Replaces **Open Folder** there — the log folder is app-private, no file manager can reach it. Opens a list of the day files, newest first, each with its date and size and the one this session writes tagged **current**; tap one to hand it to the system share sheet (mail, messenger, a text editor). **Close** dismisses the list. | — |
+
+## About
+
+The **About** button in the panel header opens Kite's version (with build commit and date), the
+license, links to the source code, the privacy policy and the community Discord, the runtime, the
+supported autopilot firmware and the third-party licenses.
 
 ## See also
 

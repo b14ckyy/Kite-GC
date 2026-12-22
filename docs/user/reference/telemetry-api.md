@@ -8,7 +8,8 @@ what Kite does.
 Everything in the frames below is what Kite itself holds in its unified telemetry model — the same
 values the **Raw telemetry** popup (toolbar, next to Relay) lists — regardless of whether the aircraft
 speaks **MSP** (INAV), **MAVLink** (ArduPilot, PX4) or a **passive** link (CRSF, S.Port, LTM). A field
-a protocol does not provide is `null`, never a made-up zero.
+a protocol does not provide is `null`, never a made-up zero. A passive link that carries MAVLink
+counts as MAVLink in the tables below.
 
 !!! note "Where it runs"
     The API is served by Kite's backend, not by the user interface: it keeps running while Kite is

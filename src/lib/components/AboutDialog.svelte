@@ -14,6 +14,7 @@
   } from '$lib/buildInfo';
   import { THIRD_PARTY_LICENSES, SUPPORTED_FIRMWARE } from '$lib/config/thirdPartyLicenses';
   import { deviceProfile } from '$lib/platform';
+  import Dialog from '$lib/components/panel/Dialog.svelte';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -55,108 +56,78 @@
   const runtime = $derived(open ? runtimeLine() : '');
 
   function close() { open = false; }
-  function onKeydown(e: KeyboardEvent) { if (e.key === 'Escape') close(); }
   async function openExt(url: string) { try { await openUrl(url); } catch { /* link is shown as text too */ } }
 </script>
 
 {#if open}
-  <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-  <div class="about-backdrop" onclick={close} onkeydown={onKeydown}>
-    <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-    <div class="about-box" onclick={(e) => e.stopPropagation()}>
-      <button class="about-x" onclick={close} title={$t('about.close')} aria-label={$t('about.close')}>×</button>
+  <Dialog title="" width={510} zIndex={10000} framed={false} onclose={close} closeOnBackdrop>
+    <div class="about-head">
+      <img class="about-logo-full" src="/branding/kitegc-logo-full-light.svg" alt={APP_NAME} />
+      <div class="about-tagline">{APP_TAGLINE}</div>
+    </div>
 
-      <div class="about-head">
-        <img class="about-logo-full" src="/branding/kitegc-logo-full-light.svg" alt={APP_NAME} />
-        <div class="about-tagline">{APP_TAGLINE}</div>
+    <div class="about-rows">
+      <div class="about-row">
+        <span class="about-k">Version</span>
+        <span class="about-v">v{APP_VERSION} · <span class="about-mono">{GIT_COMMIT}</span> · {BUILD_DATE}</span>
       </div>
-
-      <div class="about-rows">
-        <div class="about-row">
-          <span class="about-k">Version</span>
-          <span class="about-v">v{APP_VERSION} · <span class="about-mono">{GIT_COMMIT}</span> · {BUILD_DATE}</span>
-        </div>
-        <div class="about-row">
-          <span class="about-k">{$t('about.license')}</span>
-          <span class="about-v">{LICENSE} · {COPYRIGHT}</span>
-        </div>
-        <div class="about-row">
-          <span class="about-k">{$t('about.source')}</span>
-          <button class="about-link" onclick={() => openExt(REPO_URL)}>{REPO_URL}</button>
-        </div>
-        <div class="about-row">
-          <span class="about-k">{$t('about.privacy')}</span>
-          <button class="about-link" onclick={() => openExt(PRIVACY_URL)}>{PRIVACY_URL}</button>
-        </div>
-        <div class="about-row">
-          <span class="about-k">{$t('about.community')}</span>
-          <button class="about-link" onclick={() => openExt(DISCORD_URL)}>{DISCORD_URL}</button>
-        </div>
-        <div class="about-row">
-          <span class="about-k">{$t('about.runtime')}</span>
-          <span class="about-v about-mono">{runtime}</span>
-        </div>
+      <div class="about-row">
+        <span class="about-k">{$t('about.license')}</span>
+        <span class="about-v">{LICENSE} · {COPYRIGHT}</span>
       </div>
-
-      <div class="about-fw">
-        <div class="about-fw-head">{$t('about.supportedFirmware')}</div>
-        <div class="about-fw-list">
-          {#each SUPPORTED_FIRMWARE as fw}
-            <div class="about-fw-row">
-              <button class="about-link" onclick={() => openExt(fw.url)}>{fw.name}</button>
-              <span class="about-fw-lic">{fw.license}</span>
-            </div>
-          {/each}
-        </div>
+      <div class="about-row">
+        <span class="about-k">{$t('about.source')}</span>
+        <button class="about-link" onclick={() => openExt(REPO_URL)}>{REPO_URL}</button>
       </div>
-
-      <div class="about-tp">
-        <div class="about-tp-head">{$t('about.thirdParty')}</div>
-        <div class="about-tp-scroll">
-          {#each THIRD_PARTY_LICENSES as group}
-            <div class="about-tp-group">{group.heading}</div>
-            {#each group.items as it}
-              <div class="about-tp-row">
-                <span class="about-tp-name">{it.name}</span>
-                <span class="about-tp-lic">{it.license}</span>
-              </div>
-            {/each}
-          {/each}
-        </div>
-        <div class="about-tp-note">{$t('about.thirdPartyNote')}</div>
+      <div class="about-row">
+        <span class="about-k">{$t('about.privacy')}</span>
+        <button class="about-link" onclick={() => openExt(PRIVACY_URL)}>{PRIVACY_URL}</button>
       </div>
-
-      <div class="about-foot">
-        <button class="about-close" onclick={close}>{$t('about.close')}</button>
+      <div class="about-row">
+        <span class="about-k">{$t('about.community')}</span>
+        <button class="about-link" onclick={() => openExt(DISCORD_URL)}>{DISCORD_URL}</button>
+      </div>
+      <div class="about-row">
+        <span class="about-k">{$t('about.runtime')}</span>
+        <span class="about-v about-mono">{runtime}</span>
       </div>
     </div>
-  </div>
+
+    <div class="about-fw">
+      <div class="about-fw-head">{$t('about.supportedFirmware')}</div>
+      <div class="about-fw-list">
+        {#each SUPPORTED_FIRMWARE as fw}
+          <div class="about-fw-row">
+            <button class="about-link" onclick={() => openExt(fw.url)}>{fw.name}</button>
+            <span class="about-fw-lic">{fw.license}</span>
+          </div>
+        {/each}
+      </div>
+    </div>
+
+    <div class="about-tp">
+      <div class="about-tp-head">{$t('about.thirdParty')}</div>
+      <div class="about-tp-scroll">
+        {#each THIRD_PARTY_LICENSES as group}
+          <div class="about-tp-group">{group.heading}</div>
+          {#each group.items as it}
+            <div class="about-tp-row">
+              <span class="about-tp-name">{it.name}</span>
+              <span class="about-tp-lic">{it.license}</span>
+            </div>
+          {/each}
+        {/each}
+      </div>
+      <div class="about-tp-note">{$t('about.thirdPartyNote')}</div>
+    </div>
+
+    {#snippet buttons()}
+      <button class="about-close" onclick={close}>{$t('about.close')}</button>
+    {/snippet}
+  </Dialog>
 {/if}
 
 <style>
-  .about-backdrop {
-    position: fixed; inset: 0; z-index: 10000;
-    background: rgba(0, 0, 0, 0.55);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .about-box {
-    position: relative;
-    background: #2e2e2e;
-    border: 1px solid rgba(55, 168, 219, 0.45);
-    border-radius: 10px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-    padding: 22px 24px 16px;
-    width: 510px;
-    color: #e0e0e0;
-    font-family: 'Segoe UI', Tahoma, sans-serif;
-  }
-  .about-x {
-    position: absolute; top: 10px; right: 12px;
-    background: none; border: none; color: #949494;
-    font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 4px;
-  }
-  .about-x:hover { color: #e0e0e0; background: rgba(255, 255, 255, 0.06); }
-
   .about-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 16px; }
   .about-logo-full { width: 340px; max-width: 100%; height: auto; display: block; }
   .about-tagline { font-size: 12px; color: #949494; }
@@ -185,7 +156,6 @@
   .about-tp-lic { color: #949494; white-space: nowrap; }
   .about-tp-note { font-size: 10.5px; color: #6f6f6f; margin-top: 6px; line-height: 1.4; }
 
-  .about-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
   .about-close {
     padding: 6px 16px; font-size: 12px; font-weight: 600; border-radius: 4px;
     border: 1px solid #37a8db; background: #37a8db; color: #fff; cursor: pointer;

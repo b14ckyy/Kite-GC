@@ -511,7 +511,7 @@
 
             <!-- Start Corner for lawnmower -->
             {#if activeSurveyPattern.config?.shape === 'rectangle-lawnmower'}
-              <NumberStepper label="Start Corner" bind:value={rectangleParams.startCorner} min={1} max={4} step={1} decimals={0} onchange={handleParamChange} />
+              <NumberStepper label={$t('survey.startCorner')} bind:value={rectangleParams.startCorner} min={1} max={4} step={1} decimals={0} onchange={handleParamChange} />
             {/if}
 
       <!-- Row 4: Base Altitude + Base Speed -->

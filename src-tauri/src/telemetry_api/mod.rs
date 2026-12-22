@@ -1,17 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-//! Telemetry API — Kite's read-only live-telemetry feed for external programs.
-//!
-//! Serves everything the unified telemetry model holds (the Raw Telemetry popup's content) as JSON:
-//! an NDJSON stream over TCP (port 27300), datagrams to UDP subscribers (a client sends any datagram to
-//! UDP 27300 and is fed while it keeps sending), and HTTP GET snapshots (port 27301). Backend-only by decision (Dev-Docs `active/TELEMETRY_API.md`): it
-//! keeps serving on Android while the WebView is paused, and it needs no frontend to be open.
-//!
-//! Tap: like the relay hub, the API registers backend listeners for the `telemetry-*` events the
-//! decoders emit (plus `home-position`) and keeps the newest value of every group in `state.rs`. The
-//! frontend contributes exactly one thing — the resolved GCS position (`telemetry_api_set_gcs`).
-//! Producers are untouched. Wire contract: `frame.rs`.
+//! Telemetry API: read-only live feed for external programs. NDJSON on TCP 27300, UDP 27300 to clients sending
+//! `subscribe` (repeated as keepalive), HTTP GET snapshots on 27301. Backend-only: serves while the Android
+//! WebView is paused. Design: Dev-Docs `active/TELEMETRY_API.md`; wire contract `frame.rs`.
 
 pub mod frame;
 pub mod http;
@@ -39,7 +31,7 @@ pub struct ApiConfig {
     pub tcp: bool,
     /// GET snapshot/health server on TCP 27301.
     pub http: bool,
-    /// Subscription server on UDP 27300 (a client subscribes by sending a datagram, keepalive ≤ 10 s).
+    /// Subscription server on UDP 27300 (a client subscribes by sending `subscribe`, keepalive ≤ 10 s).
     pub udp: bool,
     /// Bind the TCP listeners on all interfaces (LAN) instead of loopback only.
     pub lan: bool,
