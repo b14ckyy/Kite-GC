@@ -2385,7 +2385,7 @@ mid-flight:</p>
 <td>status bar shows <strong>Reconnecting…</strong> (amber dot), the link stays open</td>
 </tr>
 <tr>
-<td>passive SmartPort, CRSF or LTM: no data from the flight controller for <strong>5 seconds</strong></td>
+<td>passive SmartPort, CRSF, LTM or MAVLink: no data from the flight controller for <strong>5 seconds</strong></td>
 <td>the same, even while the receiver keeps sending its own link data</td>
 </tr>
 <tr>
@@ -2457,7 +2457,8 @@ Use it when you have no full control link, or do not want one. Kite detects the 
 <li><strong>FrSky SmartPort</strong></li>
 <li><strong>TBS Crossfire (CRSF)</strong></li>
 <li><strong>LTM</strong> (Light Telemetry)</li>
-<li><strong>MAVLink</strong>: decoded without a heartbeat or any data request from Kite</li>
+<li><strong>MAVLink</strong>: decoded without a heartbeat or any data request from Kite. With several vehicles on
+  the link, Kite follows the flight controller whose heartbeat arrives first</li>
 </ul>
 <p>There is no handshake: Kite decodes as soon as frames arrive, and the connection status shows the
 detected format once it locks. On <strong>Serial</strong>, set the <strong>baud rate to match the telemetry source</strong>
