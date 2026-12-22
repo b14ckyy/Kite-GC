@@ -28,6 +28,7 @@ mod location;
 #[path = "location_stub.rs"]
 mod location;
 mod logging;
+mod map_layers;
 mod mavlink_proto;
 mod mission;
 mod msp;

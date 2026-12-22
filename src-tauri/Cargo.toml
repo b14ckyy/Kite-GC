@@ -41,6 +41,7 @@ chrono-tz = "0.9"  # IANA zone + date → UTC offset (DST-aware) for flight-loca
 tzf-rs = "0.4"     # coordinates → IANA timezone name (embedded boundary data) for log imports (ADR-048)
 csv = "1.3"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+quick-xml = "0.39"  # KML / KMZ custom map layers (map_layers/); same version mavlink-bindgen pulls in
 tar = "0.4"        # extract blackbox_decode from the Linux/macOS .tar.zst release assets
 flate2 = "1"       # gzip: MediaMTX .tar.gz release assets, aero disk cache
 zstd = "0.13"      # decompress those .tar.zst assets (C-backed, like rusqlite's bundled SQLite)
