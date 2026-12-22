@@ -70,7 +70,7 @@ impl Log for FileLogger {
             chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f"),
             level_tag(record.level()),
             record.target(),
-            record.args(),
+            mask_url_credentials(&record.args().to_string()),
         );
         if let Ok(mut guard) = self.state.lock() {
             if let Some(w) = guard.writer.as_mut() {
@@ -87,6 +87,30 @@ impl Log for FileLogger {
             }
         }
     }
+}
+
+/// `scheme://user:pass@host` becomes `scheme://***@host`: stream URLs are logged, and users send the file in.
+/// The authority ends at `/` or whitespace only, so a password with other characters is still covered.
+fn mask_url_credentials(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.contains("://") {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find("://") {
+        let (head, tail) = rest.split_at(i + 3);
+        out.push_str(head);
+        let end = tail.find(|c: char| c == '/' || c.is_whitespace()).unwrap_or(tail.len());
+        rest = match tail[..end].rfind('@') {
+            Some(at) => {
+                out.push_str("***");
+                &tail[at..]
+            }
+            None => tail,
+        };
+    }
+    out.push_str(rest);
+    std::borrow::Cow::Owned(out)
 }
 
 /// Fixed-width level tag so columns line up in the file.
@@ -300,4 +324,28 @@ pub fn is_log_file(p: &Path) -> bool {
                 .unwrap_or(false);
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mask_url_credentials;
+
+    #[test]
+    fn url_credentials_are_masked() {
+        let m = |s: &str| mask_url_credentials(s).into_owned();
+        assert_eq!(
+            m("RTSP start rtsp://user:pw@192.168.1.10:8554/live (transport=auto)"),
+            "RTSP start rtsp://***@192.168.1.10:8554/live (transport=auto)"
+        );
+        assert_eq!(m("rtsp://admin:p@ss:w0rd@cam/stream"), "rtsp://***@cam/stream");
+        assert_eq!(m("a http://u:p@h/x and https://k@h2 end"), "a http://***@h/x and https://***@h2 end");
+        assert_eq!(m("MJPEG image failed to load (http://usér:pä@h:81/v)"), "MJPEG image failed to load (http://***@h:81/v)");
+    }
+
+    #[test]
+    fn text_without_credentials_is_untouched() {
+        for s in ["rtsp://192.168.1.10:8554/live", "no url, mail a@b.c", "http://host/path?mail=a@b.c", "ends with ://"] {
+            assert_eq!(mask_url_credentials(s), s);
+        }
+    }
 }
