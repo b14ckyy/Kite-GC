@@ -957,6 +957,7 @@
       </div>
     </div>
 
+    {#if airspaceEnabled}
     <div class="cl-section">
       <div class="gz-head">
         <span class="gz-title">{$t('mapLayers.title')}</span>
@@ -1008,6 +1009,7 @@
         </Foldout>
       {/each}
     </div>
+    {/if}
   </div>
 {/snippet}
 

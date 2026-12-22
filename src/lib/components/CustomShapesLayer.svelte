@@ -20,6 +20,7 @@
   import { onDestroy, onMount } from 'svelte';
   import L from 'leaflet';
   import { pointInRing } from '$lib/helpers/airspaceStyle';
+  import { settings } from '$lib/stores/settings';
   import {
     mapLayers, loadLayerShapes, layerIconUrl,
     type Coord, type LayerInfo, type LayerShape, type LayerShapes, type Rgba, type ShapeStyle,
@@ -85,6 +86,8 @@
   /** Layer id → content revision whose build is running or failed. */
   const started = new Map<string, number>();
   let list: LayerInfo[] = [];
+  /** The Airspace Manager's master switch: off, no layer is drawn (its panel is the only place to switch one). */
+  let managerOn = false;
   let destroyed = false;
 
   const css = (c: Rgba) => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -216,7 +219,7 @@
       const data = await loadLayerShapes(info.id, '2d');
       const icons = await iconUrls(info.id, data);
       const now = list.find((l) => l.id === info.id);
-      if (destroyed || started.get(info.id) !== info.rev || !now || now.rev !== info.rev || !now.d2 || built.has(info.id)) {
+      if (destroyed || !managerOn || started.get(info.id) !== info.rev || !now || now.rev !== info.rev || !now.d2 || built.has(info.id)) {
         if (started.get(info.id) === info.rev) started.delete(info.id);
         return;
       }
@@ -233,7 +236,7 @@
   }
 
   function sync() {
-    const want = new Map(list.filter((l) => l.d2 && !l.error).map((l) => [l.id, l]));
+    const want = new Map(list.filter((l) => managerOn && l.d2 && !l.error).map((l) => [l.id, l]));
     for (const [id, b] of built) {
       const l = want.get(id);
       if (l && l.rev === b.rev) continue;
@@ -315,6 +318,11 @@
     return out;
   }
 
+  const unsubSettings = settings.subscribe((s) => {
+    if (s.airspace.enabled === managerOn) return;
+    managerOn = s.airspace.enabled;
+    sync();
+  });
   const unsub = mapLayers.subscribe((l) => {
     list = l;
     sync();
@@ -329,6 +337,7 @@
   onDestroy(() => {
     destroyed = true;
     unsub();
+    unsubSettings();
     for (const b of built.values()) b.root.remove();
     built.clear();
     shapeRenderer.remove();

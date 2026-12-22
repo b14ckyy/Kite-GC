@@ -4,7 +4,7 @@
 -->
 
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { open } from "$lib/helpers/fileDialog";
@@ -2488,6 +2488,19 @@
 
   /** On the Airspace Manager every layer file is imported; anywhere else the first one is shown temporarily. */
   async function importDroppedLayers(paths: string[], onPanel: boolean): Promise<void> {
+    // Layers are operated in the Airspace Manager only: without it a shown layer could not be removed again.
+    if (!airspaceSettings.enabled) {
+      const ans = await confirmDialog.show({
+        title: $t('mapLayers.needsManagerTitle'),
+        message: $t('mapLayers.needsManagerMsg'),
+        buttons: [{ label: $t('mapLayers.needsManagerConfirm'), value: 'enable' }],
+      });
+      if (ans !== 'enable') return;
+      applySettingsPatch({ airspace: { ...airspaceSettings, enabled: true } });
+      showTab('airspace');
+      // The panel must be mounted before the drop counter moves, or it opens in its list view.
+      await tick();
+    }
     layerDrops++;
     if (!onPanel) {
       try { await openTempLayer(paths[0]); } catch (e) { errorMsg = $t('mapLayers.openFailed', { values: { error: String(e) } }); }
@@ -2542,6 +2555,7 @@
     context: () => ({
       canImportLog: flightLoggingEnabled && !blackboxImporting,
       canOpenLog: canOpenLogFile && connStatus !== 'connected' && !blackboxImporting,
+      layersOn: airspaceSettings.enabled,
     }),
     activeTab: () => activeTab,
     snapshot: () => ({

@@ -9,6 +9,7 @@ import {
   mapLayers, loadLayerShapes, layerIconUrl,
   type AltRef, type Coord, type LayerInfo, type LayerShape, type LayerShapes, type Rgba, type ShapeStyle,
 } from '$lib/stores/mapLayers';
+import { settings } from '$lib/stores/settings';
 
 export interface CustomLayers3dHost {
   /** Ellipsoid − MSL of the scene; 0 while unknown. */
@@ -156,6 +157,8 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
   const started = new Map<string, { rev: number; token: number }>();
   let tokens = 0;
   let list: LayerInfo[] = [];
+  /** The Airspace Manager's master switch: off, no layer is drawn (its panel is the only place to switch one). */
+  let managerOn = false;
   let destroyed = false;
 
   const clampsToGround = (alt: AltRef) => alt === 'ground' && groundOk;
@@ -177,7 +180,7 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
   function isCurrent(id: string, token: number): boolean {
     const s = started.get(id);
     const now = list.find((l) => l.id === id);
-    return !destroyed && s?.token === token && !!now && now.rev === s.rev && now.d3 && !now.error && !built.has(id);
+    return !destroyed && managerOn && s?.token === token && !!now && now.rev === s.rev && now.d3 && !now.error && !built.has(id);
   }
 
   async function iconUrls(id: string, data: LayerShapes): Promise<Map<number, string>> {
@@ -446,7 +449,7 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
 
   function sync() {
     if (destroyed) return;
-    const want = new Map(list.filter((l) => l.d3 && !l.error).map((l) => [l.id, l]));
+    const want = new Map(list.filter((l) => managerOn && l.d3 && !l.error).map((l) => [l.id, l]));
     for (const [id, b] of built) {
       const l = want.get(id);
       if (!l || l.rev !== b.rev) drop(id, b);
@@ -482,6 +485,11 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
 
   const offMove = viewer.camera.moveEnd.addEventListener(checkGeoid);
   const offTerrain = scene.terrainProviderChanged.addEventListener(onTerrainChanged);
+  const unsubSettings = settings.subscribe((s) => {
+    if (s.airspace.enabled === managerOn) return;
+    managerOn = s.airspace.enabled;
+    sync();
+  });
   const unsub = mapLayers.subscribe((l) => {
     list = l;
     sync();
@@ -491,6 +499,7 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
     destroy() {
       destroyed = true;
       unsub();
+      unsubSettings();
       offMove();
       offTerrain();
       if (!viewer.isDestroyed()) {

@@ -620,6 +620,9 @@
     "issueFailed": "Laden der OpenAIP-Daten fehlgeschlagen. Details stehen in der Logdatei."
   },
   "mapLayers": {
+    "needsManagerTitle": "Airspace Manager ist aus",
+    "needsManagerMsg": "Kartenlayer werden im Airspace Manager angezeigt und geschaltet. Airspace Manager einschalten?",
+    "needsManagerConfirm": "Einschalten",
     "title": "Eigene Ebenen",
     "add": "Ebene hinzufügen",
     "addTip": "Eine KML- oder KMZ-Datei importieren. Kite legt eine Kopie in seinem Datenordner ab.",

@@ -620,6 +620,9 @@
     "issueFailed": "Loading OpenAIP data failed. The log file has the details."
   },
   "mapLayers": {
+    "needsManagerTitle": "Airspace Manager is off",
+    "needsManagerMsg": "Map layers are shown and switched in the Airspace Manager. Switch the Airspace Manager on?",
+    "needsManagerConfirm": "Switch on",
     "title": "Custom Layer",
     "add": "Add Layer",
     "addTip": "Import a KML or KMZ file. Kite keeps a copy in its data folder.",
