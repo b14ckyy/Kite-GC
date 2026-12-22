@@ -33,6 +33,8 @@ export type Geometry =
   | { type: 'area'; outer: Coord[]; holes: Coord[][] };
 
 export type AltRef = 'ground' | 'agl' | 'msl';
+/** `noArea`: (almost) no extent in plan view, e.g. a vertical wall; `duplicate`: same outline as an earlier area. */
+export type PlanFlag = 'normal' | 'noArea' | 'duplicate';
 
 export interface LayerShape {
   /** Index into `LayerInfo.groups`; null for a shape outside every group (only the layer switch applies). */
@@ -46,6 +48,7 @@ export interface LayerShape {
   geom: Geometry;
   alt: AltRef;
   extrude: boolean;
+  plan: PlanFlag;
 }
 
 export interface LayerShapes {

@@ -206,6 +206,7 @@ struct ShapeOut<'a> {
     geom: &'a Geometry,
     alt: AltRef,
     extrude: bool,
+    plan: PlanFlag,
 }
 
 struct ShapesOut<'a>(&'a LayerShapes);
@@ -229,6 +230,7 @@ impl Serialize for ShapesOut<'_> {
             geom: &s.geom,
             alt: s.alt,
             extrude: s.extrude,
+            plan: s.plan,
         }))
     }
 }
@@ -747,10 +749,12 @@ mod tests {
         assert!(layers.shapes(TEMP_ID, "4d").is_err());
         let s = &shapes_json(&layers, TEMP_ID, "2d")["shapes"][0];
         let keys: Vec<&str> = s.as_object().unwrap().keys().map(String::as_str).collect();
-        for k in ["group", "folder", "name", "text", "style", "geom", "alt", "extrude"] {
+        for k in ["group", "folder", "name", "text", "style", "geom", "alt", "extrude", "plan"] {
             assert!(keys.contains(&k), "{k} in {keys:?}");
         }
-        assert!(!keys.contains(&"plan"));
+        let plans: Vec<serde_json::Value> =
+            shapes_json(&layers, TEMP_ID, "3d")["shapes"].as_array().unwrap().iter().map(|s| s["plan"].clone()).collect();
+        assert_eq!(plans, ["noArea", "normal", "duplicate"]);
     }
 
     #[test]
