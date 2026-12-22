@@ -17,7 +17,7 @@ group, retired and damaged ones in **Retired & Damaged**, both at the end.
 Pick a pack to open its detail; the toolbar creates a new pack or imports one from a file. The detail
 lists the pack's flights, and a click on one opens it in the Logbook.
 
-![The battery library list and a pack's detail](../assets/guides/batteries/battery_manager.png)
+![The battery library list and a pack's detail](../assets/guides/batteries/battery_manager.webp)
 /// caption
 The battery library: the grouped pack list (left) and the selected pack's detail — spec, computed
 voltage / energy, lifetime totals and linked flights (right).

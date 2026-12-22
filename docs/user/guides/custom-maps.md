@@ -14,6 +14,10 @@ Besides the built-in maps, Kite can show map imagery you bring yourself, in two 
 Either kind replaces the imagery on the 2D map and the 3D globe. You pick it in **Map Provider**
 (**[Settings → Interface → Display](../reference/settings.md#display)**) like any built-in map.
 
+!!! note "The maps in the screenshots are examples"
+    The online provider and the offline map shown on this page were set up for the screenshots.
+    Neither comes with Kite: you add your own, as described below.
+
 ## Custom online providers
 
 Many map services deliver their tiles under a URL pattern such as
@@ -45,8 +49,15 @@ simply part of the URL.
 
 How Max zoom and Tile size affect the map: [Tile size and max zoom](#tile-size-and-max-zoom).
 
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/custom-maps/online_provider_form.png` (new) · **Shows:** Custom Online Providers dialog, form New online provider · **State:** all fields filled with a generic `tiles.example.com` URL (no real key), Test result "OK: tile … loaded" · **Window:** desktop
+![The form for a custom online provider](../assets/guides/custom-maps/online_provider_form.webp)
+/// caption
+The provider form after a successful **Test**: the tile loaded, and the tile size was set to match it.
+///
+
+![A custom online map in use](../assets/guides/custom-maps/online_provider_map.webp)
+/// caption
+The provider selected as the map: its imagery replaces the built-in maps on the 2D map.
+///
 
 ### The URL template
 
@@ -277,8 +288,11 @@ So that a small detailed patch is not lost on a large map, the 2D map frames eve
 selected custom map covers with a thin blue line: a dashed rectangle around it from further out, its
 exact outline once you zoom in close, a small circle when zoomed far out. The 3D globe shows no frames.
 
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/custom-maps/custom_map_frames.png` (new) · **Shows:** 2D map with a custom offline map selected · **State:** a small detailed area of the map framed by the dashed rectangle · **Window:** desktop
+![A custom offline map with its area framed](../assets/guides/custom-maps/custom_map_frames.webp)
+/// caption
+A custom offline map selected in **Map Provider**: inside the blue outline the map has its detailed
+tiles, outside it only the coarse levels.
+///
 
 An area is a patch of connected tiles at the most detailed level that covers the ground:
 

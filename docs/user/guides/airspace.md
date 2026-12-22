@@ -13,6 +13,12 @@ Open it from the **Airspace** tool on the navigation rail. The tool is there whi
 Manager** is switched on under **Settings → Map → Providers** (the default), or while a flight
 controller with geozones, a geofence or rally points is connected.
 
+!!! warning "Data from external providers"
+    Kite shows this data as the provider delivers it and cannot guarantee that it is accurate, complete
+    or current. An airspace can be missing or outdated, an obstacle can be absent or listed lower than
+    it really is. Treat the overlay as an aid: check the official sources for your area and keep visual
+    watch.
+
 ## Setting it up (OpenAIP)
 
 The data comes from **[OpenAIP](https://www.openaip.net/)**, which needs a free account and an API
@@ -67,23 +73,17 @@ know whether you are cleared to be there.
 **A click on the 2D map** lists every airspace at that point, lowest first. Click one of them to
 highlight it.
 
-![The Nearby view](../assets/guides/airspace/airspace_nearby.png)
+![The Nearby view](../assets/guides/airspace/airspace_nearby.webp)
 /// caption
-The Nearby view: features around you grouped into Obstacles, Airspaces and Airfields — click one to
-bring it into view on the map.
+The Nearby view: features around you grouped into Obstacles, Airspaces and Airfields, each with its
+distance. The amber entry is the airspace the aircraft is in.
 ///
 
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/airspace/airspace_nearby.png` (replaces existing) · **Shows:** Airspace Manager panel, Nearby view, beside the 2D map · **State:** list with colour bars, one airspace selected and glowing on the map, one amber entry at the top (aircraft inside) · **Window:** desktop
-
-![The Settings view](../assets/guides/airspace/airspace_settings.png)
+![The Settings view](../assets/guides/airspace/airspace_settings.webp)
 /// caption
-The Settings view: the FC airspace editors on top and the per-layer 2D / 3D visibility + ranges in the
-"Show on map" group.
+The Settings view: the FC airspace editors on top, then the **Show on map** group with the 2D / 3D
+switch per layer, the two ranges and the stored data.
 ///
-
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/airspace/airspace_settings.png` (replaces existing) · **Shows:** Airspace Manager panel, settings view · **State:** Show on map group with the 2D / 3D toggles, both ranges and the Stored data row with Clear · **Window:** desktop
 
 ## The layers
 
@@ -107,9 +107,21 @@ airspace you are inside is drawn as well, unless it is very large.
 Obstacles become columns as high as the obstacle: orange for a published height, yellow for an
 estimated one.
 
-![Airspaces over a wide area](../assets/guides/airspace/airspace_map.png)
+![Airspaces over a wide area](../assets/guides/airspace/airspace_map.webp)
 /// caption
-A wide view: airspaces drawn as class-coloured zones with their boundaries.
+A wide view on the street map: airspaces drawn as class-coloured zones with their boundaries.
+///
+
+![An obstacle and geozones on the 3D map](../assets/guides/airspace/airspace_obstacles.webp)
+/// caption
+The 3D map: an obstacle as an orange column in the foreground, the flight controller's geozones
+behind it.
+///
+
+![Airspace volumes in the FPV view](../assets/guides/airspace/airspace_3d.webp)
+/// caption
+Airspaces as volumes in the FPV view, hidden where terrain is in front of them. The contacts in the
+sky are demo traffic.
 ///
 
 ## Ranges & decluttering
@@ -122,12 +134,6 @@ A wide view: airspaces drawn as class-coloured zones with their boundaries.
   map. Prohibited, restricted and danger areas, and every airspace that reaches the ground, are always
   drawn.
 - **The Nearby list is not filtered by zoom**: it always has what is closest.
-
-![Zoomed in, obstacles appear](../assets/guides/airspace/airspace_obstacles.png)
-/// caption
-Zoomed in over an operating area: obstacles (and other close-range features) now appear alongside the
-airspaces.
-///
 
 ## Where to go next
 
