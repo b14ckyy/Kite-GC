@@ -50,6 +50,11 @@ theme:
 
 plugins:
   - search
+  # Click an image to open it at full size. `no-zoom` on an image leaves it out.
+  - glightbox:
+      auto_themed: true
+      skip_classes:
+        - no-zoom
 
 # Release channel filter for the changelog (see the hook's docstring + docs.yml), and the download
 # links of the installation page.
