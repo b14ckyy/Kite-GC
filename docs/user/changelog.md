@@ -820,6 +820,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       semi-transparent. macOS 15 was not affected. [#274]
     - **Chinese and Bulgarian** — the connection-status and toolbar strings that fell back to
       English are translated. [#154] · [#156]
+    - **Telemetry protocol: a MAVLink downlink was recognised but not decoded.** The connection
+      showed "MAVLink" and received bytes, the map and the widgets stayed empty and the link
+      indicator never turned green. A one-way MAVLink stream is decoded now, also one relayed by
+      another Kite. [#414]
     - **Vehicle and battery forms: a double click on Save could create the vehicle twice**, when
       the database was slow to answer; for a battery it showed a failed save although the pack
       was stored. [#389]
@@ -1253,3 +1257,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#408]: https://github.com/b14ckyy/Kite-GC/pull/408
 [#409]: https://github.com/b14ckyy/Kite-GC/pull/409
 [#413]: https://github.com/b14ckyy/Kite-GC/pull/413
+[#414]: https://github.com/b14ckyy/Kite-GC/pull/414
