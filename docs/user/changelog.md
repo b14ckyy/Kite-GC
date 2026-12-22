@@ -840,6 +840,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       point now and take either. [#412]
     - **Traffic alerts: the ⓘ texts of the two stages quoted the default thresholds**, also after
       you had changed them. They show the values in use, in your units. [#412]
+    - **Terrain Analysis: the jump leg of an ArduPilot / PX4 mission ended at the wrong waypoint**
+      when a command without a position (Change Speed, a delay) stood before the jump target. A
+      jump to a tag is part of the profile now, too. [#412]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
