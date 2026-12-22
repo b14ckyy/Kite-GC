@@ -19,6 +19,7 @@ use super::capture::Capture;
 use super::decoders::crsf::CrsfDecoder;
 use super::decoders::frsky::FrskyDecoder;
 use super::decoders::ltm::LtmDecoder;
+use super::decoders::mavlink::MavlinkDecoder;
 use super::detector::{Detector, Protocol};
 use super::msp_probe::{MspProbe, MspProbeStats};
 
@@ -168,6 +169,8 @@ fn handler_loop(
     // LTM decoder: on lock, publishes unified events + feeds the recorder, and writes a
     // radiotelem_<ts>.ltm.txt decoded dump for validation.
     let mut ltm: Option<LtmDecoder> = None;
+    // MAVLink decoder: emits per frame, like an active MAVLink link (no publish tick).
+    let mut mavlink: Option<MavlinkDecoder> = None;
     // Experimental MSP-over-SmartPort probe (dev-only): created once SmartPort is locked.
     let mut msp_probe: Option<MspProbe> = None;
     let mut last_probe = Instant::now() - MSP_PROBE_INTERVAL;
@@ -276,6 +279,11 @@ fn handler_loop(
                         LtmDecoder::new(capture.as_ref().map(|c| c.sibling_path("ltm.txt")))
                     })
                     .push_bytes(chunk);
+                }
+                if detector.locked() == Some(Protocol::Mavlink) {
+                    mavlink
+                        .get_or_insert_with(MavlinkDecoder::new)
+                        .push_bytes(chunk, &app_handle, &recorder);
                 }
                 win_bytes += n as u64;
                 for &b in chunk {
@@ -397,7 +405,7 @@ fn handler_loop(
                     Protocol::Frsky => frsky.as_ref().and_then(|d| d.fc_age_ms()),
                     Protocol::Crsf => crsf.as_ref().and_then(|d| d.fc_age_ms()),
                     Protocol::Ltm => ltm.as_ref().and_then(|d| d.fc_age_ms()),
-                    Protocol::Mavlink => None,
+                    Protocol::Mavlink => mavlink.as_ref().and_then(|d| d.fc_age_ms()),
                 };
                 let alive = fc_age.is_none_or(|ms| ms < FC_STALE_MS);
                 if last_fc_alive != Some(alive) {
