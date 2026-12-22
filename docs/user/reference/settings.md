@@ -56,6 +56,7 @@ These are **global** — every widget, map read-out and panel follows them. See
 | **Altitude** | The altitude above which the aircraft is flagged (also the reference for altitude track-colouring). | 120 m |
 | **Battery alert** | The charge % at which the battery widget enters its alert state (and multi-battery AUTO drops to the lowest pack). See **[Batteries](../guides/batteries.md)**. | 30 % |
 | **System Messages** | How many in-app notifications to show — Off / Errors / Warnings / All / Debug (verbose). *All* shows everything up to the firmware's info level; *Debug (verbose)* adds its developer-level texts (MAVLink severity *debug* — ArduPilot's "Sending unknown message …", for example), without a sound. **MAVLink links only** (ArduPilot, PX4, and INAV when connected over MAVLink); an INAV connected over MSP sends no such messages. See **[System messages](../guides/telemetry-and-display.md#system-messages)**. | Warnings |
+| **System Message Sound** | The tones that come with the system messages shown. The **Telemetry lost** alarm sounds either way. | On |
 
 ### UI
 

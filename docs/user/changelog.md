@@ -602,6 +602,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       when the mission begins with a takeoff waypoint, the mission mode sits under the mode readout
       and the takeoff moves to the other modes. From the ground it is a **Hold to AUTO**.
       See [Vehicle control](guides/vehicle-control.md#takeoff-return-and-landing). [#330]
+    - **Safe Home Manager: INAV 10.0 counts as validated** — the hint about a firmware newer than
+      the validated range shows from the version after it. [#412]
 
     *Connection and data*
 
@@ -716,6 +718,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       start a survey pattern, load a library mission, add or show a zone, a fence or a rally point,
       set a safehome, switch Guided on), and the Logbook parks itself where
       its info card would cover the replay player. A tap on the icon brings it back. [#330]
+    - **System messages: the tones can be switched off** with **System Message Sound** in
+      Settings → Interface → Alerts. The **Telemetry lost** alarm is not affected. [#412]
 
     **Fixed**
 
@@ -827,6 +831,26 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Vehicle and battery forms: a double click on Save could create the vehicle twice**, when
       the database was slow to answer; for a battery it showed a failed save although the pack
       was stored. [#389]
+    - **Connecting to another autopilot system with a mission in the planner asked nothing while
+      the Mission panel was closed** — the planner stayed on the old system. The question now
+      shows whatever is open. [#412]
+    - **Logbook: a flight's track came back to the map after a disconnect without its player**, so
+      there was nothing to unload it with. A connect now ends the replay; a click on the flight
+      brings it back. [#412]
+    - **3D: terrain did not hide what lies behind it** when the Cesium Ion token was entered in a
+      running 3D view; airspace walls showed through mountains until the next start. [#412]
+    - **Coordinates with a decimal comma** — on a system with that number format the Lat / Lon
+      fields of the waypoint editor and the Safe Home Manager showed `51,4812345`. They show a
+      point now and take either. [#412]
+    - **Traffic alerts: the ⓘ texts of the two stages quoted the default thresholds**, also after
+      you had changed them. They show the values in use, in your units. [#412]
+    - **Terrain Analysis: the jump leg of an ArduPilot / PX4 mission ended at the wrong waypoint**
+      when a command without a position (Change Speed, a delay) stood before the jump target. A
+      jump to a tag is part of the profile now, too. [#412]
+    - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
+      column of the vehicle and battery sheets starting at a different position in every section;
+      a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
+      [#412]
 
     **Removed**
 
@@ -1256,5 +1280,6 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#407]: https://github.com/b14ckyy/Kite-GC/pull/407
 [#408]: https://github.com/b14ckyy/Kite-GC/pull/408
 [#409]: https://github.com/b14ckyy/Kite-GC/pull/409
+[#412]: https://github.com/b14ckyy/Kite-GC/pull/412
 [#413]: https://github.com/b14ckyy/Kite-GC/pull/413
 [#414]: https://github.com/b14ckyy/Kite-GC/pull/414

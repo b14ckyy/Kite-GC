@@ -101,6 +101,23 @@ pub fn disk_usage(dir: &Path) -> (u64, usize) {
     (bytes, count)
 }
 
+/// Countries with at least one cache file, sorted.
+pub fn disk_countries(dir: &Path) -> Vec<String> {
+    let mut countries: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let rest = name.strip_prefix("openaip_")?.strip_suffix(EXT)?;
+            Some(rest.split('_').next()?.to_string())
+        })
+        .collect();
+    countries.sort();
+    countries.dedup();
+    countries
+}
+
 /// Delete every cache file; returns how many were removed.
 pub fn clear(dir: &Path) -> usize {
     let mut removed = 0usize;
@@ -141,6 +158,7 @@ mod tests {
         let (bytes, count) = disk_usage(&dir);
         assert_eq!(count, 1);
         assert!(bytes > 0);
+        assert_eq!(disk_countries(&dir), vec!["DE".to_string()]);
         write(&dir, "DE", "airspaces", 2_000, &items[..1]).unwrap();
         assert_eq!(read(&dir, "DE", "airspaces").unwrap().items.len(), 1);
         assert_eq!(disk_usage(&dir).1, 1);

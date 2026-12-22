@@ -69,6 +69,7 @@
   import UavInfoPanel from "$lib/components/UavInfoPanel.svelte";
   import LogbookPanel from "$lib/components/logbook/LogbookPanel.svelte";
   import MissionPanel from "$lib/components/mission/MissionPanel.svelte";
+  import SystemSwitchDialog from "$lib/components/mission/SystemSwitchDialog.svelte";
   import MavCommandPanel from "$lib/components/control/MavCommandPanel.svelte";
   import FleetPanel from "$lib/components/FleetPanel.svelte";
   import GroupCommandBar from "$lib/components/GroupCommandBar.svelte";
@@ -1651,22 +1652,26 @@
       setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
       return;
     }
-    panelHidden = false;
     // Terrain Analysis is a full-width overlay shown in place of the panel content.
     if (tabId === 'terrain') {
+      panelHidden = false;
       patchTerrainAnalysis({ open: true });
       return;
     }
-    // Selecting another tab switches away from the terrain overlay
-    patchTerrainAnalysis({ open: false });
-    // A manual tab choice ends the fleet auto-switch (see the selection effect below).
+    // A manual tab choice ends the fleet auto-switch.
     if (!autoFleetSwitching && tabId !== 'fleet') autoFleetPrevTab = null;
+    showTab(tabId);
+    if (tabId === 'logbook') void loadLogbook();
+  }
+
+  // A jump made by code: brings the tab's panel up whatever hid it (closed, hidden, terrain overlay).
+  // selectTab would hide the panel when the tab is the one already showing.
+  function showTab(tabId: string) {
+    panelHidden = false;
+    patchTerrainAnalysis({ open: false });
     activeTab = tabId;
     settings.patch({ activeTab });
-    if (tabId === 'logbook') {
-      logbookMinimized = false;
-      void loadLogbook();
-    }
+    if (tabId === 'logbook') logbookMinimized = false;
     if (!navPanelOpen) {
       navPanelOpen = true;
       settings.patch({ navPanelOpen: true });
@@ -2037,7 +2042,7 @@
       }
       if (added.length > 0) {
         openedLogs = { dir, flights: [...(openedLogs?.flights ?? []), ...added] };
-        activeTab = 'logbook';
+        showTab('logbook');
         await loadLogbook();
         await selectFlight(added[0].id);
       } else if (!openedLogs) {
@@ -3457,7 +3462,8 @@
   const selectedTrackWithPosition = $derived(
     activeReplayTrack.filter((point) => isValidGpsCoordinate(point.lat, point.lon))
   );
-  const mapTrack = $derived(isPrimaryConnected ? [] : selectedTrackWithPosition);
+  // Only with the player: a connect ends the replay, and its track must not return without the control to unload it.
+  const mapTrack = $derived(playbackActive && !isPrimaryConnected ? selectedTrackWithPosition : []);
   const playbackPoint = $derived(
     playbackActive && !isPrimaryConnected && selectedTrackWithPosition.length > 0
       ? selectedTrackWithPosition[Math.min(playbackIndex, selectedTrackWithPosition.length - 1)]
@@ -3497,11 +3503,11 @@
       ? selectedTrackWithPosition[selectedTrackWithPosition.length - 1].timestamp_ms - playbackBaseMs
       : 0,
   );
-  const logbookHasFlightOnMap = $derived(activeTab === 'logbook' && selectedFlight != null && !isPrimaryConnected);
+  const logbookHasFlightOnMap = $derived(activeTab === 'logbook' && playbackActive && selectedFlight != null && !isPrimaryConnected);
   // The replayed flight's recording follows the replay (controllers/videoReplay.ts). Only for the flight's
   // own track: a linked partner's track runs on another clock.
   $effect(() => {
-    const onMap = selectedFlight != null && !isPrimaryConnected && activeReplayTrack === selectedFlightTrack && selectedFlightTrack.length > 1;
+    const onMap = playbackActive && selectedFlight != null && !isPrimaryConnected && activeReplayTrack === selectedFlightTrack && selectedFlightTrack.length > 1;
     // The continuous clock still holds the old time for a frame after a jump or a scrub: only trust it
     // near the 10 Hz step, or the video would go back there once.
     const stepMs = playbackPoint?.timestamp_ms ?? 0;
@@ -3881,8 +3887,7 @@
             ],
           });
           if (choice === 'create') {
-            activeTab = 'logbook';
-            settings.patch({ activeTab: 'logbook' });
+            showTab('logbook');
             batteryManagerOpen.set(true);
             batteryManagerCreateSerial.set(serial);
             break;
@@ -3901,8 +3906,7 @@
             chosen: res.vehicle,
           }, flightLogDbPath);
           if (prefill) {
-            activeTab = 'logbook';
-            settings.patch({ activeTab: 'logbook' });
+            showTab('logbook');
             vehicleManagerOpen.set(true);
             vehicleManagerCreatePrefill.set({ ...prefill, platformType: get(connection).fcInfo?.platform_type ?? null });
           }
@@ -4047,7 +4051,7 @@
     const id = $requestOpenFlightId;
     if (id == null) return;
     requestOpenFlightId.set(null);
-    activeTab = 'logbook';
+    untrack(() => showTab('logbook'));
     batteryManagerOpen.set(false); // leave the Battery Manager so the flight detail is shown
     vehicleManagerOpen.set(false); // leave the Vehicle Manager too (same reason)
     void selectFlight(id);
@@ -4058,7 +4062,7 @@
     const id = $requestOpenMissionId;
     if (id == null) return;
     requestOpenMissionId.set(null);
-    activeTab = 'mission';
+    untrack(() => showTab('mission'));
     missionManagerOpen.set(true);
     missionManagerSelectedId.set(id);
   });
@@ -4769,8 +4773,7 @@
             {connStatus}
             {fcInfo}
             onOpenVehicle={(id) => {
-              activeTab = 'logbook';
-              settings.patch({ activeTab: 'logbook' });
+              showTab('logbook');
               vehicleManagerOpen.set(true);
               vehicleManagerSelectedId.set(id);
             }}
@@ -4814,6 +4817,7 @@
             {warnAltitudeM}
             batteryAlertPct={$settings.batteryAlertPct}
             {systemMessages}
+            systemMessageSound={$settings.systemMessageSound ?? true}
             {logLevel}
             {interfaceSettings}
             radar={radarSettings}
@@ -4935,6 +4939,7 @@
     {#if rawTelemetryOpen && connStatus === 'connected'}
       <RawTelemetryModal {telem} onclose={() => (rawTelemetryOpen = false)} />
     {/if}
+    <SystemSwitchDialog />
     <ConfirmDialog bind:this={confirmDialog} />
     {#if dbUpgrade}
       <DbUpgradeNotice title={$t('settings.dbUpgradeTitle')} message={$t('settings.dbUpgradeMsg', { values: { size: formatBackupSize(dbUpgrade.size_bytes) } })} />

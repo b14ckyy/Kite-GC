@@ -305,7 +305,7 @@
       <div class="vp-state">
         <span class="state-dot"></span>
         {#if $videoState.status === 'live'}
-          {$t('video.live')}
+          {$videoState.replay ? $t('video.replay') : $t('video.live')}
         {:else if $videoState.reconnecting}
           {$t('video.reconnecting')}{$videoState.reconnectAttempt ? ` (${$videoState.reconnectAttempt})` : ''}
         {:else if $videoState.status === 'starting'}

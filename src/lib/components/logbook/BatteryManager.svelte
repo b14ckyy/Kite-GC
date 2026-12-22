@@ -979,8 +979,10 @@
   .bat-chem { text-transform: uppercase; }
   .bat-badge { font-size: 9px; color: #e0b050; border: 1px solid rgba(224, 176, 80, 0.4); border-radius: 999px; padding: 0 5px; text-transform: uppercase; }
 
-  /* Detail content fills the framed detail field (the shell provides the frame). */
-  .bmv2-detail { display: flex; flex-direction: column; gap: 6px; }
+  .bmv2-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; }
+  /* One label column for the whole sheet; an engine without subgrid keeps a column per section. */
+  .bmv2-detail > :global(*) { grid-column: 1 / -1; }
+  .bmv2-detail > .fc-info-grid { grid-template-columns: subgrid; align-items: baseline; }
   .bat-title { font-size: 14px; font-weight: 600; color: #fff; margin-top: 2px; }
 
   /* Read-only notes field: full width, height grows with content, subtly highlighted. Hidden

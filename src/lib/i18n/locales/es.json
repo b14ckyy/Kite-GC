@@ -344,7 +344,7 @@
     "showOnMap": "Mostrar en el mapa",
     "notLoaded": "Sin datos de safehome — conéctate a una controladora de vuelo INAV.",
     "connectHint": "Conéctate a INAV para editar los safehomes y los ajustes de autoaterrizaje.",
-    "notValidated": "INAV {version} es más reciente que el rango validado (7.1–9.1) — la configuración de autoaterrizaje podría no coincidir.",
+    "notValidated": "INAV {version} es más reciente que el rango validado (7.1–10.0) — la configuración de autoaterrizaje podría no coincidir.",
     "autolandConfig": "Config. de autoaterrizaje",
     "maxDistance": "Distancia máx.",
     "loiterRadius": "Radio de loiter",
@@ -708,7 +708,6 @@
     "saveConfirm": "Guardar",
     "saveFailed": "Error al guardar en la FC: {error}",
     "paramsNotWritten": "Geovalla guardada, pero estos parámetros no se escribieron: {params}",
-    "armedLocked": "La edición de la geovalla está desactivada mientras está armado.",
     "breach": "Violación de la geovalla"
   },
   "rally": {
@@ -727,8 +726,7 @@
     "saveMsg": "¿Escribir todos los puntos de reunión y parámetros en la controladora de vuelo?",
     "saveConfirm": "Guardar",
     "saveFailed": "Error al guardar en la FC: {error}",
-    "paramsNotWritten": "Puntos de reunión guardados, pero estos parámetros no se escribieron: {params}",
-    "armedLocked": "La edición de puntos de reunión está desactivada mientras está armado."
+    "paramsNotWritten": "Puntos de reunión guardados, pero estos parámetros no se escribieron: {params}"
   },
   "about": {
     "button": "Acerca de",
@@ -790,9 +788,9 @@
     "alertsGroup": "Alertas",
     "onlineService": "Servicio en línea",
     "alertStage1": "Nivel 1 — Precaución",
-    "alertStage1Desc": "Precaución cuando un contacto está dentro del radio de aviso (5 km, ±2000 m) y la distancia disminuye.",
+    "alertStage1Desc": "Precaución cuando un contacto está dentro del radio de aviso ({radius}, ±{vsep}) y la distancia disminuye.",
     "alertStage2": "Nivel 2 — Aviso de colisión",
-    "alertStage2Desc": "Predice el punto de máxima aproximación (CPA) a partir de ambas trayectorias 3D (curso + ascenso/descenso); avisa ante un conflicto probable (separación < 1000 m / 250 m en 45 s).",
+    "alertStage2Desc": "Predice el punto de máxima aproximación (CPA) a partir de ambas trayectorias 3D (curso + ascenso/descenso); avisa ante un conflicto probable (separación < {radius} / {height} en {seconds} s).",
     "alertSound": "Sonido de alerta",
     "alertVoice": "Voz de alerta",
     "alertProximityRadius": "Radio de proximidad",

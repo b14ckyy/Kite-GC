@@ -13,6 +13,7 @@
   import { onDestroy } from 'svelte';
   import L from 'leaflet';
   import { get } from 'svelte/store';
+  import { parseDegreesField } from '$lib/helpers/coordinateParse';
   import { wrapLng } from '$lib/utils/geo';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
@@ -220,8 +221,8 @@
       if (!def.isTakeoff || wp.lat !== 0 || wp.lon !== 0 || !connected) {
         const latDeg = (wp.lat / 1e7).toFixed(7);
         const lonDeg = (wp.lon / 1e7).toFixed(7);
-        html += `<div class="wpe-row"><label>${$t('missionLayer.lat')}</label><input type="number" data-field="lat" value="${latDeg}" step="0.0000001" min="-90" max="90" class="wpe-coord-input"/></div>`;
-        html += `<div class="wpe-row"><label>${$t('missionLayer.lon')}</label><input type="number" data-field="lon" value="${lonDeg}" step="0.0000001" min="-180" max="180" class="wpe-coord-input"/></div>`;
+        html += `<div class="wpe-row"><label>${$t('missionLayer.lat')}</label><input type="text" data-field="lat" value="${latDeg}" class="wpe-coord-input"/></div>`;
+        html += `<div class="wpe-row"><label>${$t('missionLayer.lon')}</label><input type="text" data-field="lon" value="${lonDeg}" class="wpe-coord-input"/></div>`;
       }
     }
 
@@ -311,8 +312,8 @@
     const latInput = el.querySelector('input[data-field="lat"]') as HTMLInputElement | null;
     const lonInput = el.querySelector('input[data-field="lon"]') as HTMLInputElement | null;
     function applyCoordChange() {
-      const newLat = parseFloat(latInput?.value ?? '');
-      const newLon = parseFloat(lonInput?.value ?? '');
+      const newLat = parseDegreesField(latInput?.value ?? '', 90);
+      const newLon = parseDegreesField(lonInput?.value ?? '', 180);
       if (isNaN(newLat) || isNaN(newLon)) return;
       const cur = wp(); if (!cur) return;
       arduUpdateWp(idx, { ...cur, lat: Math.round(newLat * 1e7), lon: Math.round(newLon * 1e7) });

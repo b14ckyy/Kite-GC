@@ -146,8 +146,7 @@
     void reconfigureRelays();
   }
 
-  // Status dot per relay: active (green) / error (red) / waiting (amber) / idle (grey).
-  function rowState(id: string): { cls: string; label: string; detail: string } {
+  function rowState(id: string): { cls: string; label: string; detail: string; note?: string } {
     if (!connected) return { cls: 'idle', label: $t('relay.idle'), detail: '' };
     const stat = $relayStats.find((s) => s.id === id);
     if (stat) {
@@ -156,7 +155,7 @@
       return { cls: 'active', label: $t('relay.active'), detail: fmtBytes(stat.bytesPerSec) };
     }
     const res = $relayResults[id];
-    if (res && !res.ok) return { cls: 'err', label: $t('relay.deviceMissing'), detail: res.error ?? '' };
+    if (res && !res.ok) return { cls: 'err', label: $t('relay.deviceMissing'), detail: '', note: res.error ?? '' };
     return { cls: 'waiting', label: $t('relay.waiting'), detail: '' };
   }
 </script>
@@ -255,11 +254,12 @@
             onchange={(e) => patchOutput(r.id, { udpPort: nextFreeUdpPort(r.output.host ?? '', Number(e.currentTarget.value), r.id) })}
           />
         {/if}
-        <span class="status {st.cls}" title={st.detail}>
+        <span class="status {st.cls}">
           <span class="dot"></span>{st.label}{#if st.detail}<span class="detail">{st.detail}</span>{/if}
         </span>
         <button class="remove" title={$t('relay.remove')} onclick={() => removeRelay(r.id)}>✕</button>
       </div>
+      {#if st.note}<div class="relay-note">{st.note}</div>{/if}
     {/each}
     <button class="add" onclick={addRelay}>+ {$t('relay.addRelay')}</button>
   </div>
@@ -354,9 +354,12 @@
     gap: 4px;
     font-size: 11px;
     min-width: 92px;
+    white-space: nowrap;
   }
   .status .dot { width: 8px; height: 8px; border-radius: 50%; background: #949494; flex: none; }
   .status .detail { color: #949494; font-variant-numeric: tabular-nums; }
+  /* Why a relay cannot start: under its row, in full (a tooltip does not exist on touch). */
+  .relay-note { margin: -2px 0 8px 21px; font-size: 11px; color: #949494; overflow-wrap: anywhere; }
   .status.active .dot { background: #59aa29; box-shadow: 0 0 5px rgba(89, 170, 41, 0.7); }
   .status.active { color: #59aa29; }
   .status.err .dot { background: #d40000; box-shadow: 0 0 5px rgba(212, 0, 0, 0.7); }
@@ -373,6 +376,7 @@
     font-size: 13px;
     padding: 2px 4px;
     border-radius: 3px;
+    margin-left: auto;
   }
   .remove:hover { color: #d40000; background: rgba(212, 0, 0, 0.12); }
 

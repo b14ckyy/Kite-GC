@@ -16,6 +16,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { get } from 'svelte/store';
+  import { parseDegreesField } from '$lib/helpers/coordinateParse';
   import { invoke } from '@tauri-apps/api/core';
   import { t } from 'svelte-i18n';
   import { connection, hasMsp } from '$lib/stores/connection';
@@ -185,8 +186,8 @@
 
   /** Lat/Lon field edit → write straight to the working store (keeps map + panel in sync). */
   function onCoordInput(i: number, which: 'lat' | 'lon', v: string) {
-    const n = Number(v);
-    if (v.trim() === '' || isNaN(n)) return;
+    const n = parseDegreesField(v, which === 'lat' ? 90 : 180);
+    if (isNaN(n)) return;
     const s = get(safehomeWorking)?.safehomes[i];
     if (!s) return;
     if (which === 'lat') setSafehomePosition(i, Math.round(n * 1e7), s.lon);
@@ -279,8 +280,8 @@
             <button class="sh-caret" onclick={() => toggleExpand(i)} title={$t('safehome.expand')}>{expanded.has(i) ? '▾' : '▸'}</button>
             <span class="sh-badge">{i + 1}</span>
             <Toggle checked={shw.enabled} id={`sh-en-${i}`} disabled={!canEdit} onchange={(c) => setSafehomeEnabled(i, c)} />
-            <input class="sh-coord" type="number" step="0.0000001" disabled={!canEdit} placeholder={$t('safehome.lat')} value={empty ? '' : (shw.lat / 1e7).toFixed(7)} onchange={(e) => onCoordInput(i, 'lat', e.currentTarget.value)} />
-            <input class="sh-coord" type="number" step="0.0000001" disabled={!canEdit} placeholder={$t('safehome.lon')} value={empty ? '' : (shw.lon / 1e7).toFixed(7)} onchange={(e) => onCoordInput(i, 'lon', e.currentTarget.value)} />
+            <input class="sh-coord" type="text" disabled={!canEdit} placeholder={$t('safehome.lat')} value={empty ? '' : (shw.lat / 1e7).toFixed(7)} onchange={(e) => onCoordInput(i, 'lat', e.currentTarget.value)} />
+            <input class="sh-coord" type="text" disabled={!canEdit} placeholder={$t('safehome.lon')} value={empty ? '' : (shw.lon / 1e7).toFixed(7)} onchange={(e) => onCoordInput(i, 'lon', e.currentTarget.value)} />
             <Button variant="standard" icon="add" disabled={!canEdit} title={$t('safehome.setHere')} onclick={() => { setFromMapCenter(i); requestMapAccess(); }} />
             <Button variant="standard" icon="delete" disabled={!canEdit || empty} title={$t('safehome.clean')} onclick={() => onClean(i)} />
           </div>

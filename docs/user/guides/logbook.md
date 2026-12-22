@@ -56,7 +56,8 @@ duration; pick one to open its details.
 | **Video** | the flight's recordings; **Show folder** opens their folder (see [Video](video.md#recording-the-rtsp-stream-desktop)) |
 | **Weather** | editable; only the check button at the end of the row saves the change |
 | **Notes**, **Pilot** | editable |
-| **Source** | live recording or import, and what the flight takes in the database: **≈ size**, an estimate of its recorded data, and **File**, the stored original log on top of that. A linked pair shows each part with its own size. **Raw File** deletes the stored original log; exporting it is the **Blackbox** button above the details (see [Exporting](#exporting)) |
+| **Source** | live recording or import, with the flight's number; a linked pair shows both numbers |
+| **Storage** | what the flight takes in the database: **≈ size**, an estimate of its recorded data, and **File**, the stored original log on top of that. A linked pair shows each part with its own size. **Raw File** deletes the stored original log; exporting it is the **Blackbox** button above the details (see [Exporting](#exporting)) |
 
 ![The flight list and the selected flight's details](../assets/guides/logbook/logbook_detail.webp)
 /// caption
@@ -198,7 +199,7 @@ A link cannot be undone in the app.
 
 ![A linked pair in the logbook](../assets/guides/logbook/logbook_linked.webp)
 /// caption
-A linked pair: one entry in the list, marked 🔗, and a **Source** row with the size of each part.
+A linked pair: one entry in the list, marked 🔗, and a **Storage** row with the size of each part.
 ///
 
 ## Selecting several flights

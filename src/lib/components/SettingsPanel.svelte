@@ -77,6 +77,7 @@
     warnAltitudeM = 120,
     batteryAlertPct = 30,
     systemMessages = 'warning',
+    systemMessageSound = true,
     logLevel = 'warning',
     interfaceSettings = { speedUnit: 'kmh', altitudeUnit: 'm', distanceUnit: 'metric', verticalSpeedUnit: 'ms', temperatureUnit: 'c' },
     radar = DEFAULT_RADAR,
@@ -137,6 +138,7 @@
     warnAltitudeM?: number;
     batteryAlertPct?: number;
     systemMessages?: SystemMessagesLevel;
+    systemMessageSound?: boolean;
     logLevel?: LogLevel;
     interfaceSettings?: InterfaceSettings;
     radar?: RadarSettings;
@@ -611,6 +613,10 @@
           <option value="all">{$t('settings.sysMsgAll')}</option>
           <option value="debug">{$t('settings.sysMsgDebug')}</option>
         </select>
+      </div>
+      <div class="s-row">
+        <span class="s-label">{$t('settings.systemMessageSound')}</span>
+        <Toggle checked={systemMessageSound} onchange={(c) => onPatch({ systemMessageSound: c })} />
       </div>
     </div>
 
