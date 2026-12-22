@@ -670,6 +670,15 @@
       "otherElements": "other elements"
     }
   },
+  "fileDrop": {
+    "importLayer": "Import as layer",
+    "showLayer": "Show temporarily",
+    "importLog": "Import into the logbook",
+    "openLog": "Open for replay",
+    "loadMission": "Load mission",
+    "addLibrary": "Add to the mission library",
+    "addLibraryAndLoad": "Add to the mission library and load the mission"
+  },
   "geozone": {
     "title": "Geozones",
     "abbrev": "GZ",

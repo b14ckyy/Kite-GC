@@ -361,7 +361,7 @@
           {$t('logbook.openLog')}
         </Button>
       {/if}
-      <!-- Every format imports on every platform (parsed in-process; see IMPORT_EXTS in +page.svelte). -->
+      <!-- Every format imports on every platform (parsed in-process; see LOG_IMPORT_EXTS in helpers/fileDrop). -->
       <Button variant="data" icon="import" disabled={blackboxImporting || !!dbIncompatible} onclick={onImport}>
         {blackboxImporting ? $t('logbook.importing') : $t('logbook.import')}
       </Button>

@@ -50,6 +50,10 @@
   import { exportDatabase, importDatabase, exportAllFlights, removeOriginalLogs, withExportProgress, withImportProgress, type DbTransferUi } from "$lib/controllers/dbTransfer";
   import { offerVideoExport, offerVideoImport, offerVideoDelete } from "$lib/controllers/flightVideoTransfer";
   import { importMissionFile } from "$lib/helpers/missionFile";
+  import { LOG_IMPORT_EXTS, LOG_OPEN_EXTS, isImportableLog, isOpenableLog, type DropPlan } from "$lib/helpers/fileDrop";
+  import { FileDropController } from "$lib/controllers/fileDrop.svelte";
+  import FileDropOverlay from "$lib/components/FileDropOverlay.svelte";
+  import { importLayer, openTempLayer } from "$lib/stores/mapLayers";
   import { exportFile, sharesExports, flightFileStem, clearExportCache, setExportErrorReporter } from "$lib/helpers/exportFile";
   import type { LibraryMission } from "$lib/stores/flightlogTypes";
   import DbUpgradeNotice from "$lib/components/DbUpgradeNotice.svelte";
@@ -1964,10 +1968,8 @@
 
   // ── Open logs WITHOUT importing them (Dev-Docs active/OPEN_LOG_WITHOUT_IMPORT.md) ──────────
   // Desktop only, while disconnected. The ordinary importers write into the scratch dir (force_import, no
-  // linking or multi-log prompt). `.kflight` stays import-only: it IS a logbook export.
-  const OPEN_EXTS = ['txt', 'bbl', 'bfl', 'bin', 'ulg', 'rawmsp', 'tlog'];
+  // linking or multi-log prompt). The formats are LOG_OPEN_EXTS (helpers/fileDrop).
   const canOpenLogFile = $derived(!isMobile && flightLoggingEnabled);
-  const isOpenableLog = (p: string) => new RegExp(`\\.(${OPEN_EXTS.join('|')})$`, 'i').test(p);
 
   /** Parse one file into the scratch dir; returns the scratch flights it produced and, for a multi-log
    *  Blackbox file, the logs that failed (one bad log does not stop the others). A single-log file or
@@ -2171,7 +2173,7 @@
     try {
       const selected = await open({
         multiple: true,
-        filters: [{ name: $t('logbook.allLogsFilter'), extensions: anyCase(OPEN_EXTS) }],
+        filters: [{ name: $t('logbook.allLogsFilter'), extensions: anyCase(LOG_OPEN_EXTS) }],
       });
       if (!selected) return;
       await openLogFiles(Array.isArray(selected) ? selected : [selected]);
@@ -2301,9 +2303,6 @@
    *  .tlog, ArduPilot .bin, PX4 .ulg) they are parsed in-process by the Rust backend; only the legacy
    *  switch (`KITE_BLACKBOX_LEGACY=1`) sends them through the external `blackbox_decode`. */
   const BLACKBOX_EXTS = /\.(txt|bbl|bfl)$/i;
-  /** Extensions offered in the desktop picker / accepted from a drop or a mobile pick. */
-  const IMPORT_EXTS = ['txt', 'bbl', 'bfl', 'bin', 'ulg', 'kflight', 'rawmsp', 'tlog'];
-  const isImportable = (name: string) => new RegExp(`\\.(${IMPORT_EXTS.join('|')})$`, 'i').test(name);
 
   /** Import a batch of files, isolating each so one bad/corrupt/non-log file doesn't abort the rest;
    *  failures (with the per-importer reason) are collected and surfaced together. */
@@ -2315,8 +2314,8 @@
     const failures: string[] = [];
     const importable = picked.filter((p) => {
       // The mobile picker cannot filter by these extensions, so anything can arrive.
-      if (!isMobile || isImportable(p.name)) return true;
-      failures.push(`${p.name}: ${$t('logbook.importUnsupportedFile', { values: { formats: IMPORT_EXTS.map((e) => `.${e}`).join(' ') } })}`);
+      if (!isMobile || isImportableLog(p.name)) return true;
+      failures.push(`${p.name}: ${$t('logbook.importUnsupportedFile', { values: { formats: LOG_IMPORT_EXTS.map((e) => `.${e}`).join(' ') } })}`);
       return false;
     });
     // INAV blackbox text logs (.txt/.bbl/.bfl): in legacy mode they need blackbox_decode — ensure it
@@ -2352,7 +2351,7 @@
         filters: isMobile ? undefined : [
           {
             name: $t('logbook.allLogsFilter'),
-            extensions: anyCase(IMPORT_EXTS),
+            extensions: anyCase(LOG_IMPORT_EXTS),
           },
         ],
       });
@@ -2375,7 +2374,7 @@
 
     console.log('[IMPORT] importDroppedFiles called with', paths.length, 'files');
 
-    const supported = paths.filter(isImportable);
+    const supported = paths.filter(isImportableLog);
     if (supported.length === 0) return;
     await importFiles(supported);
   }
@@ -2483,6 +2482,76 @@
       errorMsg = $t('mission.importFailed', { values: { error: String(e) } });
     }
   }
+
+  /** Bumped per layer drop: the Airspace Manager keeps its layer view after one. */
+  let layerDrops = $state(0);
+
+  /** On the Airspace Manager every layer file is imported; anywhere else the first one is shown temporarily. */
+  async function importDroppedLayers(paths: string[], onPanel: boolean): Promise<void> {
+    layerDrops++;
+    if (!onPanel) {
+      try { await openTempLayer(paths[0]); } catch (e) { errorMsg = $t('mapLayers.openFailed', { values: { error: String(e) } }); }
+      return;
+    }
+    const failures: string[] = [];
+    for (const path of paths) {
+      try { await importLayer(path); } catch (e) { failures.push(`${baseName(path)}: ${String(e)}`); }
+    }
+    if (failures.length) errorMsg = $t('mapLayers.importFailed', { values: { error: failures.join('\n') } });
+  }
+
+  function routeDrop(plan: DropPlan, onPanel: boolean): void {
+    // `.kmission` files all go into the library; a plain mission file in the same drop keeps the map for itself.
+    if (plan.kind === 'library') {
+      const missionFile = plan.mission;
+      void importDroppedLibraryMissions(plan.library, !missionFile)
+        .then(() => (missionFile ? importDroppedMission(missionFile) : undefined));
+    } else if (plan.kind === 'mission' && plan.mission) {
+      void importDroppedMission(plan.mission);
+    } else if (plan.kind === 'layer') {
+      void importDroppedLayers(plan.layers, onPanel);
+    } else if (onPanel) { // logs: on the Logbook panel → import; anywhere else → open for replay
+      importDroppedFiles(plan.paths);
+    } else if (canOpenLogFile && plan.paths.some(isOpenableLog)) {
+      void openLogFiles(plan.paths);
+    }
+  }
+
+  // Panel state a file drag changes and a drag that leaves without a drop puts back.
+  interface PanelSnapshot {
+    navPanelOpen: boolean; activeTab: string; panelHidden: boolean; terrainOpen: boolean;
+    logbookMinimized: boolean; editMode: boolean; arduEditMode: boolean;
+  }
+
+  function restorePanels(s: PanelSnapshot): void {
+    const resize = s.navPanelOpen !== navPanelOpen;
+    navPanelOpen = s.navPanelOpen;
+    activeTab = s.activeTab;
+    panelHidden = s.panelHidden;
+    logbookMinimized = s.logbookMinimized;
+    settings.patch({ activeTab, navPanelOpen });
+    if (s.terrainOpen) patchTerrainAnalysis({ open: true });
+    // Leaving the mission tab ended them; activeTab is already back, so they stay on.
+    if (s.editMode) editMode.set(true);
+    if (s.arduEditMode) arduEditMode.set(true);
+    if (resize) setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
+  }
+
+  const fileDrop = new FileDropController<PanelSnapshot>({
+    zonesEnabled: () => !isMobile,
+    context: () => ({
+      canImportLog: flightLoggingEnabled && !blackboxImporting,
+      canOpenLog: canOpenLogFile && connStatus !== 'connected' && !blackboxImporting,
+    }),
+    activeTab: () => activeTab,
+    snapshot: () => ({
+      navPanelOpen, activeTab, panelHidden, terrainOpen, logbookMinimized,
+      editMode: get(editMode), arduEditMode: get(arduEditMode),
+    }),
+    showTab,
+    restore: restorePanels,
+    route: routeDrop,
+  });
 
   async function exportFlightsToKflight(flightIds: number[]) {
     if (flightIds.length === 0) return;
@@ -4179,39 +4248,7 @@
     void listen<BlackboxImportProgress>('flightlog-hires-progress', (event) => {
       hiresProgress = event.payload;
     });
-    void listen<{ paths: string[]; position?: { x: number; y: number } }>('tauri://drag-drop', (event) => {
-      const paths = event.payload.paths ?? [];
-      if (!paths.length) return;
-      // Mission files import from anywhere (see importDroppedMission). `.txt` deliberately stays on
-      // the logbook side (SD blackbox collision).
-      // `.kmission` = library entries: always imported, every one of a drop. A plain mission file in the
-      // same drop keeps the map for itself.
-      const libraryFiles = paths.filter((p) => /\.kmission$/i.test(p));
-      const missionFile = paths.find((p) => /\.(mission|plan|waypoints)$/i.test(p));
-      if (libraryFiles.length > 0) {
-        void importDroppedLibraryMissions(libraryFiles, !missionFile)
-          .then(() => (missionFile ? importDroppedMission(missionFile) : undefined));
-        return;
-      }
-      if (missionFile) {
-        void importDroppedMission(missionFile);
-        return;
-      }
-      // Log files: dropped ON the Logbook panel → import; anywhere else → open for replay (desktop, disconnected).
-      // The drop position is physical px, hit-tested against the panel root; without one an open logbook tab imports.
-      const pos = event.payload.position;
-      let overLogbook = activeTab === 'logbook';
-      if (overLogbook && pos) {
-        const dpr = window.devicePixelRatio || 1;
-        overLogbook = document.elementFromPoint(pos.x / dpr, pos.y / dpr)?.closest('.lbv2') != null;
-      }
-      if (overLogbook) {
-        importDroppedFiles(paths);
-        return;
-      }
-      if (!canOpenLogFile) return;
-      if (paths.some(isOpenableLog)) void openLogFiles(paths);
-    });
+    fileDrop.start();
     // Home from the FC (MSP_WP 0), pushed once at connect — recovers Home on a mid-flight connect /
     // app restart. The live arm-transition path (Map.svelte) overwrites it on the next arm.
     void listen<{ lat: number; lon: number; alt: number; vehicleId?: string }>('home-position', (event) => {
@@ -4908,11 +4945,14 @@
         {:else if activeTab === 'radar'}
           <RadarPanel radar={radarSettings} {interfaceSettings} referencePoint={radarReferenceExact} mspSupported={mspAdsbSupported} mainSerialPort={$connection.status === 'connected' && $connection.transportType === 'serial' ? selectedPort || null : null} mainUdpPort={selectedTransport === 'udp' ? tcpPort : null} onPatch={applySettingsPatch} />
         {:else if activeTab === 'airspace'}
+          <!-- .airspace-host: the file drop's notion of "on the Airspace Manager". -->
+          <div class="airspace-host" style="display: contents">
           <!-- Re-init the panel on connect/disconnect + when the FC's geozone/fence capability resolves
                (loaded async after connect) so an already-open panel reflects the new FC without a tab switch. -->
           {#key `${$connection.status}-${geozonesAvailable}-${fenceAvailable}-${rallyAvailable}`}
-            <AirspaceManagerPanel reference={radarReference} uav={airspaceUav} mapFollows={mapViewMode === '2d' && map2dViewMode !== 'free'} distanceUnit={interfaceSettings.distanceUnit} onerror={(m) => (errorMsg = m)} />
+            <AirspaceManagerPanel reference={radarReference} uav={airspaceUav} mapFollows={mapViewMode === '2d' && map2dViewMode !== 'free'} distanceUnit={interfaceSettings.distanceUnit} onerror={(m) => (errorMsg = m)} layerDragging={fileDrop.zones?.panel?.tab === 'airspace'} {layerDrops} />
           {/key}
+          </div>
         {:else if activeTab === 'video'}
           <VideoPanel dbPath={flightLogDbPath} transferUi={dbTransferUi} />
         {:else if DEV_MODE && activeTab === 'dev-playground'}
@@ -4967,6 +5007,9 @@
   <ContextMenu />
   <BatchEditPopup {interfaceSettings} />
   <ArduBatchEditPopup />
+  {#if fileDrop.zones}
+    <FileDropOverlay zones={fileDrop.zones} panelRect={fileDrop.panelRect} hover={fileDrop.hover} />
+  {/if}
 </div><!-- .ui-root -->
 
 <style>

@@ -6,6 +6,7 @@
 <script lang="ts">
   // Airspace Manager panel: the OpenAIP nearby list, the layer settings and the FC geozone / fence /
   // rally editors. See Dev-Docs active/AIRSPACE_MANAGER.md.
+  import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
@@ -54,7 +55,7 @@
     type LayerInfo,
   } from '$lib/stores/mapLayers';
 
-  let { reference = null, uav = null, mapFollows = false, distanceUnit = 'metric', onerror = undefined }: {
+  let { reference = null, uav = null, mapFollows = false, distanceUnit = 'metric', onerror = undefined, layerDragging = false, layerDrops = 0 }: {
     reference?: { lat: number; lon: number } | null;
     /** The connected aircraft, for the "inside this airspace" hint; null without one. */
     uav?: { lat: number; lon: number; altMslM: number | null; altAglM: number | null } | null;
@@ -63,6 +64,10 @@
     distanceUnit?: DistanceUnit;
     /** Shows a message in the app's error toast. */
     onerror?: (message: string) => void;
+    /** A layer file is dragged over the window: the layer view shows without changing the panel's own view. */
+    layerDragging?: boolean;
+    /** Counts layer files dropped while the panel shows; a new one keeps the layer view. */
+    layerDrops?: number;
   } = $props();
 
   const LIST_CAP = 10; // entries per group, nearest first
@@ -72,7 +77,12 @@
   // Settings view exists (geozone editor + its overlay toggles) — there is no OpenAIP nearby data.
   const airspaceEnabled = $derived($settings.airspace.enabled);
   let settingsView = $state(false);
-  const showSettings = $derived(!airspaceEnabled || settingsView);
+  const showSettings = $derived(!airspaceEnabled || settingsView || layerDragging);
+  const mountDrops = untrack(() => layerDrops);
+  // Pre, so it lands before the template sees the drag preview end: the other view is never rendered in between.
+  $effect.pre(() => {
+    if (layerDrops !== mountDrops) untrack(() => { settingsView = true; });
+  });
   $effect(() => { if (showSettings) void refreshAeroCacheStats(); });
   const storedCountries = $derived($aeroCacheStats?.countries ?? []);
   function fmtSize(bytes: number): string {
