@@ -125,6 +125,8 @@ pub struct LayerInfo {
     /// `None` when the stored file could not be read.
     pub report: Option<ImportReport>,
     pub error: Option<String>,
+    /// Goes up whenever the slot's content is replaced; always 0 for a stored layer (its file never changes).
+    pub rev: u32,
 }
 
 struct LayerRef<'a> {
@@ -134,6 +136,7 @@ struct LayerRef<'a> {
     source_name: &'a str,
     on: Switch,
     groups: &'a [Switch],
+    rev: u32,
 }
 
 fn layer_info(r: LayerRef<'_>, doc: &Cached) -> LayerInfo {
@@ -151,6 +154,7 @@ fn layer_info(r: LayerRef<'_>, doc: &Cached) -> LayerInfo {
         bounds: None,
         report: None,
         error: None,
+        rev: r.rev,
     };
     match doc {
         Ok(p) => {
@@ -249,6 +253,7 @@ struct RamLayer {
     source_name: String,
     on: Switch,
     groups: Vec<Switch>,
+    rev: u32,
 }
 
 /// The layer switch outlives a replaced document; the group switches do not.
@@ -256,6 +261,7 @@ struct AgentLayer {
     doc: Option<Arc<Parsed>>,
     on: Switch,
     groups: Vec<Switch>,
+    rev: u32,
 }
 
 struct Inner {
@@ -263,6 +269,8 @@ struct Inner {
     store: Option<Store>,
     docs: HashMap<String, Cached>,
     temp: Option<RamLayer>,
+    /// Outlives a cleared temporary layer, so the next one never repeats a revision.
+    temp_rev: u32,
     agent: AgentLayer,
 }
 
@@ -281,7 +289,8 @@ impl MapLayers {
                 store: None,
                 docs: HashMap::new(),
                 temp: None,
-                agent: AgentLayer { doc: None, on: Switch::ON, groups: Vec::new() },
+                temp_rev: 0,
+                agent: AgentLayer { doc: None, on: Switch::ON, groups: Vec::new(), rev: 0 },
             }),
         }
     }
@@ -355,6 +364,7 @@ impl MapLayers {
                 source_name: &e.source_name,
                 on: e.on,
                 groups: &e.groups,
+                rev: 0,
             };
             out.push(layer_info(r, &doc));
         }
@@ -364,7 +374,15 @@ impl MapLayers {
         }
         let a = &inner.agent;
         if let Some(doc) = a.doc.as_ref().filter(|d| d.has_shapes()) {
-            let r = LayerRef { id: AGENT_ID, kind: LayerKind::Agent, fallback_name: "", source_name: "", on: a.on, groups: &a.groups };
+            let r = LayerRef {
+                id: AGENT_ID,
+                kind: LayerKind::Agent,
+                fallback_name: "",
+                source_name: "",
+                on: a.on,
+                groups: &a.groups,
+                rev: a.rev,
+            };
             out.push(layer_info(r, &Ok(doc.clone())));
         }
         Ok(out)
@@ -387,6 +405,7 @@ impl MapLayers {
                 source_name: &e.source_name,
                 on: e.on,
                 groups: &e.groups,
+                rev: 0,
             };
             let info = layer_info(r, &doc);
             inner.docs.insert(e.id, doc);
@@ -457,9 +476,15 @@ impl MapLayers {
     pub fn open_temp(&self, src: &str) -> Result<LayerInfo, String> {
         let (source_name, bytes) = read_source(src)?;
         let doc = super::parse(&source_name, &bytes).map_err(|e| e.to_string())?;
-        let layer = RamLayer { doc: Arc::new(Parsed::new(doc)), source_name, on: Switch::ON, groups: Vec::new() };
-        let info = ram_info(TEMP_ID, LayerKind::Temp, &layer);
-        self.lock().temp = Some(layer);
+        let parsed = Arc::new(Parsed::new(doc));
+        let info = {
+            let mut inner = self.lock();
+            inner.temp_rev = inner.temp_rev.wrapping_add(1);
+            let layer = RamLayer { doc: parsed, source_name, on: Switch::ON, groups: Vec::new(), rev: inner.temp_rev };
+            let info = ram_info(TEMP_ID, LayerKind::Temp, &layer);
+            inner.temp = Some(layer);
+            info
+        };
         self.changed(TEMP_ID);
         Ok(info)
     }
@@ -478,6 +503,7 @@ impl MapLayers {
             let mut inner = self.lock();
             inner.agent.doc = doc.map(|d| Arc::new(Parsed::new(d)));
             inner.agent.groups.clear();
+            inner.agent.rev = inner.agent.rev.wrapping_add(1);
         }
         self.changed(AGENT_ID);
     }
@@ -500,7 +526,7 @@ impl MapLayers {
 }
 
 fn ram_info(id: &str, kind: LayerKind, l: &RamLayer) -> LayerInfo {
-    let r = LayerRef { id, kind, fallback_name: "", source_name: &l.source_name, on: l.on, groups: &l.groups };
+    let r = LayerRef { id, kind, fallback_name: "", source_name: &l.source_name, on: l.on, groups: &l.groups, rev: l.rev };
     layer_info(r, &Ok(l.doc.clone()))
 }
 
@@ -733,10 +759,12 @@ mod tests {
         let dir = tmp.0.join("layers");
         let layers = MapLayers::new(dir.clone());
         let events = recorder(&layers);
-        layers.open_temp(&source(&tmp, "one.kml", kml("One", &folder("F", &pt("p"))).as_bytes())).unwrap();
+        let one = source(&tmp, "one.kml", kml("One", &folder("F", &pt("p"))).as_bytes());
+        let first = layers.open_temp(&one).unwrap();
         layers.set_visible(TEMP_ID, None, false, true).unwrap();
         let info = layers.open_temp(&source(&tmp, "two.kml", kml("Two", &format!("{}{}", folder("F", &pt("p")), folder("G", &pt("q")))).as_bytes())).unwrap();
         assert_eq!((info.id.as_str(), info.kind, info.d2, info.groups.len()), (TEMP_ID, LayerKind::Temp, true, 2));
+        assert!(info.rev > first.rev);
         assert!(layers.open_temp(&source(&tmp, "bad.kml", b"nope")).is_err());
         layers.set_visible(TEMP_ID, Some(1), false, false).unwrap();
         assert!(layers.set_visible(TEMP_ID, Some(2), false, false).is_err());
@@ -745,6 +773,8 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!((list[0].name.as_str(), list[0].source_name.as_str()), ("Two", "two.kml"));
         assert_eq!((list[0].groups[1].d2, list[0].groups[0].d2), (false, true));
+        // A switch is no content change.
+        assert_eq!(list[0].rev, info.rev);
 
         layers.clear_temp();
         layers.clear_temp();
@@ -753,6 +783,11 @@ mod tests {
         assert!(layers.shapes(TEMP_ID, "3d").is_err());
         assert_eq!(files_in(&dir), Vec::<String>::new());
         assert_eq!(*events.lock().unwrap(), [TEMP_ID; 5]);
+
+        // The same file opened again after a clear is still new content.
+        let again = layers.open_temp(&one).unwrap();
+        assert!(again.rev > info.rev);
+        assert_eq!(layers.list().unwrap()[0].rev, again.rev);
     }
 
     #[test]
@@ -766,7 +801,7 @@ mod tests {
         assert!(layers.list().unwrap().is_empty());
         layers.set_agent(Some(super::super::parse("agent", kml("Plan", &pt("wp")).as_bytes()).unwrap()));
         let list = layers.list().unwrap();
-        assert_eq!((list.len(), list[0].kind, list[0].name.as_str(), list[0].d2), (1, LayerKind::Agent, "Plan", false));
+        assert_eq!((list.len(), list[0].kind, list[0].name.as_str(), list[0].d2, list[0].rev), (1, LayerKind::Agent, "Plan", false, 2));
         assert_eq!(shapes_json(&layers, AGENT_ID, "2d")["shapes"].as_array().unwrap().len(), 1);
         layers.set_agent(None);
         assert!(layers.shapes(AGENT_ID, "2d").is_err());

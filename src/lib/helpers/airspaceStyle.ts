@@ -102,7 +102,7 @@ export function aeroPointIconHtml(p: AeroPoint): string {
 }
 
 // ── Point-in-polygon (for the 2D click → "all airspaces here" list) ──
-function pointInRing(lat: number, lon: number, ring: [number, number][]): boolean {
+export function pointInRing(lat: number, lon: number, ring: readonly (readonly number[])[]): boolean {
   // Ray casting; ring vertices are [lon, lat] → x = lon, y = lat.
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
