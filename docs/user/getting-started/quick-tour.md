@@ -3,7 +3,7 @@
 A short look at the Kite interface, so you know where everything lives. Each area has its own guide
 with the details; this page is the map of the cockpit.
 
-![The Kite interface with its main regions numbered](../assets/getting-started/ui_overview.png)
+![The Kite interface with its main regions numbered](../assets/getting-started/ui_overview.webp)
 /// caption
 The main interface, with the numbered regions described below.
 ///
@@ -63,7 +63,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     What you are connected to: firmware, version, board and vehicle type, and on INAV the features
     Kite can use. One click saves the aircraft to the vehicle library.
 
-    ![The UAV Info panel](../assets/guides/telemetry/uav_info.png)
+    ![The UAV Info panel](../assets/guides/telemetry/uav_info.webp)
 
     *Details: [Telemetry & display → UAV Info panel](../guides/telemetry-and-display.md#uav-info-panel).*
 
@@ -71,7 +71,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     Plan a waypoint mission, with altitudes above ground (terrain following), survey patterns and
     undo / redo, upload it to the aircraft or download it, and keep missions in the reusable library.
 
-    ![The Mission panel](../assets/guides/missions/editing.png)
+    ![The Mission panel](../assets/guides/missions/editing.webp)
 
     *Details: [Missions](../guides/missions.md).*
 
@@ -80,8 +80,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     and more. Only on the rail while an ArduPilot or PX4 vehicle is connected over MAVLink; not on an
     INAV link, MSP/MAV included.
 
-    !!! example "SCREENSHOT PLACEHOLDER"
-        **File:** `assets/getting-started/panels/control.png` (new) · **Shows:** the Control panel · **State:** ArduPilot link, disarmed · **Window:** desktop
+    ![The Control panel](../assets/getting-started/panels/control.webp)
 
     *Details: [Vehicle control](../guides/vehicle-control.md).*
 
@@ -90,8 +89,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     channels and manage control profiles. Desktop only; on the rail once RC control is switched on in
     Settings, and not on a passive telemetry link or an INAV link over MSP/MAV.
 
-    !!! example "SCREENSHOT PLACEHOLDER"
-        **File:** `assets/getting-started/panels/rc-control.png` (new) · **Shows:** the RC panel · **State:** a gamepad selected, channel mapping visible · **Window:** desktop
+    ![The RC panel](../assets/getting-started/panels/rc-control.webp)
 
     *Details: [RC control](../guides/rc-control.md).*
 
@@ -99,7 +97,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     The terrain profile under your planned mission or a recorded track: the ground elevation along
     the route and your clearance above it.
 
-    ![The Terrain analysis panel](../assets/guides/safety/terrain_analysis.png)
+    ![The Terrain analysis panel](../assets/guides/safety/terrain_analysis.webp)
 
     *Details: [Terrain analysis](../guides/terrain-analysis.md).*
 
@@ -109,7 +107,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     and **Battery** managers are reached from here. On the rail while **Enable Flight Logbook** is on
     (the default).
 
-    ![The Logbook panel](../assets/guides/logbook/logbook_detail.png)
+    ![The Logbook panel](../assets/guides/logbook/logbook_detail.webp)
 
     *Details: [Logbook](../guides/logbook.md) · [Vehicles](../guides/vehicles.md) · [Batteries](../guides/batteries.md).*
 
@@ -117,7 +115,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     Other aircraft around you (ADS-B and other sources) on the map, with proximity and conflict alerts.
     On the rail while **Radar Tracking** is on (the default).
 
-    ![The Radar panel](../assets/guides/radar/radar_panel.png)
+    ![The Radar panel](../assets/guides/radar/radar_panel.webp)
 
     *Details: [Radar & ADS-B](../guides/radar-and-adsb.md).*
 
@@ -126,7 +124,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     **geozones** and ArduPilot / PX4 **geofences**. On the rail while the overlay is on, or while a
     connected flight controller supports geozones or geofences.
 
-    ![The Airspace Manager panel](../assets/guides/airspace/airspace_nearby.png)
+    ![The Airspace Manager panel](../assets/guides/airspace/airspace_nearby.webp)
 
     *Details: [Airspace](../guides/airspace.md) · [Safety](../guides/safety.md).*
 
@@ -134,7 +132,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     Set up and watch live video, from a capture device or an RTSP stream, beside or behind the map,
     with one-click map ⇄ video swapping.
 
-    ![The Video panel](../assets/guides/video/video_panel.png)
+    ![The Video panel](../assets/guides/video/video_panel.webp)
 
     *Details: [Video](../guides/video.md).*
 
@@ -142,7 +140,7 @@ Some tools are on the rail only under a condition, named with each tool below.
     Everything configurable: units, map provider, telemetry rates, flight logging, language, widget
     selection and more.
 
-    ![The Settings panel](../assets/getting-started/panels/settings.png)
+    ![The Settings panel](../assets/getting-started/panels/settings.webp)
 
     *Details: [Settings reference](../reference/settings.md).*
 
@@ -160,19 +158,19 @@ Each widget, at a glance:
     Pitch and roll around a fixed aircraft symbol. A **flight-path-vector marker** shows where the
     aircraft is actually going, offset by angle of attack and crab.
 
-    ![The AHI widget](../assets/getting-started/widgets/ahi.png){ width="252" }
+    ![The AHI widget](../assets/getting-started/widgets/ahi.webp){ width="252" }
 
 ??? note "Speed"
     **Airspeed** when the aircraft reports it, **ground speed** on a second line; without an airspeed
     sensor, ground speed is the big number. A **throttle bar** on the left, an **acceleration bar**
     (from the speed trend, ±4 m/s²) on the right.
 
-    ![The Speed widget](../assets/getting-started/widgets/speed.png){ width="156" }
+    ![The Speed widget](../assets/getting-started/widgets/speed.webp){ width="156" }
 
 ??? note "Altitude"
     Altitude relative to home, with a **vario** read-out below it (▲ / ▼ for climb and sink).
 
-    ![The Altitude widget](../assets/getting-started/widgets/altitude.png){ width="156" }
+    ![The Altitude widget](../assets/getting-started/widgets/altitude.webp){ width="156" }
 
 ??? note "Battery"
     Charge bar, voltage, current, power and charge drawn (mAh). The charge is the **flight
@@ -185,30 +183,30 @@ Each widget, at a glance:
     **Battery 2** widget watches another pack at the same time, e.g. a QuadPlane's forward and lift
     packs. See **[Batteries](../guides/batteries.md)**.
 
-    ![The Battery widget](../assets/getting-started/widgets/battery.png){ width="156" }
+    ![The Battery widget](../assets/getting-started/widgets/battery.webp){ width="156" }
 
 ??? note "GPS"
     Latitude / longitude, satellite count, fix type (colour-coded) and HDOP.
 
-    ![The GPS widget](../assets/getting-started/widgets/gps.png){ width="156" }
+    ![The GPS widget](../assets/getting-started/widgets/gps.webp){ width="156" }
 
 ??? note "RC Link"
     What the radio link reports: LQ, RSSI (% and dBm) and SNR on CRSF, SmartPort and INAV 9.1+; RSSI
     only on MAVLink, LTM and INAV before 9.1. Colour-coded by strength.
 
-    ![The RC Link widget](../assets/getting-started/widgets/rclink.png){ width="156" }
+    ![The RC Link widget](../assets/getting-started/widgets/rclink.webp){ width="156" }
 
 ??? note "Compass"
     The heading on a rotating rose. While moving, an amber **course-over-ground** bug on the rim (the
     gap to the nose is your crab angle); with reported wind, a blue **wind arrow** and the wind speed.
 
-    ![The Compass widget](../assets/getting-started/widgets/compass.png){ width="252" }
+    ![The Compass widget](../assets/getting-started/widgets/compass.webp){ width="252" }
 
 ??? note "Home"
     An arrow to home relative to the aircraft's heading, with distance and bearing. Appears once the
     flight controller has set home.
 
-    ![The Home widget](../assets/getting-started/widgets/home.png){ width="156" }
+    ![The Home widget](../assets/getting-started/widgets/home.webp){ width="156" }
 
 ??? note "Flight Mode"
     The flight mode by its exact name (*Angle*, *Cruise*, *RTL*, *FBW-A*, *QLoiter*, …) on a badge
@@ -228,14 +226,14 @@ Each widget, at a glance:
     | red | failsafe |
     | grey | manual (light grey: acro) |
 
-    ![The Flight Mode widget](../assets/getting-started/widgets/flightmode.png){ width="156" }
+    ![The Flight Mode widget](../assets/getting-started/widgets/flightmode.webp){ width="156" }
 
 ??? note "Live AGL"
     A side view of the terrain (a wide widget): the terrain flown over on the left, the **estimated**
     terrain ahead on the right, with a dashed projected flight line, so a ground intersection shows
     before it happens. Read-outs give **AGL** and the **minimum clearance ahead** (red when negative).
 
-    ![The Live AGL widget](../assets/getting-started/widgets/liveagl.png){ width="492" }
+    ![The Live AGL widget](../assets/getting-started/widgets/liveagl.webp){ width="492" }
 
 ??? note "Terrain Radar"
     A top-down, track-up terrain display in the style of an airliner's EGPWS: a forward fan coloured
@@ -244,22 +242,21 @@ Each widget, at a glance:
     clearance scale (60 / 120 / 250 m) and **REL / PRED** (current altitude or the one your sink rate
     predicts), show only while the dock is in edit mode.
 
-    ![The Terrain Radar widget](../assets/getting-started/widgets/terrainradar.png){ width="252" }
+    ![The Terrain Radar widget](../assets/getting-started/widgets/terrainradar.webp){ width="252" }
 
 ??? note "Weather"
     The forecast wind at your flight height from a weather model, relative to the nose, with a pointer
     home; the wide size adds the next 30, 60 and 90 minutes. Needs internet. See
     **[Telemetry & display](../guides/telemetry-and-display.md)**.
 
-    ![The Weather widget](../assets/getting-started/widgets/weather.png){ width="252" }
-    ![The Weather widget in its wide size](../assets/getting-started/widgets/weather_w.png){ width="492" }
+    ![The Weather widget](../assets/getting-started/widgets/weather.webp){ width="252" }
+    ![The Weather widget in its wide size](../assets/getting-started/widgets/weather_w.webp){ width="492" }
 
 ??? note "Video"
     The live video feed as a widget. **Double-click** it to swap it with the map. Not available on
     iPhone at present. See **[Video](../guides/video.md)**.
 
-    !!! example "SCREENSHOT PLACEHOLDER"
-        **File:** `assets/getting-started/widgets/video.png` (new) · **Shows:** the Video widget in a dock · **State:** live stream · **Window:** desktop
+    ![The Video widget](../assets/getting-started/widgets/video.webp){ width="492" }
 
 ## 5 · Map & its controls
 
@@ -294,8 +291,16 @@ On a **phone** (Android or iPhone) Kite uses its own **landscape** layout: the m
 and the rest floats over it. Tablets keep the desktop layout described above. What a phone or tablet
 does differently beyond the layout is on **[Kite on Android, iPhone and iPad](mobile.md)**.
 
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/getting-started/phone_layout.png` (new) · **Shows:** the phone layout · **State:** connected, widget column on page 1, one widget in each bottom slot, arming chip with sensor warning · **Window:** phone
+![Kite on a phone](../assets/getting-started/phone_layout.webp)
+/// caption
+The phone layout in flight: the navigation rail (open here) on the left, the widget column on the right,
+three widgets in the bottom slots and the arming state in the bottom-left corner.
+///
+
+![The 3D view on a phone](../assets/getting-started/phone_3d.webp)
+/// caption
+The 3D view with the rail closed: only the **☰** button is left in the top-left corner.
+///
 
 - **No top bar, status bar or bottom dock.** The navigation rail's **☰** button sits in the top-left
   corner. The **arming state** sits in the bottom-left corner, with a **sensor warning** chip beside

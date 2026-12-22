@@ -16,7 +16,7 @@ a new vehicle and imports one from a file. While connected over INAV or MAVLink,
 [UAV Info panel](telemetry-and-display.md#uav-info-panel) saves the connected craft here in one click
 (**Save to vehicle library**).
 
-![The vehicle library list](../assets/guides/vehicles/vehicle-manager.png)
+![The vehicle library list](../assets/guides/vehicles/vehicle-manager.webp)
 /// caption
 The vehicle library — your aircraft grouped by type, with search and per-vehicle build sheets.
 ///
@@ -43,7 +43,7 @@ Fill in as much or as little as you like:
 controller, it sets the [vehicle type](telemetry-and-display.md) Kite uses on that link. *Other* leaves
 it to the detection.
 
-![A vehicle build sheet with stats and linked flights](../assets/guides/vehicles/vehicle-manager_details.png)
+![A vehicle build sheet with stats and linked flights](../assets/guides/vehicles/vehicle-manager_details.webp)
 /// caption
 A build sheet: image header, structured specs, lifetime stats and the flights linked to this aircraft.
 ///

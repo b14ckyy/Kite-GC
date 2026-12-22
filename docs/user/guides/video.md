@@ -27,13 +27,11 @@ is remembered.
     switched off, the external engine may play them, depending on the operating system; this is
     untested.
 
-![The Video panel](../assets/guides/video/video_panel.png)
+![The Video panel](../assets/guides/video/video_panel.webp)
 /// caption
-The Video panel — source kind, device / RTSP URL, resolution, frame rate and mirror, with Start/Stop.
+The Video panel with an RTSP stream running: the status line, the saved connections, transport, buffer
+and picture options, and the recording switch.
 ///
-
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/video/video_panel.png` (replaces existing) · **Shows:** Video panel, RTSP source · **State:** live stream, status line with resolution / frame rate / codec, transport selector, saved connections, smoothing buffer, Native RTSP client on, Mirror horizontally and Rotate 180° toggles, recording switched on · **Window:** desktop
 
 ### Camera (device) vs Native Capture — which should I use?
 
@@ -157,16 +155,15 @@ On Android an RTSP stream shows in one place at a time. On a tablet the widget s
 floating window is shown; on a phone the docked window and its button are hidden while the Video
 widget is active.
 
-![The floating video window and the video widget](../assets/guides/video/video_floating_widget.png)
+![The floating video window and the video widget](../assets/guides/video/video_floating_widget.webp)
 /// caption
 The floating video window (over the map) and the dockable Video widget — both showing the same feed.
 ///
 
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/video/video_floating_widget.png` (replaces existing) · **Shows:** map with the floating video window docked bottom left and the Video widget in the right dock · **State:** live stream in both, camera button visible beside the window · **Window:** desktop
-
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/video/video_phone_docked.png` (new) · **Shows:** phone layout with the docked video window bottom right · **State:** live stream, camera button above the map buttons, widget column visible · **Window:** phone
+![The docked video window on a phone](../assets/guides/video/video_phone_docked.webp)
+/// caption
+On a phone: the docked video window at the bottom right, the camera button above the map buttons.
+///
 
 ## Map ↔ video swap
 
@@ -180,9 +177,14 @@ again to swap back.
 
 Opening the mission editor brings the map back to full screen.
 
-![The map swapped into the video — mini-map over a full-screen feed](../assets/guides/video/video_map_swap.png)
+![The map swapped into the video — mini-map over a full-screen feed](../assets/guides/video/video_map_swap.webp)
 /// caption
 Swapped: the live video fills the background while the map rides in the smaller frame.
+///
+
+![The swap on a phone](../assets/guides/video/video_phone_swap.webp)
+/// caption
+The swap on a phone: the video fills the screen, the map moves into the widget column.
 ///
 
 ### Unobstructed fullscreen

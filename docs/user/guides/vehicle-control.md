@@ -11,6 +11,12 @@ FC's own reply to every command.
     interlocks](#safety-interlocks)) — but they still do exactly what they say. Know your aircraft's
     state and have your transmitter ready to take over before you use them.
 
+![The Control tool on an ArduPilot link](../assets/guides/vehicle-control/control_overview.webp)
+/// caption
+The Control tool on an ArduPilot VTOL: the panel on the left, mission, geofence and rally points on
+the 3D map.
+///
+
 ## Availability
 
 | Stack | Vehicle control |
@@ -62,6 +68,11 @@ The top of the panel reflects the live armed state:
 - **Disarmed** → a **Slide to ARM** control. If the FC refuses (pre-arm checks), a **Force Arm**
   hold-button appears.
 - **Armed** → a **Hold to DISARM** button (plus **Force Disarm** if a normal disarm is refused).
+
+![The Control panel, disarmed](../assets/guides/vehicle-control/control_panel_disarmed.webp){ width="330" } ![The Control panel, armed in guided flight](../assets/guides/vehicle-control/control_panel_armed.webp){ width="330" }
+/// caption
+The panel disarmed (left) and armed in guided flight (right).
+///
 
 ## Flight mode
 
@@ -143,6 +154,12 @@ If the flight controller's list has no Guided mode, the **Guided** toggle is gre
 Toggle **Guided** on, then **click the map** to send the vehicle to that point at your chosen altitude
 and speed. The toggle turns itself off automatically if the FC leaves the guided mode (for example you
 pick another mode here or on the transmitter), so the map interaction always matches the FC.
+
+![Fly Here on the map](../assets/guides/vehicle-control/fly_here.webp)
+/// caption
+Guided flight: the popup at the clicked point with altitude and heading, the target marker and its
+loiter circle.
+///
 
 You don't have to press the toggle first if the vehicle is **already** in its guided mode — after a
 mid-flight connect, or when another ground station put it there. Clicking the map works straight away

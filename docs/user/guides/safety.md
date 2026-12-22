@@ -33,8 +33,9 @@ What you get depends on the flight stack, because the three firmwares model safe
 The simplest safety check is **"will I hit the ground?"** The **Terrain** tool plots the ground beneath
 a planned route or a flown track against your path and flags every stretch below your **clearance
 floor**.
+A `JUMP` in the mission is followed: the leg it flies back is part of the check.
 
-![Terrain analysis — flight path over the sampled ground profile](../assets/guides/safety/terrain_analysis.png)
+![Terrain analysis — flight path over the sampled ground profile](../assets/guides/safety/terrain_analysis.webp)
 /// caption
 The Terrain tool: your route (or track) plotted over the ground beneath it, with the clearance floor and
 any below-clearance stretches flagged.
@@ -100,7 +101,7 @@ also filled:
 INAV enforces the zones itself: it steers around no-fly zones in self-levelling modes and plans an RTH
 path that avoids them. Up to **63 zones**, sharing a pool of **126 vertices**, fit on the FC.
 
-![The Geozones editor and zones on the map](../assets/guides/safety/geozones.png)
+![The Geozones editor and zones on the map](../assets/guides/safety/geozones.webp)
 /// caption
 Geozones in the Airspace Manager: the zone list (type, altitude band, action) and the blue inclusion /
 amber exclusion areas on the map.
@@ -143,6 +144,12 @@ for example for RTL. Kite edits them in the same panel: green **R** markers you 
 with a position and an altitude, plus the rally parameters **Use limit** and **Include home**. They load
 on connect and upload on save.
 
+![Geofence and rally points on an ArduPilot link](../assets/guides/safety/geofence_rally.webp)
+/// caption
+Geofence and rally points on an ArduPilot link: the fence zones with their parameters, the rally
+points below them, both drawn on the map.
+///
+
 INAV has no rally points: it returns to home or to a [safe home](#automatic-landing-safe-home-autoland-inav).
 
 ---
@@ -168,10 +175,10 @@ Home Manager**.
 Both work over a direct MSP link and over an **MSP/MAV** link (see
 [Connecting](connecting.md#inav-over-mavlink-mspmav)).
 
-![The Safe Home Manager](../assets/guides/safety/safe_home_manager.png)
+![The Safe Home Manager](../assets/guides/safety/safe_home_manager.webp)
 /// caption
-The Safe Home Manager: the collapsible autoland configuration on top and the eight safe-home slots
-below, each with its own approach settings.
+The Safe Home Manager: the eight safe-home slots, one open with its approach settings, and the approach
+drawn on the map. The amber line is the hint for a firmware newer than the validated range.
 ///
 
 ### Setting up a safe home
@@ -215,8 +222,9 @@ drops your unsaved changes.
 
 ## Plan-vs-airspace check
 
-With geozones (INAV) or a geofence (ArduPilot / PX4) set, Kite checks your **planned mission** against
-them automatically. These are **hints, never a blocker**:
+With **INAV geozones** set, Kite checks your **planned mission** against them automatically while you
+edit it. An ArduPilot / PX4 geofence is drawn on the map, but the mission is not checked against it
+yet; that check follows in a later update. The results are **hints, never a blocker**:
 
 - a warning bar above the waypoint list, for example *Launch/Home is inside a No-Flight-Zone*, *Mission
   path may cross a No-Flight-Zone*, *Mission path leaves the inclusion zone*;
@@ -225,7 +233,7 @@ them automatically. These are **hints, never a blocker**:
 The check is **altitude-aware**: a leg that passes *over* a zone's ceiling or *under* an exclusion zone
 is not flagged. Inclusion zones are only checked when your launch / home sits inside one, as INAV does.
 
-![A mission flagged against a no-fly zone](../assets/guides/safety/mission_check.png)
+![A mission flagged against a no-fly zone](../assets/guides/safety/mission_check.webp)
 /// caption
 The plan-vs-airspace check: a warning bar and red legs where the route would breach a zone.
 ///

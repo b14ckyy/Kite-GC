@@ -18,7 +18,7 @@ without an aircraft connected.
 
 If you connect to another stack while a plan is loaded, Kite asks before discarding it.
 
-![The flight-stack selector](../assets/guides/missions/system_selector.png)
+![The flight-stack selector](../assets/guides/missions/system_selector.webp)
 /// caption
 Pick the flight stack (and, for ArduPilot, the vehicle type) when planning offline; it locks to the
 connected aircraft once you're linked.
@@ -126,10 +126,16 @@ through its fields.
 the map on the waypoint instead, and a heading-up map stops turning. Tap the map to deselect, or press
 the follow button, to get back to the aircraft.
 
-![Editing a mission — the waypoint list and map](../assets/guides/missions/editing.png)
+![Editing a mission — the waypoint list and map](../assets/guides/missions/editing.webp)
 /// caption
 Building a mission: the numbered waypoint list (main waypoints with indented modifiers) and the route
 on the map.
+///
+
+![Editing an ArduPilot mission](../assets/guides/missions/editing_ardupilot.webp)
+/// caption
+The same on ArduPilot: its own waypoint types, the waypoint editor open on the map and the transfer
+buttons of that flight stack.
 ///
 
 ### Several waypoints at once
@@ -162,9 +168,25 @@ The **Pattern Generator** fills an area with a flight pattern and **appends** it
 3. Set the parameters and, if you need them, the actions.
 4. Press **Generate & Append**.
 
-![The Pattern Generator panel and a shape on the map](../assets/guides/missions/pattern_generator.png)
+![The Pattern Generator panel and a shape on the map](../assets/guides/missions/pattern_generator.webp)
 /// caption
 The Pattern Generator: pick a shape, shape it on the map, set spacing / altitude / actions, then Generate & Append.
+///
+
+![The Polygon Lawnmower pattern](../assets/guides/missions/pattern_polygon_lawnmower.webp)
+/// caption
+The same area with **Polygon Lawnmower**.
+///
+
+![The Spiral pattern](../assets/guides/missions/pattern_circle.webp)
+/// caption
+A **Spiral**: radius, ring points and line spacing set its turns.
+///
+
+![A pattern appended to a mission](../assets/guides/missions/pattern_appended.webp)
+/// caption
+After **Generate & Append**: the waypoints of the pattern follow the existing mission, in the list and
+on the map.
 ///
 
 | Shape | Pattern |
@@ -313,13 +335,10 @@ once if you like; `.mission`, `.waypoints` and `.plan` files are only loaded ont
 connected, only when it is a mission for that vehicle's flight stack. If the drop also contains a plain
 mission file, that one gets the map.
 
-![The Mission Manager](../assets/guides/missions/mission_manager.png)
+![The Mission Manager](../assets/guides/missions/mission_manager.webp)
 /// caption
 The Mission Manager — your saved missions, grouped by location, ready to load to the map, export or delete.
 ///
-
-!!! example "SCREENSHOT PLACEHOLDER"
-    **File:** `assets/guides/missions/mission_manager.png` (replaces existing) · **Shows:** Mission Manager with an entry opened · **State:** detail toolbar with **Load to Map**, the two export buttons (`.mission` / `.waypoints` and `.kmission`) and the delete button; Name / Notes with **Save name & notes**; a linked flight in the list · **Window:** desktop
 
 ## Multiple missions (INAV)
 
@@ -344,8 +363,9 @@ PX4 work with a **single** mission.
 
 ## Staying clear of airspace
 
-If the aircraft has **geozones** (INAV) or a **geofence** (ArduPilot / PX4) set, Kite checks your plan
-against them and warns about waypoints that breach a no-fly area. See
+If the aircraft has INAV **geozones** set, Kite checks your plan against them while you edit and marks
+the legs that breach a no-fly area. A geofence (ArduPilot / PX4) is drawn on the map but not checked
+yet. See
 **[Safety → Plan-vs-airspace check](safety.md#plan-vs-airspace-check)**.
 
 ## Settings

@@ -48,10 +48,10 @@ The controller half works the same regardless of the stack:
   lets you build a profile for a chosen stack. When connected, the platform is **locked** to the detected
   flight controller.
 
-![The RC control panel](../assets/guides/rc-control/rc_panel.png)
+![The RC control panel](../assets/guides/rc-control/rc_panel.webp)
 /// caption
-The RC panel: the device and live input monitor, the per-channel mapping, and the Take-control engage
-button.
+The RC panel: the device, **Take control** and the live channels on the left, the profile and the
+per-channel mapping on the right.
 ///
 
 ### A FrSky radio over Bluetooth
@@ -156,6 +156,16 @@ arming light) as the reminder; click it to jump straight back to the panel and r
   **link-speed test** a couple of seconds after you engage and warns if the link can't keep up at the
   chosen rate (suggesting a lower RC or telemetry rate). This test is **INAV/MSP only** — there's no
   equivalent check on the MAVLink (ArduPilot / PX4) path.
+
+![The RC panel while armed](../assets/guides/rc-control/rc_panel_armed.webp){ width="406" }
+/// caption
+Engaged and armed: the configuration is locked, **Release control** and the live channels stay.
+///
+
+![The confirmation before releasing control while armed](../assets/guides/rc-control/rc_release_armed.webp){ width="554" }
+/// caption
+The confirmation before control is released on an armed vehicle.
+///
 
 ## INAV (MSP)
 

@@ -50,7 +50,7 @@ Built with [Tauri 2.0](https://tauri.app/) (Rust backend) and [Svelte 5](https:/
 (TypeScript frontend).
 
 <p align="center">
-  <img alt="Kite Ground Control in 3D mode" src="docs/user/assets/main_interface_3d.png" width="820">
+  <img alt="Kite Ground Control in 3D mode" src="docs/user/assets/main_interface_3d.webp" width="820">
 </p>
 
 <p align="center">
