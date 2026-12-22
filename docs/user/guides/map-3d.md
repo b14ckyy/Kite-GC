@@ -87,7 +87,7 @@ The **camera** button in the corner cycles through four modes; its icon shows th
 | **Free** | Fully manual view, for looking around a site or a mission | Drag to rotate; right-drag or scroll to pan, tilt and zoom. **Double-click an object** (an aircraft, a radar contact) to track it; a click elsewhere or a double-click on empty ground lets go and flies back to where the camera was. The **camera** button lets go without the flight back. |
 | **Follow** | A chase view behind the aircraft, turning with its heading | Scroll for the distance, drag vertically for the pitch |
 | **Orbit** | Locked onto the aircraft | Orbit around it freely |
-| **FPV** | A cockpit view at the aircraft, looking along the flight direction, with a **HUD**: attitude (artificial horizon), heading, speed, altitude and a **flight-path marker** | Scroll for the field of view |
+| **FPV** | A cockpit view at the aircraft, looking along the flight direction, with a **HUD**: attitude (artificial horizon), heading, speed, altitude and a **flight-path marker** | Scroll or pinch for the field of view |
 
 ![The FPV cockpit view with its HUD](../assets/guides/map-3d/fpv.webp)
 /// caption

@@ -170,7 +170,7 @@ Home Manager**.
 | | Needs |
 |---|---|
 | **Display**: safe homes and their guard rings, downloaded on every connect and drawn on the map | any connected INAV |
-| **Editing and the autoland configuration** | **INAV 7.1+**; validated through 9.1, a newer version shows a hint |
+| **Editing and the autoland configuration** | **INAV 7.1+**; validated through 10.0, a newer version shows a hint |
 
 Both work over a direct MSP link and over an **MSP/MAV** link (see
 [Connecting](connecting.md#inav-over-mavlink-mspmav)).

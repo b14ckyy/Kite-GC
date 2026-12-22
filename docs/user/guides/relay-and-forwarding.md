@@ -53,7 +53,7 @@ The **status dot** shows how a relay is doing:
 | **idle** | no aircraft connected |
 | **active** (green) | sending, with the output rate |
 | **waiting** (amber) | not sending yet, e.g. a TCP relay without a client |
-| **device missing** | the output port or device is not available |
+| **device missing** | the output port or device is not available; the line under the row says why |
 | **error** | the output reports errors |
 
 !!! tip "The output must be a separate link"
