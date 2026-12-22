@@ -2325,6 +2325,8 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   when the mission begins with a takeoff waypoint, the mission mode sits under the mode readout
   and the takeoff moves to the other modes. From the ground it is a <strong>Hold to AUTO</strong>.
   See <a href="../guides/vehicle-control/#takeoff-return-and-landing">Vehicle control</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
+<li><strong>Safe Home Manager: INAV 10.0 counts as validated</strong> — the hint about a firmware newer than
+  the validated range shows from the version after it. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
 </ul>
 <p><em>Connection and data</em></p>
 <ul>
@@ -2439,6 +2441,8 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   start a survey pattern, load a library mission, add or show a zone, a fence or a rally point,
   set a safehome, switch Guided on), and the Logbook parks itself where
   its info card would cover the replay player. A tap on the icon brings it back. <a href="https://github.com/b14ckyy/Kite-GC/pull/330">#330</a></li>
+<li><strong>System messages: the tones can be switched off</strong> with <strong>System Message Sound</strong> in
+  Settings → Interface → Alerts. The <strong>Telemetry lost</strong> alarm is not affected. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
 </ul>
 <p><strong>Fixed</strong></p>
 <p>Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.</p>
@@ -2549,6 +2553,26 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Vehicle and battery forms: a double click on Save could create the vehicle twice</strong>, when
   the database was slow to answer; for a battery it showed a failed save although the pack
   was stored. <a href="https://github.com/b14ckyy/Kite-GC/pull/389">#389</a></li>
+<li><strong>Connecting to another autopilot system with a mission in the planner asked nothing while
+  the Mission panel was closed</strong> — the planner stayed on the old system. The question now
+  shows whatever is open. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
+<li><strong>Logbook: a flight's track came back to the map after a disconnect without its player</strong>, so
+  there was nothing to unload it with. A connect now ends the replay; a click on the flight
+  brings it back. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
+<li><strong>3D: terrain did not hide what lies behind it</strong> when the Cesium Ion token was entered in a
+  running 3D view; airspace walls showed through mountains until the next start. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
+<li><strong>Coordinates with a decimal comma</strong> — on a system with that number format the Lat / Lon
+  fields of the waypoint editor and the Safe Home Manager showed <code>51,4812345</code>. They show a
+  point now and take either. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
+<li><strong>Traffic alerts: the ⓘ texts of the two stages quoted the default thresholds</strong>, also after
+  you had changed them. They show the values in use, in your units. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
+<li><strong>Terrain Analysis: the jump leg of an ArduPilot / PX4 mission ended at the wrong waypoint</strong>
+  when a command without a position (Change Speed, a delay) stood before the jump target. A
+  jump to a tag is part of the profile now, too. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
+<li><strong>Smaller display fixes</strong> — "INAV INAV …" as the firmware of a Blackbox flight; the value
+  column of the vehicle and battery sheets starting at a different position in every section;
+  a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
+  <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
 </ul>
 <p><strong>Removed</strong></p>
 <ul>
