@@ -2073,7 +2073,7 @@ fn orphan_session_dirs(custom: &str) -> Vec<std::path::PathBuf> {
 
 /// The app's own data folder: work files stay here whatever database folder is chosen — the space
 /// comes back, and the profile drive is normally the fast one (hi-res scrubbing reads the cache).
-fn app_data_dir() -> std::path::PathBuf {
+pub(crate) fn app_data_dir() -> std::path::PathBuf {
     resolve_main_db_path("").parent().unwrap_or(std::path::Path::new(".")).to_path_buf()
 }
 

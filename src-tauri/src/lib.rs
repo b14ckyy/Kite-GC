@@ -125,6 +125,10 @@ use video::{MediaMtx, MjpegServer};
 use commands::logging::{set_log_level, get_log_path, list_log_files, log_session_settings, log_frontend};
 use commands::tiles::fetch_tile;
 use commands::custom_maps::{custom_maps_list, custom_map_tile, custom_map_resolve, custom_map_coverage};
+use commands::map_layers::{
+    map_layers_clear_temp, map_layers_delete, map_layers_icon, map_layers_import, map_layers_list,
+    map_layers_open_temp, map_layers_set_visible, map_layers_shapes,
+};
 use commands::map_search::map_search_places;
 use commands::radar::{radar_configure, radar_set_center, radar_set_node_pos, radar_snapshot};
 use commands::terrain::{
@@ -480,6 +484,14 @@ pub fn run() {
                     .start(Box::new(flightlog::group::AppSink(_app.handle().clone())));
             }
 
+            {
+                use tauri::{Emitter, Manager};
+                let app = _app.handle().clone();
+                _app.state::<std::sync::Arc<map_layers::MapLayers>>().set_notify(Box::new(move |id| {
+                    let _ = app.emit("map-layers-changed", id);
+                }));
+            }
+
             // Linux: re-host the WebView over the native video layer (hole-punch decode sink,
             // MOBILE_RTSP.md P2.3). Needs the transparent window from tauri.linux.conf.json.
             #[cfg(target_os = "linux")]
@@ -594,6 +606,7 @@ pub fn run() {
         .manage(std::sync::Arc::new(MediaMtx::new()))
         .manage(MjpegServer::new())
         .manage(video::rtsp_native::NativeRtsp::new())
+        .manage(std::sync::Arc::new(map_layers::MapLayers::new(commands::flightlog::app_data_dir().join("layers"))))
         .invoke_handler(tauri::generate_handler![
             location::location_os_last,
             location::location_os_start,
@@ -631,6 +644,14 @@ pub fn run() {
             custom_map_tile,
             custom_map_resolve,
             custom_map_coverage,
+            map_layers_list,
+            map_layers_import,
+            map_layers_delete,
+            map_layers_set_visible,
+            map_layers_open_temp,
+            map_layers_clear_temp,
+            map_layers_shapes,
+            map_layers_icon,
             map_search_places,
             mission_get,
             mission_clear,

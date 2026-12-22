@@ -4,17 +4,17 @@
 // Custom map layers: KML / KMZ bytes -> Kite's shape model (model.rs). The parser is the filter: it
 // keeps what it knows and counts the rest; only unreadable input or an exceeded limit is an error.
 
-// No caller until the Tauri commands exist.
-#![allow(dead_code)]
-
 mod kml;
 mod kmz;
+mod layers;
 pub mod model;
+mod store;
 mod text;
 
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub use layers::{LayerInfo, LayerShapes, MapLayers};
 pub use model::*;
 
 /// Unpacked KML document.
