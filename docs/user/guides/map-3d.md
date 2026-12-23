@@ -48,6 +48,11 @@ terrain below it. Its colour:
 - **Replay** — the track-colour dropdown in the player colours it by **flight mode**, **altitude**,
   **speed** or **signal**.
 
+A replayed flight is drawn on the same heights the [track export](logbook.md#exporting) writes: they
+follow the flight's GPS altitude, and the flight controller's altitude estimate fills in the shape
+between GPS readings. A flight that carried only heights relative to the arming point stands on the
+terrain height of its launch point.
+
 The **Altitude Curtain (3D)**, a vertical wall from the track down to the ground, is a
 [setting](#settings), off by default.
 
