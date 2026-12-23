@@ -130,7 +130,6 @@ fn remove_spikes<'a>(track: &[Fix<'a>]) -> Vec<Fix<'a>> {
         let dt_s = (cur.r.timestamp_ms - prev.timestamp_ms).max(1) as f64 / 1000.0;
         let dist = haversine_m(lat0, lon0, lat1, lon1);
         let speed = dist / dt_s;
-        // Skip points implying > 150 m/s (540 km/h) — clearly erroneous
         if speed <= 150.0 {
             result.push(cur);
         }
@@ -461,7 +460,6 @@ mod tests {
     fn kml_mode_follows_the_reference() {
         assert_eq!(kml_mode(HeightRef::Msl), "absolute");
         assert_eq!(kml_mode(HeightRef::Anchored(412.5)), "absolute");
-        // Google Earth's "above the ground below each point": only for a track without sea level.
         assert_eq!(kml_mode(HeightRef::Launch), "relativeToGround");
     }
 

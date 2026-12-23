@@ -2826,6 +2826,7 @@
     // Pre-load linked partner track for source switching
     if (data.flight?.linked_flight_id) {
       const partnerTrack = await logbookCtrl.getPartnerTrack(data.flight.linked_flight_id, activeDbPath);
+      if (selectedFlightId !== flightId) return;
       linkedPartnerTrack = partnerTrack;
     }
 
@@ -2833,6 +2834,7 @@
     // included, so a linked REC flight still finds the BBX blob).
     try {
       const info = await hiresInfo(flightId, activeDbPath);
+      if (selectedFlightId !== flightId) return;
       hiresAvailable = info.available;
       hiresCachePath = info.cache_path;
       if (info.cache_path) { hiresOwnerFlightId = flightId; hiresOwnerDbPath = activeDbPath; }

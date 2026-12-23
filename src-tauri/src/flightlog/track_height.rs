@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// One height per track record, shared by the track export and the replay (Dev-Docs active/TRACK_HEIGHTS.md).
+// One height per track record, shared by the track export and the replay (Dev-Docs ARCHITECTURE.md ADR-067).
 
 use super::types::{Flight, TelemetryRecord};
 
@@ -56,7 +56,7 @@ impl HeightRef {
         }
     }
 
-    /// Name on the wire to the frontend.
+    /// Wire name; `TrackHeights.reference` in `stores/flightlog.ts` must list the same three.
     pub fn name(self) -> &'static str {
         match self {
             HeightRef::Msl => "msl",

@@ -423,8 +423,8 @@
   // copernicusGround_MSL) at the first track point — GPS-independent, so a tower/rooftop start isn't
   // snapped to ground.
   let geoidOffset = 0;
-  // GPS MSL at the first fix: the replay anchor for records without `height_msl` (ellipsoid = startMslGps +
-  // geoidOffset + launch height) and the geoid's fallback ground.
+  // Replay anchor for records without `height_msl` (ellipsoid = startMslGps + geoidOffset + launch height):
+  // GPS MSL at the first fix, terrain there for a relative flight; also the geoid's fallback ground.
   let startMslGps = 0;
 
   // geoidOffset is derived ONCE per scene from terrain at the first thing drawn (live fix, replay track or a
@@ -4388,7 +4388,6 @@
 
     if (track.length < 2) { decoValidTrack = []; decoLoading = false; return; }
 
-    // Find first valid GPS point to compute geoid undulation
     const firstPt = track.find(
       (p) => p.lat != null && p.lon != null && isValidGpsCoordinate(p.lat!, p.lon!) && p.alt_m != null
     );
@@ -4408,7 +4407,6 @@
     // the raw `alt_m`, which is near zero for relative protocols.
     if (firstPt) await computeGeoidOnce(firstPt.lat!, firstPt.lon!, startMslGps);
 
-    // Filter to valid GPS points and convert to Cartesian3 with geoid correction
     const validTrack = track.filter(
       (p) => p.lat != null && p.lon != null && isValidGpsCoordinate(p.lat!, p.lon!)
     );
@@ -4448,7 +4446,6 @@
       }));
     }
 
-    // Build color-segmented polylines
     let segments: TrackSegment[] = [];
 
     if (colorMode === 'flightmode') {
@@ -4462,8 +4459,6 @@
       segments = result.segments;
     }
 
-    // Parent entity as a grouping container so we can flyTo() the whole track; individual polyline
-    // entities are added as children for proper colored segments.
     let firstPosition: Cesium.Cartesian3 | undefined;
     let bounds: Cesium.Cartesian3[] = [];
 
@@ -5318,7 +5313,6 @@
     const heading = td.yaw;
     const orientation = uavOrientation(position, heading, td.pitch, td.roll);
 
-    // FPV HUD data (replay source).
     hud.heading = heading; hud.pitch = td.pitch; hud.roll = td.roll;
     hud.altM = point.nav_alt_m ?? point.baro_alt_m ?? 0;
     // Airspeed when the record has it (live recording / ArduPilot ARSP / INAV blackbox), else groundspeed.
