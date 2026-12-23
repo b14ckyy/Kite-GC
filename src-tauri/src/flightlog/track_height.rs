@@ -35,8 +35,8 @@ const LAUNCH_SPAN_MS: i64 = 3_000;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum HeightRef {
-    /// Mean sea level: the GPS heights, with the launch profile filling in the shape between their steps.
-    /// Not the profile on one shift for the flight: baro scale error puts a 2 km climb 50 m off at either end.
+    /// Mean sea level: the launch profile on the GPS level of the minute around it, a start near the ground on
+    /// the terrain. Not one shift for the flight: baro scale error puts a 2 km climb 50 m off at either end.
     Msl,
     /// Mean sea level for a flight without one: launch heights on this terrain height of the launch point.
     Anchored(f64),
@@ -272,7 +272,7 @@ mod tests {
         assert!((out[600] - 420.0).abs() < 0.01, "two minutes in: {}", out[600]);
         for (i, r) in track.iter().enumerate() {
             let off = (out[i] - r.alt_m.unwrap()).abs();
-            assert!(off <= MAX_OFF_GPS_M + 0.6, "record {i}: {off} m off its GPS height");
+            assert!(off <= MAX_OFF_GPS_M + 1e-9, "record {i}: {off} m off its GPS height");
         }
     }
 
@@ -379,6 +379,8 @@ mod tests {
     fn one_bad_first_reading_does_not_decide_the_start() {
         let mut track = climb(60, |t| 307.0 + (t - 10.0).max(0.0), |t| (t - 10.0).max(0.0));
         track[0].alt_m = Some(250.0);
+        // Without a profile the record's height is that reading itself.
+        track[0].baro_alt_m = None;
         let (_, out) = written(&track, false, Some(300.0));
         assert!((out[10] - 300.0).abs() < 0.5, "two seconds in: {}", out[10]);
     }
