@@ -443,11 +443,16 @@
   // GPS MSL at the first fix, terrain there for a relative flight; also the geoid's fallback ground.
   let startMslGps = 0;
 
-  // geoidOffset is derived ONCE per scene from terrain at the first thing drawn (live fix, replay track or a
-  // mission/launch WP). One in-flight promise (computeGeoidOnce) is shared, so a linked mission waits for the
-  // SAME offset instead of drawing at 0 and racing a re-render.
+  // One offset per scene: an overlay's sample stands until the aircraft's own replaces it (`geoidAtCraft`);
+  // callers share the in-flight promise instead of drawing at 0.
   let geoidComputed = false;
+  // The offset was sampled at the aircraft's own position (live fix, replay start). One sampled at an overlay's
+  // reference (mission, airspaces, radar) is replaced by it: the two terrain sets differ by metres from place
+  // to place, and it is the aircraft that has to stand on the ground.
+  let geoidAtCraft = false;
+  let geoidEnsuring = -1; // the `geoidGen` whose aircraft sample is in flight
   let geoidPromise: Promise<boolean> | null = null; // the in-flight single-flight computation
+  let geoidPromiseAtCraft = false;
   let geoidGen = 0; // bumped on a source switch so an in-flight sample can't apply a stale offset
   // Connection-edge detection for source-switch clearing.
   let prevConnStatus: ConnectionStatus = get(connection).status;
@@ -1806,7 +1811,7 @@
         pendingConnectArmCheck = true;
         pendingUavJump3d = true; // jump to the UAV on the first 3D fix after this connect
         geoidGen++; geoidPromise = null;
-        geoidComputed = false;
+        geoidComputed = false; geoidAtCraft = false;
       }
       if (c.status === 'disconnected') pendingUavJump3d = false;
       if (c.status !== was) scheduleMissionRender(); // launch "L" visibility depends on the connection
@@ -4304,7 +4309,7 @@
     startMslGps = 0;
     wasArmed = false;
     geoidGen++; geoidPromise = null;
-    geoidComputed = false;
+    geoidComputed = false; geoidAtCraft = false;
     // Camera follow state (so it re-anchors on the new source)
     chaseInited = false;
     orbitInited = false;
@@ -4313,15 +4318,16 @@
     viewer.scene.requestRender();
   }
 
-  /** Geoid undulation N = cesiumGround_ellipsoid − copernicusGround_MSL, ONCE per scene (else `MSL +
-   *  geoidOffset` sinks by tens of m). Single-flight: concurrent callers share the promise. Resolves to success;
-   *  callers draw at 0 on failure. `fallbackGroundMsl` (replay first-fix MSL) stands in for missing Copernicus. */
-  function computeGeoidOnce(lat: number, lon: number, fallbackGroundMsl?: number): Promise<boolean> {
-    if (geoidComputed) return Promise.resolve(true);
-    if (geoidPromise) return geoidPromise; // join the in-flight computation
+  /** Geoid undulation N = cesiumGround_ellipsoid − copernicusGround_MSL (else `MSL + geoidOffset` sinks by tens
+   *  of m). Concurrent callers share the promise; false = callers draw at 0. `fallbackGroundMsl` stands in for
+   *  missing Copernicus, `atCraft` replaces an overlay's offset. */
+  function computeGeoidOnce(lat: number, lon: number, fallbackGroundMsl?: number, atCraft = false): Promise<boolean> {
+    if (geoidComputed && (geoidAtCraft || !atCraft)) return Promise.resolve(true);
+    if (geoidPromise && (geoidPromiseAtCraft || !atCraft)) return geoidPromise; // join the in-flight computation
     if (!viewer || !worldTerrainRequested) return Promise.resolve(false);
     const v = viewer, gen = geoidGen;
-    geoidPromise = (async () => {
+    let run: Promise<boolean> | null = null;
+    run = (async () => {
       try {
         const terrainProvider = await waitForTerrain(v);
         if (!terrainProvider) { console.warn('[Map3D] No terrain provider available, geoidOffset=0'); return false; }
@@ -4332,27 +4338,40 @@
         const groundMsl = copernicusGround ?? fallbackGroundMsl;
         if (groundMsl == null) { console.warn('[Map3D] No ground MSL for geoid, geoidOffset=0'); return false; }
         if (gen !== geoidGen) return false; // a source switch happened mid-sample → discard
+        if (geoidAtCraft && !atCraft) return true; // the aircraft's own sample came in meanwhile
+        const replaced = geoidComputed;
         geoidOffset = sampled[0].height - groundMsl;
         geoidComputed = true;
-        console.log(`[Map3D] Geoid N: ${geoidOffset.toFixed(1)}m (cesium=${sampled[0].height.toFixed(1)}, groundMSL=${groundMsl.toFixed(1)})`);
+        geoidAtCraft = atCraft;
+        console.log(`[Map3D] Geoid N: ${geoidOffset.toFixed(1)}m (cesium=${sampled[0].height.toFixed(1)}, groundMSL=${groundMsl.toFixed(1)}${atCraft ? ', at the aircraft' : ''})`);
+        // Overlays drawn at the offset this one replaces; the caller re-places mission and track.
+        if (replaced) { void updateAirspaces3D(); updateRadar3D(); void updateGeozones3D(); }
         return true;
       } catch (e) {
         console.warn('[Map3D] Geoid sample failed', e);
         return false;
       } finally {
-        geoidPromise = null;
+        if (geoidPromise === run) geoidPromise = null;
       }
     })();
-    return geoidPromise;
+    geoidPromise = run;
+    geoidPromiseAtCraft = atCraft;
+    return run;
   }
 
-  /** Compute the geoid offset if not done and re-place the mission. Must stay a no-op once known: per telemetry
-   *  frame it would re-render (and flicker) the waypoints. */
+  /** Derive the geoid offset at the live aircraft and re-place the mission. Must stay a no-op once known: per
+   *  telemetry frame it would re-render (and flicker) the waypoints. */
   async function ensureGeoid(lat: number, lon: number) {
-    if (geoidComputed) return; // already derived → nothing to re-place (mission store changes re-render)
-    const ok = await computeGeoidOnce(lat, lon);
-    // Re-place everything drawn at offset 0 before the geoid was known: the mission and the full live
-    // trail (its first points were placed at the wrong height / sunk into the ground).
+    if (geoidAtCraft || geoidEnsuring === geoidGen) return;
+    const gen = geoidGen;
+    geoidEnsuring = gen;
+    const had = geoidComputed;
+    const ok = await computeGeoidOnce(lat, lon, undefined, true);
+    if (geoidEnsuring === gen) geoidEnsuring = -1;
+    if (gen !== geoidGen) return; // the scene changed meanwhile: its own frames ask again
+    // No sample at the aircraft: an overlay's offset stands rather than being asked for per frame.
+    if (!ok && had && geoidComputed) geoidAtCraft = true;
+    // Re-place what was drawn at another offset: the mission and the full live trail.
     if (ok) { scheduleMissionRender(); rebuildLiveTrail3D(); viewer?.scene.requestRender(); }
   }
 
@@ -4465,7 +4484,7 @@
       if (uavEntity) { viewer.entities.remove(uavEntity); uavEntity = undefined; }
       if (homeEntity) { viewer.entities.remove(homeEntity); homeEntity = undefined; }
       geoidGen++; geoidPromise = null;
-      geoidComputed = false;
+      geoidComputed = false; geoidAtCraft = false;
     }
 
     if (track.length < 2) { decoValidTrack = []; decoLoading = false; return; }
@@ -4488,7 +4507,7 @@
     // Geoid offset from terrain only (not GPS alt), so it's the true MSL→ellipsoid conversion; waits for World
     // Terrain and shares the mission's single-flight path. The fallback ground is the start anchor above — never
     // the raw `alt_m`, which is near zero for relative protocols.
-    if (firstPt) await computeGeoidOnce(firstPt.lat!, firstPt.lon!, startMslGps);
+    if (firstPt) await computeGeoidOnce(firstPt.lat!, firstPt.lon!, startMslGps, true);
     if (gen !== playbackDrawGen) return;
 
     const validTrack = track.filter(
