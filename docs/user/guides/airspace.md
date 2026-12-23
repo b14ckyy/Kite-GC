@@ -139,13 +139,15 @@ sky are demo traffic.
 ## Custom map layers
 
 Kite shows your own overlays from **KML** and **KMZ** files on the 2D and the 3D map: the boundaries of
-a flying site, a survey area, zones from another data source. The layers are for information only:
-Kite raises no alert for them, does not list them under **Nearby** and does not check missions against
-them.
+a flying site, the corridor of a long-range flight, a survey area, zones from another data source. The
+layers are for information only: Kite raises no alert for them, does not list them under **Nearby** and
+does not check missions against them.
 
 The layers need the **Airspace Manager** switched on
 ([Settings → Map → Providers](../reference/settings.md#providers)), but no data provider or API key.
 While it is off, neither map draws a layer and the panel has no **Custom Layer** block.
+
+![A flight corridor as a custom layer on the 3D map, with its groups in the panel](../assets/guides/airspace/airspace_custom_layer.webp)
 
 ### Adding a layer
 
@@ -243,6 +245,9 @@ layer. A click on a row with a description unfolds it. Shapes on the 3D map do n
   shape, use the ground height at the centre of the shape for all its points. They do not follow the
   relief: on a slope part of the shape can sit lower than given or disappear into the hill. A point
   placed relative to the ground follows the ground right below it.
+- **A long segment is a straight line** between its two points and does not follow the earth's curve:
+  over 20 km it runs about 8 m lower in the middle, over 50 km about 50 m. Give long lines and curtains
+  more points.
 - A layer with more than 100 points shows its points within 50 km of the camera.
 
 ### Limits and platform notes
