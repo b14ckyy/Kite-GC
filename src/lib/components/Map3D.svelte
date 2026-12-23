@@ -2123,15 +2123,17 @@
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
     };
   }
-  /** Fleet home marker: an "H" in a dot of the vehicle colour, so it reads apart from the plain dot of
-   *  the same vehicle's Guided target without a text label. Drawn at 2× for a crisp billboard; one
-   *  canvas per colour. */
+  /** Home badge: an "H" in a dot of the given colour (fleet: the vehicle's), apart from the plain dot of a
+   *  Guided target. Drawn at 2× for a crisp billboard; one canvas per colour and size. */
   const FLEET3D_HOME_PX = 18;
+  /** The connected aircraft's own home: the size of the 2D map's marker. */
+  const HOME3D_PX = 24;
   const fleet3dHomeBadges = new Map<string, HTMLCanvasElement>();
-  function fleet3dHomeBadge(css: string): HTMLCanvasElement {
-    const cached = fleet3dHomeBadges.get(css);
+  function fleet3dHomeBadge(css: string, px = FLEET3D_HOME_PX): HTMLCanvasElement {
+    const key = `${css}|${px}`;
+    const cached = fleet3dHomeBadges.get(key);
     if (cached) return cached;
-    const s = FLEET3D_HOME_PX * 2;
+    const s = px * 2;
     const c = document.createElement('canvas');
     c.width = s;
     c.height = s;
@@ -2154,7 +2156,7 @@
       g.fillStyle = '#fff';
       g.fillText('H', s / 2, s / 2 + 1);
     }
-    fleet3dHomeBadges.set(css, c);
+    fleet3dHomeBadges.set(key, c);
     return c;
   }
   // Fleet mode: the ACTIVE vehicle has no fleet model (the main UAV entity is it), so its name label
@@ -4165,25 +4167,15 @@
     const position = Cesium.Cartesian3.fromDegrees(lon, lat, alt);
 
     if (!homeEntity) {
+      // A billboard, not point + label: a point's pixelSize is in render-buffer pixels (soft at reduced
+      // resolution), and a label is not clamped with it.
       homeEntity = viewer.entities.add({
         position,
-        point: {
-          pixelSize: 12,
-          color: Cesium.Color.fromCssColorString('#27ae60'),
-          outlineColor: Cesium.Color.WHITE,
-          outlineWidth: 2,
+        billboard: {
+          image: fleet3dHomeBadge('#27ae60', HOME3D_PX),
+          width: HOME3D_PX,
+          height: HOME3D_PX,
           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-        label: {
-          text: 'H',
-          font: 'bold 14px sans-serif',
-          fillColor: Cesium.Color.WHITE,
-          outlineColor: Cesium.Color.BLACK,
-          outlineWidth: 2,
-          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-          pixelOffset: new Cesium.Cartesian2(0, -14),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
       });
