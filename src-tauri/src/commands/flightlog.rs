@@ -1485,6 +1485,14 @@ pub async fn flightlog_get_track_heights(
     .map_err(|e| format!("Track heights task failed: {}", e))??;
     let launch_ground = launch_ground(&flight, &track, &terrain).await;
     let (href, heights) = track_height::track_heights(&track, alt_relative, launch_ground);
+    log::info!(
+        "Flight {flight_id}: track heights {} for {} rows, launch terrain {launch_ground:?}",
+        href.name(),
+        heights.len()
+    );
+    if href == track_height::HeightRef::Launch {
+        log::warn!("Flight {flight_id}: no sea-level heights and no terrain height for the launch point, the replay stays on launch-relative heights");
+    }
     Ok(TrackHeights { reference: href.name(), heights })
 }
 
