@@ -863,8 +863,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       altitude far under the terrain. They follow the altitude estimate on the GPS level now. [#424]
     - **3D map: the home marker's "H" sat under the terrain**, and its dot was large and blurred. It is
       one marker on the ground now. [#424]
-    - **Relay: the CRSF output's heading stopped at 188°** for every heading from there round to north.
-      It turns through the full circle now. [#425]
     - **Airspace Manager: RC fields were missing on the 3D map**, whatever their 3D switch said. They
       show there now, within the airfield range, with the badge of the 2D map. [#426]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
@@ -910,6 +908,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       source such as `rtsp://user:password@camera/…` appeared like that in the log file, also in
       a log sent in for support. The log now shows `rtsp://***@camera/…`. Logs written before
       this still hold the credentials. [#413]
+    - **Relay: the CRSF output's heading stopped at 188°** for every heading from there round to north.
+      It turns through the full circle now. [#425]
     - **Portable copy: RC control profiles went into the user profile.** A portable copy kept its
       controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
       now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
