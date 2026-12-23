@@ -113,7 +113,7 @@
   import type { SpeedUnit, AltitudeUnit, RadarMapSettings, GcsMode } from "$lib/stores/settings";
   import { radarVehicles, radarSelection, type RadarSnapshot } from "$lib/stores/radarTracking";
   import { aeroData, aeroDebug3d, aeroFocus, aeroSelected, selectAirspace, type AeroPoint, type Airspace, type AltLimit } from "$lib/stores/airspace";
-  import { airspaceStyle, airspaceBoundaryM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden, airportBillboard } from "$lib/helpers/airspaceStyle";
+  import { airspaceStyle, airspaceBoundaryM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden, airportBillboard, rcAirfieldBillboard } from "$lib/helpers/airspaceStyle";
   import { contactColor, ffContactColor, contactVisibleOnMap, REL_OVERRIDE_M } from "$lib/helpers/radarMap";
   import { ARROW_POLY, contactModelClass, radarModelUri, type RadarModelClass } from "$lib/helpers/radar3d";
   import { radarAlertLevels, ALERT_CONFIG, type AlertLevel } from "$lib/controllers/radarAlerts";
@@ -586,9 +586,12 @@
     publishOrbitDebug3d();
   });
 
-  // ── Airspace Manager: airports (3D) ── type-coloured marker + label (see updateAirports3D).
-  const airport3dEntities = new Map<string, Cesium.Entity>(); // by airport content key (see updateAirports3D)
-  let airportD3 = false;   // tracks the airport 3D toggle (settings-watch rebuild trigger)
+  // ── Airspace Manager: airports and RC airfields (3D) ──
+  const airport3dEntities = new Map<string, Cesium.Entity>(); // by content key (see updateAirports3D)
+  // The badge SVG keeps a margin (disc 33 of 40 units): 30 px draws a disc of about 25 px.
+  const AIRFIELD3D_PX = 30;
+  let airportD3 = false;   // mirrors of the airport / RC 3D toggles (settings-watch rebuild triggers)
+  let rcD3 = false;
   let airportDistKm = 15;  // tracks the airfield range (settings-watch rebuild trigger)
   const OBSTACLE_3D_RADIUS_M = 8;   // slim footprint (no diameter from the API) — tunable
   // OpenAIP often omits the AGL height: such a column gets a typed estimated height and is drawn yellow
@@ -1457,9 +1460,9 @@
     viewer.camera.moveEnd.addEventListener(() => {
       if (active && cameraMode === 'orbit' && orbitAirspaceHeld) dropOrbitViewIfMoved(orbitViewAt(orbitCenter));
     });
-    // Obstacle/airspace range windows follow the camera: re-cull (debounced) once the ground focus moves.
+    // The aero range windows follow the camera: re-cull (debounced) once the ground focus moves.
     viewer.camera.moveEnd.addEventListener(() => {
-      if (!active || !airspaceEnabled || (!obstacleD3 && !airspaceD3 && !airportD3)) return;
+      if (!active || !airspaceEnabled || (!obstacleD3 && !airspaceD3 && !airportD3 && !rcD3)) return;
       if (obstacleMoveTimer) clearTimeout(obstacleMoveTimer);
       obstacleMoveTimer = setTimeout(() => {
         const f = aeroCullCentre();
@@ -1468,10 +1471,10 @@
           ? haversineDistance(aeroRefGround.lat, aeroRefGround.lon, f.lat, f.lon)
           : Infinity;
         const range = airspaceRangeM();
-        if (moved > 500) { // only when the focus shifted > 500 m
+        if (moved > 500) {
           if (obstacleD3) updateObstacles3D();
           if (airspaceD3) updateAirspaces3D();
-          if (airportD3) updateAirports3D();
+          if (airportD3 || rcD3) updateAirports3D();
         } else if (airspaceD3 && Math.abs(range - airspaceRangeBuilt) > airspaceRangeBuilt * 0.2) {
           updateAirspaces3D(); // zoomed without moving the focus
         }
@@ -1678,11 +1681,13 @@
         airspaceD3 = next.airspace.layers.airspaces.d3;
         updateAirspaces3D(); // master toggle / airspace 3D-visibility change → rebuild the volumes
       }
-      if (aspEnabledChg || next.airspace.layers.airports.d3 !== airportD3 || next.airspace.airfieldDistanceKm !== airportDistKm) {
+      if (aspEnabledChg || next.airspace.layers.airports.d3 !== airportD3 || next.airspace.layers.rc.d3 !== rcD3
+        || next.airspace.airfieldDistanceKm !== airportDistKm) {
         airspaceEnabled = next.airspace.enabled;
         airportD3 = next.airspace.layers.airports.d3;
+        rcD3 = next.airspace.layers.rc.d3;
         airportDistKm = next.airspace.airfieldDistanceKm;
-        updateAirports3D(); // master toggle / airport 3D-visibility / range change → rebuild airports
+        updateAirports3D();
       }
       // Geozones are FC config, independent of the OpenAIP subsystem master toggle → watch only their own toggle.
       if (next.airspace.layers.geozones.d3 !== geozoneD3) {
@@ -2130,8 +2135,8 @@
   /** Home badge: an "H" in a dot of the given colour (fleet: the vehicle's), apart from the plain dot of a
    *  Guided target. Drawn at 2× for a crisp billboard; one canvas per colour and size. */
   const FLEET3D_HOME_PX = 18;
-  /** The connected aircraft's own home: the size of the 2D map's marker. */
-  const HOME3D_PX = 24;
+  /** The connected aircraft's own home: larger than an airfield badge (`AIRFIELD3D_PX`), as on the 2D map. */
+  const HOME3D_PX = 36;
   const fleet3dHomeBadges = new Map<string, HTMLCanvasElement>();
   function fleet3dHomeBadge(css: string, px = FLEET3D_HOME_PX): HTMLCanvasElement {
     const key = `${css}|${px}`;
@@ -3165,9 +3170,8 @@
     aeroDebug3d.update((d) => ({ ...d, orbitRangeCapM: orbitRangeCap, orbitViewRemembered: orbitAirspaceSaved != null }));
   }
 
-  /** Airports within the airfield range of the reference (camera ground, else UAV/GCS) as a type-coloured,
-   *  ground-clamped marker + label. Markers only: OpenAIP has no runway threshold coordinates, so a projected
-   *  runway would just cut through the airport point. */
+  /** Markers only: OpenAIP has no runway threshold coordinates, so a projected runway would cut through the
+   *  airport point. */
   function updateAirports3D() {
     if (!viewer) return;
     const clear = () => {
@@ -3177,12 +3181,13 @@
     };
 
     const air = get(settings).airspace;
-    if (!active || !air.enabled || !air.layers.airports.d3) { clear(); return; }
+    if (!active || !air.enabled || (!air.layers.airports.d3 && !air.layers.rc.d3)) { clear(); return; }
 
     const camGround = aeroCullCentre();
     const ref = (camGround ? { lat: camGround.lat, lon: camGround.lon } : null) ?? radarReference ?? uavLatLon;
     if (ref) aeroRefGround = ref;
-    let airports = get(aeroData).airports;
+    const data = get(aeroData);
+    let airports = [...(air.layers.airports.d3 ? data.airports : []), ...(air.layers.rc.d3 ? data.rcAirfields : [])];
     if (ref) {
       const maxM = air.airfieldDistanceKm * 1000;
       airports = airports.filter((p) => haversineDistance(ref.lat, ref.lon, p.lat, p.lon) <= maxM);
@@ -3190,7 +3195,7 @@
     if (airports.length === 0) { clear(); return; }
 
     // Diff against the markers shown: the ones still in range stay untouched, so a re-cull never blinks.
-    const keyOf = (p: AeroPoint) => `${p.id}|${p.lat}|${p.lon}|${p.typeId}|${p.name}|${p.subtype}`;
+    const keyOf = (p: AeroPoint) => `${p.kind}|${p.id}|${p.lat}|${p.lon}|${p.typeId}|${p.name}|${p.subtype}`;
     const wanted = new Map(airports.map((p) => [keyOf(p), p]));
     viewer.entities.suspendEvents();
     for (const [k, e] of airport3dEntities) {
@@ -3198,12 +3203,12 @@
     }
     for (const [k, p] of wanted) {
       if (airport3dEntities.has(k)) continue;
-      // Same badge as the 2D map (disc + star / "H") at a constant screen size, larger than there: 3D shows it from far.
+      // Same badges as the 2D map, at a constant screen size.
       airport3dEntities.set(k, viewer.entities.add({
         position: Cesium.Cartesian3.fromDegrees(p.lon, p.lat),
         billboard: {
-          image: airportBillboard(p.typeId),
-          width: 36, height: 36,
+          image: p.kind === 'rc' ? rcAirfieldBillboard() : airportBillboard(p.typeId),
+          width: AIRFIELD3D_PX, height: AIRFIELD3D_PX,
           verticalOrigin: Cesium.VerticalOrigin.CENTER,
           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
           disableDepthTestDistance: Number.POSITIVE_INFINITY, // stay visible like a 2D marker
@@ -3213,7 +3218,7 @@
           font: '600 14px "Segoe UI", sans-serif',
           fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK.withAlpha(0.85), outlineWidth: 2,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-          pixelOffset: new Cesium.Cartesian2(0, -25),
+          pixelOffset: new Cesium.Cartesian2(0, -(AIRFIELD3D_PX / 2 + 7)),
           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
           scaleByDistance: new Cesium.NearFarScalar(2000, 1.0, 30000, 0.6),

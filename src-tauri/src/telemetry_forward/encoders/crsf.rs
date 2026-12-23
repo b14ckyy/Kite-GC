@@ -51,7 +51,7 @@ impl Encoder for CrsfEncoder {
             let mut p = Vec::with_capacity(6);
             p.extend_from_slice(&((a.pitch.to_radians() * 10000.0).round() as i16).to_be_bytes());
             p.extend_from_slice(&((a.roll.to_radians() * 10000.0).round() as i16).to_be_bytes());
-            p.extend_from_slice(&((a.yaw.to_radians() * 10000.0).round() as i16).to_be_bytes());
+            p.extend_from_slice(&yaw_payload(a.yaw));
             frame(FT_ATTITUDE, &p, &mut out);
         }
         if let Some(g) = cache.gps.as_ref() {
@@ -101,6 +101,13 @@ fn frame(ty: u8, payload: &[u8], out: &mut Vec<u8>) {
     out.push(ty);
     out.extend_from_slice(payload);
     out.push(crc);
+}
+
+/// Yaw in radians × 10000 for the attitude frame, wrapped to ±180° as an FC sends it: a 0..360° heading does
+/// not fit the i16 above 187.7°.
+fn yaw_payload(yaw_deg: f64) -> [u8; 2] {
+    let wrapped = (yaw_deg + 180.0).rem_euclid(360.0) - 180.0;
+    ((wrapped.to_radians() * 10000.0).round() as i16).to_be_bytes()
 }
 
 /// 0x09: altitude above home packed as INAV's `crsfFrameBarometerAltitudeVarioSensor` does (decimetres
@@ -198,6 +205,18 @@ mod tests {
         for &(flags, expected) in cases {
             assert_eq!(crsf_mode_string(flags, ARMED), expected, "flags=0x{flags:X}");
         }
+    }
+
+    #[test]
+    fn every_heading_survives_the_attitude_frame() {
+        for deg in [0.0, 90.0, 180.0, 187.0, 188.0, 270.0, 359.9, 360.0, -90.0, 450.0] {
+            let raw = i16::from_be_bytes(yaw_payload(deg));
+            // Decoded as `passive_telemetry::decoders::crsf` does.
+            let back = (raw as f64 / 10000.0).to_degrees().rem_euclid(360.0);
+            let diff = (back - deg).rem_euclid(360.0);
+            assert!(diff.min(360.0 - diff) < 0.01, "{deg} deg came back as {back}");
+        }
+        assert_eq!(i16::from_be_bytes(yaw_payload(270.0)), -15708); // -90°
     }
 
     #[test]

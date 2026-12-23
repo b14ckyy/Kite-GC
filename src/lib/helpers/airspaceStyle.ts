@@ -82,6 +82,15 @@ export function airportBillboard(typeId: number | null): string {
   return 'data:image/svg+xml;base64,' + btoa(svg);
 }
 
+/** RC / model airfield marker for the 3D billboard: the 2D map's green "RC" badge. */
+export function rcAirfieldBillboard(): string {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<circle cx="20" cy="20" r="15" fill="#59aa29" stroke="#fff" stroke-width="3"/>' +
+    '<text x="20" y="25.5" font-family="Segoe UI,Tahoma,sans-serif" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">RC</text></svg>';
+  return 'data:image/svg+xml;base64,' + btoa(svg);
+}
+
 /** Airport badge colour-coded by OpenAIP `type`: intl=red, airport=blue, airfield=green, heliport="H". */
 function airportIconHtml(p: AeroPoint): string {
   if (p.typeId === 4 || p.typeId === 7) // Heliport → white "H"
