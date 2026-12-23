@@ -152,6 +152,7 @@
     playbackTrack = [],
     playbackPoint = null,
     playbackAltRelative = false,
+    playbackHeightsRev = 0,
     replayStartEpochMs = null,
     trackColorMode = 'flightmode' as TrackColorMode,
     platformType = PLATFORM_MULTIROTOR as PlatformType,
@@ -180,6 +181,8 @@
     playbackPoint?: TelemetryRecord | null;
     /** The replayed flight's `alt_m` is relative to the arming point, not MSL. */
     playbackAltRelative?: boolean;
+    /** Changes when the records of `playbackTrack` got their `height_msl` after the track was drawn. */
+    playbackHeightsRev?: number;
     /** Absolute flight-start epoch (ms); playbackPoint.timestamp_ms is relative to this. */
     replayStartEpochMs?: number | null;
     trackColorMode?: TrackColorMode;
@@ -4340,8 +4343,20 @@
 
   // ── Playback Track ──
 
+  // What the last draw was for: late heights redraw the same track and must not move the camera again.
+  let drawnTrack: TelemetryRecord[] | null = null;
+  let drawnHeightsRev = 0;
+  // A draw is async (terrain, geoid) and a later request overtakes it: the newest one draws, and a recenter
+  // that an overtaken draw owed is still done.
+  let playbackDrawGen = 0;
+  let recenterAfterDraw = false;
+
   $effect(() => {
     if (!viewer) return;
+    const heightsOnly = playbackTrack === drawnTrack && playbackHeightsRev !== drawnHeightsRev;
+    drawnTrack = playbackTrack;
+    drawnHeightsRev = playbackHeightsRev;
+    if (!heightsOnly) recenterAfterDraw = true;
     updatePlaybackTrack3D(playbackTrack, trackColorMode, playbackAltRelative);
   });
 
@@ -4357,6 +4372,7 @@
 
     async function updatePlaybackTrack3D(track: TelemetryRecord[], colorMode: TrackColorMode, altRelative: boolean) {
     if (!viewer) return;
+    const gen = ++playbackDrawGen;
 
     // Mark a load in progress and drop the previous track reference up front: this function is async
     // (awaits terrain), and the playbackPoint effect may fire updateFlownDeco() during the await — the
@@ -4398,6 +4414,7 @@
     startMslGps = firstPt?.alt_m ?? 0;
     if (altRelative && firstPt) {
       const ground = await terrainGroundMsl(firstPt.lat!, firstPt.lon!);
+      if (gen !== playbackDrawGen) return;
       // No terrain sample (offline / gap in coverage) → keep the raw value rather than inventing one.
       if (ground != null) startMslGps = ground;
     }
@@ -4406,6 +4423,7 @@
     // Terrain and shares the mission's single-flight path. The fallback ground is the start anchor above — never
     // the raw `alt_m`, which is near zero for relative protocols.
     if (firstPt) await computeGeoidOnce(firstPt.lat!, firstPt.lon!, startMslGps);
+    if (gen !== playbackDrawGen) return;
 
     const validTrack = track.filter(
       (p) => p.lat != null && p.lon != null && isValidGpsCoordinate(p.lat!, p.lon!)
@@ -4508,8 +4526,11 @@
       });
       // Recenter on load (covers a 2D→3D switch with a log + log→log switches), deferred until the canvas
       // is laid out so the first switch isn't a no-op.
-      needsInitialRecenter = false;
-      recenter3D();
+      if (recenterAfterDraw) {
+        recenterAfterDraw = false;
+        needsInitialRecenter = false;
+        recenter3D();
+      }
     }
 
     // Re-place the replay model at the corrected height. The playbackPoint effect places it as soon as the

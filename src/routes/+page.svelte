@@ -115,7 +115,7 @@
   import { vehicleManagerOpen, vehicleManagerCreatePrefill, vehicleManagerSelectedId } from '$lib/stores/vehicleManager';
   import { settleEndFlightVehicle } from '$lib/controllers/vehicleLinkController';
   import type { BlackboxImportStatus } from '$lib/stores/flightlog';
-  import { missionDbGet, missionDbForFlight, flightLoggedWpCount, missionDbSave, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear } from '$lib/stores/flightlog';
+  import { missionDbGet, missionDbForFlight, flightLoggedWpCount, missionDbSave, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear, applyTrackHeights, type TrackHeightList } from '$lib/stores/flightlog';
   import EndFlightDialog from "$lib/components/logbook/EndFlightDialog.svelte";
   import type { EndFlightStats, EndFlightIdentity } from "$lib/components/logbook/EndFlightDialog.svelte";
   import RecoveryPrompt from "$lib/components/logbook/RecoveryPrompt.svelte";
@@ -2751,9 +2751,22 @@
       logbookCtrl.importUlog(fp, flightLogDbPath, force, $locale ?? 'en'));
   }
 
+  // Counts heights that arrived after their track was shown (terrain download): the 3D replay redraws.
+  let trackHeightsRev = $state(0);
+
+  /** The records are `$state` proxies by now: the heights go in through them, to whichever shown track they belong. */
+  function lateTrackHeights(flightId: number, heights: TrackHeightList) {
+    const track = [selectedFlightTrack, linkedPartnerTrack].find(
+      (t) => t.length === heights.length && t[0]?.flight_id === flightId,
+    );
+    if (!track) return;
+    applyTrackHeights(track, heights);
+    trackHeightsRev++;
+  }
+
   async function selectFlight(flightId: number) {
     selectedFlightId = flightId;
-    const data = await logbookCtrl.selectFlightData(flightId, activeDbPath, $locale ?? 'en');
+    const data = await logbookCtrl.selectFlightData(flightId, activeDbPath, $locale ?? 'en', lateTrackHeights);
     // The location / weather lookup inside can take a moment — another flight may be selected by now.
     if (selectedFlightId !== flightId) return;
     selectedFlight = data.flight;
@@ -2825,7 +2838,7 @@
 
     // Pre-load linked partner track for source switching
     if (data.flight?.linked_flight_id) {
-      const partnerTrack = await logbookCtrl.getPartnerTrack(data.flight.linked_flight_id, activeDbPath);
+      const partnerTrack = await logbookCtrl.getPartnerTrack(data.flight.linked_flight_id, activeDbPath, lateTrackHeights);
       if (selectedFlightId !== flightId) return;
       linkedPartnerTrack = partnerTrack;
     }
@@ -4354,6 +4367,7 @@
           playbackTrack={mapTrack}
           playbackPoint={playbackPoint}
           playbackAltRelative={replayAltRelative}
+          playbackHeightsRev={trackHeightsRev}
           {replayStartEpochMs}
           {trackColorMode}
           platformType={mapPlatformType}
