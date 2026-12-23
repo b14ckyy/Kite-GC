@@ -76,8 +76,8 @@ export interface DropContext {
   canImportLog: boolean;
   /** Desktop, disconnected, logging on, no import running. */
   canOpenLog: boolean;
-  /** The Airspace Manager is switched on; without it there is no panel to import a layer into. */
-  layersOn: boolean;
+  /** The Airspace Manager's tab is there (the manager is on, or a flight controller with zones is connected). */
+  layerPanel: boolean;
 }
 
 /** The zones a drag shows; null when the drop would do nothing. */
@@ -89,7 +89,7 @@ export function dropZones(plan: DropPlan, ctx: DropContext): DropZones | null {
       return { panel: null, rest: { key: 'fileDrop.loadMission', icon: 'map' } };
     case 'layer':
       return {
-        panel: ctx.layersOn ? { ...AIRSPACE_TARGET, label: { key: 'fileDrop.importLayer', icon: 'import' } } : null,
+        panel: ctx.layerPanel ? { ...AIRSPACE_TARGET, label: { key: 'fileDrop.importLayer', icon: 'import' } } : null,
         rest: { key: 'fileDrop.showLayer', icon: 'map' },
       };
     case 'log': {

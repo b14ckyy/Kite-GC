@@ -2555,7 +2555,7 @@
     context: () => ({
       canImportLog: flightLoggingEnabled && !blackboxImporting,
       canOpenLog: canOpenLogFile && connStatus !== 'connected' && !blackboxImporting,
-      layersOn: airspaceSettings.enabled,
+      layerPanel: tabs.some((t) => t.id === 'airspace'),
     }),
     activeTab: () => activeTab,
     snapshot: () => ({
