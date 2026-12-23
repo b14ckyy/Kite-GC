@@ -586,6 +586,8 @@
 
   // ── Airspace Manager: airports and RC airfields (3D) ──
   const airport3dEntities = new Map<string, Cesium.Entity>(); // by content key (see updateAirports3D)
+  // The badge SVG keeps a margin (disc 33 of 40 units): 30 px draws a disc of about 25 px.
+  const AIRFIELD3D_PX = 30;
   let airportD3 = false;   // mirrors of the airport / RC 3D toggles (settings-watch rebuild triggers)
   let rcD3 = false;
   let airportDistKm = 15;  // tracks the airfield range (settings-watch rebuild trigger)
@@ -2129,8 +2131,8 @@
   /** Home badge: an "H" in a dot of the given colour (fleet: the vehicle's), apart from the plain dot of a
    *  Guided target. Drawn at 2× for a crisp billboard; one canvas per colour and size. */
   const FLEET3D_HOME_PX = 18;
-  /** The connected aircraft's own home: the size of the 2D map's marker. */
-  const HOME3D_PX = 24;
+  /** The connected aircraft's own home: larger than an airfield badge (`AIRFIELD3D_PX`), as on the 2D map. */
+  const HOME3D_PX = 36;
   const fleet3dHomeBadges = new Map<string, HTMLCanvasElement>();
   function fleet3dHomeBadge(css: string, px = FLEET3D_HOME_PX): HTMLCanvasElement {
     const key = `${css}|${px}`;
@@ -3197,12 +3199,12 @@
     }
     for (const [k, p] of wanted) {
       if (airport3dEntities.has(k)) continue;
-      // Same badges as the 2D map at a constant screen size, larger than there: 3D shows them from far.
+      // Same badges as the 2D map, at a constant screen size.
       airport3dEntities.set(k, viewer.entities.add({
         position: Cesium.Cartesian3.fromDegrees(p.lon, p.lat),
         billboard: {
           image: p.kind === 'rc' ? rcAirfieldBillboard() : airportBillboard(p.typeId),
-          width: 36, height: 36,
+          width: AIRFIELD3D_PX, height: AIRFIELD3D_PX,
           verticalOrigin: Cesium.VerticalOrigin.CENTER,
           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
           disableDepthTestDistance: Number.POSITIVE_INFINITY, // stay visible like a 2D marker
@@ -3212,7 +3214,7 @@
           font: '600 14px "Segoe UI", sans-serif',
           fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK.withAlpha(0.85), outlineWidth: 2,
           style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-          pixelOffset: new Cesium.Cartesian2(0, -25),
+          pixelOffset: new Cesium.Cartesian2(0, -(AIRFIELD3D_PX / 2 + 7)),
           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
           scaleByDistance: new Cesium.NearFarScalar(2000, 1.0, 30000, 0.6),
