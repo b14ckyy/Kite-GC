@@ -4,20 +4,23 @@
 -->
 
 <script lang="ts">
-  // Shown on the first entry into the 3D view when no Cesium Ion token is configured. Lets the user
-  // paste + save a key (enabling world terrain), defer ("remind later"), or dismiss it for good.
+  // Asks for a Cesium Ion token: on entering the 3D view without one, and when Cesium ion refused the
+  // stored one (`rejected`). Without a working token the 3D view runs on the ellipsoid.
   import { t } from 'svelte-i18n';
 
   let {
     open = $bindable(false),
+    rejected = false,
     onSave,
     onRemindLater,
     onIgnore,
   }: {
     open: boolean;
+    /** Cesium ion refused the stored token. */
+    rejected?: boolean;
     /** Save the entered token (non-empty, trimmed). */
     onSave: (token: string) => void;
-    /** Close for now — will show again next time the 3D view is entered. */
+    /** Close for now: the missing-key prompt returns on the next 3D entry, the rejected one at the next start. */
     onRemindLater: () => void;
     /** Never show again. */
     onIgnore: () => void;
@@ -36,8 +39,8 @@
 {#if open}
   <div class="dialog-backdrop">
     <div class="dialog-box">
-      <div class="dialog-title">{$t('cesiumKey.title')}</div>
-      <p class="ck-text">{$t('cesiumKey.body')}</p>
+      <div class="dialog-title">{$t(rejected ? 'cesiumKey.rejectedTitle' : 'cesiumKey.title')}</div>
+      <p class="ck-text">{$t(rejected ? 'cesiumKey.rejectedBody' : 'cesiumKey.body')}</p>
       <a class="ck-link" href="https://ion.cesium.com/tokens" target="_blank" rel="noopener noreferrer">
         {$t('cesiumKey.getKey')}
       </a>

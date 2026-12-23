@@ -93,6 +93,8 @@
   "cesiumKey": {
     "title": "3D terén potrebuje kľúč Cesium Ion",
     "body": "3D zobrazenie funguje aj bez neho, ale bezplatný prístupový token Cesium Ion zapne skutočný terén. Vložte token a uložte ho, alebo tento krok zatiaľ preskočte.",
+    "rejectedTitle": "Kľúč Cesium Ion bol odmietnutý",
+    "rejectedBody": "Cesium Ion neprijal uložený prístupový token, preto 3D zobrazenie beží bez skutočného terénu. Vložte platný token a uložte ho, alebo pokračujte bez neho.",
     "getKey": "Získajte bezplatný token na ion.cesium.com →",
     "placeholder": "Prístupový token Cesium Ion",
     "save": "Uložiť kľúč",

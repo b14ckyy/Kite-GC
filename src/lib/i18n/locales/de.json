@@ -93,6 +93,8 @@
   "cesiumKey": {
     "title": "3D-Terrain benötigt einen Cesium-Ion-Key",
     "body": "Die 3D-Ansicht funktioniert auch ohne, aber ein kostenloser Cesium-Ion-Token aktiviert echtes Geländerelief. Token einfügen zum Speichern oder vorerst überspringen.",
+    "rejectedTitle": "Cesium-Ion-Key wurde abgelehnt",
+    "rejectedBody": "Cesium Ion hat den gespeicherten Token nicht akzeptiert, die 3D-Ansicht läuft deshalb ohne echtes Geländerelief. Gültigen Token einfügen zum Speichern oder ohne fortfahren.",
     "getKey": "Kostenlosen Token auf ion.cesium.com holen →",
     "placeholder": "Cesium-Ion-Access-Token",
     "save": "Key speichern",

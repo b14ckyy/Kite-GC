@@ -165,6 +165,7 @@
     radarMapSettings = null,
     radarRefAltM = null,
     radarReference = null,
+    onIonTokenRejected,
     centerInsetRight = 0,
     centerInsetBottom = 0,
   }: {
@@ -198,6 +199,8 @@
     radarRefAltM?: number | null;
     /** Distance/bearing reference (UAV valid-fix else GCS) for the selected-contact label, or null. */
     radarReference?: { lat: number; lon: number } | null;
+    /** Cesium ion refused the access token (HTTP 401 / 403) when the world terrain was requested. */
+    onIonTokenRejected?: () => void;
   } = $props();
 
   // ── State ──
@@ -611,11 +614,27 @@
   /** World terrain is requested only with an Ion token; without one no provider ever arrives. */
   let worldTerrainRequested = false;
 
-  /** A load that fails (bad token, Ion unreachable) counts as not requested: nothing waits for it. */
+  /** The terrain asked for last: an older one failing late must not undo a newer request. */
+  let terrainAsked: Cesium.Terrain | null = null;
+
+  /** A load that fails (bad token, Ion unreachable) counts as not requested: nothing waits for it. The scene
+   *  holds no provider while one loads and draws no globe tile without one, so a failure sets the ellipsoid. */
   function worldTerrain(): Cesium.Terrain {
     const terrain = Cesium.Terrain.fromWorldTerrain({ requestVertexNormals: true });
     worldTerrainRequested = true;
-    terrain.errorEvent.addEventListener(() => { worldTerrainRequested = false; });
+    terrainAsked = terrain;
+    terrain.errorEvent.addEventListener((e) => {
+      if (terrain !== terrainAsked) return;
+      worldTerrainRequested = false;
+      const status = (e as { statusCode?: number } | undefined)?.statusCode;
+      log3d('warn', `world terrain failed to load, HTTP status: ${status ?? 'none'}`);
+      if (viewer && !viewer.isDestroyed() && !viewer.scene.terrainProvider) {
+        viewer.scene.terrainProvider = new Cesium.EllipsoidTerrainProvider();
+        viewer.scene.globe.depthTestAgainstTerrain = false;
+        viewer.scene.requestRender();
+      }
+      if (viewer && (status === 401 || status === 403)) onIonTokenRejected?.();
+    });
     return terrain;
   }
 

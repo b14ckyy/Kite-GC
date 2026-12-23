@@ -93,6 +93,8 @@
   "cesiumKey": {
     "title": "Le relief 3D nécessite une clé Cesium Ion",
     "body": "La vue 3D fonctionne sans, mais un jeton d'accès Cesium Ion gratuit active le relief réel du terrain. Collez votre jeton pour l'enregistrer, ou ignorez pour l'instant.",
+    "rejectedTitle": "La clé Cesium Ion a été refusée",
+    "rejectedBody": "Cesium Ion n'a pas accepté le jeton d'accès enregistré ; la vue 3D fonctionne donc sans relief réel du terrain. Collez un jeton valide pour l'enregistrer, ou continuez sans.",
     "getKey": "Obtenir un jeton gratuit sur ion.cesium.com →",
     "placeholder": "Jeton d'accès Cesium Ion",
     "save": "Enregistrer la clé",

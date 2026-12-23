@@ -231,8 +231,8 @@
     applyIonToken?: (token: string) => void;
   } | undefined = $state();
 
-  // Missing-Cesium-key prompt: shown on the first switch to 3D when no Ion token is set (unless the
-  // user dismissed it for good). `remind later` just closes (re-armed on the next 2D→3D switch).
+  // Cesium key prompt: no token (re-armed on each 2D→3D switch, so "remind later" returns) or a token
+  // ion refused (onIonTokenRejected, once per terrain request). "Don't remind me" silences both.
   let cesiumKeyPromptOpen = $state(false);
   let cesiumPromptArmed = true; // re-armed whenever we leave 3D, so "remind later" re-triggers
   $effect(() => {
@@ -246,15 +246,25 @@
       cesiumPromptArmed = true;
     }
   });
+  let cesiumKeyRejected = $state(false);
+  function onIonTokenRejected() {
+    if (get(settings).cesiumKeyPromptDismissed) return;
+    cesiumKeyRejected = true;
+    cesiumKeyPromptOpen = true;
+  }
+  function cesiumKeyClose() {
+    cesiumKeyPromptOpen = false;
+    cesiumKeyRejected = false;
+  }
   function cesiumKeySave(token: string) {
     applySettingsPatch({ cesiumIonToken: token });
+    cesiumKeyClose();
     map3dRef?.applyIonToken?.(token);
-    cesiumKeyPromptOpen = false;
   }
-  function cesiumKeyRemindLater() { cesiumKeyPromptOpen = false; }
+  function cesiumKeyRemindLater() { cesiumKeyClose(); }
   function cesiumKeyIgnore() {
     settings.patch({ cesiumKeyPromptDismissed: true });
-    cesiumKeyPromptOpen = false;
+    cesiumKeyClose();
   }
   // 2D follow state, lifted here so it survives the 2D map's remount on each 2D↔3D toggle
   // (the 3D camera mode persists on its own since Map3D stays mounted).
@@ -4399,6 +4409,7 @@
           radarMapSettings={radarSettings.map}
           {radarRefAltM}
           {radarReference}
+          {onIonTokenRejected}
         />
       </div>
     {/if}
@@ -5005,7 +5016,7 @@
       <DbUpgradeNotice title={dbTransferNotice.title} message={dbTransferNotice.message} />
     {/if}
     <UpdateDialog />
-    <CesiumKeyPrompt bind:open={cesiumKeyPromptOpen} onSave={cesiumKeySave} onRemindLater={cesiumKeyRemindLater} onIgnore={cesiumKeyIgnore} />
+    <CesiumKeyPrompt bind:open={cesiumKeyPromptOpen} rejected={cesiumKeyRejected} onSave={cesiumKeySave} onRemindLater={cesiumKeyRemindLater} onIgnore={cesiumKeyIgnore} />
     <EndFlightDialog bind:this={endFlightDialog} {interfaceSettings} />
     <RecoveryPrompt bind:this={recoveryPrompt} />
     <DisconnectArmedDialog bind:this={disconnectArmedDialog} />
