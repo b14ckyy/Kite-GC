@@ -30,8 +30,10 @@ const MAX_OFF_GPS_M: f64 = 15.0;
 /// A start closer than this to the terrain of the launch point is taken as standing on it; the difference
 /// is GPS and terrain error. Further off, the GPS height stands (a tower, a recording begun in the air).
 const LAUNCH_SNAP_M: f64 = 12.0;
-/// The start height is the median over this span, so one bad first reading does not decide.
-const LAUNCH_SPAN_MS: i64 = 3_000;
+/// The start height is the median of this many first records with a position: enough that one bad first
+/// reading does not decide, short enough to end before a quick launch (0.5 s of a Blackbox log, 2.5 s of
+/// 2 Hz telemetry).
+const LAUNCH_RECORDS: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum HeightRef {
@@ -93,17 +95,15 @@ pub fn track_heights(
 
 /// The shift that stands the start of the track on `ground`, when it is within `LAUNCH_SNAP_M` of it.
 fn launch_snap(track: &[TelemetryRecord], heights: &[f64], ground: f64) -> Option<f64> {
-    let first = track.iter().position(has_valid_gps)?;
-    let until = track[first].timestamp_ms + LAUNCH_SPAN_MS;
-    let mut start: Vec<f64> = track[first..]
+    let mut start: Vec<f64> = track
         .iter()
-        .zip(&heights[first..])
-        .take_while(|(r, _)| r.timestamp_ms <= until)
+        .zip(heights)
         .filter(|(r, _)| has_valid_gps(r))
+        .take(LAUNCH_RECORDS)
         .map(|(_, h)| *h)
         .collect();
     start.sort_by(f64::total_cmp);
-    let shift = ground - start[start.len() / 2];
+    let shift = ground - start.get(start.len() / 2)?;
     (shift.abs() < LAUNCH_SNAP_M).then_some(shift)
 }
 
@@ -383,5 +383,13 @@ mod tests {
         track[0].baro_alt_m = None;
         let (_, out) = written(&track, false, Some(300.0));
         assert!((out[10] - 300.0).abs() < 0.5, "two seconds in: {}", out[10]);
+    }
+
+    #[test]
+    fn a_launch_one_second_after_arming_still_starts_on_the_ground() {
+        // On the ground for one second (five records), then climbing at 5 m/s; the GPS reads 7 m high.
+        let track = climb(60, |t| 307.0 + 5.0 * (t - 1.0).max(0.0), |t| 5.0 * (t - 1.0).max(0.0));
+        let (_, out) = written(&track, false, Some(300.0));
+        assert!((out[0] - 300.0).abs() < 0.01, "start {}", out[0]);
     }
 }
