@@ -2230,12 +2230,13 @@ sky are demo traffic.</p>
 </ul>
 <h2 id="custom-map-layers">Custom map layers<a class="headerlink" href="#custom-map-layers" title="Permanent link">¶</a></h2>
 <p>Kite shows your own overlays from <strong>KML</strong> and <strong>KMZ</strong> files on the 2D and the 3D map: the boundaries of
-a flying site, a survey area, zones from another data source. The layers are for information only:
-Kite raises no alert for them, does not list them under <strong>Nearby</strong> and does not check missions against
-them.</p>
+a flying site, the corridor of a long-range flight, a survey area, zones from another data source. The
+layers are for information only: Kite raises no alert for them, does not list them under <strong>Nearby</strong> and
+does not check missions against them.</p>
 <p>The layers need the <strong>Airspace Manager</strong> switched on
 (<a href="../../reference/settings/#providers">Settings → Map → Providers</a>), but no data provider or API key.
 While it is off, neither map draws a layer and the panel has no <strong>Custom Layer</strong> block.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../assets/guides/airspace/airspace_custom_layer.webp" data-desc-position="bottom"><img alt="A flight corridor as a custom layer on the 3D map, with its groups in the panel" src="../../assets/guides/airspace/airspace_custom_layer.webp"></a></p>
 <h3 id="adding-a-layer">Adding a layer<a class="headerlink" href="#adding-a-layer" title="Permanent link">¶</a></h3>
 <p>The <strong>Custom Layer</strong> block at the end of the panel's settings view has three buttons:</p>
 <table>
@@ -2395,6 +2396,9 @@ layer. A click on a row with a description unfolds it. Shapes on the 3D map do n
   shape, use the ground height at the centre of the shape for all its points. They do not follow the
   relief: on a slope part of the shape can sit lower than given or disappear into the hill. A point
   placed relative to the ground follows the ground right below it.</li>
+<li><strong>A long segment is a straight line</strong> between its two points and does not follow the earth's curve:
+  over 20 km it runs about 8 m lower in the middle, over 50 km about 50 m. Give long lines and curtains
+  more points.</li>
 <li>A layer with more than 100 points shows its points within 50 km of the camera.</li>
 </ul>
 <h3 id="limits-and-platform-notes">Limits and platform notes<a class="headerlink" href="#limits-and-platform-notes" title="Permanent link">¶</a></h3>
