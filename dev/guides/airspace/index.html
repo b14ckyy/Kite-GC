@@ -1070,6 +1070,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#custom-map-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom map layers
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Custom map layers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#adding-a-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a layer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-layer-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The layer list
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-layer-shows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a layer shows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits-and-platform-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits and platform notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1902,6 +1963,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#custom-map-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom map layers
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Custom map layers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#adding-a-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding a layer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-layer-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The layer list
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-layer-shows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a layer shows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits-and-platform-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits and platform notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1944,7 +2066,8 @@ airfields — on the 2D map and the 3D globe, and lists what's near you. It's th
 features of the airspace around you.</p>
 <p>The same panel is also where you edit the flight controller's own keep-in / keep-out areas — <strong>geozones</strong>
 (INAV) and the <strong>geofence</strong> / <strong>rally points</strong> (ArduPilot / PX4). Those are covered in
-<strong><a href="../safety/">Safety</a></strong>; this page is about the <strong>aeronautical overlay</strong>.</p>
+<strong><a href="../safety/">Safety</a></strong>; this page is about the <strong>aeronautical overlay</strong> and your own
+<strong><a href="#custom-map-layers">custom map layers</a></strong> from KML / KMZ files.</p>
 <p>Open it from the <strong>Airspace</strong> tool on the navigation rail. The tool is there while <strong>Airspace
 Manager</strong> is switched on under <strong>Settings → Map → Providers</strong> (the default), or while a flight
 controller with geozones, a geofence or rally points is connected.</p>
@@ -2105,6 +2228,222 @@ sky are demo traffic.</p>
   drawn.</li>
 <li><strong>The Nearby list is not filtered by zoom</strong>: it always has what is closest.</li>
 </ul>
+<h2 id="custom-map-layers">Custom map layers<a class="headerlink" href="#custom-map-layers" title="Permanent link">¶</a></h2>
+<p>Kite shows your own overlays from <strong>KML</strong> and <strong>KMZ</strong> files on the 2D and the 3D map: the boundaries of
+a flying site, a survey area, zones from another data source. The layers are for information only:
+Kite raises no alert for them, does not list them under <strong>Nearby</strong> and does not check missions against
+them.</p>
+<p>The layers need the <strong>Airspace Manager</strong> switched on
+(<a href="../../reference/settings/#providers">Settings → Map → Providers</a>), but no data provider or API key.
+While it is off, neither map draws a layer and the panel has no <strong>Custom Layer</strong> block.</p>
+<h3 id="adding-a-layer">Adding a layer<a class="headerlink" href="#adding-a-layer" title="Permanent link">¶</a></h3>
+<p>The <strong>Custom Layer</strong> block at the end of the panel's settings view has three buttons:</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Add Layer</strong></td>
+<td>Imports a file as a permanent layer. Kite keeps a copy in its data folder and shows the layer again after a restart.</td>
+</tr>
+<tr>
+<td><strong>Open</strong></td>
+<td>Shows a file as the <strong>temporary</strong> layer until you press <strong>Clear</strong> or close Kite. Nothing is stored. There is one temporary layer: opening another file replaces it.</td>
+</tr>
+<tr>
+<td><strong>Clear</strong></td>
+<td>Removes the temporary layer.</td>
+</tr>
+</tbody>
+</table>
+<p>A new layer starts with every switch on. The copy is the file as it was when you added it: later
+changes to the original do not reach Kite. To update a layer, delete it and add the file again.</p>
+<p><strong>Dragging files onto the window</strong> (desktop): while you drag a KML or KMZ file over Kite, the Airspace
+Manager opens on its settings view and the window shows two drop zones.</p>
+<table>
+<thead>
+<tr>
+<th>Drop</th>
+<th>Zone label</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>On the Airspace Manager panel</td>
+<td><strong>Import as layer</strong></td>
+<td>Every dropped file is added as a permanent layer.</td>
+</tr>
+<tr>
+<td>Anywhere else</td>
+<td><strong>Show temporarily</strong></td>
+<td>The first dropped file opens as the temporary layer.</td>
+</tr>
+</tbody>
+</table>
+<p>A drag that leaves the window without a drop puts the panels back as they were. A drop that also holds
+logs or mission files is handled as those, and the KML / KMZ files in it are not taken as layers.</p>
+<p>While the Airspace Manager is switched off, the drop first asks <strong>Airspace Manager is off</strong>:
+<strong>Switch on</strong> switches it on and goes on with the drop, <strong>Cancel</strong> drops nothing. Without the panel's
+tab in the rail (it is hidden then, unless a flight controller with zones is connected) the drag offers
+only <strong>Show temporarily</strong>.</p>
+<h3 id="the-layer-list">The layer list<a class="headerlink" href="#the-layer-list" title="Permanent link">¶</a></h3>
+<p>Below the buttons every layer has a fold-out row, named after the document in the file (or the file
+name when the document has none), with its <strong>2D</strong> and <strong>3D</strong> switch. A permanent layer also has a delete
+button; the temporary one is marked <em>temporary</em>. Unfolded, a layer shows:</p>
+<ul>
+<li><strong>Its groups</strong>: the folders at the top of the file, each with the number of shapes in it and its
+  own 2D / 3D switch. A file that keeps everything in a single folder is opened up to the level where
+  it branches into several folders. A group shows while its own switch and the layer's switch are on;
+  shapes outside every group follow the layer switch alone.</li>
+<li><strong>What it holds</strong>: the number of points, lines and areas.</li>
+<li><strong>Left out</strong>: what the file contains that Kite does not show, by kind and count (see
+  <a href="#what-a-layer-shows">What a layer shows</a>).</li>
+</ul>
+<p>Kite remembers the switches of a permanent layer and its groups. Those of the temporary layer go with
+it.</p>
+<p><strong>Delete</strong> asks first, then removes Kite's copy from its data folder (<code>layers</code>, see
+<a href="../../getting-started/installation/#where-your-data-is-stored">Where your data is stored</a>). The original
+file stays where it is. A layer whose stored copy can no longer be read is marked <em>unreadable</em> and
+shows the reason; delete it and add the file again.</p>
+<h3 id="what-a-layer-shows">What a layer shows<a class="headerlink" href="#what-a-layer-shows" title="Permanent link">¶</a></h3>
+<table>
+<thead>
+<tr>
+<th>In the file</th>
+<th>On the map</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Points</strong></td>
+<td>the point's icon when the KMZ carries it, otherwise a dot in the icon or line colour</td>
+</tr>
+<tr>
+<td><strong>Lines</strong>, also GPS tracks (<code>gx:Track</code>) and rings</td>
+<td>lines</td>
+</tr>
+<tr>
+<td><strong>Polygons</strong>, with holes</td>
+<td>areas with outline and fill</td>
+</tr>
+<tr>
+<td><strong>Multi-geometries</strong></td>
+<td>each part as its own shape</td>
+</tr>
+<tr>
+<td><strong>Styles</strong> (shared styles and style maps included)</td>
+<td>line colour and width (1 to 6 px), fill colour, fill and outline on or off. Without a style a shape is drawn in light grey, an area with a faint fill.</td>
+</tr>
+<tr>
+<td><strong>Icons</strong></td>
+<td>from inside a KMZ only (PNG, JPEG, GIF, WebP, SVG), sized by the file's icon scale within 16 to 28 px</td>
+</tr>
+<tr>
+<td><strong>Names, descriptions, extended data</strong></td>
+<td>as plain text in the click list on the 2D map. HTML is turned into text; a link keeps its text but not its address.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A layer never makes Kite go online, nor read other files.</strong> Network links are not fetched, icons
+from the web and styles from other files are not loaded. Icons lying next to a KML file are not loaded
+either: pack them into a KMZ. Image, screen and photo overlays, 3D models, tours, time stamps, regions
+and camera views are ignored. Each of them is counted under <strong>Left out</strong>.</p>
+<p>A KMZ shows its main document: <code>doc.kml</code>, else the first KML in the archive's top folder, else the first
+one anywhere. Further KML documents in it are counted under <strong>Left out</strong>.</p>
+<p><strong>A click on the 2D map</strong> lists the shapes at that point, below the airspaces there, with their name and
+layer. A click on a row with a description unfolds it. Shapes on the 3D map do not react to clicks.</p>
+<p><strong>On the 2D map</strong></p>
+<ul>
+<li>The layers lie under Kite's own overlays.</li>
+<li>Vertical walls, and an outline repeated in the same folder (the floor and the ceiling of a volume),
+  are left out, so a volume shows as one area. The 3D map draws them.</li>
+<li>A layer with more than 100 points shows its points from zoom level 9 on. Its lines and areas are
+  always drawn.</li>
+</ul>
+<p><strong>On the 3D map</strong>, the height comes from the shape's <code>altitudeMode</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>altitudeMode</code></th>
+<th>On the 3D map</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clampToGround</code>, <code>clampToSeaFloor</code>, <code>relativeToSeaFloor</code>, or none given</td>
+<td>lies on the terrain</td>
+</tr>
+<tr>
+<td><code>relativeToGround</code></td>
+<td>at the given height above the ground</td>
+</tr>
+<tr>
+<td><code>absolute</code></td>
+<td>at the given height above mean sea level</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Extruded</strong> shapes (<code>extrude</code> set to 1) reach down to the ground: an area becomes a volume, a line a
+  curtain.</li>
+<li><strong>Over uneven terrain</strong> a line or area placed relative to the ground, and the foot of an extruded
+  shape, use the ground height at the centre of the shape for all its points. They do not follow the
+  relief: on a slope part of the shape can sit lower than given or disappear into the hill. A point
+  placed relative to the ground follows the ground right below it.</li>
+<li>A layer with more than 100 points shows its points within 50 km of the camera.</li>
+</ul>
+<h3 id="limits-and-platform-notes">Limits and platform notes<a class="headerlink" href="#limits-and-platform-notes" title="Permanent link">¶</a></h3>
+<p>A file over one of these limits is refused with the reason (for example <em>Import failed: too large: more
+than 100000 shapes</em>), and nothing is stored.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File</td>
+<td>256 MB</td>
+</tr>
+<tr>
+<td>KML document (in a KMZ: the unpacked main document)</td>
+<td>64 MB</td>
+</tr>
+<tr>
+<td>Shapes</td>
+<td>100,000</td>
+</tr>
+<tr>
+<td>Coordinates, counted over the whole file</td>
+<td>2,000,000</td>
+</tr>
+<tr>
+<td>Folders</td>
+<td>50,000</td>
+</tr>
+<tr>
+<td>Style definitions</td>
+<td>50,000</td>
+</tr>
+<tr>
+<td>Nesting of elements</td>
+<td>256 levels</td>
+</tr>
+</tbody>
+</table>
+<p>Icons have their own limits: 256 per KMZ, 1 MB each and 16 MB together. An icon over them is only
+skipped and counted under <strong>Left out</strong> (<em>icons over the limit</em>); its points get a dot. Names are cut
+after 200 characters, descriptions (with the extended data) after 4,000.</p>
+<p>On Android, iPhone and iPad, <strong>Add Layer</strong> and <strong>Open</strong> use the system's file picker; Kite refuses a
+picked file with an extension other than <code>.kml</code> or <code>.kmz</code>. Dragging files onto the window is a desktop
+feature.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">¶</a></h2>
 <ul>
 <li>Moving traffic and collision alerts: <strong><a href="../radar-and-adsb/">Radar &amp; ADS-B</a></strong>.</li>

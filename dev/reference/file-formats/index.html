@@ -1292,6 +1292,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#map-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Map layers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#controller-profiles" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1913,6 +1924,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#map-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Map layers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#controller-profiles" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1962,6 +1984,11 @@
 <h1 id="file-formats">File formats<a class="headerlink" href="#file-formats" title="Permanent link">¶</a></h1>
 <p>The files Kite reads and writes, grouped by what they're for. <strong>R</strong> = Kite can open/import it, <strong>W</strong> =
 Kite can save/export it.</p>
+<p>On the desktop you can also drop logs, missions and map layers onto the window. While you drag, Kite
+marks the drop zones with what a drop there does: see
+<a href="../../guides/logbook/#importing-logs">Flight logbook</a>,
+<a href="../../guides/missions/#the-mission-library-mission-manager">Missions</a> and
+<a href="../../guides/airspace/#adding-a-layer">Custom map layers</a>.</p>
 <h2 id="missions">Missions<a class="headerlink" href="#missions" title="Permanent link">¶</a></h2>
 <table>
 <thead>
@@ -2098,6 +2125,33 @@ markers, the same as a live recording.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="map-layers">Map layers<a class="headerlink" href="#map-layers" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Extension</th>
+<th>R/W</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>KML</strong></td>
+<td><code>.kml</code></td>
+<td>R</td>
+<td>Points, lines and areas with their styles, names and descriptions, shown on the 2D and 3D map. Network links, overlays, 3D models and time data are ignored. Added or opened in the Airspace Manager.</td>
+</tr>
+<tr>
+<td><strong>KMZ</strong></td>
+<td><code>.kmz</code></td>
+<td>R</td>
+<td>A zipped KML; the icons packed into it are shown as well. Icons from the web are never loaded.</td>
+</tr>
+</tbody>
+</table>
+<p>Kite keeps a copy of every file added as a permanent layer (see
+<a href="#where-your-data-lives">below</a>). See <strong><a href="../../guides/airspace/#custom-map-layers">Custom map layers</a></strong>.</p>
 <h2 id="controller-profiles">Controller profiles<a class="headerlink" href="#controller-profiles" title="Permanent link">¶</a></h2>
 <table>
 <thead>
@@ -2137,6 +2191,10 @@ markers, the same as a live recording.</p>
 <li><strong>Caches</strong> — 2D map tiles and terrain are cached on disk (under Settings → Map → Cache); these are the
   files that make the 2D map usable offline. The Airspace Manager's OpenAIP data is cached the same
   way (<strong>Airspace Data</strong> in that section; <code>aero-cache/</code> in Kite's own data folder).</li>
+<li><strong>Custom map layers</strong> — the copies of the KML / KMZ files added with <strong>Add Layer</strong>, renamed to an ID,
+  and an <code>index.json</code> with their switches, in <code>layers/</code> in Kite's own data folder. <strong>Delete</strong> in the
+  Airspace Manager removes a copy. See
+  <strong><a href="../../guides/airspace/#the-layer-list">Custom map layers</a></strong>.</li>
 <li><strong>Custom maps</strong> (desktop) — your own map tiles in the custom map location, one <code>Z/X/Y</code> folder per
   map, plus a small <code>.kite-coverage.json</code> index Kite writes into each map folder. See
   <strong><a href="../../guides/custom-maps/#custom-maps-from-a-folder">Custom maps from a folder</a></strong>.</li>
