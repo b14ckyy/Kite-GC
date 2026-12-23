@@ -2497,13 +2497,15 @@ where there is one.</p>
 </tr>
 </tbody>
 </table>
-<p>A <strong>Track</strong> as KMZ, KML or GPX states heights above mean sea level, taken from the flight's GPS
-altitude. A flight whose telemetry carried only heights relative to the arming point (LTM, and CRSF
-without sea-level altitude, see <a href="../connecting/#passive-telemetry-listen-only">Passive telemetry</a>) gets
-the terrain height of its launch point added. That needs the terrain data of the place (a connection,
-or the tile in the terrain cache); without it the KMZ / KML is written relative to the ground and the
-GPX with heights above the launch point. A terrain download that failed is tried again after a
-restart. The CSV holds the recorded columns as they are.</p>
+<p>A <strong>Track</strong> as KMZ, KML or GPX states heights above mean sea level. They follow the flight's GPS
+altitude; the flight controller's altitude estimate fills in the shape between GPS readings, so a GPS
+that reports whole metres leaves no steps. A flight whose telemetry carried only heights relative to
+the arming point (LTM, and CRSF without sea-level altitude, see
+<a href="../connecting/#passive-telemetry-listen-only">Passive telemetry</a>) gets the terrain height of its
+launch point added. That needs the terrain data of the place (a connection, or the tile in the terrain
+cache); without it the KMZ / KML is written relative to the ground and the GPX with heights above the
+launch point. A terrain download that failed is tried again after a restart. The CSV holds the
+recorded columns as they are.</p>
 <p><strong><code>.kflight</code></strong> carries the mission a flight is linked to and the weather recorded with it. On import
 the mission goes into the Mission Manager's library, or the flight is linked to the entry that is
 already there. A file from a <strong>newer</strong> Kite version is imported as far as this version understands
