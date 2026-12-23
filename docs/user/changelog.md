@@ -865,6 +865,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       one marker on the ground now. [#424]
     - **Relay: the CRSF output's heading stopped at 188°** for every heading from there round to north.
       It turns through the full circle now. [#425]
+    - **Airspace Manager: RC fields were missing on the 3D map**, whatever their 3D switch said. They
+      show there now, within the airfield range, with the badge of the 2D map. [#426]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
@@ -1307,3 +1309,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#423]: https://github.com/b14ckyy/Kite-GC/pull/423
 [#424]: https://github.com/b14ckyy/Kite-GC/pull/424
 [#425]: https://github.com/b14ckyy/Kite-GC/pull/425
+[#426]: https://github.com/b14ckyy/Kite-GC/pull/426
