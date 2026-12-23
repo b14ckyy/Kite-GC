@@ -852,7 +852,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       until it has one. [#420]
     - **Track export: the heights were relative to the launch point.** In Google Earth a level flight
       followed the terrain below it, and a GPX put the flight near sea level. KMZ, KML and GPX carry
-      heights above mean sea level now. [#421]
+      heights above mean sea level now. [#421] · [#422]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
@@ -1291,3 +1291,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#414]: https://github.com/b14ckyy/Kite-GC/pull/414
 [#420]: https://github.com/b14ckyy/Kite-GC/pull/420
 [#421]: https://github.com/b14ckyy/Kite-GC/pull/421
+[#422]: https://github.com/b14ckyy/Kite-GC/pull/422
