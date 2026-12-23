@@ -2572,6 +2572,9 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>3D map: a Cesium Ion token that Cesium rejected left the globe black</strong>, at every start and
   without a message. Kite asks for a valid token now and shows the map without terrain relief
   until it has one. <a href="https://github.com/b14ckyy/Kite-GC/pull/420">#420</a></li>
+<li><strong>Track export: the heights were relative to the launch point.</strong> In Google Earth a level flight
+  followed the terrain below it, and a GPX put the flight near sea level. KMZ, KML and GPX carry
+  heights above mean sea level now. <a href="https://github.com/b14ckyy/Kite-GC/pull/421">#421</a></li>
 <li><strong>Smaller display fixes</strong> — "INAV INAV …" as the firmware of a Blackbox flight; the value
   column of the vehicle and battery sheets starting at a different position in every section;
   a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
