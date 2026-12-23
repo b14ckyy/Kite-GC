@@ -495,10 +495,16 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
     if (stale) sync();
   }
 
+  // Raised inside the provider setter, also with no provider while a new one loads. A billboard collection
+  // destroyed in that dispatch still gets its own listener called and throws, which aborts the terrain switch.
   function onTerrainChanged() {
-    for (const [id, b] of built) if (b.usesGround) drop(id, b);
-    started.clear(); // builds in flight sampled the old terrain
-    sync();
+    if (!scene.terrainProvider) return;
+    queueMicrotask(() => {
+      if (destroyed) return;
+      for (const [id, b] of built) if (b.usesGround) drop(id, b);
+      started.clear(); // builds in flight sampled an earlier terrain or none
+      sync();
+    });
   }
 
   const offMove = viewer.camera.moveEnd.addEventListener(checkGeoid);
