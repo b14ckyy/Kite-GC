@@ -233,7 +233,7 @@ A flight can leave the logbook in three forms:
 | **Track** | the flown path as **KMZ / KML**, **GPX** or **CSV** | Google Earth and other map tools |
 
 A **Track** as KMZ, KML or GPX states heights above mean sea level. Their shape is the flight
-controller's altitude estimate; the GPS altitude sets the level, averaged over about a minute, so
+controller's altitude estimate; the GPS altitude sets the level, averaged over a minute either side, so
 neither whole-metre GPS steps nor a GPS height that wanders for some seconds show in the track. A
 start within 12 m of the terrain height at the launch point is taken as standing on the ground, and
 the track is moved by that difference; further off, the GPS height stands (a start from a tower, a
