@@ -10,7 +10,7 @@ import { activeVehicleId, vehicles } from '$lib/stores/vehicles';
 export interface LiveTrackPoint {
   lat: number;
   lon: number;
-  alt_m: number; // MSL
+  alt_m: number; // sea level as `liveTrueMsl` gives it; the link's raw height where that is unknown
   mode_primary: string; // canonical flight-mode id (for the 3D trail's per-segment colour)
   timestamp_ms: number;
 }

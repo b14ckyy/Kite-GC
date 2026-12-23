@@ -55,6 +55,16 @@ heights relative to the arming point stands on that terrain height as well. Wher
 the place has to be downloaded first, the logbook and the 2D map show the flight right away; in 3D
 the track appears, or moves to its place, once the data is there.
 
+The live aircraft and its trail are drawn the same way from what has arrived so far: the altitude
+estimate, on the GPS altitude averaged over the past minute. While the aircraft stands disarmed within
+12 m of the terrain height, it is drawn standing on the ground, and the flight that follows keeps that
+correction. An aircraft that Kite first sees in the air keeps its GPS level, and so does a passive
+link whose heights turn out to be sea level only at arming.
+
+The 3D view draws the aircraft and its track (live and replay) 1 m higher than these heights, so a
+model standing on the ground does not sink into the terrain. Widgets, Terrain Analysis and exports show the heights as
+they are.
+
 Loading a flight frames its whole track, seen from the south and looking 30° down (in the **Free**
 camera mode; a follow mode goes to the aircraft).
 

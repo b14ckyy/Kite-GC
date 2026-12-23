@@ -14,7 +14,7 @@
   import { tickSnapshot } from "$lib/helpers/telemetryTick.svelte";
   import { isAndroid, isMobile, isTablet, isPhone as isPhoneDevice, hasSerialPorts, hasVideo, hasRcControl, logPlayerWidth, deviceProfile } from "$lib/platform";
   import { isDebugMode } from "$lib/stores/debug";
-  import { telemetry, altReference, groundAnchor, resolveTrueMsl, gpsInject } from "$lib/stores/telemetry";
+  import { telemetry, altReference, groundAnchor, groundAnchorPending, resolveTrueMsl, gpsInject } from "$lib/stores/telemetry";
   import { startRadarListeners, configureRadar, setRadarCenter, setRadarNode } from "$lib/stores/radarTracking";
   import { effectiveLink } from "$lib/helpers/radarPorts";
   import { startRadarAlerts, radarAlerts } from "$lib/controllers/radarAlerts";
@@ -111,6 +111,7 @@
   import { isValidGpsCoordinate, isArmed } from '$lib/helpers/telemetry';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { liveTrack, appendLivePoint, clearLiveTrack, backfillLivePoints, restoreLivePoints, type LiveTrackPoint } from '$lib/stores/liveTrack';
+  import { liveTrueMsl, liveTrueMslOfGps, liveHeightNewFlight } from '$lib/stores/liveHeight';
   import { toTelemetryData } from '$lib/adapters/telemetryAdapter';
   import { heightMslAt } from '$lib/helpers/trackHeight';
   import { activeWpNumber, replayWpTotal } from '$lib/stores/navStatus';
@@ -682,8 +683,9 @@
     // Require a known flight mode before recording a track point: a GPS frame can arrive before the
     // first post-handshake HEARTBEAT, and appending then bakes a grey "unknown-mode" leading segment
     // into the (immutable) live track — visible as a grey start of the 3D trail until the next mode.
-    if (armed && isValidGpsCoordinate(t.lat, t.lon) && t.flightMode.primary) {
-      appendLivePoint(t.lat, t.lon, t.altMsl, t.flightMode.primary, t.lastUpdate || Date.now());
+    // A relative-only link waits for its ground anchor: a point stored before it would sit at the raw height.
+    if (armed && isValidGpsCoordinate(t.lat, t.lon) && t.flightMode.primary && !groundAnchorPending()) {
+      appendLivePoint(t.lat, t.lon, liveTrueMsl(t) ?? t.altMsl, t.flightMode.primary, t.lastUpdate || Date.now());
     }
     // Home on arm: the FC sets home at the launch point. Authoritative (locked green "H") when
     // connected via MSP/MAVLink; otherwise (future telemetry-only tracking) seed the manual launch
@@ -3311,7 +3313,7 @@
       if (res.points.length === 0) return;
       console.log(`[track] backfilled ${res.points.length} points after the page was hidden`);
       backfillLivePoints(
-        res.points.map((p) => ({ lat: p.lat, lon: p.lon, alt_m: p.alt_msl, mode_primary: p.mode, timestamp_ms: p.ts_ms })),
+        res.points.map((p) => ({ lat: p.lat, lon: p.lon, alt_m: liveTrueMslOfGps(p.alt_msl), mode_primary: p.mode, timestamp_ms: p.ts_ms })),
         res.flight_start_ms,
       );
       mapRef?.appendTrailPoints?.(res.points.map((p) => ({ lat: p.lat, lon: p.lon, mode: p.mode })));
@@ -4188,10 +4190,14 @@
   if (typeof window !== 'undefined') {
     // Every `flight-recording-*` payload carries the recorder's `vehicleId` / `linkId`.
     void listen<{ vehicleId?: string }>('flight-recording-started', (event) => {
-      bumpPendingEpoch(event.payload?.vehicleId);
+      const vid = event.payload?.vehicleId;
+      bumpPendingEpoch(vid);
+      // The recorder can report before the reconnecting vehicle is the active one.
+      const active = get(activeVehicleId);
+      if (vid == null || active === null || vid === active) liveHeightNewFlight();
       // Recording started (no flight id yet — deferred commit, ADR-041). Only this vehicle's own start
       // clears its captured-mission snapshot; another aircraft arming must not.
-      if (isRecordingOwner(event.payload?.vehicleId)) onRecordingStarted();
+      if (isRecordingOwner(vid)) onRecordingStarted();
     });
     // Disarm → the summary dialog (stats arrive in the payload; no flight_id yet under deferred
     // commit). Save commits the pending session, Discard drops it — of the vehicle that sent it.
@@ -4250,7 +4256,7 @@
       (event) => {
         const vid = event.payload.vehicleId ?? null;
         if (vid !== null && vid !== get(activeVehicleId) && get(vehicles).has(vid)) return;
-        const points = event.payload.points.map((p) => ({ lat: p.lat, lon: p.lon, alt_m: p.alt_msl, mode_primary: p.mode, timestamp_ms: p.ts_ms }));
+        const points = event.payload.points.map((p) => ({ lat: p.lat, lon: p.lon, alt_m: liveTrueMslOfGps(p.alt_msl), mode_primary: p.mode, timestamp_ms: p.ts_ms }));
         pendingTrackRestore = { vid, points };
         applyTrackRestore();
       },
