@@ -102,6 +102,8 @@ pub struct Icons<'a> {
     by_entry: HashMap<usize, u32>,
     images: Vec<IconImage>,
     total_bytes: usize,
+    /// Entries read, kept or not: a file must not make Kite inflate the same failing entry without end.
+    reads: usize,
 }
 
 impl<'a> Icons<'a> {
@@ -113,6 +115,7 @@ impl<'a> Icons<'a> {
             by_entry: HashMap::new(),
             images: Vec::new(),
             total_bytes: 0,
+            reads: 0,
         }
     }
 
@@ -143,10 +146,11 @@ impl<'a> Icons<'a> {
         if let Some(&i) = self.by_entry.get(&index) {
             return Some(i);
         }
-        if self.images.len() >= self.limits.icons {
+        if self.reads >= self.limits.icons {
             ignored.add("iconLimit");
             return None;
         }
+        self.reads += 1;
         let archive = self.archive.as_mut()?;
         let data = match archive.read(index, self.limits.icon_bytes) {
             Ok(Some(d)) => d,

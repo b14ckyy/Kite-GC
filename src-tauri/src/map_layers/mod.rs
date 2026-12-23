@@ -465,6 +465,23 @@ mod tests {
     }
 
     #[test]
+    fn absurd_heights_and_half_globe_edges_are_dropped() {
+        let d = parse_ok(&kml22(concat!(
+            "<Placemark><name>nodata</name><LineString><altitudeMode>absolute</altitudeMode>",
+            "<coordinates>8,50,0 8.01,50,-3.4028235e38 8.02,50,100</coordinates></LineString></Placemark>",
+            "<Placemark><name>antipodal</name><LineString><coordinates>0,0 180,0</coordinates></LineString></Placemark>",
+            "<Placemark><name>ring</name><Polygon><outerBoundaryIs><LinearRing>",
+            "<coordinates>0,0 1,0 1,1 179.5,0.2</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>",
+            "<Placemark><name>long run</name><Point><coordinates>1,2,3,4,5,6,7,8,9</coordinates></Point></Placemark>",
+        )));
+        assert_eq!(d.shapes.len(), 1);
+        assert_eq!(d.shapes[0].name, "nodata");
+        assert_eq!(d.shapes[0].geom, Geometry::Line { pts: vec![[8.0, 50.0, 0.0], [8.02, 50.0, 100.0]] });
+        assert_eq!(d.report.dropped_vertices, 2);
+        assert_eq!(d.report.dropped_geometries, 3);
+    }
+
+    #[test]
     fn limits_are_enforced() {
         let pts = "<Placemark><Point><coordinates>8,50</coordinates></Point></Placemark>".repeat(3);
         let src = kml22(&pts);

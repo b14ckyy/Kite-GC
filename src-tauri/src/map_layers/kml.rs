@@ -25,6 +25,12 @@ const LINE_WIDTH_MAX: f32 = 64.0;
 /// StyleMap -> StyleMap chains followed before giving up (cycles).
 const STYLE_CHAIN_MAX: u32 = 4;
 const METRES_PER_DEG: f64 = 111_319.490_793;
+/// Heights beyond this are export garbage (a float "no data"); a 3D arc through one cannot be built.
+const MAX_ALT_M: f64 = 1.0e6;
+/// An edge spanning (almost) half the globe has no defined route; the 3D arc maths never ends on it.
+const MAX_EDGE_DEG: f64 = 175.0;
+/// Description text kept over the whole document; a MultiGeometry repeats its text per member.
+const TEXT_BUDGET: usize = 64 << 20;
 
 pub fn parse(
     bytes: &[u8],
@@ -424,6 +430,7 @@ struct Parser<'p, 'a> {
 
     shapes: Vec<Shape>,
     vertices: usize,
+    text_bytes: usize,
     bounds: Option<[f64; 4]>,
     seen_rings: HashSet<(u32, RingKey)>,
 }
@@ -456,6 +463,7 @@ impl<'p, 'a> Parser<'p, 'a> {
             spec_by_url: HashMap::new(),
             shapes: Vec::new(),
             vertices: 0,
+            text_bytes: 0,
             bounds: None,
             seen_rings: HashSet::new(),
         }
@@ -636,7 +644,7 @@ impl<'p, 'a> Parser<'p, 'a> {
             Tag::MultiTrack => self.multi_alt = None,
             Tag::Coordinates => self.close_coordinates(parent)?,
             Tag::Coord => {
-                let fields: Vec<&str> = self.text.split(|c: char| c.is_ascii_whitespace() || c == ',').filter(|f| !f.is_empty()).collect();
+                let fields: Vec<&str> = self.text.split(|c: char| c.is_ascii_whitespace() || c == ',').filter(|f| !f.is_empty()).take(4).collect();
                 let v = parse_tuple(&fields);
                 if v.is_none() && !fields.is_empty() {
                     self.report.dropped_vertices = self.report.dropped_vertices.saturating_add(1);
@@ -812,7 +820,9 @@ impl<'p, 'a> Parser<'p, 'a> {
     fn close_coordinates(&mut self, parent: Option<Tag>) -> Result<(), LayerError> {
         let grandparent = self.stack.len().checked_sub(2).and_then(|i| self.stack.get(i)).copied();
         let mut pts = Vec::new();
-        parse_coords(&self.text, &mut pts, &mut self.report.dropped_vertices);
+        // One more than the limit leaves: enough for add_vertices to refuse the file.
+        let budget = self.limits.vertices.saturating_sub(self.vertices).saturating_add(1);
+        parse_coords(&self.text, budget, &mut pts, &mut self.report.dropped_vertices);
         let ring = match (parent, grandparent) {
             (Some(Tag::LinearRing), Some(Tag::Outer)) => Some(true),
             (Some(Tag::LinearRing), Some(Tag::Inner)) => Some(false),
@@ -867,6 +877,11 @@ impl<'p, 'a> Parser<'p, 'a> {
             }),
         };
         self.report.dropped_geometries = self.report.dropped_geometries.saturating_add(dropped);
+        let geom = geom.filter(|g| match g {
+            Geometry::Point { .. } => true,
+            Geometry::Line { pts } => !spans_half_globe(pts, false),
+            Geometry::Area { outer, holes } => !spans_half_globe(outer, true) && !holes.iter().any(|h| spans_half_globe(h, true)),
+        });
         match (geom, self.placemark.as_mut()) {
             (Some(geom), Some(pm)) => pm.geoms.push((geom, alt, extrude)),
             _ => self.report.dropped_geometries = self.report.dropped_geometries.saturating_add(1),
@@ -900,7 +915,13 @@ impl<'p, 'a> Parser<'p, 'a> {
         let style = self.style_spec(pm.style_url, pm.inline);
         let folder = self.folder_stack.last().copied().unwrap_or(0);
         for (geom, alt, extrude) in pm.geoms {
-            self.push_shape(Shape { folder, name: name.clone(), text: body.clone(), style, geom, alt, extrude, plan: PlanFlag::Normal })?;
+            let text = if self.text_bytes + body.len() <= TEXT_BUDGET {
+                self.text_bytes += body.len();
+                body.clone()
+            } else {
+                String::new()
+            };
+            self.push_shape(Shape { folder, name: name.clone(), text, style, geom, alt, extrude, plan: PlanFlag::Normal })?;
         }
         Ok(())
     }
@@ -1138,7 +1159,7 @@ fn parse_alt(s: &str) -> Option<AltRef> {
 }
 
 /// `lon,lat[,alt]` tuples separated by whitespace; whitespace next to a comma stays inside the tuple.
-fn parse_coords(s: &str, out: &mut Vec<Coord>, dropped: &mut u32) {
+fn parse_coords(s: &str, max: usize, out: &mut Vec<Coord>, dropped: &mut u32) {
     let b = s.as_bytes();
     let mut fields: Vec<&str> = Vec::with_capacity(4);
     let mut comma = false;
@@ -1148,7 +1169,8 @@ fn parse_coords(s: &str, out: &mut Vec<Coord>, dropped: &mut u32) {
             return;
         }
         match parse_tuple(fields) {
-            Some(c) => out.push(c),
+            Some(c) if out.len() < max => out.push(c),
+            Some(_) => {}
             None => *dropped = dropped.saturating_add(1),
         }
         fields.clear();
@@ -1172,8 +1194,11 @@ fn parse_coords(s: &str, out: &mut Vec<Coord>, dropped: &mut u32) {
             flush(&mut fields, out);
         }
         comma = false;
-        // Token bounds sit on ASCII bytes, so the slice is valid UTF-8.
-        fields.push(&s[start..i]);
+        // Token bounds sit on ASCII bytes, so the slice is valid UTF-8. A tuple of four fields is
+        // invalid already; more are not kept.
+        if fields.len() < 4 {
+            fields.push(&s[start..i]);
+        }
     }
     flush(&mut fields, out);
 }
@@ -1184,8 +1209,22 @@ fn parse_tuple(fields: &[&str]) -> Option<Coord> {
     }
     let num = |i: usize| fields.get(i).map_or(Some(0.0), |f| f.parse::<f64>().ok());
     let (lon, lat, alt) = (num(0)?, num(1)?, num(2)?);
-    let valid = lon.is_finite() && lat.is_finite() && alt.is_finite() && lon.abs() <= 180.0 && lat.abs() <= 90.0;
+    let valid = lon.is_finite() && lat.is_finite() && alt.is_finite() && lon.abs() <= 180.0 && lat.abs() <= 90.0 && alt.abs() <= MAX_ALT_M;
     valid.then_some([lon, lat, alt])
+}
+
+/// Whether an edge (for a ring also the closing one) spans more than MAX_EDGE_DEG of arc.
+fn spans_half_globe(pts: &[Coord], closed: bool) -> bool {
+    let arc_deg = |a: &Coord, b: &Coord| {
+        let (la, lb) = (a[1].to_radians(), b[1].to_radians());
+        let h = ((lb - la) / 2.0).sin().powi(2) + la.cos() * lb.cos() * ((b[0] - a[0]).to_radians() / 2.0).sin().powi(2);
+        (2.0 * h.sqrt().min(1.0).asin()).to_degrees()
+    };
+    let wrap = match (pts.first(), pts.last()) {
+        (Some(a), Some(b)) if closed => arc_deg(b, a) > MAX_EDGE_DEG,
+        _ => false,
+    };
+    wrap || pts.windows(2).any(|w| arc_deg(&w[0], &w[1]) > MAX_EDGE_DEG)
 }
 
 /// Plan-view area of a ring (implicitly closed), local equirectangular projection.

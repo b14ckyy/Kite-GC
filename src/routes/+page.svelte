@@ -2488,6 +2488,8 @@
 
   /** On the Airspace Manager every layer file is imported; anywhere else the first one is shown temporarily. */
   async function importDroppedLayers(paths: string[], onPanel: boolean): Promise<void> {
+    // The panel can still be on screen with its tab gone from the rail; the drag offered no import then.
+    onPanel &&= tabs.some((t) => t.id === 'airspace');
     // Layers are operated in the Airspace Manager only: without it a shown layer could not be removed again.
     if (!airspaceSettings.enabled) {
       const ans = await confirmDialog.show({
@@ -2496,7 +2498,7 @@
         buttons: [{ label: $t('mapLayers.needsManagerConfirm'), value: 'enable' }],
       });
       if (ans !== 'enable') return;
-      applySettingsPatch({ airspace: { ...airspaceSettings, enabled: true } });
+      applySettingsPatch({ airspace: { ...get(settings).airspace, enabled: true } });
       showTab('airspace');
       // The panel must be mounted before the drop counter moves, or it opens in its list view.
       await tick();

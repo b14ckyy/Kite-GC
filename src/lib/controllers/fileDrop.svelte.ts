@@ -115,7 +115,7 @@ export class FileDropController<S extends object> {
   #drop(paths: string[], pos: Pos | undefined): void {
     const plan = classifyDrop(paths);
     const onPanel = plan ? this.#onPanel(plan, pos) : false;
-    // Dropped where no zone showed: nothing takes the file, so the panels go back as after a leave.
+    // Dropped where no zone showed: the panels go back as after a leave; the route still runs.
     const zones = this.zones;
     this.#end(zones != null && (onPanel ? !zones.panel : !zones.rest));
     if (plan) this.#host.route(plan, onPanel);

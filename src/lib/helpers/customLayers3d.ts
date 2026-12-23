@@ -145,6 +145,24 @@ function skipPickPass(c: Cesium.BillboardCollection) {
   p.update = (fs) => { if (!fs.passes.pick) update(fs); };
 }
 
+/** A geometry Cesium's worker rejects makes `update` throw on every frame, which stops the whole render
+ *  loop: such a primitive is left alone instead. */
+function guard<T extends object>(prim: T): T {
+  const p = prim as unknown as { update(fs: unknown): void };
+  const update = p.update.bind(p);
+  let failed = false;
+  p.update = (fs) => {
+    if (failed) return;
+    try {
+      update(fs);
+    } catch (e) {
+      failed = true;
+      console.warn('[map-layers] a 3D primitive could not be built:', e);
+    }
+  };
+  return prim;
+}
+
 export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3dHost): CustomLayers3d {
   const scene = viewer.scene;
   // Without them 'ground' shapes stand on one terrain sample each, like 'agl' 0.
@@ -360,18 +378,18 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
       const main = new Cesium.PrimitiveCollection();
       const ground = new Cesium.PrimitiveCollection();
       if (p.faces.length) {
-        main.add(new Cesium.Primitive({
+        main.add(guard(new Cesium.Primitive({
           geometryInstances: p.faces,
           appearance: new Cesium.PerInstanceColorAppearance({ translucent: true, closed: false }),
           allowPicking: false,
-        }));
+        })));
       }
       if (p.lines.length) {
-        main.add(new Cesium.Primitive({
+        main.add(guard(new Cesium.Primitive({
           geometryInstances: p.lines,
           appearance: new Cesium.PolylineColorAppearance({ translucent: true }),
           allowPicking: false,
-        }));
+        })));
       }
       if (p.points.length) {
         const billboards = new Cesium.BillboardCollection({ scene });
@@ -380,15 +398,15 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
         main.add(billboards);
       }
       if (p.groundFaces.length) {
-        ground.add(new Cesium.GroundPrimitive({
+        ground.add(guard(new Cesium.GroundPrimitive({
           geometryInstances: p.groundFaces, allowPicking: false, classificationType: Cesium.ClassificationType.TERRAIN,
-        }));
+        })));
       }
       if (p.groundLines.length) {
-        ground.add(new Cesium.GroundPolylinePrimitive({
+        ground.add(guard(new Cesium.GroundPolylinePrimitive({
           geometryInstances: p.groundLines, appearance: new Cesium.PolylineColorAppearance(),
           allowPicking: false, classificationType: Cesium.ClassificationType.TERRAIN,
-        }));
+        })));
       }
       root.add(main);
       groundRoot.add(ground);

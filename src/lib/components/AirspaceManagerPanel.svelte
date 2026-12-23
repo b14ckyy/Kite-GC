@@ -66,15 +66,13 @@
     onerror?: (message: string) => void;
     /** A layer file is dragged over the window: the layer view shows without changing the panel's own view. */
     layerDragging?: boolean;
-    /** Counts layer files dropped while the panel shows; a new one keeps the layer view. */
+    /** Counts layer drops; one that comes while the panel is mounted keeps the layer view. */
     layerDrops?: number;
   } = $props();
 
   const LIST_CAP = 10; // entries per group, nearest first
 
-  // Single-column panel with two views: the Nearby list (info variant) and the Settings/editor view
-  // (compact variant). When the OpenAIP subsystem is off but a geozone-capable FC is connected, only the
-  // Settings view exists (geozone editor + its overlay toggles) — there is no OpenAIP nearby data.
+  // Without the OpenAIP subsystem only the Settings view exists (no nearby data); a layer drag shows it as well.
   const airspaceEnabled = $derived($settings.airspace.enabled);
   let settingsView = $state(false);
   const showSettings = $derived(!airspaceEnabled || settingsView || layerDragging);

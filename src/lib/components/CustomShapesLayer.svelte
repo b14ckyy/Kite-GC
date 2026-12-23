@@ -200,7 +200,7 @@
     return !b.manyPoints || map.getZoom() >= POINT_MIN_ZOOM;
   }
 
-  /** Puts each group on or off the layer's root as its switch says; the points also follow the zoom. */
+  /** Also run on zoomend: the points of a many-point layer follow POINT_MIN_ZOOM. */
   function applySwitches(b: Built, info: LayerInfo) {
     const showPoints = pointsShown(b);
     for (const [key, g] of b.groups) {
