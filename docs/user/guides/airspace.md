@@ -7,7 +7,8 @@ features of the airspace around you.
 
 The same panel is also where you edit the flight controller's own keep-in / keep-out areas — **geozones**
 (INAV) and the **geofence** / **rally points** (ArduPilot / PX4). Those are covered in
-**[Safety](safety.md)**; this page is about the **aeronautical overlay**.
+**[Safety](safety.md)**; this page is about the **aeronautical overlay** and your own
+**[custom map layers](#custom-map-layers)** from KML / KMZ files.
 
 Open it from the **Airspace** tool on the navigation rail. The tool is there while **Airspace
 Manager** is switched on under **Settings → Map → Providers** (the default), or while a flight
@@ -134,6 +135,138 @@ sky are demo traffic.
   map. Prohibited, restricted and danger areas, and every airspace that reaches the ground, are always
   drawn.
 - **The Nearby list is not filtered by zoom**: it always has what is closest.
+
+## Custom map layers
+
+Kite shows your own overlays from **KML** and **KMZ** files on the 2D and the 3D map: the boundaries of
+a flying site, a survey area, zones from another data source. The layers are for information only:
+Kite raises no alert for them, does not list them under **Nearby** and does not check missions against
+them.
+
+The layers need the **Airspace Manager** switched on
+([Settings → Map → Providers](../reference/settings.md#providers)), but no data provider or API key.
+While it is off, neither map draws a layer and the panel has no **Custom Layer** block.
+
+### Adding a layer
+
+The **Custom Layer** block at the end of the panel's settings view has three buttons:
+
+| Button | What it does |
+|---|---|
+| **Add Layer** | Imports a file as a permanent layer. Kite keeps a copy in its data folder and shows the layer again after a restart. |
+| **Open** | Shows a file as the **temporary** layer until you press **Clear** or close Kite. Nothing is stored. There is one temporary layer: opening another file replaces it. |
+| **Clear** | Removes the temporary layer. |
+
+A new layer starts with every switch on. The copy is the file as it was when you added it: later
+changes to the original do not reach Kite. To update a layer, delete it and add the file again.
+
+**Dragging files onto the window** (desktop): while you drag a KML or KMZ file over Kite, the Airspace
+Manager opens on its settings view and the window shows two drop zones.
+
+| Drop | Zone label | Result |
+|---|---|---|
+| On the Airspace Manager panel | **Import as layer** | Every dropped file is added as a permanent layer. |
+| Anywhere else | **Show temporarily** | The first dropped file opens as the temporary layer. |
+
+A drag that leaves the window without a drop puts the panels back as they were. A drop that also holds
+logs or mission files is handled as those, and the KML / KMZ files in it are not taken as layers.
+
+While the Airspace Manager is switched off, the drop first asks **Airspace Manager is off**:
+**Switch on** switches it on and goes on with the drop, **Cancel** drops nothing. Without the panel's
+tab in the rail (it is hidden then, unless a flight controller with zones is connected) the drag offers
+only **Show temporarily**.
+
+### The layer list
+
+Below the buttons every layer has a fold-out row, named after the document in the file (or the file
+name when the document has none), with its **2D** and **3D** switch. A permanent layer also has a delete
+button; the temporary one is marked *temporary*. Unfolded, a layer shows:
+
+- **Its groups**: the folders at the top of the file, each with the number of shapes in it and its
+  own 2D / 3D switch. A file that keeps everything in a single folder is opened up to the level where
+  it branches into several folders. A group shows while its own switch and the layer's switch are on;
+  shapes outside every group follow the layer switch alone.
+- **What it holds**: the number of points, lines and areas.
+- **Left out**: what the file contains that Kite does not show, by kind and count (see
+  [What a layer shows](#what-a-layer-shows)).
+
+Kite remembers the switches of a permanent layer and its groups. Those of the temporary layer go with
+it.
+
+**Delete** asks first, then removes Kite's copy from its data folder (`layers`, see
+[Where your data is stored](../getting-started/installation.md#where-your-data-is-stored)). The original
+file stays where it is. A layer whose stored copy can no longer be read is marked *unreadable* and
+shows the reason; delete it and add the file again.
+
+### What a layer shows
+
+| In the file | On the map |
+|---|---|
+| **Points** | the point's icon when the KMZ carries it, otherwise a dot in the icon or line colour |
+| **Lines**, also GPS tracks (`gx:Track`) and rings | lines |
+| **Polygons**, with holes | areas with outline and fill |
+| **Multi-geometries** | each part as its own shape |
+| **Styles** (shared styles and style maps included) | line colour and width (1 to 6 px), fill colour, fill and outline on or off. Without a style a shape is drawn in light grey, an area with a faint fill. |
+| **Icons** | from inside a KMZ only (PNG, JPEG, GIF, WebP, SVG), sized by the file's icon scale within 16 to 28 px |
+| **Names, descriptions, extended data** | as plain text in the click list on the 2D map. HTML is turned into text; a link keeps its text but not its address. |
+
+**A layer never makes Kite go online, nor read other files.** Network links are not fetched, icons
+from the web and styles from other files are not loaded. Icons lying next to a KML file are not loaded
+either: pack them into a KMZ. Image, screen and photo overlays, 3D models, tours, time stamps, regions
+and camera views are ignored. Each of them is counted under **Left out**.
+
+A KMZ shows its main document: `doc.kml`, else the first KML in the archive's top folder, else the first
+one anywhere. Further KML documents in it are counted under **Left out**.
+
+**A click on the 2D map** lists the shapes at that point, below the airspaces there, with their name and
+layer. A click on a row with a description unfolds it. Shapes on the 3D map do not react to clicks.
+
+**On the 2D map**
+
+- The layers lie under Kite's own overlays.
+- Vertical walls, and an outline repeated in the same folder (the floor and the ceiling of a volume),
+  are left out, so a volume shows as one area. The 3D map draws them.
+- A layer with more than 100 points shows its points from zoom level 9 on. Its lines and areas are
+  always drawn.
+
+**On the 3D map**, the height comes from the shape's `altitudeMode`:
+
+| `altitudeMode` | On the 3D map |
+|---|---|
+| `clampToGround`, `clampToSeaFloor`, `relativeToSeaFloor`, or none given | lies on the terrain |
+| `relativeToGround` | at the given height above the ground |
+| `absolute` | at the given height above mean sea level |
+
+- **Extruded** shapes (`extrude` set to 1) reach down to the ground: an area becomes a volume, a line a
+  curtain.
+- **Over uneven terrain** a line or area placed relative to the ground, and the foot of an extruded
+  shape, use the ground height at the centre of the shape for all its points. They do not follow the
+  relief: on a slope part of the shape can sit lower than given or disappear into the hill. A point
+  placed relative to the ground follows the ground right below it.
+- A layer with more than 100 points shows its points within 50 km of the camera.
+
+### Limits and platform notes
+
+A file over one of these limits is refused with the reason (for example *Import failed: too large: more
+than 100000 shapes*), and nothing is stored.
+
+| | Limit |
+|---|---|
+| File | 256 MB |
+| KML document (in a KMZ: the unpacked main document) | 64 MB |
+| Shapes | 100,000 |
+| Coordinates, counted over the whole file | 2,000,000 |
+| Folders | 50,000 |
+| Style definitions | 50,000 |
+| Nesting of elements | 256 levels |
+
+Icons have their own limits: 256 per KMZ, 1 MB each and 16 MB together. An icon over them is only
+skipped and counted under **Left out** (*icons over the limit*); its points get a dot. Names are cut
+after 200 characters, descriptions (with the extended data) after 4,000.
+
+On Android, iPhone and iPad, **Add Layer** and **Open** use the system's file picker; Kite refuses a
+picked file with an extension other than `.kml` or `.kmz`. Dragging files onto the window is a desktop
+feature.
 
 ## Where to go next
 

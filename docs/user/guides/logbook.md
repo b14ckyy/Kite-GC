@@ -174,6 +174,13 @@ Use **Import** to pull in logs from outside Kite, one file or a batch. A progres
 - **PX4 ULog:** PX4 doesn't log a throttle *output*, so a replayed `.ulg` flight shows the FC's
   **thrust setpoint** as the throttle value.
 
+**Dropping logs onto the window** (desktop): while you drag logs over Kite, the Logbook panel opens and
+is marked **Import into the logbook**; a drop there imports them. While no aircraft is connected, the
+rest of the window is marked **Open for replay** (see
+[Opening logs without importing them](#opening-logs-without-importing-them)); `.kflight` files are
+only imported. Both zones need **Enable Flight Logbook** switched on and no import running. A drag that
+leaves the window without a drop puts the panels back as they were.
+
 !!! note "On Android, iPhone and iPad"
     **Import** takes the same formats as on the desktop, picked in the system's file picker: from the
     Download folder, or from a USB stick or a flight controller in mass-storage mode where the

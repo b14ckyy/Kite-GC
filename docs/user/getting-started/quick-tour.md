@@ -120,8 +120,8 @@ Some tools are on the rail only under a condition, named with each tool below.
     *Details: [Radar & ADS-B](../guides/radar-and-adsb.md).*
 
 ??? note "Airspace"
-    Aeronautical overlays (airports, controlled airspace and obstacles), plus the editors for INAV
-    **geozones** and ArduPilot / PX4 **geofences**. On the rail while the overlay is on, or while a
+    Aeronautical overlays (airports, controlled airspace and obstacles) and your own KML / KMZ map
+    layers, plus the editors for INAV **geozones** and ArduPilot / PX4 **geofences**. On the rail while the overlay is on, or while a
     connected flight controller supports geozones or geofences.
 
     ![The Airspace Manager panel](../assets/guides/airspace/airspace_nearby.webp)

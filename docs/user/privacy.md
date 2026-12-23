@@ -47,6 +47,7 @@ service by the app.
 | **Missions, geozones, safe homes** | Waypoints and areas you plan, with coordinates | Files you save |
 | **Terrain cache** | Elevation tiles for areas you planned or flew in, kept so terrain features work offline | App data folder of the OS |
 | **Airspace data** | The OpenAIP airspaces, obstacles, airports and RC fields of the countries around you, as downloaded (`aero-cache/`). Downloaded again after 7 days; Settings → Map → Cache → *Airspace Data* → *Clear* deletes it | App data folder of the OS |
+| **Custom map layers** | Copies of the KML / KMZ files you added in the Airspace Manager, with your switches (`layers/`). *Delete* in the Airspace Manager removes a copy; a temporarily opened file is never stored | App data folder of the OS |
 | **Last known position** | A coarse (city-level) position, used to time the automatic night mode on the next start | Settings |
 | **Diagnostic log** | Technical events (port names, firmware strings, connection state, errors, including errors of the app's interface) — no coordinates and no personal data. Level and location under Settings → Data → Diagnostics; *Off* stops writing it | App log folder of the OS |
 

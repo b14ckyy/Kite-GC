@@ -354,4 +354,5 @@ and a custom map uses no cache space.
 - Every map setting: **[Settings → Map](../reference/settings.md#map)**, and the **Map Provider** under
   **[Interface → Display](../reference/settings.md#display)**.
 - The 3D globe and its terrain: **[3D map](map-3d.md)**.
+- Shapes from KML / KMZ files over the map: **[Custom map layers](airspace.md#custom-map-layers)**.
 - Offline use of the online maps: **[FAQ](../faq.md#can-i-use-the-maps-offline)**.
