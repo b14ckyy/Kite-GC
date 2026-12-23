@@ -51,7 +51,9 @@ terrain below it. Its colour:
 A replayed flight is drawn on the same heights the [track export](logbook.md#exporting) writes: the
 shape is the flight controller's altitude estimate, the GPS altitude sets the level, and a start
 close to the terrain height of the launch point stands on the ground. A flight that carried only
-heights relative to the arming point stands on that terrain height as well.
+heights relative to the arming point stands on that terrain height as well. Where the terrain data of
+the place has to be downloaded first, the flight is shown right away and moves to its place once the
+data is there.
 
 The **Altitude Curtain (3D)**, a vertical wall from the track down to the ground, is a
 [setting](#settings), off by default.
