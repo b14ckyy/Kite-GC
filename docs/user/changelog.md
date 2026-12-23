@@ -858,6 +858,11 @@ inside the box of the feature release they belong to, so the notes for one relea
       sea-level heights as the track export now. [#423]
     - **3D map: loading a flight put the camera right at the aircraft**, and changing the track colour
       moved it there again. A loaded flight is framed as a whole now, seen from the south. [#423]
+    - **3D map: the live aircraft and its trail hung on the raw GPS altitude**: whole-metre steps over
+      MSP, above or below the ground before take-off, the trail of an LTM or CRSF link without sea-level
+      altitude far under the terrain. They follow the altitude estimate on the GPS level now. [#424]
+    - **3D map: the home marker's "H" sat under the terrain**, and its dot was large and blurred. It is
+      one marker on the ground now. [#424]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
@@ -1298,3 +1303,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#421]: https://github.com/b14ckyy/Kite-GC/pull/421
 [#422]: https://github.com/b14ckyy/Kite-GC/pull/422
 [#423]: https://github.com/b14ckyy/Kite-GC/pull/423
+[#424]: https://github.com/b14ckyy/Kite-GC/pull/424
