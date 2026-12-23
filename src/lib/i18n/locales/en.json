@@ -93,6 +93,8 @@
   "cesiumKey": {
     "title": "3D Terrain Needs a Cesium Ion Key",
     "body": "The 3D view works without it, but a free Cesium Ion access token enables real world terrain. Paste your token to save it, or skip for now.",
+    "rejectedTitle": "Cesium Ion Key Was Rejected",
+    "rejectedBody": "Cesium Ion did not accept the saved access token, so the 3D view runs without real world terrain. Paste a valid token to save it, or continue without.",
     "getKey": "Get a free token at ion.cesium.com →",
     "placeholder": "Cesium Ion access token",
     "save": "Save key",

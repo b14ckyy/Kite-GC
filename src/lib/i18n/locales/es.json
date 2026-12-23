@@ -93,6 +93,8 @@
   "cesiumKey": {
     "title": "El terreno 3D necesita una clave de Cesium Ion",
     "body": "La vista 3D funciona sin ella, pero un token de acceso gratuito de Cesium Ion activa el terreno real. Pega tu token para guardarlo u omítelo por ahora.",
+    "rejectedTitle": "La clave de Cesium Ion fue rechazada",
+    "rejectedBody": "Cesium Ion no aceptó el token de acceso guardado, por lo que la vista 3D funciona sin terreno real. Pega un token válido para guardarlo o continúa sin él.",
     "getKey": "Consigue un token gratuito en ion.cesium.com →",
     "placeholder": "Token de acceso de Cesium Ion",
     "save": "Guardar clave",

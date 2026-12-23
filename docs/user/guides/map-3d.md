@@ -19,7 +19,8 @@ zoom. Real terrain needs a free **Cesium Ion token** (below).
 - **Terrain** comes from **Cesium World Terrain** and needs a **free Cesium Ion token**. Kite asks for
   it the first time you open 3D; paste it there or later under
   **[Settings → Map → Providers](../reference/settings.md#providers)**. Without a token the 3D view
-  works, but without real-world terrain relief.
+  works, but without real-world terrain relief. The same goes for a token that Cesium Ion rejects:
+  Kite then asks for a valid one, unless you chose **Don't remind me** before.
 - **Imagery** is the map you chose in **Map Provider** for the 2D map — also one of your
   **[custom online providers](custom-maps.md#custom-online-providers)** or, on the desktop, a
   **[custom map](custom-maps.md#custom-maps-from-a-folder)** read from disk.

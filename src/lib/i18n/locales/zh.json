@@ -93,6 +93,8 @@
   "cesiumKey": {
     "title": "3D地形需要Cesium Ion密钥",
     "body": "3D视图无需密钥也可使用，但免费的Cesium Ion访问令牌可启用真实世界地形。粘贴令牌保存，或暂时跳过。",
+    "rejectedTitle": "Cesium Ion密钥被拒绝",
+    "rejectedBody": "Cesium Ion未接受已保存的访问令牌，因此3D视图在没有真实世界地形的情况下运行。粘贴有效令牌保存，或继续不使用。",
     "getKey": "在 ion.cesium.com 获取免费令牌 →",
     "placeholder": "Cesium Ion 访问令牌",
     "save": "保存密钥",
