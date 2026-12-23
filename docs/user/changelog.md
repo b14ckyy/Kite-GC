@@ -37,6 +37,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       source such as `rtsp://user:password@camera/…` appeared like that in the log file, also in
       a log sent in for support. The log now shows `rtsp://***@camera/…`. Logs written before
       this still hold the credentials.
+    - **Relay: the CRSF output's heading stopped at 188°** for every heading from there round to north.
+      It turns through the full circle now.
     - **Portable copy: RC control profiles went into the user profile.** A portable copy kept its
       controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
       now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
