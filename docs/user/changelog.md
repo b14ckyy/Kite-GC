@@ -856,6 +856,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Replay: the 3D track drifted off the real height** on long climbs and fast flights, and a
       vertical climb was drawn at one height. The 3D replay and Terrain Analysis use the same
       sea-level heights as the track export now. [#423]
+    - **3D map: loading a flight put the camera right at the aircraft**, and changing the track colour
+      moved it there again. A loaded flight is framed as a whole now, seen from the south. [#423]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.

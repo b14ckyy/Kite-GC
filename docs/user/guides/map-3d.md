@@ -55,6 +55,9 @@ heights relative to the arming point stands on that terrain height as well. Wher
 the place has to be downloaded first, the flight is shown right away and moves to its place once the
 data is there.
 
+Loading a flight frames its whole track, seen from the south and looking 30° down (in the **Free**
+camera mode; a follow mode goes to the aircraft).
+
 The **Altitude Curtain (3D)**, a vertical wall from the track down to the ground, is a
 [setting](#settings), off by default.
 
