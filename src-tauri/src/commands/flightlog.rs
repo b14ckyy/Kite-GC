@@ -1413,22 +1413,42 @@ pub async fn flightlog_import_raw(
     .map_err(|e| format!("Raw import task failed: {}", e))?
 }
 
-/// Export a flight track as KMZ/KML/GPX/CSV (format detected from file extension)
+/// Format from the file extension (KMZ / KML / GPX / CSV).
 #[tauri::command]
-pub fn flightlog_export_track(
+pub async fn flightlog_export_track(
     flight_id: i64,
     output_path: String,
     db_path: Option<String>,
+    terrain: tauri::State<'_, crate::terrain::TerrainProvider>,
 ) -> Result<(), String> {
-    let conn = open_db(&db_path.unwrap_or_default())?;
-    let flight = db::get_flight(&conn, flight_id)
-        .map_err(|e| format!("DB error: {}", e))?
-        .ok_or_else(|| "Flight not found".to_string())?;
-    let track = db::get_flight_track(&conn, flight_id)
-        .map_err(|e| format!("DB error: {}", e))?;
-    crate::user_file::with_write_path(&output_path, |p| {
-        crate::flightlog::track_export::export_track(&flight, &track, p)
+    use crate::flightlog::track_export;
+    let (flight, track, alt_relative) = tauri::async_runtime::spawn_blocking(move || {
+        let conn = open_db(&db_path.unwrap_or_default())?;
+        let flight = db::get_flight(&conn, flight_id)
+            .map_err(|e| format!("DB error: {}", e))?
+            .ok_or_else(|| "Flight not found".to_string())?;
+        let track = db::get_flight_track(&conn, flight_id)
+            .map_err(|e| format!("DB error: {}", e))?;
+        let alt_relative = db::flight_alt_is_relative(&conn, flight_id)
+            .map_err(|e| format!("DB error: {}", e))?;
+        Ok::<_, String>((flight, track, alt_relative))
     })
+    .await
+    .map_err(|e| format!("Track export task failed: {}", e))??;
+    // A flight without sea-level heights stands on the terrain of its launch point (None offline, uncached).
+    let launch_ground = match track_export::launch_point(&flight, &track) {
+        Some((lat, lon)) if track_export::wants_launch_ground(&track, alt_relative) => {
+            terrain.elevation(lat, lon).await.map(f64::from)
+        }
+        _ => None,
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::user_file::with_write_path(&output_path, |p| {
+            track_export::export_track(&flight, &track, alt_relative, launch_ground, p)
+        })
+    })
+    .await
+    .map_err(|e| format!("Track export task failed: {}", e))?
 }
 
 #[tauri::command]

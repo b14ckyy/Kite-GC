@@ -3490,6 +3490,21 @@ pub fn set_flight_alt_relative(conn: &Connection, flight_id: i64, relative: Opti
     Ok(())
 }
 
+/// `flights.alt_relative` with the protocol label rule for a row without a stored value; false for no row.
+pub fn flight_alt_is_relative(conn: &Connection, flight_id: i64) -> SqlResult<bool> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT COALESCE(alt_relative, CASE WHEN {ALT_RELATIVE_PROTOCOL_SQL} THEN 1 ELSE 0 END)
+                 FROM flights WHERE id = ?1"
+            ),
+            params![flight_id],
+            |row| row.get::<_, bool>(0),
+        )
+        .optional()?
+        .unwrap_or(false))
+}
+
 /// `None` for a flight without a stored value (imported logs, files from before v22).
 pub fn get_flight_alt_relative(conn: &Connection, flight_id: i64) -> SqlResult<Option<bool>> {
     Ok(conn
