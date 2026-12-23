@@ -1,321 +1,381 @@
 # Missions
 
-Kite's mission planner lets you draw a flight plan on the map, send it to the aircraft, and read one
-back. It speaks three flight stacks — **INAV**, **ArduPilot** and **PX4** — and adapts the editor,
-the icons and the file format to whichever one is active. This guide covers the shared concepts and
-where the three differ; it doesn't drill into every individual waypoint type.
+Kite's mission planner lets you draw a flight plan on the map, send it to the aircraft and read one
+back. It works with **INAV**, **ArduPilot** and **PX4** and adapts the editor, the icons and the file
+format to the active one. This guide covers the shared concepts and where the three differ, not every
+single waypoint type.
 
-Open the planner from the **Mission** tool on the navigation rail.
+Open the planner from the **Mission** tool on the navigation rail. It is always there, so you can plan
+without an aircraft connected.
 
 ## Choosing the flight stack
 
-The planner always targets one stack at a time:
+- **While connected**, it is locked to the aircraft (INAV / ArduPilot / PX4), detected automatically.
+- **Offline**, pick it with the INAV / ArduPilot / PX4 selector. For **ArduPilot** a **vehicle type**
+  dropdown (Plane / Copter / QuadPlane / Rover / Boat / Sub) sets which commands and icons are offered.
+  A `.plan` file, a `.kmission` or a library mission that names a vehicle type switches the dropdown to
+  it.
 
-- **Connected** — the stack is **locked** to the connected aircraft (INAV / ArduPilot / PX4), detected
-  automatically. You can't switch it by hand while connected.
-- **Offline** — pick the stack yourself with the INAV / ArduPilot / PX4 selector so you can plan before
-  you fly. For **ArduPilot** there's also a **vehicle-type** dropdown (Plane / Copter / QuadPlane /
-  Rover / Boat / Sub), which tunes the available commands and icons.
+If you connect to another stack while a plan is loaded, Kite asks before discarding it.
 
-If you connect to a different stack while a plan is loaded, Kite asks before discarding it.
-
-![The flight-stack selector](../assets/guides/missions/system_selector.png)
+![The flight-stack selector](../assets/guides/missions/system_selector.webp)
 /// caption
 Pick the flight stack (and, for ArduPilot, the vehicle type) when planning offline; it locks to the
 connected aircraft once you're linked.
 ///
 
-## The core idea: main waypoints vs modifiers
+## The idea: main waypoints and modifiers
 
-Whatever the stack, a mission is an ordered list of items that fall into two kinds:
+A mission is an ordered list of two kinds of items:
 
-- **Main waypoints** have a **position on the map** — fly here, hold here, land here.
-- **Modifiers** have **no position of their own**. They change the sequence or behaviour at that point.
+- **Main waypoints** have a **position on the map**: fly here, hold here, land here.
+- **Modifiers** have **no position of their own**. They change the sequence or the behaviour at the
+  point they follow.
 
-How each stack names them:
-
-- **INAV** — main: *Waypoint*, *PosHold*, *Land*, *Set POI*; modifiers: *Jump* (loop back N times),
-  *RTH* (return to home), *Set Heading*.
-- **ArduPilot / PX4** — the items are MAVLink commands: the **navigation** commands (take-off, waypoint,
-  loiter, land, RTL…) are the main steps, and **DO_ / CONDITION_** commands are the modifiers. Commands
-  that don't apply to the selected vehicle type get a soft **⚠** warning — never blocked, just flagged.
-
-The split is the same on all three, and it's what shapes the list and the map (below).
-
-## How it's displayed
-
-### In the waypoint list
-
-- **Main waypoints** get a **numbered round badge** (1, 2, 3 …).
-- **Modifiers** are shown **indented** under the point they follow. Their numbering depends on the
-  stack: **INAV** leaves modifiers *unnumbered* (only main waypoints are counted), while **ArduPilot /
-  PX4** number *every* item sequentially (modifiers included) — each matching how its flight controller
-  counts mission items.
-- A **Jump** is drawn as a repeat badge (**↺N**) linking back to its target.
-
-### On the map
-
-Waypoints appear as **numbered teardrop markers** joined by the route line, with type-specific icons
-(loiter circles for holds, a take-off / land marker, a Set-POI/ROI eye, a home marker, and so on). The
-numbers on the map match the list.
-
-### Mission summary (footer)
-
-Under the list a summary line shows the plan's **total distance** and **climb / descent**, plus — when
-your waypoints set a cruise speed — an estimated **flight time**. (Without an explicit speed the time is
-left out rather than guessed from an assumed cruise.) Next to it sit the waypoint count and the
-provenance / **Modified** badges (below). This summary reads the same for INAV, ArduPilot and PX4.
-
-### Numbering differs between stacks
-
-This is the one difference worth remembering:
-
-| Stack | Item 0 | Your waypoints |
+| Stack | Main waypoints | Modifiers |
 |---|---|---|
-| **INAV** | — | numbered **1 … N** (modifiers excluded from the count) |
-| **ArduPilot** | **Home** — a fixed home slot, shown as a home marker, **not** an editable waypoint | start at **1** |
-| **PX4** | no home slot — item 0 is already a real waypoint | numbered as the FC lists them |
+| **INAV** | *Waypoint*, *PosHold*, *Land*, *Set POI* | *Jump* (loop back N times), *RTH* (return to home), *Set Heading* |
+| **ArduPilot / PX4** | the MAVLink navigation commands: take-off, waypoint, loiter, land, RTL … | `DO_` and `CONDITION_` commands |
 
-So on an ArduPilot plan, "waypoint 1" is your first real point and the home item is managed for you (a
-take-off is anchored on it). On PX4 there's no reserved home item at all.
+On INAV the editor's *Add modifier* list also offers **Fly By Home**: it inserts a waypoint with the FBH
+flag at the [launch point](#the-inav-launch-point), and the editor shows it in its own section (type
+Waypoint, PosHold or Land, and altitude).
+
+### In the list and on the map
+
+In the list, main waypoints get a numbered badge and modifiers are indented under the point they
+follow; a *Jump* shows as **↺N**. The numbers on the map match the list. The summary under the list
+shows total distance and climb / descent, and a flight time only when your waypoints set a cruise speed
+(it is not guessed).
+
+Numbering differs per stack; each counts the way its flight controller does:
+
+| Stack | Home item | Numbering |
+|---|---|---|
+| **INAV** | none | main waypoints **1 … N**; modifiers have no number |
+| **ArduPilot** | item 0 is **Home**: a fixed slot shown as the home marker, **not** an editable waypoint; a take-off is anchored on it | every item, modifiers included, from **1** |
+| **PX4** | none: item 0 is already a real waypoint | every item, modifiers included, as the flight controller lists them |
+
+### The INAV launch point
+
+An orange **L** marker is the launch / home reference of an INAV plan. Kite places it at the flight
+controller's home, else at the first waypoint, else at the map centre; **drag it to where you launch**.
+REL altitudes, their conversion to and from AGL and the terrain clearance of a REL mission start from
+it; an RTH modifier's dashed line ends at it and a Fly By Home waypoint is placed on it. While the flight controller reports its
+home, the green **H** home marker takes its place.
 
 ## Altitudes
 
-Each waypoint carries an altitude against a **reference**:
+Each waypoint has an altitude against a **reference**:
 
-- **INAV** offers three modes: **REL** (relative to the home/launch point — the usual default), **AMSL**
-  (absolute, above mean sea level) and **AGL** (above ground level / terrain-following). AGL is a
-  **planning aid**: because INAV itself only stores REL/AMSL, Kite resolves each AGL point to an absolute
-  altitude (using terrain elevation) when the mission is uploaded or exported.
+| Stack | References |
+|---|---|
+| **INAV** | **REL** relative to the launch point (the usual default) · **AMSL** above mean sea level · **AGL** above ground (terrain-following) |
+| **ArduPilot / PX4** | a MAVLink altitude frame per item: **relative** (to home) · **absolute** (AMSL) · **terrain** |
 
-    !!! warning "AGL needs terrain data"
-        Without terrain data for a waypoint — no internet connection and the area not loaded before,
-        or a location without elevation data such as open sea — an AGL altitude cannot be converted,
-        and sent as it is the aircraft would fly it as a height above home. Kite therefore does not
-        let that happen:
+On INAV, **AGL is a planning aid**: INAV stores only REL and AMSL, so Kite converts each AGL point to an
+absolute altitude from the terrain when the mission is uploaded or exported.
 
-        - The altitude-mode button of such a waypoint leaves **AGL** out, and a pattern with
-          altitudes above ground is not generated.
-        - A mission that already has such a waypoint (a library mission or a `.kmission` opened
-          offline) marks it with an **amber ring** on the map and an amber altitude in the list.
-          **FC Upload**, **EEPROM Save** and saving a `.mission` file are locked, and the panel
-          names the waypoint. **Save to library** stays available and keeps the AGL altitudes, so
-          nothing is lost until the terrain data is back. Saving a `.mission` file is locked only
-          for the mission that has such a waypoint; an upload sends all missions and is locked by
-          any of them.
-        - Kite asks for the terrain of an area once per session. If it was offline at that moment,
-          **restart Kite** once the connection is back; the lock then clears.
-        - Switching a waypoint between altitude modes converts its altitude with the terrain, so
-          it stays at the same height. That conversion is a convenience: while the data for it is
-          missing the mode still changes and the **number is kept as it is** — set the right value
-          for the new mode yourself.
-- **ArduPilot / PX4** set a MAVLink **altitude frame** per item — **relative** (to home), **absolute**
-  (AMSL) or **terrain** (terrain-following).
+!!! warning "AGL needs terrain data"
+    Without terrain data for a waypoint (offline and the area not loaded before, or a place without
+    elevation data such as open sea) an AGL altitude cannot be converted. Sent as it is, the aircraft
+    would fly it as a height above home. Kite does not let that happen:
+
+    - The altitude-mode button of such a waypoint leaves **AGL** out, and a pattern with altitudes
+      above ground is not generated.
+    - A waypoint that already has one (a library mission or a `.kmission` opened offline) gets an
+      **amber ring** on the map and an amber altitude in the list, and the panel names it. **FC
+      Upload**, **EEPROM Save** and saving a `.mission` file are locked. The `.mission` lock applies
+      to the mission that has such a waypoint; an upload sends all missions and is locked by any of
+      them.
+    - **Save to library** stays available and keeps the AGL altitudes, so nothing is lost until the
+      terrain data is back.
+    - Kite asks for the terrain of an area once per session. If it was offline then, **restart Kite**
+      once the connection is back; the lock then clears.
+    - Switching a waypoint to another altitude mode converts its altitude with the terrain, so it
+      stays at the same height. Without terrain data the mode still changes but the **number is kept
+      as it is**: set the right value for the new mode yourself.
 
 !!! tip "Check your clearance"
-    The **Terrain** tool plots the ground beneath a planned route so you can sanity-check above-ground
-    clearance before you fly. See it alongside the mission.
+    The **Terrain** tool plots the ground beneath a planned route, so you can check the clearance
+    above ground before you fly. See **[Terrain & RF analysis](terrain-analysis.md)**.
 
 ## Building a mission
 
-- **Add** points by clicking on the map; **drag** a marker to move it; **reorder** in the list.
-- **Edit** a point (type, altitude, parameters) from its popup or the list. The popup's number fields
-  are the same **+ / −** fields as everywhere in Kite: click into one and the mouse wheel steps it.
-  The **trash can** buttons remove the waypoint or one of its modifiers; a tap on the map closes the
-  popup. A popup too tall for the map — several modifiers, a small screen — leaves its marker and
-  **docks at the right edge** of the map, beside the widgets, where it scrolls; the map moves so the
-  waypoint stays visible next to it.
-- **Click a waypoint in the list** (outside edit mode) to find it on the map: the map centres on it,
-  or — when no part of the mission is in view — shows the whole mission. The 3D map does the same
-  with its free camera.
-- **A selected waypoint holds a follow camera.** While the 2D map follows the aircraft, selecting a
-  waypoint — in the list, on the map, or by opening its editor — keeps the map on that waypoint
-  instead, and a heading-up map stops turning. Deselect it (tap the map) or press the follow button, and the map is back on the aircraft.
-- **Multi-select** (while **editing**) to act on several waypoints at once:
-    - In the **list**: **Ctrl/⌘-click** rows to toggle them, **Shift-click** for an inclusive range, or
-      tap a number **badge** to toggle a single one.
-    - On the **map**: **tap a marker** to toggle it in or out of the selection — no modifier key needed,
-      so it works on touchscreens. Tapping empty map clears the selection.
-    - With more than one selected, **right-click** (or long-press) a selected waypoint for **Batch
-      Edit**: change the **altitude** and its **reference / frame** for the whole selection at once, and
-      **attach an action** to every selected waypoint — an INAV **user-action** flag, or an
-      ArduPilot / PX4 **`DO_` command** (speed change, camera trigger, servo, relay, …) — the same set
-      as the single-waypoint editor's *Add modifier*. **Delete** the whole selection in one undoable step from the toolbar.
-    - Works the same on **INAV, ArduPilot and PX4**.
-- **Undo / redo** (**Ctrl+Z** / **Ctrl+Y**, or **Ctrl+Shift+Z** to redo) and **clear** are available
-  while editing.
-- **Survey patterns** — generate an area scan instead of placing every leg by hand (see
-  [Survey patterns](#survey-patterns) below).
+Press **Edit** in the mission toolbar to switch edit mode on, then:
 
-![Editing a mission — the waypoint list and map](../assets/guides/missions/editing.png)
+- **Add** a waypoint by clicking the map, or click a leg of the route to **insert** one there. **Drag**
+  a marker to move it.
+- **Edit** a waypoint (type, altitude, parameters) in its popup or in the list. The **trash can**
+  buttons in the popup remove the waypoint or one of its modifiers.
+- **Reorder** with **▲ / ▼** in the waypoint editor. On ArduPilot / PX4 you can also drag a row in the
+  list; the waypoint moves together with its modifiers.
+- **Undo / redo** with **Ctrl+Z** / **Ctrl+Y** (or **Ctrl+Shift+Z**); **clear** removes the whole
+  mission.
+- **Survey patterns** fill an area for you, see [below](#survey-patterns).
+
+**One waypoint without edit mode:** select it, then press the **pencil** in the header of the detail box
+below the list. Its popup opens for this waypoint alone; markers stay where they are and a click on the
+map adds nothing.
+
+**Edit mode and Batch Edit work on the 2D map only.** Switching edit mode on changes to the 2D map;
+switching to the 3D map ends edit mode. The pencil works on the 3D map too; there you change a position
+through its fields.
+
+**A selected waypoint holds the map.** While the 2D map follows the aircraft, selecting a waypoint keeps
+the map on the waypoint instead, and a heading-up map stops turning. Tap the map to deselect, or press
+the follow button, to get back to the aircraft.
+
+![Editing a mission — the waypoint list and map](../assets/guides/missions/editing.webp)
 /// caption
 Building a mission: the numbered waypoint list (main waypoints with indented modifiers) and the route
 on the map.
 ///
 
+![Editing an ArduPilot mission](../assets/guides/missions/editing_ardupilot.webp)
+/// caption
+The same on ArduPilot: its own waypoint types, the waypoint editor open on the map and the transfer
+buttons of that flight stack.
+///
+
+### Several waypoints at once
+
+While editing, select several waypoints to change them together. This works the same on INAV,
+ArduPilot and PX4.
+
+| Where | How |
+|---|---|
+| **List** | **Ctrl/⌘-click** toggles a row, **Shift-click** selects a range, a tap on a number badge toggles one |
+| **Map** | a tap on a marker toggles it (no modifier key, so it works on a touchscreen); a tap on empty map clears the selection |
+| **ArduPilot / PX4 only** | **Ctrl/⌘+A** selects every waypoint; dragging one selected marker moves them all; **Ctrl/⌘+drag** on the 2D map draws a selection box |
+
+With more than one waypoint selected, **Batch Edit** opens next to the waypoint picked last. It sets:
+
+- the **altitude** and its **reference / frame** for the whole selection;
+- an **action on every selected waypoint**: an INAV **user-action** flag, or an ArduPilot / PX4
+  `DO_` command (speed change, camera trigger, servo, relay …), the same set as *Add modifier*.
+
+Closed with **✕** or **Esc**, Batch Edit stays closed until the selection changes.
+
+**Delete** in the toolbar removes the whole selection in one undoable step.
+
 ## Survey patterns
 
-Instead of placing every leg by hand, the **Pattern Generator** fills an area with a flight pattern and
-**appends** it to the current mission. Turn on **Edit** mode, then click **Pattern**, pick a shape,
-position it on the map (drag the centre / corners / radius handle, or move the polygon vertices), set the
-parameters, and press **Generate & Append**.
+The **Pattern Generator** fills an area with a flight pattern and **appends** it to the current mission.
 
-![The Pattern Generator panel and a shape on the map](../assets/guides/missions/pattern_generator.png)
+1. In edit mode, click **Pattern** and pick a shape.
+2. Place and shape it on the map (see below).
+3. Set the parameters and, if you need them, the actions.
+4. Press **Generate & Append**.
+
+![The Pattern Generator panel and a shape on the map](../assets/guides/missions/pattern_generator.webp)
 /// caption
 The Pattern Generator: pick a shape, shape it on the map, set spacing / altitude / actions, then Generate & Append.
 ///
 
+![The Polygon Lawnmower pattern](../assets/guides/missions/pattern_polygon_lawnmower.webp)
+/// caption
+The same area with **Polygon Lawnmower**.
+///
+
+![The Spiral pattern](../assets/guides/missions/pattern_circle.webp)
+/// caption
+A **Spiral**: radius, ring points and line spacing set its turns.
+///
+
+![A pattern appended to a mission](../assets/guides/missions/pattern_appended.webp)
+/// caption
+After **Generate & Append**: the waypoints of the pattern follow the existing mission, in the list and
+on the map.
+///
+
 | Shape | Pattern |
 |---|---|
-| **Rectangle** / **Polygon** | Back-and-forth zig-zag (lawn striping) across the area |
-| **Rectangle Lawnmower** / **Polygon Lawnmower** | Concentric inward loops following the outline |
-| **Circle** | Concentric rings, outer → inner |
-| **Spiral** | A single inward spiral |
+| **Rectangle** / **Polygon** | back-and-forth zig-zag (lawn striping) across the area; the usual choice for photo mapping |
+| **Rectangle Lawnmower** / **Polygon Lawnmower** | concentric inward loops following the outline |
+| **Circle (Stepped)** | concentric rings, outer → inner |
+| **Spiral** | a single inward spiral |
 
-A concave polygon is handled automatically (the lawnmower splits it into convex pieces).
+A concave polygon works too.
 
-### Defining the area on the map
+**Shaping it on the map:**
 
-Most of the shaping happens directly on the map:
+- **Move the whole pattern**: drag the **centre handle**.
+- **Rectangle**: drag a **corner**. **Circle / Spiral**: drag the **radius handle**.
+- **Polygon**: drag a **yellow corner** to move it, click a **grey midpoint** to add a corner. To
+  remove a corner, drag it onto the red **"Drop here to delete vertex"** banner or right-click it. A
+  polygon keeps at least three corners; a self-intersecting shape snaps back.
 
-- **Move the whole pattern** — drag the **centre handle**.
-- **Rectangle** — drag a **corner** to resize.
-- **Circle / Spiral** — drag the **radius handle**.
-- **Polygon** — drag a **yellow corner** to move a vertex; click a **grey midpoint** to **add** a vertex;
-  to **remove** one, drag a corner onto the red **"Drop here to delete vertex"** banner or **right-click**
-  it (a polygon keeps at least three corners). A self-intersecting shape snaps back.
+The settings stay, so you can move the shape and press **Generate & Append** again to add **another**
+copy elsewhere.
 
-The pattern settings **persist**, so you can move the shape and press **Generate & Append** again to drop
-**another** copy elsewhere — each Generate appends to the current mission.
+**Parameters:**
 
-### Key parameters
+| Parameter | What it does |
+|---|---|
+| **Line Spacing** | distance between adjacent legs: set it from your camera footprint and the overlap you want |
+| **Base Altitude**, **Base Speed** | applied to every generated waypoint |
+| **Area Orientation**, **Track Orientation** | rotate the pattern; on a zig-zag the scan lines can be rotated apart from the shape |
+| **Turn Distance** (line patterns) | extends each leg **beyond** the area so a fixed-wing aircraft has room to turn and line up for the next leg. The only part that reaches outside the area; the shape itself is never enlarged |
+| **Stay inside area** (polygon) | **off**: the scan crosses gaps in a concave area as one continuous serpentine · **on**: each connected part is filled without flying across the gaps |
+| **Ring Points** (circle / spiral), direction / start corner (lawnmower) | shape-specific |
 
-- **Line spacing** — distance between adjacent legs (your camera footprint / desired overlap).
-- **Altitude** and **Speed** — applied to every generated waypoint.
-- **Orientation** — rotates the pattern; for zig-zags you can rotate the **scan lines** independently of
-  the shape.
-- **Turn distance** (line patterns) — extends each leg *beyond* the area so a fixed-wing aircraft has
-  room to turn and line up before the next leg. This is the only part that deliberately reaches outside
-  the area; the shape itself is never enlarged.
-- **Stay inside area** (polygon) — **off**: the scan crosses gaps in a concave area as one continuous
-  serpentine; **on**: it fills each connected sub-region without flying across the gaps.
-- Pattern-specific: **Ring points** (circle / spiral), **direction / start corner** (lawnmower).
+### Triggering a camera or servo along the pattern
 
-### Triggering actions along the pattern (cameras, servos, …)
-
-How you fire a camera (or a servo / relay) along the pattern depends on the flight stack, because the
-firmwares model it differently:
+The firmwares model this differently:
 
 | | INAV | ArduPilot / PX4 |
 |---|---|---|
-| **Mechanism** | **User Action** flags **UA 1–4** — a per-waypoint bitmask you program on the FC | **Action waypoints** — real `DO_` mission items inserted into the sequence |
-| **In the panel** | Tick UA 1–4 for each slot | Pick a command per slot from a dropdown |
-| **Choices** | Whatever you've mapped UA 1–4 to in INAV | **Camera Auto-Trigger**, **Take Photo**, **Aux Function**, **Set / Repeat Servo**, **Set / Repeat Relay** (PX4: its supported subset) |
+| **Mechanism** | **User Action** flags **UA 1–4** per waypoint; what they do you program on the flight controller | **action waypoints**: real `DO_` mission items inserted into the sequence |
+| **In the panel** | tick UA 1–4 for each slot | pick a command per slot |
+| **Choices** | whatever you mapped UA 1–4 to in INAV | **Camera Auto-Trigger**, **Take Photo**, **Aux Function**, **Set / Repeat Servo**, **Set / Repeat Relay** (PX4: its supported subset) |
 
-The **slots** are the same idea on both: **Line Start** / **Line End** for the zig-zag shapes (e.g. start
-the camera at the beginning of each scan leg, stop it at the end), and **Start** / **Track** / **End**
-for the loop / ring / spiral shapes (first waypoint / every waypoint / last waypoint).
+The **slots** are the same on both: **Line Start** / **Line End** on the zig-zag shapes (for example
+start the camera at the beginning of each scan leg, stop it at the end), and **Start** / **Track** /
+**End** on the loop, ring and spiral shapes (first waypoint / every waypoint / last waypoint).
 
 !!! tip "Mapping run on ArduPilot / PX4"
     Set **Line Start → Camera Auto-Trigger** with your trigger distance, and **Line End → Camera
     Auto-Trigger** with distance **0** (stop). The camera then fires along each leg and is off during the
     turns and any gap.
 
-### While the generator is open
-
-The existing mission stays **visible but non-interactive** — you can see it to plan where the pattern
-attaches, but its waypoints can't be dragged or edited until you leave the generator (the same on all
-three stacks). Generating **appends** the pattern as a **single undo step**, so one **Ctrl+Z** removes
-the whole pattern. On INAV the 120-waypoint limit is checked, with the option to truncate.
+While the generator is open, the existing mission stays visible but cannot be edited. The pattern is
+appended as a **single undo step**: one **Ctrl+Z** removes it. On INAV the 120-waypoint limit is
+checked, with the option to truncate.
 
 ## Sending it to the aircraft
 
 | Action | INAV | ArduPilot / PX4 |
 |---|---|---|
-| **Upload** (GCS → FC) | over MSP | over MAVLink |
-| **Download** (FC → GCS) | over MSP | over MAVLink |
-| **Save to FC permanently** | **EEPROM save / load** (survives a power cycle) | — (the FC keeps the uploaded mission) |
+| **FC Upload** (GCS → FC) | over MSP | over MAVLink |
+| **FC Download** (FC → GCS) | over MSP | over MAVLink |
+| **Keep it over a power cycle** | **EEPROM Save** / **EEPROM Load** | nothing to do: the FC keeps the uploaded mission |
 
-Up- and downloads show an **"x of n"** progress counter as the waypoints transfer.
-
-**When you connect, Kite offers the mission the aircraft holds.** On INAV it asks the flight
-controller right after connecting and offers to download its mission, or to upload the one on the
-map. On ArduPilot and PX4 Kite sends no request of its own: when the firmware reports the size of
-its mission with the telemetry (seen with ArduPlane 4.7), Kite asks once per connection whether to
-download it. A firmware that does not report the size is not asked about; use **Download** in the
-mission panel there.
+**When you connect, Kite offers the mission the aircraft holds.** On INAV it asks the flight controller
+right after connecting and offers to download its mission, or to upload the one on the map. On ArduPilot
+and PX4 Kite sends no request of its own: when the firmware reports the size of its mission with the
+telemetry (seen with ArduPlane 4.7), Kite asks once per connection whether to download it. With a
+firmware that does not report it, use **FC Download**.
 
 An INAV flight controller reached over a MAVLink-only radio link (**MSP/MAV**, INAV 10.0+) uses the
-INAV column: Kite carries the MSP transfer inside the MAVLink stream, EEPROM save and multi-mission
-included — see **[Connecting → INAV over MAVLink](connecting.md#inav-over-mavlink-mspmav)**.
+INAV column, EEPROM save and multiple missions included; see
+**[Connecting → INAV over MAVLink](connecting.md#inav-over-mavlink-mspmav)**.
 
-After a download the plan is tagged **FC** (see provenance below); the mission you see is exactly what
-the aircraft will fly. If the library already holds exactly this mission, it is tagged **DB** as well
-and counts as that library entry — saving it again or linking it to a flight uses the entry instead of
-creating a second one. For INAV this also holds for a mission planned with **AGL** altitudes: the
-aircraft stores them converted to AMSL, Kite recognises the mission all the same and shows it as it is
-in the library, with its AGL altitudes. The same holds for a `.mission` file you open. This needs the
-terrain data of the mission's area.
+**What holds an upload back:**
+
+- **A Jump the flight controller would not arm with**: its target does not exist, is not a Waypoint,
+  PosHold with a time or Land, is its own waypoint or the one next to it, or the jump is the first entry
+  of the mission. The waypoint it hangs on gets a dashed red ring, its row a **⚠**. **FC Upload** and
+  **EEPROM Save** stay locked until it is corrected. Saving to a file or the library still works, so a
+  jump can name a waypoint you place later.
+- **An AGL waypoint without terrain data** (INAV), see [Altitudes](#altitudes).
+- **ArduPilot / PX4:** a command that does not apply to the selected vehicle type is marked **⚠**. It
+  is not blocked, but **FC Upload** asks first (*Upload with unsupported commands?*, with their number).
+
+**After a download** the plan is tagged **FC**: what you see is exactly what the aircraft will fly. If
+the library already holds this mission, it is tagged **DB** as well and counts as that library entry:
+saving it again or linking it to a flight uses the entry instead of creating a second one. On INAV this
+also works for a mission planned with **AGL** altitudes, which the aircraft stores as AMSL: Kite
+recognises it and shows it as it is in the library, with its AGL altitudes. The same holds for a
+`.mission` file you open. This needs the terrain data of the mission's area.
 
 ## Files & the mission library
 
-- **Save / load files** — INAV uses `.mission` (MultiWii XML); ArduPilot and PX4 use `.waypoints`
-  (the QGroundControl-compatible plain-text format). Kite also **imports QGroundControl `.plan`
-  files** (the only format modern QGC saves, so the usual hand-off in PX4 workflows). A Survey
-  arrives as the waypoints QGC generated for it, camera commands included; the pattern itself is
-  not kept. A command Kite has no editor for is listed with its number and uploaded unchanged. A
-  pattern item that stores no waypoints is refused with a message — upload such a plan to the
-  flight controller from QGC and download the mission in Kite. A plan's embedded geofence/rally
-  sections are ignored. Saving from Kite produces `.waypoints`, which QGC can open. You can also
-  drag a file onto the map.
-- **Provenance badges** tell you where the loaded plan came from — **FC** (downloaded), **FILE** (opened
-  from disk) or **DB** (from the library) — plus a **Modified** badge once you've edited it. Shown for
-  all three stacks.
+**Open** and **Save** in the mission panel read and write files; you can also drag a file onto the map.
+
+| Format | For | |
+|---|---|---|
+| `.mission` (MultiWii XML) | INAV | open and save |
+| `.waypoints` (QGroundControl-compatible plain text) | ArduPilot / PX4 | open and save; QGroundControl opens it |
+| `.plan` (QGroundControl) | ArduPilot / PX4 | import only: the only format current QGroundControl saves, so the usual hand-off in PX4 workflows |
+| `.kmission` | all three | Kite's own library file, see [below](#the-mission-library-mission-manager) |
+
+All formats at a glance: **[File formats](../reference/file-formats.md#missions)**. A `.plan` file comes
+in with these limits:
+
+- A **Survey** arrives as the waypoints QGroundControl generated for it, camera commands included; the
+  pattern itself is not kept.
+- A command Kite has no editor for is listed with its number and uploaded unchanged.
+- A pattern item that stores no waypoints is refused with a message. Upload such a plan to the flight
+  controller from QGroundControl, then use **FC Download** in Kite.
+- Embedded geofence and rally sections are ignored.
+
+**Provenance badges** show where the loaded plan came from: **FC** (downloaded), **FILE** (opened from
+disk) or **DB** (from the library), plus **Modified** once you've edited it.
 
 ### The mission library (Mission Manager)
 
-Save a plan into Kite's **library** to reuse it across sessions, then open the **Mission Manager** to
-browse them. Missions are grouped by **location** (named automatically from their coordinates) and can
-be **searched**, **loaded to the map**, **exported** to a file, or **deleted** — with a warning when
-flights still link to a mission you're removing. Saving **de-duplicates by content**, so re-saving an
-unchanged plan won't pile up copies. There are **two export buttons**: **`.kmission`**, Kite's own
-file with everything the entry holds (name, notes, target system, planned home, vehicle class) for
-moving it to another Kite install, and the flight stack's own format (`.mission` / `.waypoints`) with
-the waypoints only, for other tools. **Import** takes both. Importing a mission the library already has adds
-nothing.
+**Save to library** keeps a plan in Kite for later; saving de-duplicates by content, so re-saving an
+unchanged plan adds no copy. The **Manager** button on the mission toolbar (shown while edit mode is
+off) opens the **Mission Manager**:
 
-Dropping files onto the window follows one rule: **`.kmission` files are always imported into the
-library** — several at once if you like — while `.mission`, `.waypoints` and `.plan` files are only
-loaded onto the map. A dropped `.kmission` is additionally shown on the map when the map holds no
-mission (in either editor); with a vehicle connected, only when it is a mission for that vehicle's
-flight stack. If the drop also contains a plain mission file, that one gets the map.
+- Missions are grouped by **location** (named from their coordinates) and can be **searched**. With
+  missions of more than one flight stack in the library, a format filter next to **Import** shows one
+  stack at a time.
+- **Click a mission** for its details: a preview, **Name** and **Notes** (edit them and press **Save
+  name & notes**), the waypoint count, distance, altitudes, location, and the flights linked to it. A
+  click on a flight opens it in the Logbook.
+- At the top of the details: **Load to Map**, the two export buttons and delete. Deleting warns when
+  flights still link to the mission.
+- While an aircraft is connected, a mission for another flight stack cannot be loaded (*Connected to a
+  different autopilot — disconnect to load this mission*).
 
-![The Mission Manager](../assets/guides/missions/mission_manager.png)
+| Export | Holds | Use it for |
+|---|---|---|
+| **`.kmission`** | everything the entry holds: name, notes, target system, planned home, vehicle class | moving the mission to another Kite installation |
+| **`.mission` / `.waypoints`** | the waypoints only | other tools |
+
+**Import** takes both kinds and QGroundControl `.plan` files. For a `.mission`, `.waypoints` or `.plan`
+file it asks whether to **Load to map only** or **Import to library** (which loads it on the map too).
+Importing a mission the library already has adds nothing.
+
+**Dropping files onto the window:** `.kmission` files are always imported into the library, several at
+once if you like; `.mission`, `.waypoints` and `.plan` files are only loaded onto the map. A dropped
+`.kmission` is also shown on the map when the map holds no mission (in either editor); with a vehicle
+connected, only when it is a mission for that vehicle's flight stack. If the drop also contains a plain
+mission file, that one gets the map.
+
+![The Mission Manager](../assets/guides/missions/mission_manager.webp)
 /// caption
 The Mission Manager — your saved missions, grouped by location, ready to load to the map, export or delete.
 ///
 
 ## Multiple missions (INAV)
 
-INAV lets you keep **several missions** (up to nine) and switch between them with the mission tabs —
-handy for storing alternates. Uploading sends **all** of them to the flight controller as one combined
-mission set (and **EEPROM save** stores the whole set); downloading reads it back and splits it into the
-separate tabs again — so a multi-mission round-trips cleanly. ArduPilot and PX4 work with a **single**
-mission.
+INAV keeps **up to nine missions**, one per mission tab, for example to store alternates. ArduPilot and
+PX4 work with a **single** mission.
 
-**Save to library** asks, when more than one tab holds waypoints, whether to store **all missions as
-one library entry** or only the mission of the current tab. In the Mission Manager such an entry
-carries a **MULTI** badge; its preview draws every mission in its own colour, and the arrows in the
-preview step through the missions one by one. **Loading it to the map replaces every mission tab**
-(Kite asks first when tabs would be lost), and exporting it writes one `.mission` file with all
-missions. Opening a `.mission` file that holds several missions fills the tabs the same way. **Save**
-to a file from the panel still writes the current tab only. Linking a flight in the logbook always
-links the mission of the open tab, not the whole set.
+- **FC Upload** sends all of them as one combined mission set, and **EEPROM Save** stores the whole
+  set. **FC Download** reads it back and splits it into the tabs again.
+- **Move to mission** (while editing, with more than one tab) in the waypoint editor and in Batch Edit:
+  pick the tab and press **Move**. The waypoint goes to the end of that mission together with its
+  modifiers and a Fly By Home waypoint attached to it. A **Jump** that moves along is set to target
+  waypoint 1, because its old target does not exist in the other mission: set it again there.
+- **Save to library**, when more than one tab holds waypoints, asks whether to store **all missions as
+  one library entry** or only the mission of the current tab. Such an entry carries a **MULTI** badge
+  in the Mission Manager; its preview draws every mission in its own colour, and the arrows in the
+  preview step through them.
+- **Loading a multi-mission entry replaces every mission tab** (Kite asks first when tabs would be
+  lost). Opening a `.mission` file with several missions fills the tabs the same way, and exporting
+  the entry writes one `.mission` file with all missions.
+- **Save** to a file from the panel writes the **current tab only**.
+- Linking a flight in the logbook links the mission of the **open tab**, not the whole set.
 
 ## Staying clear of airspace
 
-If the aircraft has **geozones** (INAV) or a **geofence** (ArduPilot / PX4) set, Kite can check your
-plan against them and warn about waypoints that breach a no-fly area. See **[Safety](safety.md)**.
+If the aircraft has INAV **geozones** set, Kite checks your plan against them while you edit and marks
+the legs that breach a no-fly area. A geofence (ArduPilot / PX4) is drawn on the map but not checked
+yet. See
+**[Safety → Plan-vs-airspace check](safety.md#plan-vs-airspace-check)**.
+
+## Settings
+
+Under **[Settings → Map → Mission Control](../reference/settings.md#mission-control)**:
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Default WP Altitude** | the altitude new waypoints get when you place them | 50 m |
+| **Default PH Time** | the loiter time of a new PosHold waypoint | 30 s |
 
 ## Where to go next
 

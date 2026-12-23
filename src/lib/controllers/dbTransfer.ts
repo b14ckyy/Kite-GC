@@ -6,7 +6,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { open, save } from '@tauri-apps/plugin-dialog';
+import { open, save } from '$lib/helpers/fileDialog';
 import type { DialogOptions } from '$lib/components/ConfirmDialog.svelte';
 import { isMobile } from '$lib/platform';
 import { formatBackupSize } from './dbBackupPrompt';
@@ -100,22 +100,24 @@ export async function removeOriginalLogs(dbPath: string, files: number, sizeByte
   }
 }
 
-/** Runs a `.kflight` export under a blocking notice that counts the flights written. */
-export async function withExportProgress<T>(
+/** Runs `run` under a blocking notice that counts flights as `event` reports them; `first` stands until
+ *  the first report. */
+async function withFlightProgress<T>(
   ui: Pick<DbTransferUi, 'tr' | 'notice'>,
   title: string,
-  total: number,
+  event: string,
+  first: string,
   run: () => Promise<T>,
 ): Promise<T> {
-  const progress = (done: number, of: number) =>
-    ui.notice({ title, message: ui.tr(`${K}.flightsBusyMsg`, { done: String(done), total: String(of) }) });
   // An event can arrive after the command's answer: it must not put the notice back up.
   let running = true;
   let unlisten = () => {};
   try {
-    progress(0, total);
-    unlisten = await listen<{ exported: number; total: number }>('flightlog-export-progress', (e) => {
-      if (running) progress(e.payload.exported, e.payload.total);
+    ui.notice({ title, message: first });
+    unlisten = await listen<{ exported: number; total: number }>(event, (e) => {
+      if (!running) return;
+      const values = { done: String(e.payload.exported), total: String(e.payload.total) };
+      ui.notice({ title, message: ui.tr(`${K}.flightsBusyMsg`, values) });
     });
     return await run();
   } finally {
@@ -123,6 +125,24 @@ export async function withExportProgress<T>(
     unlisten();
     ui.notice(null);
   }
+}
+
+/** Runs a `.kflight` export under a blocking notice that counts the flights written. */
+export function withExportProgress<T>(
+  ui: Pick<DbTransferUi, 'tr' | 'notice'>,
+  title: string,
+  total: number,
+  run: () => Promise<T>,
+): Promise<T> {
+  const first = ui.tr(`${K}.flightsBusyMsg`, { done: '0', total: String(total) });
+  return withFlightProgress(ui, title, 'flightlog-export-progress', first, run);
+}
+
+/** Runs a `.kflight` import under a blocking notice. The file is copied before its flights are known
+ *  (twice on mobile), so the count appears late with a large one. */
+export function withImportProgress<T>(ui: Pick<DbTransferUi, 'tr' | 'notice'>, run: () => Promise<T>): Promise<T> {
+  const title = ui.tr('logbook.importKflightBusyTitle');
+  return withFlightProgress(ui, title, 'flightlog-kflight-import-progress', ui.tr('logbook.importKflightReading'), run);
 }
 
 /** Every flight into one `.kflight`, with the count shown while it runs. */

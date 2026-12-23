@@ -133,6 +133,8 @@ let _lastDetectedVariant = '';
 connection.subscribe(conn => {
   if (conn.status === 'disconnected') {
     _lastDetectedVariant = '';
+    // The question about a connect is void once the link is gone.
+    if (get(_pendingSwitch)?.trigger === 'connection') _pendingSwitch.set(null);
     return;
   }
   if (conn.status !== 'connected' || !conn.fcInfo) return;

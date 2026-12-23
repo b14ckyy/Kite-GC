@@ -173,7 +173,7 @@
   function onTitlebarDblClick(e: MouseEvent) {
     if (!isLinux) return;
     // Ignore double-clicks that land on interactive controls (buttons, selects, the window buttons).
-    if ((e.target as HTMLElement).closest('button, select, input, a')) return;
+    if ((e.target as HTMLElement).closest('button, select, input, a, .map-search')) return;
     void getCurrentWindow().toggleMaximize();
   }
 
@@ -284,7 +284,7 @@
 
   <div class="toolbar-right" data-tauri-drag-region>
     <!-- Map search: left of the protocol selector (of the connection status once connected). Its
-         line opens as an overlay to the left, so the bar's collapse measurement is unaffected. -->
+         bubble is out of flow, so the bar's collapse measurement is unaffected. -->
     {#if mapSearchAvailable}<MapSearch variant="toolbar" />{/if}
     {#if !connOnSecondRow}
       <div class="port-controls">{@render connectionControls()}</div>

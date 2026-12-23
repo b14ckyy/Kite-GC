@@ -25,6 +25,7 @@
   } from '$lib/stores/flightlog';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import { flightListMarker } from './FlightRow.svelte';
   import { convertDistance, formatConverted } from '$lib/utils/units';
   import { longPress } from '$lib/actions/longPress';
   import FlightDetail from './FlightDetail.svelte';
@@ -329,14 +330,6 @@
     return { update(s: boolean) { if (s) node.scrollIntoView({ block: 'nearest' }); } };
   }
 
-  function flightListMarker(f: FlightSummary): string {
-    let marker = '';
-    if (f.source === 'blackbox') marker = '◈ ';
-    else if (f.source === 'both') marker = '◉ ';
-    if (f.linked_flight_id) marker += '🔗 ';
-    return marker;
-  }
-
   // Per-group aggregate distance (unit-aware), for the tree-header stats.
   function fmtGroupDist(m: number): string {
     const c = convertDistance(m, interfaceSettings.distanceUnit);
@@ -344,8 +337,6 @@
   }
 </script>
 
-<!-- Toolbar button groups, on the shared control library (docs/active/PANEL_FRAMEWORK.md):
-     import/export are data-transfer actions (`data` variant); the Batteries toggle is `standard`. -->
 {#snippet leftGroup()}
   <div class="tb-left">
     <Button variant="standard" icon="drone" onclick={() => vehicleManagerOpen.set(true)}>{$t('vehicleMgr.toVehicles')}</Button>
@@ -370,9 +361,7 @@
           {$t('logbook.openLog')}
         </Button>
       {/if}
-      <!-- Import is for every platform: .kflight / .rawmsp / .tlog / .bin parse in-process. Only the
-           INAV blackbox formats need the external decoder, and the picker drops those on mobile (see
-           IMPORT_EXTS in +page.svelte) rather than hiding the whole button. -->
+      <!-- Every format imports on every platform (parsed in-process; see IMPORT_EXTS in +page.svelte). -->
       <Button variant="data" icon="import" disabled={blackboxImporting || !!dbIncompatible} onclick={onImport}>
         {blackboxImporting ? $t('logbook.importing') : $t('logbook.import')}
       </Button>
@@ -380,36 +369,17 @@
   </div>
 {/snippet}
 
-{#snippet exportGroup()}
-  <div class="tb-right">
-    {#if !fileMode}
-      <!-- A mobile database never stores the original log, so there is nothing to export. -->
-      {#if !isMobile}
-        <Button variant="data" icon="export" disabled={!hasBlackboxFile} onclick={onExportBlackbox}>
-          {$t('logbook.exportBlackbox')}
-        </Button>
-      {/if}
-      <Button variant="data" icon="export" disabled={selectedFlightId == null} onclick={() => { if (selectedFlightId != null) onExportFlights([selectedFlightId]); }}>
-        {$t('logbook.exportKflight')}
-      </Button>
-    {/if}
-  </div>
+{#snippet sortSelect()}
+  <select class="setting-select" bind:value={logbookSortMode} title={$t('logbook.sortMode')} aria-label={$t('logbook.sortMode')}>
+    <option value="aircraft-location-date">{$t('logbook.sortAircraftLocationDate')}</option>
+    <option value="location-date-aircraft">{$t('logbook.sortLocationDateAircraft')}</option>
+    <option value="date-location-aircraft">{$t('logbook.sortDateLocationAircraft')}</option>
+    <option value="aircraft-date-location">{$t('logbook.sortAircraftDateLocation')}</option>
+  </select>
 {/snippet}
 
-<!-- Main toolbar: sort/group select, search, then the button row. In the flight-detail (advanced)
-     view the export group moves to the detail column's toolbar; otherwise it stays here. -->
 {#snippet mainToolbar()}
   <div class="lbv2-toolstack">
-    <div class="setting-row">
-      <span class="setting-label">{$t('logbook.sortMode')}</span>
-      <select class="setting-select" bind:value={logbookSortMode}>
-        <option value="aircraft-location-date">{$t('logbook.sortAircraftLocationDate')}</option>
-        <option value="location-date-aircraft">{$t('logbook.sortLocationDateAircraft')}</option>
-        <option value="date-location-aircraft">{$t('logbook.sortDateLocationAircraft')}</option>
-        <option value="aircraft-date-location">{$t('logbook.sortAircraftDateLocation')}</option>
-      </select>
-    </div>
-
     <div class="setting-row">
       <input
         type="text"
@@ -457,8 +427,24 @@
   </span>
 {/snippet}
 
-{#snippet detailExportToolbar()}
-  <div class="lbv2-detail-toolbar">{@render exportGroup()}</div>
+<!-- An opened file edits nothing: Dismiss takes the delete's place at the far right. -->
+{#snippet detailActions()}
+  {#if fileMode}
+    <Button variant="data" icon="export" onclick={onExportTrack}>{$t('logbook.exportTrack')}</Button>
+    <Button variant="danger" icon="close" onclick={() => { if (selectedFlight) onDismissOpenedFlight(selectedFlight.id); }}>{$t('logbook.dismissOpenedFlight')}</Button>
+  {:else}
+    <!-- A mobile database never stores the original log, so there is nothing to export. -->
+    {#if !isMobile}
+      <Button variant="data" icon="export" disabled={!hasBlackboxFile} onclick={onExportBlackbox}>
+        {$t('logbook.exportBlackbox')}
+      </Button>
+    {/if}
+    <Button variant="data" icon="export" disabled={selectedFlightId == null} onclick={() => { if (selectedFlightId != null) onExportFlights([selectedFlightId]); }}>
+      {$t('logbook.exportKflight')}
+    </Button>
+    <Button variant="data" icon="export" onclick={onExportTrack}>{$t('logbook.exportTrack')}</Button>
+    <Button variant="danger" icon="delete" onclick={onDeleteFlight} title={$t('logbook.deleteFlight')} />
+  {/if}
 {/snippet}
 
 <!-- Main field: progress + empty states + flight tree. -->
@@ -574,7 +560,6 @@
   {/if}
 {/snippet}
 
-<!-- Info variant body: the minimized flight card (click anywhere to expand). -->
 {#snippet infoBody()}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -596,8 +581,6 @@
         {onSaveCraftName}
         {onSavePlatformType}
         {onSavePilot}
-        {onDeleteFlight}
-        {onExportTrack}
         {dbPath}
         readOnly={fileMode != null}
       />
@@ -605,7 +588,6 @@
   </div>
 {/snippet}
 
-<!-- Detail (right) column: the full FlightDetail for the selected flight. -->
 {#snippet flightDetail()}
   <div class="lbv2-detailwrap">
     {#if selectedFlight}
@@ -624,14 +606,11 @@
         {onSaveCraftName}
         {onSavePlatformType}
         {onSavePilot}
-        {onDeleteFlight}
-        {onExportTrack}
         blackboxFile={hasMultiSelection ? null : blackboxFileInfo}
         {onDeleteBlackbox}
         {dbPath}
         readOnly={fileMode != null}
         onImportOpenedFlight={() => onImportOpenedFlight(selectedFlight.id)}
-        onDismissOpenedFlight={() => onDismissOpenedFlight(selectedFlight.id)}
       />
     {/if}
   </div>
@@ -646,10 +625,11 @@
     <PanelShell
       {variant}
       title={fileModeTitle}
+      headerActions={variant === 'info' ? undefined : sortSelect}
       body={variant === 'info' ? infoBody : mainBody}
       toolbar={variant === 'info' ? undefined : mainToolbar}
       detail={flightDetailColumn ? flightDetail : undefined}
-      detailToolbar={flightDetailColumn ? detailExportToolbar : undefined}
+      detailActions={flightDetailColumn ? detailActions : undefined}
     />
   </div>
 {/if}
@@ -747,20 +727,12 @@
   .tb-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .tb-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
-  /* Detail (right) column toolbar: export buttons flush right. */
-  .lbv2-detail-toolbar { display: flex; flex: 1; justify-content: flex-end; }
-
   .setting-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .setting-label {
-    font-size: 12px;
-    color: #e0e0e0;
   }
 
   /* Form controls match the md button height (28px) so toolbars align cleanly (no vertical jog). */
@@ -801,7 +773,7 @@
     grid-template-columns: 14px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 6px;
-    padding: 5px 7px;
+    padding: 7px 7px;
   }
 
   .logbook-tree-toggle:hover {
@@ -915,7 +887,7 @@
     background: #383838;
     color: #ddd;
     margin-bottom: 4px;
-    padding: 6px;
+    padding: 8px 6px;
     cursor: pointer;
   }
 

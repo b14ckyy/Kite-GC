@@ -4,15 +4,17 @@
 -->
 
 <script lang="ts">
-  // Airspace Manager panel (aeronautical data) on the panel framework — the static counterpart to the
-  // Radar panel. `advanced` two-column: left = per-layer 2D/3D visibility + the render/list ranges;
-  // right = the per-layer grouped nearby list (Obstacles · Airspaces · Airfields). A Compact button
-  // collapses it to the `info` variant (list only). See docs/active/AIRSPACE_MANAGER.md.
+  // Airspace Manager panel: the OpenAIP nearby list, the layer settings and the FC geozone / fence /
+  // rally editors. See Dev-Docs active/AIRSPACE_MANAGER.md.
   import { t } from 'svelte-i18n';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
   import Button from '$lib/components/panel/Button.svelte';
-  import { aeroData, focusAero, type AeroLayerKey, type Airspace } from '$lib/stores/airspace';
+  import {
+    aeroData, aeroStatus, aeroSelected, focusAero, selectAirspace, AERO_POINT_ZOOM,
+    aeroCacheStats, refreshAeroCacheStats, clearAeroCache,
+    type AeroLayerKey, type AeroProgress, type Airspace,
+  } from '$lib/stores/airspace';
   import {
     geozoneWorking, geozoneDirty, geozoneEditing,
     GEOZONE_TYPE_INCLUSIVE, GEOZONE_TYPE_EXCLUSIVE, GEOZONE_SHAPE_CIRCULAR, GEOZONE_SHAPE_POLYGON,
@@ -37,7 +39,7 @@
   import { telemetry } from '$lib/stores/telemetry';
   import { connection } from '$lib/stores/connection';
   import { haversineDistance } from '$lib/utils/geo';
-  import { aeroPointInfo } from '$lib/helpers/airspaceStyle';
+  import { aeroPointInfo, airspaceBoundaryM, airspaceContainsAt, airspaceGivesHint, airspaceStyle } from '$lib/helpers/airspaceStyle';
   import { geozoneColor, geozoneRadiusM } from '$lib/helpers/geozoneStyle';
   import { convertDistance, formatConverted } from '$lib/utils/units';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
@@ -45,8 +47,12 @@
   import { invoke } from '@tauri-apps/api/core';
   import { requestMapAccess } from '$lib/stores/panelYield';
 
-  let { reference = null, distanceUnit = 'metric' }: {
+  let { reference = null, uav = null, mapFollows = false, distanceUnit = 'metric' }: {
     reference?: { lat: number; lon: number } | null;
+    /** The connected aircraft, for the "inside this airspace" hint; null without one. */
+    uav?: { lat: number; lon: number; altMslM: number | null; altAglM: number | null } | null;
+    /** The 2D map is shown and follows the aircraft: an OpenAIP entry does not move it, so the panel stays. */
+    mapFollows?: boolean;
     distanceUnit?: DistanceUnit;
   } = $props();
 
@@ -58,6 +64,12 @@
   const airspaceEnabled = $derived($settings.airspace.enabled);
   let settingsView = $state(false);
   const showSettings = $derived(!airspaceEnabled || settingsView);
+  $effect(() => { if (showSettings) void refreshAeroCacheStats(); });
+  const storedCountries = $derived($aeroCacheStats?.countries ?? []);
+  function fmtSize(bytes: number): string {
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+    return `${(bytes / 1024 ** 2).toFixed(bytes > 0 && bytes < 1024 ** 2 ? 1 : 0)} MB`;
+  }
   const variant = $derived(showSettings ? ('compact' as const) : ('info' as const));
 
   const LAYERS: { key: AeroLayerKey; label: () => string }[] = [
@@ -182,10 +194,14 @@
     }
   }
 
-  /** "Show on map": the map goes there, and a panel that covers it gets out of the way. */
-  function showOnMap(lat: number, lon: number) {
-    focusAero(lat, lon);
-    requestMapAccess();
+  /** "Show on map": the panel gets out of the way when the map will move (not for an OpenAIP entry while it follows). */
+  function showOnMap(lat: number, lon: number, zoom?: number) {
+    if (zoom == null || !mapFollows) requestMapAccess();
+    focusAero(lat, lon, zoom);
+  }
+  function showAirspace(id: string) {
+    if (!mapFollows) requestMapAccess();
+    selectAirspace(id);
   }
 
   /** Representative point of a zone (circle centre / polygon centroid) for the focus-on-click. */
@@ -406,16 +422,8 @@
     return m === Number.POSITIVE_INFINITY ? '—' : formatConverted(convertDistance(m, distanceUnit), m < 10000 ? 1 : 0);
   }
 
-  // Nearest vertex distance to an airspace (cheap approximation for sorting/list).
   function airspaceDist(a: Airspace): number {
-    let best = Number.POSITIVE_INFINITY;
-    for (const ring of a.outlines) {
-      for (const [lon, lat] of ring) {
-        const d = distM(lat, lon);
-        if (d < best) best = d;
-      }
-    }
-    return best;
+    return reference ? airspaceBoundaryM(a, reference.lat, reference.lon) : Number.POSITIVE_INFINITY;
   }
 
   // Lists: nearest LIST_CAP per group. Point groups are range-limited (the same range used for 3D
@@ -432,10 +440,14 @@
       .sort((x, y) => x.d - y.d)
       .slice(0, LIST_CAP),
   );
+  // The airspaces the aircraft is in lead the list: by boundary distance alone a large one would fall off it.
+  function uavInside(a: Airspace): boolean {
+    return uav != null && airspaceGivesHint(a) && airspaceContainsAt(a, uav.lat, uav.lon, uav.altMslM, uav.altAglM);
+  }
   const nearAirspaces = $derived(
     $aeroData.airspaces
-      .map((a) => ({ a, d: airspaceDist(a) }))
-      .sort((x, y) => x.d - y.d)
+      .map((a) => ({ a, d: airspaceDist(a), inside: uavInside(a) }))
+      .sort((x, y) => Number(y.inside) - Number(x.inside) || x.d - y.d)
       .slice(0, LIST_CAP),
   );
   const nearAirfields = $derived(
@@ -445,6 +457,18 @@
       .sort((x, y) => x.d - y.d)
       .slice(0, LIST_CAP),
   );
+
+  const PROGRESS_LAYER_KEY: Record<AeroProgress['layer'], string> = {
+    airspaces: 'airspace.layerAirspaces', obstacles: 'airspace.layerObstacles', airports: 'airspace.layerAirports', rc: 'airspace.layerRc',
+  };
+  const ISSUE_KEY = {
+    keyRejected: 'airspace.issueKeyRejected', rateLimited: 'airspace.issueRateLimited', offline: 'airspace.issueOffline',
+    noCountry: 'airspace.issueNoCountry', failed: 'airspace.issueFailed',
+  } as const;
+  function progressText(p: AeroProgress): string {
+    const values = { country: p.country, layer: $t(PROGRESS_LAYER_KEY[p.layer]), page: p.page, pages: p.pages };
+    return p.pages > 0 ? $t('airspace.loadingPage', { values }) : $t('airspace.loading', { values });
+  }
 </script>
 
 <PanelShell
@@ -458,9 +482,9 @@
 
 {#snippet viewToggle()}
   {#if settingsView}
-    <Button variant="standard" size="sm" onclick={() => (settingsView = false)}>← {$t('airspace.nearby')}</Button>
+    <Button variant="standard" onclick={() => (settingsView = false)}>← {$t('airspace.nearby')}</Button>
   {:else}
-    <Button variant="standard" size="sm" onclick={() => (settingsView = true)}>⚙ {$t('airspace.settings')}</Button>
+    <Button variant="standard" icon="settings" onclick={() => (settingsView = true)} title={$t('airspace.settings')} />
   {/if}
 {/snippet}
 
@@ -479,8 +503,8 @@
 
         <!-- Toolbar: add zone + the map edit-lock toggle (disabled while armed). -->
         <div class="gz-toolbar">
-          <button class="gz-add" disabled={!canAddZone || armed} title={$t('geozone.addCircle')} onclick={() => onAddZone(GEOZONE_SHAPE_CIRCULAR)}>○ {$t('geozone.shapeCircle')}</button>
-          <button class="gz-add" disabled={!canAddZone || armed} title={$t('geozone.addPolygon')} onclick={() => onAddZone(GEOZONE_SHAPE_POLYGON)}>▱ {$t('geozone.shapePolygon')}</button>
+          <Button icon="add" disabled={!canAddZone || armed} title={$t('geozone.addCircle')} onclick={() => onAddZone(GEOZONE_SHAPE_CIRCULAR)}>{$t('geozone.shapeCircle')}</Button>
+          <Button icon="add" disabled={!canAddZone || armed} title={$t('geozone.addPolygon')} onclick={() => onAddZone(GEOZONE_SHAPE_POLYGON)}>{$t('geozone.shapePolygon')}</Button>
           <span class="gz-spacer"></span>
           <label class="gz-editlock" title={$t('geozone.editLockHint')}>
             <span>{$t('geozone.editLock')}</span>
@@ -548,9 +572,10 @@
                   {#if terrainNote}<div class="gz-hint">{terrainNote}</div>{/if}
                   <div class="gz-rowactions">
                     {#if center}
-                      <button class="gz-focus" onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</button>
+                      <Button onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</Button>
                     {/if}
-                    <button class="gz-delete" disabled={armed} onclick={() => onDeleteZone(zone.id)}>{$t('geozone.delete')}</button>
+                    <span class="gz-spacer"></span>
+                    <Button variant="danger" icon="delete" disabled={armed} onclick={() => onDeleteZone(zone.id)} title={$t('geozone.delete')} />
                   </div>
                 </div>
               {/if}
@@ -594,8 +619,8 @@
         <!-- Toolbar: add zone (defaults to inclusion; toggle per-zone) + the map edit-lock toggle.
              NOTE: fence editing stays enabled WHILE ARMED on purpose (safety) — see onSaveFence. -->
         <div class="gz-toolbar">
-          <button class="gz-add" title={$t('fence.addCircle')} onclick={() => onAddFence(FENCE_SHAPE_CIRCLE)}>○ {$t('geozone.shapeCircle')}</button>
-          <button class="gz-add" title={$t('fence.addPolygon')} onclick={() => onAddFence(FENCE_SHAPE_POLYGON)}>▱ {$t('geozone.shapePolygon')}</button>
+          <Button icon="add" title={$t('fence.addCircle')} onclick={() => onAddFence(FENCE_SHAPE_CIRCLE)}>{$t('geozone.shapeCircle')}</Button>
+          <Button icon="add" title={$t('fence.addPolygon')} onclick={() => onAddFence(FENCE_SHAPE_POLYGON)}>{$t('geozone.shapePolygon')}</Button>
           <span class="gz-spacer"></span>
           <label class="gz-editlock" title={$t('geozone.editLockHint')}>
             <span>{$t('geozone.editLock')}</span>
@@ -637,9 +662,10 @@
                   {/if}
                   <div class="gz-rowactions">
                     {#if center}
-                      <button class="gz-focus" onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</button>
+                      <Button onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</Button>
                     {/if}
-                    <button class="gz-delete" onclick={() => onDeleteFence(i)}>{$t('geozone.delete')}</button>
+                    <span class="gz-spacer"></span>
+                    <Button variant="danger" icon="delete" onclick={() => onDeleteFence(i)} title={$t('geozone.delete')} />
                   </div>
                 </div>
               {/if}
@@ -710,7 +736,7 @@
         <!-- Toolbar: add point + the map edit-lock toggle. Rally editing stays enabled WHILE ARMED on
              purpose (safety) — see onSaveRally. -->
         <div class="gz-toolbar">
-          <button class="gz-add" title={$t('rally.add')} onclick={onAddRally}>＋ {$t('rally.point')}</button>
+          <Button icon="add" title={$t('rally.add')} onclick={onAddRally}>{$t('rally.point')}</Button>
           <span class="gz-spacer"></span>
           <label class="gz-editlock" title={$t('geozone.editLockHint')}>
             <span>{$t('geozone.editLock')}</span>
@@ -737,8 +763,9 @@
                     <NumberStepper bind:value={editRallyAltM} min={0} step={5} unit="m" onchange={() => commitRallyAlt(i)} />
                   </div>
                   <div class="gz-rowactions">
-                    <button class="gz-focus" onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</button>
-                    <button class="gz-delete" onclick={() => onDeleteRally(i)}>{$t('geozone.delete')}</button>
+                    <Button onclick={() => showOnMap(center.lat, center.lon)}>{$t('geozone.focus')}</Button>
+                    <span class="gz-spacer"></span>
+                    <Button variant="danger" icon="delete" onclick={() => onDeleteRally(i)} title={$t('geozone.delete')} />
                   </div>
                 </div>
               {/if}
@@ -833,41 +860,73 @@
           </label>
         </div>
       {/if}
+      <div class="am-ranges">
+        <div class="am-range">
+          <span class="am-range-label" title={storedCountries.join(', ')}>
+            {$t('airspace.storedData')}: {fmtSize($aeroCacheStats?.diskBytes ?? 0)} · {$t('airspace.storedCountries', { values: { n: storedCountries.length } })}
+          </span>
+          <Button variant="standard" onclick={clearAeroCache} disabled={!$aeroCacheStats?.diskFiles} title={$t('airspace.storedDataClearTip')}>{$t('settings.clear')}</Button>
+        </div>
+      </div>
     </div>
   </div>
 {/snippet}
 
 {#snippet nearbyList()}
   <div class="am-list">
-    <!-- Obstacles -->
-    <div class="am-group-head">{$t('airspace.layerObstacles')} <span class="am-group-count">{nearObstacles.length}</span></div>
-    {#each nearObstacles as { p, d }}
-      <button class="am-item" onclick={() => showOnMap(p.lat, p.lon)}>
-        <span class="am-item-name">{p.name || p.subtype}</span>
-        <span class="am-item-sub">{p.subtype}{p.heightM != null ? ` · ${Math.round(p.heightM)} m` : ''}</span>
-        <span class="am-item-dist">{fmtDist(d)}</span>
-      </button>
-    {/each}
+    {#if $aeroStatus.loading}
+      <div class="am-status">{progressText($aeroStatus.loading)}</div>
+    {:else if $aeroStatus.issue}
+      <div class="am-status am-status-warn">{$t(ISSUE_KEY[$aeroStatus.issue])}</div>
+    {/if}
+    <div class="am-group">
+      <div class="am-group-head">
+        <span class="am-group-name">{$t('airspace.layerObstacles')}</span>
+        <span class="am-group-count">{nearObstacles.length}</span>
+      </div>
+      {#each nearObstacles as { p, d }}
+        <button class="am-item" onclick={() => showOnMap(p.lat, p.lon, AERO_POINT_ZOOM)}>
+          <span class="am-item-name">{p.name || p.subtype}</span>
+          <span class="am-item-sub">{p.subtype}{p.heightM != null ? ` · ${Math.round(p.heightM)} m` : ''}</span>
+          <span class="am-item-dist">{fmtDist(d)}</span>
+        </button>
+      {/each}
+    </div>
 
-    <!-- Airspaces -->
-    <div class="am-group-head">{$t('airspace.layerAirspaces')} <span class="am-group-count">{nearAirspaces.length}</span></div>
-    {#each nearAirspaces as { a, d }}
-      <button class="am-item" onclick={() => { const o = a.outlines[0]?.[0]; if (o) showOnMap(o[1], o[0]); }}>
-        <span class="am-item-name">{a.name}</span>
-        <span class="am-item-sub">{a.typeName} · {a.lower.label}–{a.upper.label}</span>
-        <span class="am-item-dist">{fmtDist(d)}</span>
-      </button>
-    {/each}
+    <div class="am-group">
+      <div class="am-group-head">
+        <span class="am-group-name">{$t('airspace.layerAirspaces')}</span>
+        <span class="am-group-count">{nearAirspaces.length}</span>
+      </div>
+      {#each nearAirspaces as { a, d, inside }}
+        <button
+          class="am-item"
+          class:selected={$aeroSelected === a.id}
+          class:inside
+          style:--aero-color={airspaceStyle(a).color}
+          title={inside ? $t('airspace.uavInside') : undefined}
+          onclick={() => showAirspace(a.id)}
+        >
+          <span class="am-item-name">{a.name}</span>
+          <span class="am-item-sub">{a.typeName} · {a.lower.label}–{a.upper.label}</span>
+          <span class="am-item-dist">{fmtDist(d)}</span>
+        </button>
+      {/each}
+    </div>
 
-    <!-- Airfields -->
-    <div class="am-group-head">{$t('airspace.layerAirfields')} <span class="am-group-count">{nearAirfields.length}</span></div>
-    {#each nearAirfields as { p, d }}
-      <button class="am-item" onclick={() => showOnMap(p.lat, p.lon)}>
-        <span class="am-item-name">{p.name || p.subtype}</span>
-        <span class="am-item-sub">{p.kind === 'rc' ? 'RC' : p.subtype}{aeroPointInfo(p) ? ` · ${aeroPointInfo(p)}` : ''}</span>
-        <span class="am-item-dist">{fmtDist(d)}</span>
-      </button>
-    {/each}
+    <div class="am-group">
+      <div class="am-group-head">
+        <span class="am-group-name">{$t('airspace.layerAirfields')}</span>
+        <span class="am-group-count">{nearAirfields.length}</span>
+      </div>
+      {#each nearAirfields as { p, d }}
+        <button class="am-item" onclick={() => showOnMap(p.lat, p.lon, AERO_POINT_ZOOM)}>
+          <span class="am-item-name">{p.name || p.subtype}</span>
+          <span class="am-item-sub">{p.kind === 'rc' ? 'RC' : p.subtype}{aeroPointInfo(p) ? ` · ${aeroPointInfo(p)}` : ''}</span>
+          <span class="am-item-dist">{fmtDist(d)}</span>
+        </button>
+      {/each}
+    </div>
   </div>
 {/snippet}
 
@@ -901,17 +960,25 @@
   .am-range { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
   .am-range-label { font-size: 12px; color: #949494; }
   .am-select {
-    background: #1f1f1f; color: #e0e0e0; border: 1px solid #272727; border-radius: 4px;
-    padding: 2px 6px; font-size: 12px; cursor: pointer;
+    height: 28px; padding: 0 8px; background: #434343; color: #e0e0e0; border: 1px solid #555; border-radius: 4px;
+    font-size: 12px; cursor: pointer;
   }
 
 
-  .am-list { display: flex; flex-direction: column; }
+  /* Same look as the Radar panel's contact list (RadarPanel .radar-list). */
+  .am-list { display: flex; flex-direction: column; gap: 10px; }
+  .am-status { font-size: 11.5px; color: #949494; padding: 0 4px; }
+  .am-status-warn { color: #f5a623; }
+  .am-group { display: flex; flex-direction: column; gap: 2px; }
   .am-group-head {
-    font-size: 11px; font-weight: 700; color: #37a8db; text-transform: uppercase; letter-spacing: 0.5px;
-    padding: 8px 4px 3px; position: sticky; top: 0; background: #2e2e2e; z-index: 1;
+    display: flex; align-items: center; gap: 6px;
+    padding: 2px 2px 4px; border-bottom: 1px solid #3a3a3a; margin-bottom: 2px;
   }
-  .am-group-count { color: #949494; font-weight: 600; }
+  .am-group-name { color: #37a8db; font-weight: 600; font-size: 12px; letter-spacing: 0.3px; }
+  .am-group-count {
+    color: #c7dfe8; font-variant-numeric: tabular-nums; background: rgba(55, 168, 219, 0.15);
+    border-radius: 8px; padding: 0 7px; font-size: 11px;
+  }
   .am-item {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -921,12 +988,21 @@
     text-align: left;
     background: none;
     border: none;
-    border-bottom: 1px solid #272727;
-    padding: 5px 4px;
+    border-left: 4px solid var(--aero-color, transparent);
+    border-radius: 4px;
+    padding: 7px 4px 7px 6px;
     cursor: pointer;
     color: inherit;
+    font-family: inherit;
   }
-  .am-item:hover { background: rgba(55, 168, 219, 0.08); }
+  .am-item:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
+  .am-item:hover { background: rgba(55, 168, 219, 0.12); }
+  /* A hint, no alert: the aircraft is in this airspace. */
+  .am-item.inside, .am-item.inside:nth-child(even) { background: rgba(245, 166, 35, 0.18); }
+  .am-item.inside:hover { background: rgba(245, 166, 35, 0.28); }
+  .am-item.inside .am-item-name { color: #f5a623; }
+  .am-item.selected { background: rgba(55, 168, 219, 0.22); box-shadow: inset 0 0 0 1px #37a8db; }
+  .am-item.selected.inside { background: rgba(245, 166, 35, 0.18); }
   .am-item-name { grid-area: name; font-size: 12px; color: #e0e0e0; }
   .am-item-sub { grid-area: sub; font-size: 10.5px; color: #949494; }
   .am-item-dist { grid-area: dist; align-self: center; font-size: 11px; color: #37a8db; white-space: nowrap; }
@@ -948,20 +1024,9 @@
   .gz-shape { font-size: 11px; color: #b8b8b8; }
   .gz-sub { font-size: 10.5px; color: #949494; text-align: right; }
   .gz-detail { display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 8px; border-top: 1px solid #1f1f1f; }
-  .gz-focus {
-    align-self: flex-start; background: none; border: 1px solid #37a8db; color: #37a8db;
-    border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer;
-  }
-  .gz-focus:hover { background: rgba(55, 168, 219, 0.12); }
 
   /* Editing toolbar + per-zone edit controls (P2). */
   .gz-toolbar { display: flex; align-items: center; gap: 6px; padding: 2px 2px 6px; }
-  .gz-add {
-    background: #1f1f1f; color: #e0e0e0; border: 1px solid #272727; border-radius: 4px;
-    padding: 3px 8px; font-size: 11px; cursor: pointer;
-  }
-  .gz-add:hover:not(:disabled) { background: rgba(55, 168, 219, 0.12); border-color: #37a8db; }
-  .gz-add:disabled { opacity: 0.4; cursor: not-allowed; }
   .gz-spacer { flex: 1; }
   .gz-editlock { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #949494; }
 
@@ -971,11 +1036,6 @@
   .gz-tname { font-size: 11.5px; color: #e0e0e0; min-width: 70px; text-align: right; }
   .gz-hint { font-size: 10.5px; color: #949494; font-style: italic; padding: 0 0 3px; }
   .gz-rowactions { display: flex; gap: 6px; margin-top: 6px; }
-  .gz-delete {
-    background: none; border: 1px solid #d40000; color: #ff5a5a; border-radius: 4px;
-    padding: 2px 8px; font-size: 11px; cursor: pointer;
-  }
-  .gz-delete:hover { background: rgba(212, 0, 0, 0.12); }
 
   .gz-armed {
     font-size: 11.5px; color: #1a1a1a; background: #f5a623; font-weight: 600;

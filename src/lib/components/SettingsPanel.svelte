@@ -11,6 +11,7 @@
   import { SUPPORTED_LOCALES } from '$lib/i18n';
   import { MAP_PROVIDERS, getProviderById, isCustomProviderId, userProviderId } from '$lib/config/mapProviders';
   import { settings } from '$lib/stores/settings';
+  import { aeroCacheStats, refreshAeroCacheStats, clearAeroCache } from '$lib/stores/airspace';
   import { formatBackupSize, type DbBackupInfo } from '$lib/controllers/dbBackupPrompt';
   import { connection } from '$lib/stores/connection';
   import UserMapsDialog from '$lib/components/UserMapsDialog.svelte';
@@ -76,6 +77,7 @@
     warnAltitudeM = 120,
     batteryAlertPct = 30,
     systemMessages = 'warning',
+    systemMessageSound = true,
     logLevel = 'warning',
     interfaceSettings = { speedUnit: 'kmh', altitudeUnit: 'm', distanceUnit: 'metric', verticalSpeedUnit: 'ms', temperatureUnit: 'c' },
     radar = DEFAULT_RADAR,
@@ -136,6 +138,7 @@
     warnAltitudeM?: number;
     batteryAlertPct?: number;
     systemMessages?: SystemMessagesLevel;
+    systemMessageSound?: boolean;
     logLevel?: LogLevel;
     interfaceSettings?: InterfaceSettings;
     radar?: RadarSettings;
@@ -277,10 +280,8 @@
     }
   }
 
-  // Refresh the terrain-cache size whenever the Map tab is shown, the blackbox_decode version
-  // whenever the Data tab is shown.
   $effect(() => {
-    if (tab === 'map') void loadTerrainCache();
+    if (tab === 'map') { void loadTerrainCache(); void refreshAeroCacheStats(); }
     // No decoder row on mobile (see below) — nothing to load a version for.
     if (tab === 'data' && !isMobile) void loadBbVersion();
   });
@@ -613,6 +614,10 @@
           <option value="debug">{$t('settings.sysMsgDebug')}</option>
         </select>
       </div>
+      <div class="s-row">
+        <span class="s-label">{$t('settings.systemMessageSound')}</span>
+        <Toggle checked={systemMessageSound} onchange={(c) => onPatch({ systemMessageSound: c })} />
+      </div>
     </div>
 
     <!-- ── UI ────────────────────────────────────────── -->
@@ -835,6 +840,15 @@
         <div class="cache-inline">
           <span class="cache-bar-label">{fmtSize(terrainCache.bytes)} · {terrainCache.count} tiles</span>
           <Button variant="standard" size="sm" onclick={clearTerrainCache} title={$t('settings.clear')}>{$t('settings.clear')}</Button>
+        </div>
+      </div>
+
+      <!-- OpenAIP data per country (Airspace Manager): refreshed after 7 days, so size readout + clear only. -->
+      <div class="s-row">
+        <span class="s-label">{$t('settings.airspaceCache')}</span>
+        <div class="cache-inline">
+          <span class="cache-bar-label">{fmtSize($aeroCacheStats?.diskBytes ?? 0)}{$aeroCacheStats?.countries.length ? ` · ${$aeroCacheStats.countries.join(', ')}` : ''}</span>
+          <Button variant="standard" size="sm" onclick={clearAeroCache} title={$t('settings.clear')}>{$t('settings.clear')}</Button>
         </div>
       </div>
     </div>
@@ -1104,7 +1118,7 @@
 {/snippet}
 
 {#snippet headerActions()}
-  <Button variant="standard" size="sm" icon="info" onclick={() => (aboutOpen = true)}>{$t('about.button')}</Button>
+  <Button variant="standard" icon="info" onclick={() => (aboutOpen = true)}>{$t('about.button')}</Button>
 {/snippet}
 
 <div class="spv2">

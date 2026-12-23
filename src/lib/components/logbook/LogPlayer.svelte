@@ -9,10 +9,14 @@
   import type { Flight, TelemetryRecord } from '$lib/stores/flightlog';
   import { getUsedFlightModes, segmentTrackByAltitude, segmentTrackBySpeed, segmentTrackBySignal, type TrackColorMode, type FlightModeInfo, type GradientResult } from '$lib/helpers/trackColors';
   import type { UavModelOverride } from '$lib/helpers/uavIcons';
+  import type { AltitudeUnit, SpeedUnit } from '$lib/stores/settings';
+  import { convertAltitude, convertSpeed } from '$lib/utils/units';
   import { showMission, geoWaypoints } from '$lib/stores/mission';
   import StickOverlay from '$lib/components/sticks/StickOverlay.svelte';
   import { computeStickData } from '$lib/helpers/stickInput';
+  import { flightFirmware } from '$lib/helpers/flightlogHelpers';
   import SegmentedToggle, { type SegOption } from '$lib/components/panel/SegmentedToggle.svelte';
+  import Button from '$lib/components/panel/Button.svelte';
 
   let {
     showPlayer = false,
@@ -38,6 +42,8 @@
     onModelOverrideChange = (_v: UavModelOverride) => {},
     playbackTrack = [] as TelemetryRecord[],
     warnAltitudeM = 120,
+    altitudeUnit = 'm' as AltitudeUnit,
+    speedUnit = 'kmh' as SpeedUnit,
     replaySource = 'live' as 'live' | 'blackbox',
     hasLinkedPartner = false,
     onSwitchSource = (_source: 'live' | 'blackbox') => {},
@@ -71,6 +77,8 @@
     onModelOverrideChange?: (v: UavModelOverride) => void;
     playbackTrack?: TelemetryRecord[];
     warnAltitudeM?: number;
+    altitudeUnit?: AltitudeUnit;
+    speedUnit?: SpeedUnit;
     replaySource?: 'live' | 'blackbox';
     hasLinkedPartner?: boolean;
     onSwitchSource?: (source: 'live' | 'blackbox') => void;
@@ -116,6 +124,14 @@
     if (trackColorMode === 'signal') return segmentTrackBySignal(track);
     return null;
   });
+
+  // The gradient itself is computed in metres and m/s; only the legend's end label is converted.
+  const legendMax = $derived(
+    !gradientMeta ? null
+    : trackColorMode === 'altitude' ? convertAltitude(gradientMeta.max, altitudeUnit)
+    : trackColorMode === 'speed' ? convertSpeed(gradientMeta.max, speedUnit)
+    : null
+  );
 
   function handleColorModeChange(event: Event) {
     const value = (event.target as HTMLSelectElement).value as TrackColorMode;
@@ -195,7 +211,7 @@
   );
 
   // Measured player-bar height so the stick overlay sits flush (top + bottom) beside it. Measured
-  // on the FULL panel and kept while it is collapsed (a transform doesn't change clientHeight), so
+  // on the FULL panel and kept while it is collapsed (a transform doesn't change offsetHeight), so
   // the sticks keep their size and position in compact mode.
   let barHeight = $state(0);
 
@@ -301,11 +317,10 @@
 {#if showPlayer && selectedFlight}
   <!-- Hover/tap zone: invisible twin of the full panel's box, never animated, never interactive. -->
   <div class="log-player-zone" bind:this={zoneEl} style:height={barHeight ? `${barHeight + 9}px` : undefined}></div>
-  <div class="log-player" class:collapsed={!expanded} bind:clientHeight={barHeight}>
+  <div class="log-player" class:collapsed={!expanded} bind:offsetHeight={barHeight}>
     <div class="log-player-top">
       <div class="log-player-source">
         <SegmentedToggle
-          size="sm"
           options={sourceOptions}
           value={sourceValue}
           onchange={(v) => onSwitchSource(v as 'live' | 'blackbox')}
@@ -313,7 +328,6 @@
         {#if hiresAvailable}
           <span class="log-player-hires">
             <SegmentedToggle
-              size="sm"
               options={hiresOptions}
               value={hiresActive ? 'hires' : 'std'}
               disabled={hiresParsing}
@@ -322,24 +336,21 @@
           </span>
         {/if}
         {#if $geoWaypoints.length > 0}
-          <button
-            class="log-player-source-btn log-player-mission-btn"
-            class:active={$showMission}
-            onclick={() => showMission.update((v) => !v)}
-            title={$t('player.toggleMission')}
-          >MISSION</button>
+          <span class="log-player-mission">
+            <Button variant="mode" active={$showMission} onclick={() => showMission.update((v) => !v)} title={$t('player.toggleMission')}>{$t('player.missionLabel')}</Button>
+          </span>
         {/if}
       </div>
       <div class="log-player-title">
         {selectedFlight.craft_name || $t('logbook.unknownCraft')}
         {#if selectedFlight.fc_variant || selectedFlight.fc_version}
-          <span class="log-player-firmware">- {selectedFlight.fc_variant} {selectedFlight.fc_version}</span>
+          <span class="log-player-firmware">- {flightFirmware(selectedFlight.fc_variant, selectedFlight.fc_version)}</span>
         {/if}
       </div>
       {#if logClock}
         <span class="log-player-clock" title={$t('player.logTimeOfDay')}>{logClock}</span>
       {/if}
-      <button class="log-player-close" onclick={onClose} title={$t('player.close')}>X</button>
+      <Button variant="warning" icon="close" onclick={onClose} title={$t('player.close')} />
     </div>
 
     <div class="log-player-controls">
@@ -381,7 +392,7 @@
 
     <div class="log-player-bottom">
       <div class="track-color-select">
-        <select value={trackColorMode} onchange={handleColorModeChange}>
+        <select class="player-select" value={trackColorMode} onchange={handleColorModeChange}>
           {#each COLOR_MODES as mode}
             <option value={mode.value}>{$t(mode.labelKey)}</option>
           {/each}
@@ -396,11 +407,11 @@
             </span>
           {/each}
         </div>
-      {:else if gradientMeta && (trackColorMode === 'altitude' || trackColorMode === 'speed')}
+      {:else if legendMax}
         <div class="track-legend">
-          <span class="gradient-label">0{gradientMeta.unit}</span>
+          <span class="gradient-label">0 {legendMax.unit}</span>
           <span class="gradient-bar {trackColorMode === 'altitude' ? 'altitude-bar' : 'speed-bar'}"></span>
-          <span class="gradient-label">{Math.round(gradientMeta.max)}{gradientMeta.unit}</span>
+          <span class="gradient-label">{Math.round(legendMax.value)} {legendMax.unit}</span>
         </div>
       {:else if gradientMeta && trackColorMode === 'signal'}
         <div class="track-legend">
@@ -410,7 +421,7 @@
         </div>
       {/if}
       <div class="model-select">
-        <select value={modelOverride} onchange={handleModelChange} title={$t('player.modelTitle')}>
+        <select class="player-select" value={modelOverride} onchange={handleModelChange} title={$t('player.modelTitle')}>
           {#each MODEL_OPTIONS as m}
             <option value={m.value}>{$t(m.labelKey)}</option>
           {/each}
@@ -594,31 +605,10 @@
     margin-left: 8px;
   }
 
-  .log-player-source-btn {
-    background: #434343;
-    border: 1px solid #555;
-    color: #949494;
-    font-size: 10px;
-    font-weight: 600;
-    padding: 2px 6px;
-    border-radius: 3px;
-    cursor: pointer;
-    line-height: 1;
-  }
-
-  .log-player-source-btn.active {
-    background: #37a8db;
-    color: #fff;
-    border-color: #339cc1;
-  }
-
-  /* Mission visibility toggle — set apart from the REC/BBX source group. */
-  .log-player-mission-btn {
+  /* Mission visibility toggle, set apart from the REC/BBX source group. */
+  .log-player-mission {
+    display: inline-flex;
     margin-left: 8px;
-  }
-  .log-player-mission-btn.active {
-    background: #16a34a;
-    border-color: #15803d;
   }
 
   .log-player-title {
@@ -646,21 +636,6 @@
     flex-shrink: 0;
     letter-spacing: 0.02em;
     font-variant-numeric: tabular-nums;
-  }
-
-  .log-player-close {
-    background: none;
-    border: none;
-    color: #949494;
-    font-size: 16px;
-    cursor: pointer;
-    padding: 0 4px;
-    line-height: 1;
-    flex-shrink: 0;
-  }
-
-  .log-player-close:hover {
-    color: #d40000;
   }
 
   .log-player-controls {
@@ -771,39 +746,26 @@
     flex-wrap: wrap;
   }
 
-  .track-color-select select {
+  .player-select {
+    height: 28px;
+    padding: 0 8px;
     background: #434343;
     border: 1px solid #555;
+    border-radius: 4px;
     color: #e0e0e0;
-    font-size: 11px;
-    padding: 2px 6px;
-    border-radius: 3px;
+    font-size: 12px;
+    font-family: inherit;
     cursor: pointer;
     outline: none;
+    color-scheme: dark;
   }
-
-  .track-color-select select:hover {
+  .player-select:hover,
+  .player-select:focus {
     border-color: #37a8db;
   }
 
   .model-select {
     margin-left: auto; /* push to the opposite (right) corner of the bottom row */
-  }
-
-  .model-select select {
-    background: #434343;
-    border: 1px solid #555;
-    color: #e0e0e0;
-    font-size: 11px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    cursor: pointer;
-    outline: none;
-    color-scheme: dark;
-  }
-
-  .model-select select:hover {
-    border-color: #37a8db;
   }
 
   .track-legend {

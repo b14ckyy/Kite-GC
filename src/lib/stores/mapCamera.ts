@@ -35,18 +35,21 @@ export function frameFleetOnMap(): void {
 }
 
 /** A waypoint the pilot picked: from the mission list (centre it, or frame the mission when none of it
- *  is in view) or on its map marker (a follow camera stays on it, a free camera does not move). */
+ *  is in view), on its map marker (a follow camera stays on it, a free camera does not move) or for
+ *  its editor outside edit mode (3D only). `radar`: a radar contact, centred by a free camera only. */
 export interface WaypointFocus {
   lat: number;
   lon: number;
-  source: 'list' | 'marker';
+  source: 'list' | 'marker' | 'edit' | 'radar';
+  /** Height of a target that is no waypoint, metres MSL. */
+  altM?: number | null;
 }
 
 const _focusWaypoint = writable<(WaypointFocus & { seq: number }) | null>(null);
 let focusSeq = 0;
 
-export function focusWaypointOnMap(lat: number, lon: number, source: WaypointFocus['source']): void {
-  _focusWaypoint.set({ lat, lon, source, seq: ++focusSeq });
+export function focusWaypointOnMap(lat: number, lon: number, source: WaypointFocus['source'], altM?: number | null): void {
+  _focusWaypoint.set({ lat, lon, source, altM, seq: ++focusSeq });
 }
 
 /** New requests only: a view mounted later must not replay the last one. */

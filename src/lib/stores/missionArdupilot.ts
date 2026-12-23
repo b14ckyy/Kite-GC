@@ -101,9 +101,13 @@ export const arduMission        = writable<ArduWaypoint[]>([]);
 export const arduSelectedWpIndex = writable<number>(-1);
 
 /** Multi-selection of waypoint indices (edit-mode multi-select / batch ops). The primary
- *  (`arduSelectedWpIndex`) is the sole member when size === 1, else -1. Mirrors the INAV model
- *  (stores/mission.ts) so both stacks behave identically. */
+ *  (`arduSelectedWpIndex`) is the sole member when size === 1, else -1. Insertion order is pick order:
+ *  the last member is the item picked last (batch editor anchor). Mirrors stores/mission.ts. */
 export const arduSelectedWpIndices = writable<Set<number>>(new Set());
+
+/** Raised by the waypoint table before it extends a multi-selection; the map layer consumes it and pans
+ *  to the last pick (map picks never pan). */
+export const arduWpListPick = { pending: false };
 
 function syncArduPrimary(s: Set<number>): void {
   arduSelectedWpIndex.set(s.size === 1 ? (s.values().next().value as number) : -1);
@@ -126,12 +130,11 @@ export function arduToggleWpSelection(i: number): void {
   });
 }
 
-/** Select an inclusive index range (Shift-click). */
+/** Select an inclusive index range (Shift-click), built from `a` so the clicked `b` comes last. */
 export function arduSelectWpRange(a: number, b: number): void {
-  const lo = Math.min(a, b);
-  const hi = Math.max(a, b);
+  const dir = b >= a ? 1 : -1;
   const n = new Set<number>();
-  for (let i = lo; i <= hi; i++) n.add(i);
+  for (let i = a; i !== b + dir; i += dir) n.add(i);
   arduSelectedWpIndices.set(n);
   syncArduPrimary(n);
 }
@@ -170,6 +173,11 @@ export function arduRemoveSelectedWps(): void {
   arduClearWpSelection();
 }
 export const arduEditMode       = writable<boolean>(false);
+
+/** View mode: the selected item whose editor the panel's pencil opened, else null. */
+export const arduTempEditWp = writable<number | null>(null);
+arduSelectedWpIndex.subscribe((i) => { if (get(arduTempEditWp) !== i) arduTempEditWp.set(null); });
+arduEditMode.subscribe((on) => { if (on) arduTempEditWp.set(null); });
 
 /** DB id of the currently loaded/imported library mission (null = fresh / never saved).
  *  ArduPilot/PX4 counterpart to `mission.ts` `loadedMissionId`: set on DB-load and on import when

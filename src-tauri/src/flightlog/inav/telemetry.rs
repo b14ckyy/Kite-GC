@@ -95,6 +95,15 @@ pub(crate) fn select_log(file: &[u8], log_index: Option<u32>) -> Result<Range<us
     }
 }
 
+/// A frame type whose field names are there but whose encodings are not: the recorder dropped a block
+/// of the header. Every firmware of the family writes both lines.
+fn header_lost_lines(header: &[u8]) -> bool {
+    let has = |needle: &str| header.windows(needle.len()).any(|w| w == needle.as_bytes());
+    ['I', 'G', 'H', 'S']
+        .iter()
+        .any(|t| has(&format!("H Field {t} name:")) && !has(&format!("H Field {t} encoding:")))
+}
+
 /// Decode one log of a Blackbox file into importer rows. `log_index` is 0-based (see
 /// [`select_log`]). `target_interval_us` is the importer's decimation (100 000 = 10 Hz, 0 = every
 /// row).
@@ -116,6 +125,11 @@ pub fn decode_rows(
             Some(revision) => format!(
                 "Not an INAV Blackbox log: it was written by '{revision}'. Only INAV Blackbox logs can be imported."
             ),
+            None if header_lost_lines(&log[..header.data_start]) => {
+                "Damaged Blackbox log: part of its header is missing (lost while the log was written), \
+                 so its data cannot be decoded."
+                    .into()
+            }
             None => "Not an INAV Blackbox log: the header names no firmware ('Firmware revision' is missing). \
                      Only INAV Blackbox logs can be imported."
                 .into(),
@@ -1191,5 +1205,14 @@ mod tests {
         // The tool reads the seconds from the minutes' offset.
         assert_eq!(parse_firmware_date("Jan  1 1970 00:01:30"), 60 + 1);
         assert_eq!(parse_firmware_date("May 23 2024 10:19:30"), RCMODES_TRANSITION_EPOCH - 30 + 19);
+    }
+
+    #[test]
+    fn a_header_with_names_but_no_encodings_lost_lines() {
+        let whole = b"H Field I name:a,b\nH Field I encoding:1,1\nH Field G name:time\nH Field G encoding:1\n";
+        assert!(!header_lost_lines(whole));
+        let cut = b"H Field I name:a,b\nH Field I encoding:1,1\nH Field G name:time,GPS_ground_courseH rpm_gyro_q:500\n";
+        assert!(header_lost_lines(cut));
+        assert!(!header_lost_lines(b"H Product:Blackbox flight data recorder by Nicholas Sherlock\n"));
     }
 }

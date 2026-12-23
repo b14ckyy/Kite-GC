@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import MapModeIcon from '$lib/components/MapModeIcon.svelte';
-  import { onMount, onDestroy, mount, unmount, untrack } from "svelte";
+  import { onMount, onDestroy, mount, unmount, untrack, tick } from "svelte";
   import L from "leaflet";
   import "leaflet/dist/leaflet.css";
   import { settings } from "$lib/stores/settings";
@@ -92,8 +92,8 @@
   import { radarVehicles, radarSelection, enrichList, type RadarSnapshot, type EnrichedVehicle } from "$lib/stores/radarTracking";
   import { radarAlertLevels, type AlertLevel } from "$lib/controllers/radarAlerts";
   import { gcsLocation, gcsAccuracyM, gcsWatchPaused, setGcsManual } from "$lib/stores/gcsLocation";
-  import { aeroData, aeroFocus, type AeroPoint, type Airspace } from "$lib/stores/airspace";
-  import { airspaceStyle, aeroPointIconHtml, aeroPointInfo, airspaceMinZoom, airportMinZoom, obstacleMinZoom, RC_MIN_ZOOM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden } from "$lib/helpers/airspaceStyle";
+  import { aeroData, aeroFocus, aeroSelected, selectAirspace, aeroDebug, type AeroDebugRow, type AeroPoint, type Airspace } from "$lib/stores/airspace";
+  import { airspaceStyle, aeroPointIconHtml, aeroPointInfo, airspaceMinZoom, airportMinZoom, obstacleMinZoom, RC_MIN_ZOOM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden, airspaceKeepsZoomRule, airspaceExtentKm, OBSTACLE_ICON_PX } from "$lib/helpers/airspaceStyle";
   import { type RadarMapSettings, type GcsMode } from "$lib/stores/settings";
   import { openContextMenu } from "$lib/stores/contextMenu";
   import { t } from "svelte-i18n";
@@ -956,6 +956,7 @@
   let airspaceLayer: L.LayerGroup | undefined;
   let unsubAero: (() => void) | undefined;
   let unsubAeroFocus: (() => void) | undefined;
+  let unsubAeroSelected: (() => void) | undefined;
   let unsubCustomFocus: (() => void) | undefined;
   // Safehome + autoland overlay (INAV).
   let safehomeLayer: L.LayerGroup | undefined;
@@ -979,31 +980,51 @@
   let rallyLayer: L.LayerGroup | undefined;
   let unsubRally: (() => void) | undefined;
   const MAX_AERO_MARKERS = 1500; // cap rendered point markers per redraw (dense regions)
-  // Airspaces currently drawn (passed the zoom filter) — the click handler tests these for
-  // point-in-polygon so a single click lists *every* airspace stacked at that spot, not just the top one.
+  // The airspaces drawn right now: a click lists every one stacked at that spot, not just the top one.
   let drawnAirspaces: Airspace[] = [];
   let aeroPopup: L.Popup | undefined; // the airspace-list popup; a second map click toggles it off
 
-  /** Rebuild the airspace overlay: all airspaces (few), point features clipped to the current view. */
+  /** Airspace polygons are drawn whole (zoom and size rules only); point features are clipped to the view. */
   function updateAirspace() {
     if (!map) return;
     if (!airspaceLayer) airspaceLayer = L.layerGroup().addTo(map);
     const group = airspaceLayer;
     group.clearLayers();
-    if (!$settings.airspace.enabled) return; // OFF → nothing drawn
+    if (!$settings.airspace.enabled) {
+      if (import.meta.env.DEV) aeroDebug.set(null);
+      return;
+    }
     const data = get(aeroData);
     const vis = get(settings).airspace.layers;
-    const z = map.getZoom(); // zoom-density: each feature has a min-zoom by importance/size
+    const z = map.getZoom();
     // While editing a mission (either autopilot) or in the survey pattern generator, the aero point
     // markers go click-through (no popup) so a click places/edits a waypoint instead of opening their
     // info bubble — matching the airspace-list map handler, which is also suppressed then.
     const editingNow = get(editMode) || get(arduEditMode) || activeSurveyPattern.isActive;
 
+    const bounds = map.getBounds();
     drawnAirspaces = [];
     if (vis.airspaces.d2) {
+      // Heading-up oversizes the container: scaled back to the width the wrapper shows.
+      const shown = (mapContainer.parentElement ?? mapContainer).clientWidth / map.getSize().x;
+      const viewKm = (bounds.getEast() - bounds.getWest()) * 111.32 * Math.cos((bounds.getCenter().lat * Math.PI) / 180) * shown;
+      let byType = 0;
+      const byZoom: Airspace[] = [];
+      const bySize: Airspace[] = [];
       for (const a of data.airspaces) {
-        if (isAirspaceHidden(a)) continue; // FIR/UIR blanket the country → never drawn / clickable
-        if (z < airspaceMinZoom(a)) continue;
+        if (isAirspaceHidden(a)) { // FIR/UIR blanket the country → never drawn / clickable
+          if (import.meta.env.DEV) byType++;
+          continue;
+        }
+        if (z < airspaceMinZoom(a)) {
+          if (import.meta.env.DEV) byZoom.push(a);
+          continue;
+        }
+        // An airspace above the ground that dwarfs the view would only tint the whole map.
+        if (!airspaceKeepsZoomRule(a) && airspaceExtentKm(a) > AIRSPACE_MAX_VIEW_WIDTHS * viewKm) {
+          if (import.meta.env.DEV) bySize.push(a);
+          continue;
+        }
         drawnAirspaces.push(a);
         const st = airspaceStyle(a);
         for (const ring of a.outlines) {
@@ -1017,25 +1038,37 @@
           group.addLayer(poly);
         }
       }
+      if (import.meta.env.DEV) publishAeroDebug(z, data.airspaces.length, { viewKm, shown, byType, byZoom, bySize });
+    } else if (import.meta.env.DEV) {
+      publishAeroDebug(z, data.airspaces.length, null);
     }
+    drawAirspaceHighlight(group, data.airspaces);
 
     // Point layers — clipped to the visible bounds (a 500 km cache can hold thousands of obstacles).
-    const bounds = map.getBounds();
     let count = 0;
     const addPoints = (pts: AeroPoint[], on: boolean, minZoom: (p: AeroPoint) => number) => {
       if (!on) return;
       for (const p of pts) {
         if (count >= MAX_AERO_MARKERS) break;
-        if (z < minZoom(p)) continue;                 // zoom-density filter
-        if (!bounds.contains([p.lat, p.lon])) continue; // clip to view
+        if (z < minZoom(p)) continue;
+        if (!bounds.contains([p.lat, p.lon])) continue;
+        const box = p.kind === "obstacle" ? OBSTACLE_ICON_PX : 20;
         const m = L.marker([p.lat, p.lon], {
-          icon: L.divIcon({ className: "aero-divicon", html: aeroPointIconHtml(p), iconSize: [20, 20], iconAnchor: [10, 10] }),
+          icon: L.divIcon({ className: "aero-divicon", html: aeroPointIconHtml(p), iconSize: [box, box], iconAnchor: [box / 2, box / 2] }),
           bubblingMouseEvents: false, // keep marker clicks out of the airspace-list map handler
           interactive: !editingNow,   // editing/pattern → clicks fall through to place a waypoint
         });
         if (!editingNow) {
-          const info = aeroPointInfo(p);
-          m.bindPopup(`<b>${p.name || p.subtype || p.kind}</b>${info ? `<br>${info}` : ""}`);
+          // Built when opened; OpenAIP text goes in as text only.
+          m.bindPopup(() => {
+            const info = aeroPointInfo(p);
+            const box = document.createElement("div");
+            const title = document.createElement("b");
+            title.textContent = p.name || p.subtype || p.kind;
+            box.append(title);
+            if (info) box.append(document.createElement("br"), info);
+            return box;
+          });
         }
         group.addLayer(m);
         count++;
@@ -1044,6 +1077,71 @@
     addPoints(data.obstacles, vis.obstacles.d2, obstacleMinZoom);
     addPoints(data.airports, vis.airports.d2, airportMinZoom);
     addPoints(data.rcAirfields, vis.rc.d2, () => RC_MIN_ZOOM);
+  }
+
+  // Wide soft glow in the airspace's colour, a white casing and a solid colour core: stands out over
+  // overlapping outlines on light and dark tiles alike.
+  const AIRSPACE_HIGHLIGHT_STROKES = [
+    { weight: 16, opacity: 0.3, white: false },
+    { weight: 6, opacity: 0.95, white: true },
+    { weight: 3, opacity: 1, white: false },
+  ];
+
+  /** The selected airspace on top of the others, drawn regardless of its zoom filter and layer toggle. */
+  function drawAirspaceHighlight(group: L.LayerGroup, airspaces: Airspace[]) {
+    const id = get(aeroSelected);
+    const a = id != null ? airspaces.find((x) => x.id === id) : undefined;
+    if (!a) return;
+    const color = airspaceStyle(a).color;
+    for (const ring of a.outlines) {
+      const latlngs = ring.map(([lon, lat]) => [lat, lon] as [number, number]);
+      for (const s of AIRSPACE_HIGHLIGHT_STROKES) {
+        group.addLayer(L.polygon(latlngs, {
+          color: s.white ? "#ffffff" : color, weight: s.weight, opacity: s.opacity,
+          fill: false, lineJoin: "round", interactive: false,
+        }));
+      }
+    }
+  }
+
+  const AIRSPACE_MAX_VIEW_WIDTHS = 2;
+
+  const AERO_DEBUG_ROWS = 30;
+  /** Debug Monitor "Airspace" tab (dev builds only); `layer` null = the 2D airspace layer is off. */
+  function publishAeroDebug(
+    z: number, loaded: number,
+    layer: { viewKm: number; shown: number; byType: number; byZoom: Airspace[]; bySize: Airspace[] } | null,
+  ) {
+    const row = (a: Airspace): AeroDebugRow => ({
+      name: a.name, type: a.typeName, floor: a.lower.label, ceiling: a.upper.label,
+      extentKm: airspaceExtentKm(a), minZoom: airspaceMinZoom(a),
+    });
+    const zoomRows = (layer?.byZoom ?? []).map(row).sort((x, y) => x.minZoom - y.minZoom).slice(0, AERO_DEBUG_ROWS);
+    const sizeRows = (layer?.bySize ?? []).map(row).sort((x, y) => y.extentKm - x.extentKm).slice(0, AERO_DEBUG_ROWS);
+    aeroDebug.set({
+      zoom: z, viewKm: layer?.viewKm ?? 0, scale: layer?.shown ?? 1,
+      sizeLimitKm: (layer?.viewKm ?? 0) * AIRSPACE_MAX_VIEW_WIDTHS, layerOn: layer != null,
+      loaded, drawn: drawnAirspaces.length, byType: layer?.byType ?? 0,
+      byZoom: layer?.byZoom.length ?? 0, bySize: layer?.bySize.length ?? 0, zoomRows, sizeRows,
+    });
+  }
+  const AIRSPACE_FIT_MAX_ZOOM = 15;
+  // Just clear of the highlight's glow: zoom steps are whole levels, a wide margin costs one of them.
+  const AIRSPACE_FIT_PAD_PX = 16;
+
+  function fitAirspace(id: string) {
+    if (!map) return;
+    const a = get(aeroData).airspaces.find((x) => x.id === id);
+    const pts = a ? a.outlines.flat().map(([lon, lat]) => L.latLng(lat, lon)) : [];
+    if (pts.length === 0) return;
+    const bounds = L.latLngBounds(pts);
+    map.fitBounds(bounds, { ...freeAreaPadding(AIRSPACE_FIT_PAD_PX), maxZoom: AIRSPACE_FIT_MAX_ZOOM });
+  }
+
+  function markAeroPopupRows(id: string | null) {
+    const el = aeroPopup?.getElement();
+    if (!el) return;
+    for (const row of el.querySelectorAll<HTMLElement>(".aero-pop-row")) row.classList.toggle("active", row.dataset.aeroId === id);
   }
 
   // ── Safehome + autoland overlay (INAV; see docs/active/AUTOLAND_SAFEHOME.md) ──────────────────
@@ -1541,10 +1639,12 @@
   /** Map click → list *all* airspaces stacked at that point (per-polygon popups would hide one another),
    *  sorted by lower limit so the lowest/most-relevant is on top. */
   function onAirspaceClick(e: L.LeafletMouseEvent) {
-    if (!map || !$settings.airspace.enabled) return;
+    if (!map) return;
     if (get(editMode) || get(arduEditMode)) return; // editing waypoints (INAV or Ardu/PX4) → don't pop the airspace list
     if (activeSurveyPattern.isActive) return; // the survey pattern generator owns map clicks
     if (guidedClickArmed()) return; // Guided "fly here" owns the click → don't also pop the airspace list
+    selectAirspace(null); // every other map click drops the highlight
+    if (!$settings.airspace.enabled) return;
     // Toggle: if the list popup is already open, a second map click just dismisses it.
     if (aeroPopup && aeroPopup.isOpen()) {
       map.closePopup(aeroPopup);
@@ -1558,20 +1658,38 @@
     const relevant = all.filter(airspaceIsRelevant);
     const hits = (relevant.length ? relevant : all).sort((a, b) => a.lower.valueM - b.lower.valueM);
     if (hits.length === 0) return;
-    const rows = hits
-      .map(
-        (a) =>
-          `<div style="margin:3px 0;padding-left:7px;border-left:3px solid ${airspaceStyle(a).color};">` +
-          `<b>${a.name}</b><br><span style="opacity:.8">${a.typeName}` +
-          `${a.icaoClassName !== "?" ? ` · Class ${a.icaoClassName}` : ""} · ` +
-          `${a.lower.label} – ${a.upper.label}</span></div>`,
-      )
-      .join("");
     // closeOnClick:false → the map click is handled here (toggle), not by Leaflet's auto-close.
-    aeroPopup = L.popup({ maxWidth: 280, closeOnClick: false })
+    aeroPopup = L.popup({ maxWidth: 280, closeOnClick: false, className: "gz-popup-container" })
       .setLatLng(e.latlng)
-      .setContent(`<div style="max-height:240px;overflow:auto;">${rows}</div>`)
+      .setContent(buildAeroListPopup(hits))
       .openOn(map);
+  }
+
+  /** OpenAIP text goes in as text only; Leaflet keeps clicks inside a popup off the map's click handlers. */
+  function buildAeroListPopup(hits: Airspace[]): HTMLElement {
+    const tr = get(t);
+    const list = document.createElement("div");
+    list.className = "aero-pop";
+    for (const a of hits) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "aero-pop-row";
+      row.dataset.aeroId = a.id;
+      row.style.setProperty("--aero-color", airspaceStyle(a).color);
+      const name = document.createElement("span");
+      name.className = "aero-pop-name";
+      name.textContent = a.name;
+      const sub = document.createElement("span");
+      sub.className = "aero-pop-sub";
+      const parts = [a.typeName];
+      if (a.icaoClassName !== "?") parts.push(tr("airspace.icaoClass", { values: { cls: a.icaoClassName } }));
+      parts.push(`${a.lower.label} – ${a.upper.label}`);
+      sub.textContent = parts.join(" · ");
+      row.append(name, sub);
+      row.addEventListener("click", () => selectAirspace(a.id));
+      list.append(row);
+    }
+    return list;
   }
 
   // ── Guided "fly here" (vehicle control) ── with Guided on (MAVLink ArduPilot/PX4) a map click opens a
@@ -2052,6 +2170,9 @@
     }
   }
 
+  // While set, the active polyline is not redrawn per point (a redraw walks the whole run).
+  let trailBatch = false;
+
   function updateTrail(lat: number, lon: number, modePrimary: string) {
     if (!map) return;
     const pos = L.latLng(lat, lon);
@@ -2067,6 +2188,7 @@
     // Color changed → finalize the active segment and start a new one
     if (color !== trailCurrentColor && trailCurrentPositions.length >= 2) {
       if (activeTrailLine) {
+        if (trailBatch) activeTrailLine.setLatLngs(trailCurrentPositions);
         trailSegments.push(activeTrailLine);
         activeTrailLine = undefined;
       }
@@ -2080,8 +2202,10 @@
     // Update or create the active (in-progress) polyline
     if (trailCurrentPositions.length >= 2) {
       if (activeTrailLine) {
-        activeTrailLine.setLatLngs(trailCurrentPositions);
-        activeTrailLine.setStyle({ color });
+        if (!trailBatch) {
+          activeTrailLine.setLatLngs(trailCurrentPositions);
+          activeTrailLine.setStyle({ color });
+        }
       } else {
         activeTrailLine = L.polyline(trailCurrentPositions, { color, weight: 2, opacity: 0.7 }).addTo(map);
       }
@@ -2091,7 +2215,24 @@
   /** Trail points the backend buffered while the page was hidden — through the live path, so the
    *  per-mode segments come out as if live. */
   export function appendTrailPoints(points: { lat: number; lon: number; mode: string }[]): void {
+    trailBatch = true;
     for (const p of points) updateTrail(p.lat, p.lon, p.mode);
+    trailBatch = false;
+    activeTrailLine?.setLatLngs(trailCurrentPositions);
+  }
+
+  function clearTrail() {
+    for (const seg of trailSegments) { map?.removeLayer(seg); }
+    trailSegments = [];
+    if (activeTrailLine) { map?.removeLayer(activeTrailLine); activeTrailLine = undefined; }
+    trailCurrentPositions = [];
+    trailCurrentColor = '';
+  }
+
+  /** Replaces the trail, e.g. with a resumed flight's whole track. */
+  export function restoreTrail(points: { lat: number; lon: number; mode: string }[]): void {
+    clearTrail();
+    appendTrailPoints(points);
   }
 
   /** Thin plain black trail of GPS movement while disarmed (monitoring only). */
@@ -2262,9 +2403,20 @@
   const WP_FOCUS_FIT_PAD_PX = 40;
   const WP_FOCUS_MOVE_S = 0.5;
 
+  /** `fitBounds` padding that keeps the fit inside the uncovered map area (north-up only). */
+  function freeAreaPadding(pad = WP_FOCUS_FIT_PAD_PX): { paddingTopLeft: L.PointTuple; paddingBottomRight: L.PointTuple } {
+    const free = freeMapArea();
+    const wrap = (mapContainer.parentElement ?? mapContainer).getBoundingClientRect();
+    return {
+      paddingTopLeft: [pad + free.left - wrap.left, pad + free.top - wrap.top],
+      paddingBottomRight: [pad + wrap.right - free.right, pad + wrap.bottom - free.bottom],
+    };
+  }
+
   function focusWaypoint(f: WaypointFocus) {
     const m = map;
-    if (!m || miniControls || mapViewMode !== '2d') return;
+    if (!m || miniControls || mapViewMode !== '2d' || f.source === 'edit') return;
+    if (f.source === 'radar' && viewMode !== 'free') return;
     const following = viewMode === 'follow' || viewMode === 'heading-follow';
     if (f.source === 'marker' && !following) return;
     if (viewMode === 'fleet') viewMode = 'free'; // the fleet fit would undo the move on its next frame
@@ -2288,10 +2440,8 @@
         const size = m.getSize();
         m.setView(bounds.getCenter(), Math.min(16, m.getBoundsZoom(bounds, false, L.point(size.x - side, size.y - side))), { animate: true, duration: WP_FOCUS_MOVE_S });
       } else {
-        const wrap = (mapContainer.parentElement ?? mapContainer).getBoundingClientRect();
         m.fitBounds(bounds, {
-          paddingTopLeft: [WP_FOCUS_FIT_PAD_PX + free.left - wrap.left, WP_FOCUS_FIT_PAD_PX + free.top - wrap.top],
-          paddingBottomRight: [WP_FOCUS_FIT_PAD_PX + wrap.right - free.right, WP_FOCUS_FIT_PAD_PX + wrap.bottom - free.bottom],
+          ...freeAreaPadding(),
           maxZoom: 16,
           animate: true,
           duration: WP_FOCUS_MOVE_S,
@@ -2308,6 +2458,8 @@
     m.panBy(offset.round(), { animate: true, duration: WP_FOCUS_MOVE_S });
   }
 
+  const MISSION_FRAME_MAX_ZOOM = 18;
+
   /** Frame the whole loaded mission once — free pan only, and never over a replay (the replay frames
    *  its own track; a replay-linked mission must not steal the view). */
   function frameMission() {
@@ -2315,7 +2467,8 @@
     const pts = collectMissionLatLngs();
     if (pts.length === 0) return;
     pendingUavJump = false; // a mission load is the latest positioning intent (same as the 3D map)
-    map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+    const bounds = L.latLngBounds(pts);
+    map.fitBounds(bounds, { ...freeAreaPadding(), maxZoom: MISSION_FRAME_MAX_ZOOM });
   }
 
   // ── Map search jump (stores/mapFocus, source 'search') ──
@@ -2486,6 +2639,9 @@
       zoom: s.map.zoom,
       zoomControl: false,
       attributionControl: true,
+      // Leaflet animates jumps of up to 4 levels by default: old tiles scaled 16× are layers large
+      // enough to starve the compositor (black tiles, blank panels).
+      zoomAnimationThreshold: 2,
     });
     // Only the tile provider's credit (its licence asks for it); Leaflet's own prefix is a courtesy the BSD
     // licence does not require, and a GCS carries no third-party statements (PHONE_VIDEO.md D8).
@@ -2538,7 +2694,17 @@
     unsubFence = fenceWorking.subscribe(() => updateFence());
     // Rally-points overlay follows the working copy.
     unsubRally = rallyWorking.subscribe(() => updateRally());
-    unsubAeroFocus = aeroFocus.subscribe((f) => { if (f && map) centerOn([f.lat, f.lon], Math.max(map.getZoom(), 11)); });
+    unsubAeroFocus = aeroFocus.subscribe((f) => {
+      if (!f || !map) return;
+      // A camera that follows the aircraft, and the hidden map under the 3D view, stay put for OpenAIP
+      // entries (the callers that pass an airspace or a zoom); the FC zone focus still moves them.
+      const aeroEntry = f.kind === "airspace" || f.zoom != null;
+      if (aeroEntry && (viewMode !== "free" || miniControls || mapViewMode !== "2d")) return;
+      // The fit waits for the DOM update: a panel asked to get out of the way is gone from the free area then.
+      if (f.kind === "airspace") void tick().then(() => fitAirspace(f.id));
+      else centerOn([f.lat, f.lon], f.zoom ?? Math.max(map.getZoom(), 11));
+    });
+    unsubAeroSelected = aeroSelected.subscribe((id) => { updateAirspace(); markAeroPopupRows(id); });
     map.on("moveend", updateAirspace);
     map.on("click", onGuidedClick); // Guided "fly here" target popup (vehicle control)
     map.on("click", onAirspaceClick); // click empty map / airspace fill → list all airspaces there
@@ -2622,13 +2788,7 @@
 
         // Trail reset on arm (home is set centrally in +page → the home marker follows homePosition).
         if (armed && !wasArmed && t.fixType >= 2 && t.lat !== 0) {
-          // Clear trail for new flight
-          for (const seg of trailSegments) { map?.removeLayer(seg); }
-          trailSegments = [];
-          if (activeTrailLine) { map?.removeLayer(activeTrailLine); activeTrailLine = undefined; }
-          trailCurrentPositions = [];
-          trailCurrentColor = '';
-          // Drop the pre-arm line — the colored flight trail takes over.
+          clearTrail();
           resetPreArmTrail();
         }
         wasArmed = armed;
@@ -3044,6 +3204,7 @@
     unsubHome2d?.();
     unsubAero?.();
     unsubAeroFocus?.();
+    unsubAeroSelected?.();
     if (unsubTelemetry) unsubTelemetry();
     if (unsubSettings) unsubSettings();
     unsubCustomFocus?.();
@@ -3190,6 +3351,18 @@
   }
   :global(.gz-popup-apply) { background: #37a8db; color: #04222e; font-weight: 600; }
   :global(.gz-popup-del) { background: none; border: 1px solid #d40000; color: #ff5a5a; }
+
+  /* Airspace list popup (inside .gz-popup-container): rows kept in step with the Airspace Manager's .am-item. */
+  :global(.aero-pop) { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
+  :global(.aero-pop-row) {
+    display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; cursor: pointer;
+    padding: 5px 8px; border: none; border-left: 4px solid var(--aero-color); border-radius: 4px;
+    background: rgba(255, 255, 255, 0.03); color: inherit; font-family: inherit;
+  }
+  :global(.aero-pop-row:hover) { background: rgba(55, 168, 219, 0.12); }
+  :global(.aero-pop-row.active) { background: rgba(55, 168, 219, 0.22); box-shadow: inset 0 0 0 1px #37a8db; }
+  :global(.aero-pop-name) { font-size: 12px; font-weight: 600; color: #e0e0e0; }
+  :global(.aero-pop-sub) { font-size: 11px; color: #949494; }
 
   .map {
     width: 100%;

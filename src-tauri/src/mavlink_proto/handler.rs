@@ -1122,7 +1122,7 @@ struct GuidedTargetEvent {
 /// Accumulated analog/battery state — MAVLink splits data across SYS_STATUS,
 /// BATTERY_STATUS, and RC_CHANNELS. We merge and emit a complete AnalogData.
 #[derive(Default)]
-struct AnalogState {
+pub(crate) struct AnalogState {
     voltage: f64,
     current: f64,
     power: f64,
@@ -1163,7 +1163,7 @@ const GPS_RECEIVER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 /// position — emitting a receiver's raw lat/lon too zig-zags the track — and the receivers own fix type
 /// and sats, which GLOBAL_POSITION_INT lacks (else the UI flashes 0 sats).
 #[derive(Default, Clone, Copy)]
-struct FusedPos {
+pub(crate) struct FusedPos {
     /// Index = receiver id. A port is listed once it reported more than "no receiver" and then stays.
     receivers: [Option<RawGps>; 2],
     valid: bool,
@@ -1275,9 +1275,10 @@ fn on_gps_receiver(rx: RawGps, fused: &mut FusedPos, app_handle: &VehicleEmitter
 }
 
 /// Dispatch a MAVLink message to the same Tauri events as the MSP scheduler. Only the `primary` vehicle
-/// feeds the process-global OS link status — secondaries would flap it.
+/// feeds the process-global OS link status — secondaries would flap it. Never writes to the transport;
+/// PARAM_VALUE edits the link's FcInfo, so a passive caller must filter it.
 #[allow(clippy::too_many_arguments)] // per-vehicle decode context, split out of VehicleCtx for borrowck
-fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_variant: &str, app_handle: &VehicleEmitter, analog: &mut AnalogState, batteries: &mut std::collections::BTreeMap<u8, BatteryInstanceData>, fused: &mut FusedPos, quadplane_seen: &mut bool, recorder: &Option<FlightRecorderHandle>, primary: bool, inav_tunnel: bool) {
+pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_variant: &str, app_handle: &VehicleEmitter, analog: &mut AnalogState, batteries: &mut std::collections::BTreeMap<u8, BatteryInstanceData>, fused: &mut FusedPos, quadplane_seen: &mut bool, recorder: &Option<FlightRecorderHandle>, primary: bool, inav_tunnel: bool) {
     match message {
         // ── HEARTBEAT → telemetry-status + telemetry-flightmode ─────
         MavMessage::HEARTBEAT(hb) => {

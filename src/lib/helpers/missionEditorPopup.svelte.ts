@@ -46,10 +46,12 @@ export interface PopupState {
   onResize: (() => void) | undefined;
   /** The pending handler wiring of the last DOM write (`queueAttach`). */
   attachTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Docked outside the map container, under the 3D view. */
+  inSharedLayer: boolean;
 }
 
 export function newPopupState(): PopupState {
-  return { popup: undefined, anchorKey: -1, html: '', steppers: new Map(), renderTimer: undefined, latLng: undefined, onResize: undefined, attachTimer: undefined };
+  return { popup: undefined, anchorKey: -1, html: '', steppers: new Map(), renderTimer: undefined, latLng: undefined, onResize: undefined, attachTimer: undefined, inSharedLayer: false };
 }
 
 /** How long the layer waits after the last stepper change before it redraws its markers. */
@@ -186,6 +188,7 @@ export function renderEditorPopup(
       }
     } else {
       syncSteppers(state, specs);
+      if (state.inSharedLayer) queuePlacement(map, state);
     }
   } else {
     if (state.popup) { unmountSteppers(state); map.removeLayer(state.popup); }
@@ -251,18 +254,29 @@ function queuePlacement(map: L.Map, state: PopupState): void {
   requestAnimationFrame(() => placeEditor(map, state));
 }
 
-/** An editor too tall for the free map height is docked at the right edge of that area, where it
- *  scrolls. While docked the element lives in the map container; the popup still owns content,
- *  steppers and removal, and the docked class overrides the position Leaflet keeps writing. */
+/** Docks at the right edge of the free map area, where it scrolls: an editor too tall for that height (in
+ *  the map container) and every editor under the 3D view (in the layer both maps share). The popup still
+ *  owns content, steppers and removal; the docked class overrides the position Leaflet keeps writing. */
 function placeEditor(map: L.Map, state: PopupState): void {
   const el = state.popup?.getElement();
   const inner = el?.querySelector<HTMLElement>('.wp-editor-popup');
   const latLng = state.latLng;
   if (!el || !inner || !latLng) return;
+  const container = map.getContainer();
+  // Hidden under the 3D view; a heading-up container keeps its rotated, enlarged box there.
+  const shared = getComputedStyle(container).visibility === 'hidden' ? container.closest('.map2d-layer')?.parentElement : null;
+  // Edit mode took over an editor opened under 3D: back to its marker, then placed like any other.
+  if (!shared && state.inSharedLayer) {
+    state.inSharedLayer = false;
+    el.classList.remove('wp-editor-docked');
+    map.getPane('popupPane')?.appendChild(el);
+    state.popup?.setLatLng(latLng);
+    queuePlacement(map, state);
+    return;
+  }
   // Moving the element takes the focus from a field the pilot is typing in.
   if (el.contains(document.activeElement)) return;
-  const container = map.getContainer();
-  const mapRect = container.getBoundingClientRect();
+  const mapRect = (shared ?? container).getBoundingClientRect();
   const covered = coveredEdges(mapRect);
   const free = mapRect.height - covered.top - covered.bottom;
   const docked = el.classList.contains('wp-editor-docked');
@@ -270,7 +284,7 @@ function placeEditor(map: L.Map, state: PopupState): void {
   // and a docked child with it, so the editor stays at its marker then.
   const height = inner.getBoundingClientRect().height;
   const rotated = container.style.transform.includes('rotate');
-  const dock = !rotated && height > free * (docked ? UNDOCK_HEIGHT_FRACTION : DOCK_HEIGHT_FRACTION);
+  const dock = !!shared || (!rotated && height > free * (docked ? UNDOCK_HEIGHT_FRACTION : DOCK_HEIGHT_FRACTION));
   if (dock) {
     el.style.setProperty('--wpe-dock-top', `${covered.top + DOCK_MARGIN_PX}px`);
     el.style.setProperty('--wpe-dock-right', `${covered.right + DOCK_MARGIN_PX}px`);
@@ -278,9 +292,10 @@ function placeEditor(map: L.Map, state: PopupState): void {
     if (docked) return;
     const before = el.getBoundingClientRect();
     el.classList.add('wp-editor-docked');
-    container.appendChild(el);
+    (shared ?? container).appendChild(el);
     // Only the popup's content node stops the wheel: over the docked scrollbar it would zoom the map.
     L.DomEvent.disableScrollPropagation(el);
+    if (shared) { state.inSharedLayer = true; return; }
     // Measured before the slide starts: a running animation is part of the element's rect.
     const sheetLeft = el.getBoundingClientRect().left - mapRect.left;
     slideFrom(el, before);
@@ -327,7 +342,7 @@ export function closeEditorPopup(map: L.Map, state: PopupState): void {
     window.removeEventListener('resize', state.onResize);
     state.onResize = undefined;
   }
-  state.popup = undefined; state.anchorKey = -1; state.html = ''; state.latLng = undefined;
+  state.popup = undefined; state.anchorKey = -1; state.html = ''; state.latLng = undefined; state.inSharedLayer = false;
 }
 
 // ── HTML primitives ──────────────────────────────────────────────────────────

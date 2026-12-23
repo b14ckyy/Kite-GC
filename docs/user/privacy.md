@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Effective: 2026-09-06 (Kite 1.0.0 and later) · Applies to Kite Ground Control on Windows, macOS, Linux,
+*Effective: 2026-12-21 (Kite 1.0.0 and later) · Applies to Kite Ground Control on Windows, macOS, Linux,
 Android and iOS. Not every feature named here exists on every platform or version; where a feature is
 absent, the connection it would make is absent too.*
 
@@ -46,8 +46,9 @@ service by the app.
 | **Replay caches** | Temporary decodes of a stored onboard log for **HI-RES** replay (`hires-cache/`), and logs opened for replay without importing them (`scratch/`). Removed when you close the flight or the opened logs, and at the next app start | App data folder of the OS |
 | **Missions, geozones, safe homes** | Waypoints and areas you plan, with coordinates | Files you save |
 | **Terrain cache** | Elevation tiles for areas you planned or flew in, kept so terrain features work offline | App data folder of the OS |
+| **Airspace data** | The OpenAIP airspaces, obstacles, airports and RC fields of the countries around you, as downloaded (`aero-cache/`). Downloaded again after 7 days; Settings → Map → Cache → *Airspace Data* → *Clear* deletes it | App data folder of the OS |
 | **Last known position** | A coarse (city-level) position, used to time the automatic night mode on the next start | Settings |
-| **Diagnostic log** | Technical events (port names, firmware strings, connection state, errors) — no coordinates and no personal data. Level and location under Settings → Diagnostics; *Off* stops writing it | App log folder of the OS |
+| **Diagnostic log** | Technical events (port names, firmware strings, connection state, errors, including errors of the app's interface) — no coordinates and no personal data. Level and location under Settings → Data → Diagnostics; *Off* stops writing it | App log folder of the OS |
 
 The exact locations and file formats are listed under
 [Reference → File formats](reference/file-formats.md) and
@@ -65,15 +66,16 @@ These transfers happen only because you trigger them, and you choose the recipie
 - **Exports** — flight logs (`.kflight`), vehicle (`.kvehicle`) and battery (`.kbatt`) files, missions
   (`.mission`, `.waypoints`). Kite writes the file where you tell it to; on Android and iOS it
   hands the file to the system share sheet.
-- **Diagnostic log** — Settings → Diagnostics → *Open Folder* shows you the log file, and on Android
-  *Share log file* passes it to the app you pick (mail, messenger, cloud drive). Attaching it to a bug
+- **Diagnostic log** — Settings → Data → Diagnostics → *Open Folder* shows you the log file, and on Android
+  and iOS *Share log file* passes it to the app you pick (mail, messenger, cloud drive). Attaching it to a bug
   report is your step; nothing is uploaded by Kite itself.
 - **Reporting a problem** — the About dialog and the docs link to GitHub. Anything you post there is
   governed by [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies).
 - **Telemetry and video on your network** — telemetry forwarding, the video relay and the Telemetry API
   send live data to other devices *only after you enable them* under Settings, and only to the addresses
   you configure. The Telemetry API listens on the local machine only unless you switch *Reachable on the
-  network* on.
+  network* on; it has no password, so on the network any device that connects to it can read the
+  telemetry, including the ground-station position.
 - **Helper programs** — when you press *Download* for a helper on the desktop, Kite fetches it from its
   publisher's GitHub releases: MediaMTX for RTSP video from bluenviron/mediamtx, and ffmpeg from
   BtbN/FFmpeg-Builds; Kite 1.x also the Blackbox decoder from iNavFlight/blackbox-tools (later versions
@@ -115,7 +117,7 @@ Each provider handles the request under its own privacy policy, which we link be
 | **3D map** | Cesium ion ([privacy](https://cesium.com/legal/privacy-policy/)) with the access token *you* created; imagery and terrain from the providers configured in your Cesium account | Terrain and imagery requests for the area on screen — and, with *3D Buildings (OSM)* switched on, the OpenStreetMap building tiles Cesium serves for that area — authenticated with your own token, i.e. under your own Cesium account |
 | **Radar / ADS-B traffic** | adsb.fi, and any online service you add yourself (community ADS-B aggregators; each publishes its own terms) | The query centre (the map viewport or your aircraft's position) and a search radius, polled while the radar is on |
 | **Weather widget** (off by default), and **while a flight is recorded** unless *Record Weather with Flights* is off (Settings → Data → Flight Logbook) — never for a replay | Open-Meteo ([privacy](https://open-meteo.com/en/terms)) | The aircraft's position **rounded to two decimals (about 1 km)** — with the widget also the home position while there is no GPS fix — every five minutes (every minute while a request fails), to get the forecast wind and weather for that place. The rounding is enough for the forecast model and too coarse to follow the aircraft. The answers that arrive during a recorded flight are stored with it in the flight log database |
-| **Airspace Manager** | OpenAIP ([privacy](https://www.openaip.net/privacy)) with the API key *you* registered | A position and radius for the airspace layers you enabled, authenticated with your key |
+| **Airspace Manager** | OpenAIP ([privacy](https://www.openaip.net/privacy)) with the API key *you* registered | The two-letter code of the country you are in and of each country within 50 km (for example `DE`) — not your position — authenticated with your key. Each country is downloaded once and kept on the device; it is requested again only after 7 days, after **Clear**, or when its earlier download failed |
 
 !!! note "Weather and place-name lookup"
     The logbook enrichment sends the take-off position to Open-Meteo and Nominatim automatically when
@@ -130,7 +132,7 @@ feature. Denying a permission disables that feature and nothing else.
 
 | Permission | Used for | Platforms that ask |
 | --- | --- | --- |
-| **Location** | Placing the ground-station marker on the map, the reference point for the radar, and the sunset timing of the automatic night mode. The position is used on the device only: it is not written to the flight log and not sent anywhere; a coarse last-known value stays in the settings | Android, iOS, macOS, Windows (system dialog); Linux has no permission system |
+| **Location** | Placing the ground-station marker on the map, the reference point for the radar, and the sunset timing of the automatic night mode. The position is not written to the flight log and not sent to any online service; a coarse last-known value stays in the settings. With the **Telemetry API** switched on, the ground-station marker's position (with *Continuous*, the device location) is part of the telemetry it serves — to programs on the same device, or on your network with *Reachable on the network* on | Android, iOS, macOS, Windows (system dialog); Linux has no permission system |
 | **Camera** | The *Camera (device)* video source: showing an FPV feed from a capture device or built-in camera. The image is displayed only; Kite does not record it | Android, iOS, macOS, Windows |
 | **Microphone** | Declared together with the camera for the capture source. Kite does not record or transmit audio | Android |
 | **Bluetooth** | Connecting to a flight controller or telemetry link over BLE or Bluetooth SPP. On Android 12+ the scan is declared *never for location* — it cannot be used to derive your position | Android, iOS, macOS |

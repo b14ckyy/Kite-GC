@@ -7,7 +7,7 @@
      Left (compact) stage = control surface (live channel view — coming with the mapping phase).
      Right (advanced) stage = Configuration: a collapsible raw-input monitor (default collapsed, just a
      wiring check) + the profile bar (dropdown + Save/New/Delete), and below it the channel mapping
-     (next phase). Profiles are shareable files under Documents/KiteGC/HID-Profiles, not linked to any
+     (next phase). Profiles are shareable files in the HID-Profiles folder, not linked to any
      device/FC — the user manages the matching FC config themselves. -->
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
@@ -19,6 +19,7 @@
   import { t } from 'svelte-i18n';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import Foldout from '$lib/components/panel/Foldout.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import HoldToConfirm from '$lib/components/panel/HoldToConfirm.svelte';
   import ChannelConfig from '$lib/components/control/ChannelConfig.svelte';
@@ -374,14 +375,12 @@
 
 <PanelShell {variant} title={$t('rc.title')} detailTitle={$t('rc.config')}>
   {#snippet headerActions()}
-    <button
-      class="rc-expand"
+    <Button
+      icon={variant === 'advanced' ? 'chevronLeft' : 'chevronRight'}
       disabled={armedLock}
       onclick={() => (variant = variant === 'advanced' ? 'compact' : 'advanced')}
       title={armedLock ? $t('rc.armedLockHint') : $t(variant === 'advanced' ? 'rc.collapse' : 'rc.expand')}
-    >
-      {variant === 'advanced' ? '‹' : '›'}
-    </button>
+    />
   {/snippet}
 
   {#snippet toolbar()}
@@ -396,15 +395,6 @@
           {/each}
         </select>
       {/if}
-      <button
-        class="rc-bt"
-        class:on={trainerOpen || !!$settings.rcControl.trainerRadios?.length}
-        onclick={() => (trainerOpen = !trainerOpen)}
-        title={$t('rc.trainer.title')}
-        aria-label={$t('rc.trainer.title')}
-      >
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17" /></svg>
-      </button>
       <label class="rc-dev-label" for="rc-platform">{$t('rc.platform')}</label>
       <select
         id="rc-platform"
@@ -418,6 +408,13 @@
           <option value={p.id}>{p.label}</option>
         {/each}
       </select>
+      <Button
+        variant="mode"
+        icon="bluetooth"
+        active={trainerOpen || !!$settings.rcControl.trainerRadios?.length}
+        onclick={() => (trainerOpen = !trainerOpen)}
+        title={$t('rc.trainer.title')}
+      />
     </div>
     {#if trainerOpen}
       <RcTrainerRadio disabled={armedLock} />
@@ -527,62 +524,55 @@
 
   <!-- Right (advanced) stage: Configuration. -->
   {#snippet detail()}
-    <!-- Collapsible raw-input monitor (wiring check). -->
     <div class="rc-collapse">
-      <button class="rc-collapse-head" onclick={() => (rawOpen = !rawOpen)} aria-expanded={rawOpen}>
-        <span class="rc-chevron" class:open={rawOpen}>▸</span>
-        {$t('rc.rawMonitor')}
-      </button>
-      {#if rawOpen}
-        <div class="rc-collapse-body">
-          {#if !selectedDevice}
-            <div class="rc-hint">{$t('rc.connectHint')}</div>
+      <Foldout title={$t('rc.rawMonitor')} bind:open={rawOpen}>
+        {#if !selectedDevice}
+          <div class="rc-hint">{$t('rc.connectHint')}</div>
+        {:else}
+          <div class="rc-section-title">{$t('rc.axes')} · {axes.length}</div>
+          {#if axes.length === 0}
+            <div class="rc-hint">{$t('rc.moveHint')}</div>
           {:else}
-            <div class="rc-section-title">{$t('rc.axes')} · {axes.length}</div>
-            {#if axes.length === 0}
-              <div class="rc-hint">{$t('rc.moveHint')}</div>
-            {:else}
-              <div class="rc-axes">
-                {#each axes as ax (ax.code)}
-                  <div class="rc-axis">
-                    <span class="rc-axis-code">0x{ax.code.toString(16)}</span>
-                    <div class="rc-bar">
-                      <span class="rc-bar-centre"></span>
-                      <span
-                        class="rc-bar-fill"
-                        style="left:{ax.value >= 0 ? 50 : 50 - halfWidth(ax.value)}%; width:{halfWidth(ax.value)}%"
-                      ></span>
-                    </div>
-                    <span class="rc-axis-val">{ax.value.toFixed(2)}</span>
+            <div class="rc-axes">
+              {#each axes as ax (ax.code)}
+                <div class="rc-axis">
+                  <span class="rc-axis-code">0x{ax.code.toString(16)}</span>
+                  <div class="rc-bar">
+                    <span class="rc-bar-centre"></span>
+                    <span
+                      class="rc-bar-fill"
+                      style="left:{ax.value >= 0 ? 50 : 50 - halfWidth(ax.value)}%; width:{halfWidth(ax.value)}%"
+                    ></span>
                   </div>
-                {/each}
-              </div>
-            {/if}
-
-            {#if hats.length > 0}
-              <div class="rc-section-title">{$t('rc.hats')} · {hats.length}</div>
-              <div class="rc-hats">
-                {#each hats as hat (hat.code)}
-                  <div class="rc-hat" title={`0x${hat.code.toString(16)}`}>
-                    <span class="rc-hat-dot" style="left:{50 + hat.x * 35}%; top:{50 - hat.y * 35}%"></span>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-
-            <div class="rc-section-title">{$t('rc.buttons')} · {buttons.length}</div>
-            {#if buttons.length === 0}
-              <div class="rc-hint">{$t('rc.pressHint')}</div>
-            {:else}
-              <div class="rc-buttons">
-                {#each buttons as btn, i (btn.code)}
-                  <span class="rc-btn" class:on={btn.pressed} title={`0x${btn.code.toString(16)}`}>{i + 1}</span>
-                {/each}
-              </div>
-            {/if}
+                  <span class="rc-axis-val">{ax.value.toFixed(2)}</span>
+                </div>
+              {/each}
+            </div>
           {/if}
-        </div>
-      {/if}
+
+          {#if hats.length > 0}
+            <div class="rc-section-title">{$t('rc.hats')} · {hats.length}</div>
+            <div class="rc-hats">
+              {#each hats as hat (hat.code)}
+                <div class="rc-hat" title={`0x${hat.code.toString(16)}`}>
+                  <span class="rc-hat-dot" style="left:{50 + hat.x * 35}%; top:{50 - hat.y * 35}%"></span>
+                </div>
+              {/each}
+            </div>
+          {/if}
+
+          <div class="rc-section-title">{$t('rc.buttons')} · {buttons.length}</div>
+          {#if buttons.length === 0}
+            <div class="rc-hint">{$t('rc.pressHint')}</div>
+          {:else}
+            <div class="rc-buttons">
+              {#each buttons as btn, i (btn.code)}
+                <span class="rc-btn" class:on={btn.pressed} title={`0x${btn.code.toString(16)}`}>{i + 1}</span>
+              {/each}
+            </div>
+          {/if}
+        {/if}
+      </Foldout>
     </div>
 
     <!-- Profile bar. -->
@@ -639,28 +629,14 @@
 {/if}
 
 <style>
-  .rc-expand {
-    width: 24px; height: 24px; line-height: 1; font-size: 16px;
-    border: 1px solid #444; border-radius: 4px; background: #2a2a2a; color: #cfcfcf; cursor: pointer;
-  }
-  .rc-expand:hover { border-color: #37a8db; color: #37a8db; }
-
-  .rc-toolbar { display: flex; align-items: center; gap: 8px; }
+  .rc-toolbar { display: flex; align-items: center; gap: 8px; width: 100%; }
   .rc-dev-label { color: #949494; font-size: 11px; }
-  .rc-dev {
-    flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px;
-    background: #2a2a2a; color: #e0e0e0; border: 1px solid #444; border-radius: 4px;
+  .rc-dev, .rc-platform, .rc-prof {
+    height: 28px; padding: 0 8px; font-size: 12px;
+    background: #434343; color: #e0e0e0; border: 1px solid #555; border-radius: 4px;
   }
-  .rc-nodev { color: #949494; font-size: 12px; font-style: italic; }
-  .rc-bt {
-    display: flex; align-items: center; padding: 4px 5px; cursor: pointer;
-    background: #2a2a2a; color: #949494; border: 1px solid #444; border-radius: 4px;
-  }
-  .rc-bt:hover, .rc-bt.on { border-color: #37a8db; color: #37a8db; }
-  .rc-platform {
-    padding: 4px 6px; font-size: 12px;
-    background: #2a2a2a; color: #e0e0e0; border: 1px solid #444; border-radius: 4px;
-  }
+  .rc-dev { flex: 1; min-width: 0; }
+  .rc-nodev { flex: 1; color: #949494; font-size: 12px; font-style: italic; }
   .rc-platform:disabled { opacity: 0.7; cursor: default; }
 
   .rc-empty, .rc-hint {
@@ -707,21 +683,11 @@
   .rc-rate { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
   .rc-rate-label { color: #949494; font-size: 11px; }
   .rc-rate-sel {
-    padding: 3px 6px; font-size: 11px; background: #2a2a2a; color: #e0e0e0;
-    border: 1px solid #444; border-radius: 4px;
+    height: 28px; padding: 0 8px; font-size: 12px; background: #434343; color: #e0e0e0;
+    border: 1px solid #555; border-radius: 4px;
   }
 
-  /* Collapsible raw monitor */
-  .rc-collapse { border: 1px solid #333; border-radius: 6px; margin-bottom: 12px; background: #262626; }
-  .rc-collapse-head {
-    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
-    padding: 7px 10px; background: none; border: none; cursor: pointer;
-    color: #cfcfcf; font-size: 12px; font-weight: 600;
-  }
-  .rc-collapse-head:hover { color: #37a8db; }
-  .rc-chevron { display: inline-block; transition: transform 0.15s; color: #949494; }
-  .rc-chevron.open { transform: rotate(90deg); }
-  .rc-collapse-body { padding: 4px 10px 10px; }
+  .rc-collapse { margin-bottom: 8px; padding: 0 2px; }
 
   .rc-section-title {
     color: #37a8db; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
@@ -758,10 +724,7 @@
   .rc-profiles { display: flex; flex-direction: column; gap: 8px; }
   .rc-profile-row { display: flex; align-items: center; gap: 8px; }
   .rc-prof-label { color: #949494; font-size: 11px; }
-  .rc-prof {
-    flex: 1; min-width: 0; padding: 5px 6px; font-size: 12px;
-    background: #2a2a2a; color: #e0e0e0; border: 1px solid #444; border-radius: 4px;
-  }
+  .rc-prof { flex: 1; min-width: 0; }
   .rc-profile-actions { display: flex; gap: 6px; }
   .rc-dir { font-size: 10px; color: #6f6f6f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rc-dir-path { color: #888; }

@@ -20,6 +20,7 @@
   import { vehicleLibraryChanged } from '$lib/stores/vehicleManager';
   import type { VehicleInput } from '$lib/stores/flightlogTypes';
   import PanelShell from './panel/PanelShell.svelte';
+  import Button from './panel/Button.svelte';
   import FcUidChip from './FcUidChip.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { offerLinkExistingFlights } from '$lib/controllers/vehicleLinkController';
@@ -159,13 +160,13 @@
       fc_firmware_version: info.fc_version || null,
       blackbox_available: info.blackbox ?? false,
       fc_uid: info.fc_uid,
+      extra_json: null,
     };
     try {
       const dbPath = get(settings).flightLogDbPath;
       const id = await vehicleDbCreate(input, dbPath);
       existingId = id;
       libState = 'saved';
-      // Offer to link the logged flights of this craft name / FC id (the user's choice).
       await offerLinkExistingFlights((o) => confirmDialog.show(o), id, input.craft_name, input.fc_uid, dbPath)
         .catch((e) => console.warn('[uav-info] linking flights failed', e));
       vehicleLibraryChanged.update((n) => n + 1);
@@ -234,13 +235,13 @@
       {#if canSave}
         <section class="panel-section panel-section-last">
           {#if libState === 'exists' || libState === 'saved'}
-            <button class="lib-btn" onclick={viewInLibrary}>
+            <Button variant="standard" full onclick={viewInLibrary}>
               {libState === 'saved' ? $t('uavInfo.savedToLibrary') : $t('uavInfo.viewInLibrary')}
-            </button>
+            </Button>
           {:else}
-            <button class="lib-btn" onclick={saveToLibrary} disabled={libState === 'saving'}>
+            <Button variant="standard" full onclick={saveToLibrary} disabled={libState === 'saving'}>
               {$t('uavInfo.saveToLibrary')}
-            </button>
+            </Button>
           {/if}
           {#if libState === 'error'}
             <div class="lib-error">{$t('uavInfo.saveFailed', { values: { error: libError } })}</div>
@@ -317,8 +318,8 @@
   }
 
   .type-select {
-    height: 24px;
-    padding: 0 6px;
+    height: 28px;
+    padding: 0 8px;
     background: #434343;
     border: 1px solid #555;
     border-radius: 4px;
@@ -343,26 +344,6 @@
     font-size: 10px;
     font-weight: 400;
     color: #949494;
-  }
-
-  .lib-btn {
-    width: 100%;
-    padding: 5px 10px;
-    background: rgba(55, 168, 219, 0.12);
-    border: 1px solid rgba(55, 168, 219, 0.5);
-    border-radius: 4px;
-    color: #37a8db;
-    font-size: 11px;
-    font-weight: 600;
-    font-family: inherit;
-    cursor: pointer;
-  }
-  .lib-btn:hover:not(:disabled) {
-    background: rgba(55, 168, 219, 0.22);
-  }
-  .lib-btn:disabled {
-    opacity: 0.6;
-    cursor: default;
   }
 
   .lib-error {

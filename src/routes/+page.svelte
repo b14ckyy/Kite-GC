@@ -7,14 +7,14 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { open } from "@tauri-apps/plugin-dialog";
+  import { open } from "$lib/helpers/fileDialog";
   import { connection, availablePorts, bleDevices, defaultNetPort, netHostOrLocal, hasMsp, isArduPilotLink } from "$lib/stores/connection";
   import type { FcInfo, PortInfo, BleDeviceInfo, TransportType, ProtocolType } from "$lib/stores/connection";
   import { settings } from "$lib/stores/settings";
   import { tickSnapshot } from "$lib/helpers/telemetryTick.svelte";
   import { isAndroid, isMobile, isTablet, isPhone as isPhoneDevice, hasSerialPorts, hasVideo, hasRcControl, logPlayerWidth, deviceProfile } from "$lib/platform";
   import { isDebugMode } from "$lib/stores/debug";
-  import { telemetry } from "$lib/stores/telemetry";
+  import { telemetry, altReference, groundAnchor, resolveTrueMsl, gpsInject } from "$lib/stores/telemetry";
   import { startRadarListeners, configureRadar, setRadarCenter, setRadarNode } from "$lib/stores/radarTracking";
   import { effectiveLink } from "$lib/helpers/radarPorts";
   import { startRadarAlerts, radarAlerts } from "$lib/controllers/radarAlerts";
@@ -32,7 +32,9 @@
   import LogPlayer from "$lib/components/logbook/LogPlayer.svelte";
   import HiresParseModal from "$lib/components/logbook/HiresParseModal.svelte";
   import CompactDbModal from "$lib/components/logbook/CompactDbModal.svelte";
-  import { stripLogNumber } from "$lib/helpers/flightlogHelpers";
+  import ErrorToast from "$lib/components/ErrorToast.svelte";
+  import { forgetLinkedFlightsView } from "$lib/components/logbook/LinkedFlights.svelte";
+  import { countsForPair, stripLogNumber } from "$lib/helpers/flightlogHelpers";
   import RawTelemetryModal from "$lib/components/RawTelemetryModal.svelte";
   import PhoneBottomChips from "$lib/components/phone/PhoneBottomChips.svelte";
   import PhoneDebugButton from "$lib/components/phone/PhoneDebugButton.svelte";
@@ -45,7 +47,7 @@
   import { checkDbBackupPrompt, runPendingDbUpgrade, formatBackupSize, type DbSchemaState, type DbUpgradeOutcome } from "$lib/controllers/dbBackupPrompt";
   import { planDbFolderSwitch, askAboutPreviousDb, type DbFolderPlan } from "$lib/controllers/dbFolderSwitch";
   import { rehashAglMissions } from "$lib/helpers/missionLibrary";
-  import { exportDatabase, importDatabase, exportAllFlights, removeOriginalLogs, withExportProgress, type DbTransferUi } from "$lib/controllers/dbTransfer";
+  import { exportDatabase, importDatabase, exportAllFlights, removeOriginalLogs, withExportProgress, withImportProgress, type DbTransferUi } from "$lib/controllers/dbTransfer";
   import { offerVideoExport, offerVideoImport, offerVideoDelete } from "$lib/controllers/flightVideoTransfer";
   import { importMissionFile } from "$lib/helpers/missionFile";
   import { exportFile, sharesExports, flightFileStem, clearExportCache, setExportErrorReporter } from "$lib/helpers/exportFile";
@@ -54,6 +56,8 @@
   import ContextMenu from "$lib/components/ContextMenu.svelte";
   import BatchEditPopup from "$lib/components/mission/BatchEditPopup.svelte";
   import ArduBatchEditPopup from "$lib/components/mission/ArduBatchEditPopup.svelte";
+  import { closeBatchEdit } from "$lib/stores/batchEdit";
+  import { closeArduBatchEdit } from "$lib/stores/arduBatchEdit";
   import type { DialogButton, DialogOptions } from "$lib/components/ConfirmDialog.svelte";
   import Toolbar from "$lib/components/Toolbar.svelte";
   import RelayPanel from "$lib/components/RelayPanel.svelte";
@@ -65,6 +69,7 @@
   import UavInfoPanel from "$lib/components/UavInfoPanel.svelte";
   import LogbookPanel from "$lib/components/logbook/LogbookPanel.svelte";
   import MissionPanel from "$lib/components/mission/MissionPanel.svelte";
+  import SystemSwitchDialog from "$lib/components/mission/SystemSwitchDialog.svelte";
   import MavCommandPanel from "$lib/components/control/MavCommandPanel.svelte";
   import FleetPanel from "$lib/components/FleetPanel.svelte";
   import GroupCommandBar from "$lib/components/GroupCommandBar.svelte";
@@ -90,7 +95,7 @@
   import SettingsPanel from "$lib/components/SettingsPanel.svelte";
   import { ensureUserLocation, requestUserLocation, userGeoLocation } from "$lib/helpers/userLocation";
   import { gcsLocation, gcsAccuracyM } from "$lib/stores/gcsLocation";
-  import { fetchAero } from "$lib/stores/airspace";
+  import { fetchAero, resetAero, aeroRetry, aeroDebugUav, aeroSelected } from "$lib/stores/airspace";
   import { PlaybackController } from '$lib/controllers/playbackController';
   import { refreshSerialPorts, connectFC, disconnectFC, startBleScan, stopBleScan, startBleDeviceListener, stopBleDeviceListener, clearBleDevices, disconnectLink, recoverBackendLinks } from '$lib/controllers/connectionController';
   import * as logbookCtrl from '$lib/controllers/logbookController';
@@ -101,7 +106,7 @@
   import type { PhoneWidgetsConfig } from '$lib/controllers/phoneWidgetController';
   import { isValidGpsCoordinate, isArmed } from '$lib/helpers/telemetry';
   import { anyCase } from '$lib/helpers/fileFilters';
-  import { liveTrack, appendLivePoint, clearLiveTrack, backfillLivePoints } from '$lib/stores/liveTrack';
+  import { liveTrack, appendLivePoint, clearLiveTrack, backfillLivePoints, restoreLivePoints, type LiveTrackPoint } from '$lib/stores/liveTrack';
   import { toTelemetryData } from '$lib/adapters/telemetryAdapter';
   import { activeWpNumber, replayWpTotal } from '$lib/stores/navStatus';
   import { missionManagerOpen, missionManagerSelectedId, requestOpenFlightId, requestOpenMissionId, missionLibraryRevision } from '$lib/stores/missionManager';
@@ -144,9 +149,9 @@
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
-  import { editMode, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
+  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, loadArduMissionFromFile, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, loadArduMissionFromFile, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -155,6 +160,8 @@
   import {
     getDefaultFlightlogPath,
     getDefaultRawLogPath,
+    pickedFileName,
+    releasePickedFile,
     type BlackboxImportProgress,
     type Flight,
     type FlightSummary,
@@ -175,12 +182,23 @@
   // re-init; Map3D's `active` prop pauses its render loop while hidden.
   let map3dEverOpened = $state(false);
   $effect(() => { if (mapViewMode === '3d') map3dEverOpened = true; });
-  // Waypoints can only be edited on the full 2D map: entering edit mode leaves 3D and brings the map back
-  // from a mini frame (untracked, so it reacts to the edit-mode transition only).
+  // Edit mode exists on the full 2D map only: entering it leaves 3D. The single-waypoint editor works in
+  // both views; either brings the map back from a video frame (untracked: that transition only) in 2D,
+  // because a restored 3D view would end edit mode and close the editor.
   $effect(() => {
-    if ($editMode) untrack(() => {
-      if (mapViewMode === '3d') mapViewMode = '2d';
-      if (mapInFrame) setMapLocation('main');
+    const editing = $editMode || $arduEditMode;
+    if (editing || $tempEditWp !== null || $arduTempEditWp !== null) untrack(() => {
+      if (editing && mapViewMode === '3d') mapViewMode = '2d';
+      if (mapInFrame) { savedMapViewMode = '2d'; setMapLocation('main'); }
+    });
+  });
+  // A view switch closes the editors (they are placed for the view they opened in); 3D ends edit mode.
+  $effect(() => {
+    const to3d = mapViewMode === '3d';
+    untrack(() => {
+      closeBatchEdit(); closeArduBatchEdit();
+      tempEditWp.set(null); arduTempEditWp.set(null);
+      if (to3d) { editMode.set(false); arduEditMode.set(false); }
     });
   });
   // Edit mode (INAV `editMode` and ArduPilot/PX4 `arduEditMode` alike) lives only while the mission tab is
@@ -194,8 +212,9 @@
   });
   // Map3D instance handle — used to read the 3D camera focus on a 3D→2D switch so
   // the 2D map can re-centre on the same spot (keeping its own zoom).
-  /** 2D map instance — for the trail backfill after the page was hidden (BACKGROUND_TELEMETRY.md). */
-  let mapRef: { appendTrailPoints?: (points: { lat: number; lon: number; mode: string }[]) => void } | undefined = $state();
+  type TrailPoint = { lat: number; lon: number; mode: string };
+  /** 2D map instance — trail backfill after the page was hidden (BACKGROUND_TELEMETRY.md) and a resumed flight's trail. */
+  let mapRef: { appendTrailPoints?: (points: TrailPoint[]) => void; restoreTrail?: (points: TrailPoint[]) => void } | undefined = $state();
   // `connection-lost` while hidden → one reconnect attempt on return (unless the recording-interrupted
   // prompt took over). Not a loop.
   let lostWhileHidden = false;
@@ -509,6 +528,11 @@
   let errorMsg = $state("");
   let navPanelOpen = $state(false);
   let activeTab = $state("uav-info");
+  // A library page's flight list keeps its fold state only within one panel.
+  $effect(() => {
+    void activeTab;
+    forgetLinkedFlightsView();
+  });
   /** The active panel is slid out of view (state intact) — re-click of its rail button. */
   let panelHidden = $state(false);
   // Telemetry Relay dropdown (under the connection bar).
@@ -593,16 +617,28 @@
     // announced (MSP-tunnel probe). Secondaries are announced before their frames, so none is adopted here.
     return ownerGone && (vehicleId === get(activeVehicleId) || !get(vehicles).has(vehicleId));
   }
+  // A resumed flight's earlier track, held until the armed frame that resumed it is through: track
+  // and 2D trail are cleared on that frame, in this same store update.
+  let pendingTrackRestore: { vid: string | null; points: LiveTrackPoint[] } | null = null;
+  function applyTrackRestore(): void {
+    if (!pendingTrackRestore || !armEdgeInit || !prevArmed) return;
+    // The arm state read here is the active vehicle's; another vehicle's restore waits.
+    if (pendingTrackRestore.vid !== null && pendingTrackRestore.vid !== flightStatsOwner) return;
+    const points = pendingTrackRestore.points;
+    pendingTrackRestore = null;
+    setTimeout(() => {
+      const merged = restoreLivePoints(points);
+      mapRef?.restoreTrail?.(merged.map((p) => ({ lat: p.lat, lon: p.lon, mode: p.mode_primary })));
+    }, 0);
+  }
   telemetry.subscribe((t) => {
     liveTelem = t;
-    // Accumulate the live flown track (RAM) for the Terrain Analyzer
     const armed = isArmed(t.armingFlags, t.lastUpdate);
     // Baseline on the first frame that CARRIES the armed state (statusSeen), not any first frame: 5–10 Hz
     // attitude/GPS beat the 1 Hz status after a reconnect and would fake an arm edge (moving Home).
     if (!armEdgeInit && t.statusSeen) { armEdgeInit = true; prevArmed = armed; }
     if (armed && !prevArmed) {
       clearLiveTrack();
-      // reset the flight-stats accumulator for the new flight
       armStartMs = t.lastUpdate || Date.now();
       accMaxAlt = 0; accMaxSpeed = 0; accMaxDist = 0; accMah = 0; accTotalDist = 0;
       accStartLat = null; accStartLon = null; accLastLat = null; accLastLon = null;
@@ -639,9 +675,7 @@
     // reference once from the current fix (mirrored into a manual home below → the widget points to it).
     if (armed && !prevArmed && t.fixType >= 2 && isValidGpsCoordinate(t.lat, t.lon)) {
       if (get(connection).status === 'connected') {
-        // altMsl, NOT t.altitude (relative): Home consumers treat alt as AMSL (the HOME_POSITION /
-        // MSP_WP0 paths store AMSL, Map3D places the "H" absolutely) — the relative alt (~0 at a
-        // ground arm) sank the 3D marker below the terrain by the local elevation.
+        // altMsl, not the relative t.altitude: Home consumers (HOME_POSITION / MSP_WP0, Map3D's "H") treat alt as AMSL.
         homePosition.set({ lat: t.lat, lon: t.lon, alt: t.altMsl, set: true, source: 'fc' });
         launchPoint.set({ lat: t.lat, lng: t.lon });
       } else if (get(homePosition).source !== 'fc') {
@@ -655,6 +689,7 @@
       if (t.statusSeen) armStartMs = 0;
     }
     prevArmed = armed;
+    applyTrackRestore();
   });
 
   // Mirror the manual launch reference into the Home store so the Home widget points at the
@@ -1015,6 +1050,7 @@
     // Auto-refresh the logbook on disconnect (picks up a just-recorded live flight). Disarm is covered by
     // the flight-recording-ended listener.
     if (wasConnected && c.status !== 'connected') {
+      pendingTrackRestore = null;
       void loadLogbook();
       // Lost the FC → the locked home becomes a manual reference (keeps its position so planning
       // continues; the marker reverts to a draggable orange "L").
@@ -1191,13 +1227,15 @@
     const c = get(settings).map.center;
     return { lat: c[0], lon: c[1], radiusKm: cfgKm };
   }
+  // The Debug Monitor's injected position stands in for a connected aircraft (dev builds and --debug releases).
+  const uavPositionLive = $derived(connStatus === 'connected' || $gpsInject.active);
   let radarRefHeld: { lat: number; lon: number } | null = null;
   /** Distance/bearing reference for all tracked vehicles: the connected UAV (valid fix), else the GCS
    *  marker (null when OFF). In ~11 m steps and the SAME object in between: every map consumer rebuilds
    *  its contact markers when the reference changes. */
   const radarReference = $derived.by<{ lat: number; lon: number } | null>(() => {
     const t = $telemetry;
-    if (connStatus === 'connected' && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
+    if (uavPositionLive && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
       const lat = Math.round(t.lat * 1e4) / 1e4;
       const lon = Math.round(t.lon * 1e4) / 1e4;
       if (!radarRefHeld || radarRefHeld.lat !== lat || radarRefHeld.lon !== lon) radarRefHeld = { lat, lon };
@@ -1205,10 +1243,41 @@
     }
     return $gcsLocation;
   });
+  // Terrain under the aircraft in ~500 m cells: a limit over ground is held against MSL minus this.
+  const uavCellLat = $derived(uavPositionLive && $telemetry.fixType >= 2 && isValidGpsCoordinate($telemetry.lat, $telemetry.lon) ? Math.round($telemetry.lat * 200) / 200 : null);
+  const uavCellLon = $derived(uavCellLat == null ? null : Math.round($telemetry.lon * 200) / 200);
+  let uavGroundM = $state<number | null>(null);
+  $effect(() => {
+    const lat = uavCellLat, lon = uavCellLon;
+    if (lat == null || lon == null || !airspaceSettings.enabled) { uavGroundM = null; return; }
+    let cancelled = false;
+    invoke<number | null>('terrain_elevation', { lat, lon })
+      .then((e) => { if (!cancelled) uavGroundM = e; })
+      .catch(() => { if (!cancelled) uavGroundM = null; });
+    return () => { cancelled = true; };
+  });
+  let airspaceUavHeld: { lat: number; lon: number; altMslM: number | null; altAglM: number | null } | null = null;
+  /** The connected aircraft for the Airspace Manager's "inside" hint, in ~11 m / 10 m steps and the same
+   *  object in between; null without a fix. */
+  const airspaceUav = $derived.by(() => {
+    const t = $telemetry;
+    if (!uavPositionLive || !isValidGpsCoordinate(t.lat, t.lon) || t.fixType < 2) return null;
+    const step = (v: number) => Math.round(v / 10) * 10;
+    const msl = resolveTrueMsl(t.altMsl, $altReference, $groundAnchor);
+    // Without terrain data the height over the take-off point stands in; an injected position has none.
+    const agl = msl != null && uavGroundM != null ? step(msl - uavGroundM) : connStatus === 'connected' ? step(t.altitude) : null;
+    const next = { lat: Math.round(t.lat * 1e4) / 1e4, lon: Math.round(t.lon * 1e4) / 1e4, altMslM: msl == null ? null : step(msl), altAglM: agl };
+    const h = airspaceUavHeld;
+    if (!h || h.lat !== next.lat || h.lon !== next.lon || h.altMslM !== next.altMslM || h.altAglM !== next.altAglM) airspaceUavHeld = next;
+    return airspaceUavHeld;
+  });
+  $effect(() => {
+    if (import.meta.env.DEV) aeroDebugUav.set(airspaceUav ? { ...airspaceUav, groundM: uavGroundM, aglFromTerrain: airspaceUav.altMslM != null && uavGroundM != null } : null);
+  });
   /** The same reference unstepped, for the contact list: a formation peer at 30 m needs the exact point. */
   const radarReferenceExact = $derived.by<{ lat: number; lon: number } | null>(() => {
     const t = $telemetry;
-    if (connStatus === 'connected' && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) return { lat: t.lat, lon: t.lon };
+    if (uavPositionLive && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) return { lat: t.lat, lon: t.lon };
     return $gcsLocation;
   });
   /** GCS ground level (m MSL) from terrain data at the GCS location — used as the colour-scale
@@ -1216,7 +1285,7 @@
   let gcsGroundAltM = $state<number | null>(null);
   $effect(() => {
     const g = $gcsLocation;
-    if (connStatus === 'connected' || !g) { gcsGroundAltM = null; return; }
+    if (uavPositionLive || !g) { gcsGroundAltM = null; return; }
     let cancelled = false;
     invoke<number | null>('terrain_elevation', { lat: g.lat, lon: g.lon })
       .then((e) => { if (!cancelled) gcsGroundAltM = e; })
@@ -1227,7 +1296,7 @@
    *  altitude when connected with a fix, else the GCS ground level (null → absolute colours). */
   const radarRefAltM = $derived.by<number | null>(() => {
     const t = $telemetry;
-    if (connStatus === 'connected' && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
+    if (uavPositionLive && isValidGpsCoordinate(t.lat, t.lon) && t.fixType >= 2) {
       return Math.round(t.altMsl / 5) * 5;
     }
     return gcsGroundAltM;
@@ -1293,20 +1362,44 @@
   // Re-aim the online query centre when the 2D/3D view mode flips.
   $effect(() => { void mapViewMode; updateRadarCenter(); });
 
-  // Airspace Manager: fetch the aero layers for a 500 km region around the reference (UAV/GCS, else the
-  // map centre) while enabled. The backend caches the region; we only re-request when the rounded centre,
-  // provider or key changes.
+  // The 2D map centre becomes a second aero fetch centre this far from the reference, and only from the
+  // zoom the 2D map starts drawing airspaces at (no country loads for a zoomed-out pan).
+  const AERO_EXTRA_MIN_KM = 50;
+  const AERO_EXTRA_MIN_ZOOM = 7;
+  // In fetch-key steps: a pan re-runs the fetch effect only when one of these changes.
+  const aeroMapLat = $derived(Math.round($settings.map.center[0] * 10) / 10);
+  const aeroMapLon = $derived(Math.round($settings.map.center[1] * 10) / 10);
+  const aeroMapZoomed = $derived($settings.map.zoom >= AERO_EXTRA_MIN_ZOOM);
+
+  // Airspace Manager: aero layers around the reference (UAV/GCS, else the map centre) plus the map centre
+  // when it is far from the reference, while enabled; re-requested when a rounded centre, provider or key
+  // changes, or the store asks for a retry.
   let lastAeroFetchKey = '';
+  let aeroFreeCentre: { lat: number; lon: number } | null = null;
   $effect(() => {
     const a = airspaceSettings;
     const ref = radarReference; // re-fetch when the UAV/GCS reference moves
-    if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) { lastAeroFetchKey = ''; return; }
-    const c = ref ?? { lat: get(settings).map.center[0], lon: get(settings).map.center[1] };
-    const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}`;
+    const mapCentre = { lat: aeroMapLat, lon: aeroMapLon };
+    // A selected airspace keeps the centre it was loaded for: its fit may zoom out past the gate.
+    const mapZoomed = aeroMapZoomed || $aeroSelected != null;
+    if (!a.enabled || a.provider === 'none' || (a.provider === 'openaip' && !a.apiKey)) {
+      if (lastAeroFetchKey) resetAero();
+      lastAeroFetchKey = '';
+      return;
+    }
+    // Without a reference the centre follows the map from the same zoom on.
+    if (!ref && (mapZoomed || !aeroFreeCentre)) aeroFreeCentre = mapCentre;
+    const c = ref ?? aeroFreeCentre ?? mapCentre;
+    // A camera that follows the aircraft, and the 3D view, leave the stored 2D centre where the user last put it.
+    const mapIsUsers = map2dViewMode === 'free' && mapViewMode === '2d';
+    const extra = ref && mapIsUsers && mapZoomed && haversineDistance(ref.lat, ref.lon, mapCentre.lat, mapCentre.lon) > AERO_EXTRA_MIN_KM * 1000
+      ? mapCentre : null;
+    const extraKey = extra ? `${extra.lat.toFixed(1)},${extra.lon.toFixed(1)}` : '-';
+    const key = `${a.provider}|${a.apiKey}|${c.lat.toFixed(1)},${c.lon.toFixed(1)}|${extraKey}|${$aeroRetry}`;
     if (key === lastAeroFetchKey) return;
     lastAeroFetchKey = key;
     // 200 km airspace radius (few polygons); obstacles/airports/RC are capped to a short range backend-side.
-    void fetchAero(a.provider, a.apiKey, c.lat, c.lon, 200, ['airspaces', 'obstacles', 'airports', 'rc']);
+    void fetchAero(a.provider, a.apiKey, c.lat, c.lon, 200, ['airspaces', 'obstacles', 'airports', 'rc'], extra);
   });
   // Re-push the radar config when ADS-B-via-MSP support changes (connect/disconnect an INAV 8.0+ FC),
   // so the scheduler's MSP-ADSB polling flag tracks it. Guarded against the initial duplicate.
@@ -1446,7 +1539,7 @@
     const onDown = (e: PointerEvent) => {
       if (!logbookHasFlightOnMap || logbookMinimized) return;
       const target = e.target as Element | null;
-      if (target?.closest('.logbook-host, .dialog-backdrop')) return;
+      if (target?.closest('.logbook-host, .dialog-backdrop, .kdlg-backdrop, .error-toast')) return;
       minimizeLogbook();
       // Only on this collapse: a card brought back by hand stays through the next tap on the map.
       hideLogbookOverPlayer();
@@ -1559,27 +1652,42 @@
       setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
       return;
     }
-    panelHidden = false;
     // Terrain Analysis is a full-width overlay shown in place of the panel content.
     if (tabId === 'terrain') {
+      panelHidden = false;
       patchTerrainAnalysis({ open: true });
       return;
     }
-    // Selecting another tab switches away from the terrain overlay
-    patchTerrainAnalysis({ open: false });
-    // A manual tab choice ends the fleet auto-switch (see the selection effect below).
+    // A manual tab choice ends the fleet auto-switch.
     if (!autoFleetSwitching && tabId !== 'fleet') autoFleetPrevTab = null;
+    showTab(tabId);
+    if (tabId === 'logbook') void loadLogbook();
+  }
+
+  // A jump made by code: brings the tab's panel up whatever hid it (closed, hidden, terrain overlay).
+  // selectTab would hide the panel when the tab is the one already showing.
+  function showTab(tabId: string) {
+    panelHidden = false;
+    patchTerrainAnalysis({ open: false });
     activeTab = tabId;
     settings.patch({ activeTab });
-    if (tabId === 'logbook') {
-      logbookMinimized = false;
-      void loadLogbook();
-    }
+    if (tabId === 'logbook') logbookMinimized = false;
     if (!navPanelOpen) {
       navPanelOpen = true;
       settings.patch({ navPanelOpen: true });
       setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
     }
+  }
+
+  // selectTab would hide the Video panel when it is the one already showing.
+  function showVideoPanel() {
+    if (navPanelOpen && !panelHidden && !terrainOpen && activeTab === 'video') return;
+    if (activeTab === 'video' && !terrainOpen) {
+      panelHidden = false;
+      if (!navPanelOpen) toggleNavPanel();
+      return;
+    }
+    selectTab('video');
   }
 
   /** Folder picker for the storage-location settings. Desktop: a real path. Android: the SAF tree picker;
@@ -1726,7 +1834,7 @@
 
   // Set when the flight DB was written by a NEWER Kite (`db-newer:` marker): the logbook shows a "restore a
   // backup or update" notice, stays disabled and never touches the file; cleared on a successful load. The
-  // popup fires once per session and only on that mismatch — other DB errors keep the generic error bar.
+  // popup fires once per session and only on that mismatch — other DB errors keep the generic error toast.
   let logbookDbIncompatible = $state<string | null>(null);
   let dbNewerPopupShown = false;
 
@@ -1934,7 +2042,7 @@
       }
       if (added.length > 0) {
         openedLogs = { dir, flights: [...(openedLogs?.flights ?? []), ...added] };
-        activeTab = 'logbook';
+        showTab('logbook');
         await loadLogbook();
         await selectFlight(added[0].id);
       } else if (!openedLogs) {
@@ -2072,10 +2180,10 @@
     }
   }
 
-  /** Route one log file to the right importer by extension. Single source of truth for the
-   *  one-button import and drag-drop. New formats (e.g. radio CSV later) just add a branch. */
-  async function dispatchImport(filePath: string) {
-    const ext = filePath.split('.').pop()?.toLowerCase() ?? '';
+  /** Route one log file to the right importer by the extension of its real name (`fileName`; a mobile
+   *  document URI need not contain it). Single source of truth for the import button and drag-drop. */
+  async function dispatchImport(filePath: string, fileName: string) {
+    const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
     if (ext === 'bin') {
       await performArdupilotImport(filePath, false); // ArduPilot DataFlash
     } else if (ext === 'ulg') {
@@ -2085,14 +2193,14 @@
     } else if (ext === 'rawmsp' || ext === 'tlog') {
       await performRawImport(filePath); // raw serial log (ADR-049)
     } else {
-      await performBlackboxImport(filePath); // INAV Blackbox text (.txt/.bbl/.bfl)
+      await performBlackboxImport(filePath, fileName); // INAV Blackbox text (.txt/.bbl/.bfl)
     }
   }
 
   /** A Configurator flash download holds one log per arm/disarm cycle, and `blackbox_decode --stdout`
    *  refuses it without `--index`: import every log as its own flight (a single-log file passes no index).
    *  Failures are collected and reported with the count at the end. */
-  async function performBlackboxImport(filePath: string) {
+  async function performBlackboxImport(filePath: string, fileName: string) {
     const logCount = await logbookCtrl.countBlackboxLogs(filePath);
     if (logCount <= 1) {
       await performImport(filePath, undefined, false);
@@ -2119,7 +2227,7 @@
     const lines = [$t('logbook.multiLogSummary', { values: { imported, total: logCount } })];
     if (skipped > 0) lines.push($t('logbook.multiLogSkipped', { values: { count: skipped } }));
     lines.push('', $t('logbook.multiLogFailedHeader', { values: { count: failures.length } }), ...failures);
-    await showInfo($t('logbook.multiLogSummaryTitle', { values: { file: baseName(filePath) } }), lines.join('\n'));
+    await showInfo($t('logbook.multiLogSummaryTitle', { values: { file: fileName } }), lines.join('\n'));
   }
 
   /** One failed log of a multi-log file for a summary, numbered once through the locale. */
@@ -2138,7 +2246,8 @@
   }
 
   async function performKflightImport(filePath: string) {
-    const result = await logbookCtrl.importFromKflight(filePath, flightLogDbPath);
+    const result = await withImportProgress(dbTransferUi, () =>
+      logbookCtrl.importFromKflight(filePath, flightLogDbPath));
     void rehashAglMissions(flightLogDbPath).catch(() => {});
     await loadLogbook();
     let msg = $t('logbook.importKflightResult', {
@@ -2158,6 +2267,7 @@
   /** Only the legacy switch (`KITE_BLACKBOX_LEGACY=1`) needs the external `blackbox_decode`; offer to fetch
    *  it when missing, with progress on the import bar. Returns true when the import can go ahead. */
   async function ensureBlackboxDecoder(): Promise<boolean> {
+    if (isMobile) return true; // the legacy switch is a desktop environment variable
     try {
       if (!(await blackboxLegacyMode())) return true;
     } catch {
@@ -2191,42 +2301,38 @@
    *  .tlog, ArduPilot .bin, PX4 .ulg) they are parsed in-process by the Rust backend; only the legacy
    *  switch (`KITE_BLACKBOX_LEGACY=1`) sends them through the external `blackbox_decode`. */
   const BLACKBOX_EXTS = /\.(txt|bbl|bfl)$/i;
-  /** Extensions offered in the picker / accepted from a drop. Mobile drops the onboard logs (blackbox, .bin,
-   *  .ulg — tens to hundreds of MB; ANDROID_SUPPORT.md §4) and keeps .kflight/.rawmsp/.tlog. The gate is
-   *  the frontend's alone: the backend would decode them on mobile too. */
-  const IMPORT_EXTS = isMobile
-    ? ['kflight', 'rawmsp', 'tlog']
-    : ['txt', 'bbl', 'bfl', 'bin', 'ulg', 'kflight', 'rawmsp', 'tlog'];
+  /** Extensions offered in the desktop picker / accepted from a drop or a mobile pick. */
+  const IMPORT_EXTS = ['txt', 'bbl', 'bfl', 'bin', 'ulg', 'kflight', 'rawmsp', 'tlog'];
+  const isImportable = (name: string) => new RegExp(`\\.(${IMPORT_EXTS.join('|')})$`, 'i').test(name);
 
   /** Import a batch of files, isolating each so one bad/corrupt/non-log file doesn't abort the rest;
    *  failures (with the per-importer reason) are collected and surfaced together. */
   async function importFiles(files: string[]) {
-    // Second line of defence for mobile: a blackbox file can still arrive by a drop or a picker that ignores
-    // the filter, and nothing behind this point stops it.
-    if (isMobile) {
-      const rejected = files.filter((f) => BLACKBOX_EXTS.test(f));
-      files = files.filter((f) => !BLACKBOX_EXTS.test(f));
-      if (rejected.length > 0) {
-        errorMsg = $t('logbook.blackboxUnsupportedMobile', {
-          values: { files: rejected.map(baseName).join(', ') },
-        });
-      }
-      if (files.length === 0) return;
-    }
+    // Routed by the real name: a mobile document URI need not contain it.
+    const picked = isMobile
+      ? await Promise.all(files.map(async (path) => ({ path, name: await pickedFileName(path).catch(() => baseName(path)) })))
+      : files.map((path) => ({ path, name: baseName(path) }));
+    const failures: string[] = [];
+    const importable = picked.filter((p) => {
+      // The mobile picker cannot filter by these extensions, so anything can arrive.
+      if (!isMobile || isImportable(p.name)) return true;
+      failures.push(`${p.name}: ${$t('logbook.importUnsupportedFile', { values: { formats: IMPORT_EXTS.map((e) => `.${e}`).join(' ') } })}`);
+      return false;
+    });
     // INAV blackbox text logs (.txt/.bbl/.bfl): in legacy mode they need blackbox_decode — ensure it
-    // once before the batch (a no-op with the built-in decoder).
-    if (files.some((f) => BLACKBOX_EXTS.test(f)) && !(await ensureBlackboxDecoder())) {
+    // once before the batch (a no-op with the built-in decoder and on mobile).
+    if (importable.some((p) => BLACKBOX_EXTS.test(p.name)) && !(await ensureBlackboxDecoder())) {
       return;
     }
     blackboxImporting = true;
-    const failures: string[] = [];
-    for (const filePath of files) {
+    for (const { path, name } of importable) {
       try {
-        await dispatchImport(filePath);
+        await dispatchImport(path, name);
       } catch (e) {
-        failures.push(`${baseName(filePath)}: ${String(e)}`);
+        failures.push(`${name}: ${String(e)}`);
       }
     }
+    if (isMobile) for (const p of picked) void releasePickedFile(p.path).catch(() => {});
     blackboxImporting = false;
     blackboxImportProgress = null;
     if (failures.length > 0) {
@@ -2234,14 +2340,16 @@
     }
   }
 
-  /** One import action: pick any supported log file(s); the importer is chosen per file by extension. */
+  /** One import action: pick any supported log file(s); the importer is chosen per file by extension.
+   *  Mobile pickers get no filter: they map extensions to MIME types, and the log formats have none,
+   *  so a filter with `txt` would hide `.bbl` / `.tlog` (the name is checked after the pick instead). */
   async function importFlightLog() {
     if (blackboxImporting) return;
     let files: string[];
     try {
       const selected = await open({
         multiple: true,
-        filters: [
+        filters: isMobile ? undefined : [
           {
             name: $t('logbook.allLogsFilter'),
             extensions: anyCase(IMPORT_EXTS),
@@ -2267,7 +2375,7 @@
 
     console.log('[IMPORT] importDroppedFiles called with', paths.length, 'files');
 
-    const supported = paths.filter((p) => new RegExp(`\\.(${IMPORT_EXTS.join('|')})$`, 'i').test(p));
+    const supported = paths.filter(isImportable);
     if (supported.length === 0) return;
     await importFiles(supported);
   }
@@ -2925,8 +3033,9 @@
 
     // Not when only the live half of a pair goes: the flight stays, as its blackbox half.
     const removeVideos = value === 'live' ? null : await offerVideoDelete(dbTransferUi, idsToDelete, flightLogDbPath);
+    const skips = consolidateBattery ? await consolidationSkips(idsToDelete) : null;
     for (const id of idsToDelete) {
-      if (consolidateBattery) await consolidateBatteryUsage(id);
+      if (skips) await consolidateBatteryUsage(id, skips[id]);
       await logbookCtrl.removeFlight(id, flightLogDbPath);
     }
     await removeVideos?.();
@@ -2935,14 +3044,39 @@
     await loadLogbook();
   }
 
-  /** Add a flight's battery usage to its pack's lifetime totals — done before the flight is deleted. */
-  async function consolidateBatteryUsage(flightId: number) {
+  const serialsOf = (list: string | null | undefined) => (list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+  /** Per flight of `ids` the packs it must not add in `consolidateBatteryUsage`; taken before the first
+   *  delete, which ends the partner's link. A pack named by both records of a linked pair gets the pair
+   *  once: only when both go, and from the record its lifetime counts (`countsForPair`). */
+  async function consolidationSkips(ids: number[]): Promise<Record<number, Set<string>>> {
+    const skips: Record<number, Set<string>> = {};
+    for (const id of ids) {
+      const f = await getFlight(id, flightLogDbPath).catch(() => null);
+      if (!f?.linked_flight_id || !f.battery_serial) continue;
+      const own = serialsOf(f.battery_serial);
+      // An unreadable partner: rather nothing added than the flight twice.
+      const partner = await getFlight(f.linked_flight_id, flightLogDbPath).catch(() => null);
+      if (!partner) {
+        skips[id] = new Set(own);
+      } else if (!ids.includes(partner.id) || !countsForPair(f, partner)) {
+        const theirs = serialsOf(partner.battery_serial);
+        skips[id] = new Set(own.filter((s) => theirs.includes(s)));
+      }
+    }
+    return skips;
+  }
+
+  /** Add a flight's battery usage to its packs' lifetime totals, except the packs in `skip` — done before
+   *  the flight is deleted. */
+  async function consolidateBatteryUsage(flightId: number, skip?: Set<string>) {
     const f = await getFlight(flightId, flightLogDbPath).catch(() => null);
     if (!f?.battery_serial) return;
     const mah = f.battery_used_mah ?? 0;
     // A flight on several packs lists their serials comma-separated; each pack gets the whole flight,
     // as the packs' own totals count it.
-    for (const serial of f.battery_serial.split(',').map((s) => s.trim()).filter(Boolean)) {
+    for (const serial of serialsOf(f.battery_serial)) {
+      if (skip?.has(serial)) continue;
       const pack = await batteryDbFindBySerial(serial, flightLogDbPath).catch(() => null);
       if (!pack) continue;
       const cycles = pack.capacity_mah ? mah / pack.capacity_mah : 0;
@@ -2973,9 +3107,10 @@
       // The open flight goes when it is deleted — or its partner, whose track and link it still shows.
       const partner = selectedFlight?.linked_flight_id ?? null;
       if (selectedFlightId != null && (ids.includes(selectedFlightId) || (partner != null && ids.includes(partner)))) forgetSelectedFlight();
+      const skips = consolidateBattery ? await consolidationSkips(ids) : null;
       for (const [i, id] of ids.entries()) {
         progress(i);
-        if (consolidateBattery) await consolidateBatteryUsage(id);
+        if (skips) await consolidateBatteryUsage(id, skips[id]);
         await logbookCtrl.removeFlight(id, flightLogDbPath);
       }
     } catch (e) {
@@ -3248,12 +3383,12 @@
     patchPhoneWidgets(next);
   }
   // Phone map search: the top-most button of the map's corner column — above the 2D/3D and follow
-  // buttons, and above the docked video's toggle while PhoneVideoDock shows it (a live source, the
+  // buttons, and above the docked video's toggle while PhoneVideoDock shows it (a live or retried source, the
   // video not in a widget tile). Not while the map is the docked frame's mini map: no jump goes there.
   const PHONE_CTL_STEP_PX = 46; // 38 px button + 8 px gap, as the corner column
   const phoneSearchShown = $derived(phoneUi && !mapInFrame);
   const phoneSearchBottomPx = $derived(
-    8 + PHONE_CTL_STEP_PX * (hasVideo && $videoState.status === 'live' && !phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed') ? 3 : 2),
+    8 + PHONE_CTL_STEP_PX * (hasVideo && ($videoState.status === 'live' || $videoState.reconnecting) && !phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed') ? 3 : 2),
   );
 
   // The video store needs it: Start then leaves the floating window parked — the tile is the picture.
@@ -3327,7 +3462,8 @@
   const selectedTrackWithPosition = $derived(
     activeReplayTrack.filter((point) => isValidGpsCoordinate(point.lat, point.lon))
   );
-  const mapTrack = $derived(isPrimaryConnected ? [] : selectedTrackWithPosition);
+  // Only with the player: a connect ends the replay, and its track must not return without the control to unload it.
+  const mapTrack = $derived(playbackActive && !isPrimaryConnected ? selectedTrackWithPosition : []);
   const playbackPoint = $derived(
     playbackActive && !isPrimaryConnected && selectedTrackWithPosition.length > 0
       ? selectedTrackWithPosition[Math.min(playbackIndex, selectedTrackWithPosition.length - 1)]
@@ -3367,11 +3503,11 @@
       ? selectedTrackWithPosition[selectedTrackWithPosition.length - 1].timestamp_ms - playbackBaseMs
       : 0,
   );
-  const logbookHasFlightOnMap = $derived(activeTab === 'logbook' && selectedFlight != null && !isPrimaryConnected);
+  const logbookHasFlightOnMap = $derived(activeTab === 'logbook' && playbackActive && selectedFlight != null && !isPrimaryConnected);
   // The replayed flight's recording follows the replay (controllers/videoReplay.ts). Only for the flight's
   // own track: a linked partner's track runs on another clock.
   $effect(() => {
-    const onMap = selectedFlight != null && !isPrimaryConnected && activeReplayTrack === selectedFlightTrack && selectedFlightTrack.length > 1;
+    const onMap = playbackActive && selectedFlight != null && !isPrimaryConnected && activeReplayTrack === selectedFlightTrack && selectedFlightTrack.length > 1;
     // The continuous clock still holds the old time for a frame after a jump or a scrub: only trust it
     // near the 10 Hz step, or the video would go back there once.
     const stepMs = playbackPoint?.timestamp_ms ?? 0;
@@ -3549,6 +3685,7 @@
 
     try {
       if (ans === 'download') await missionDownload();
+      else if (ans === 'upload' && allJumpErrors().length > 0) await showInfo($t('mission.connTitle'), $t('mission.jumpLock'));
       else if (ans === 'upload') await missionUpload();
     } catch (e) {
       await showInfo($t('mission.connTitle'), String(e));
@@ -3750,8 +3887,7 @@
             ],
           });
           if (choice === 'create') {
-            activeTab = 'logbook';
-            settings.patch({ activeTab: 'logbook' });
+            showTab('logbook');
             batteryManagerOpen.set(true);
             batteryManagerCreateSerial.set(serial);
             break;
@@ -3770,8 +3906,7 @@
             chosen: res.vehicle,
           }, flightLogDbPath);
           if (prefill) {
-            activeTab = 'logbook';
-            settings.patch({ activeTab: 'logbook' });
+            showTab('logbook');
             vehicleManagerOpen.set(true);
             vehicleManagerCreatePrefill.set({ ...prefill, platformType: get(connection).fcInfo?.platform_type ?? null });
           }
@@ -3911,13 +4046,12 @@
     return () => document.removeEventListener('click', onClick, true);
   });
 
-  // Jump to a flight in the Logbook when requested (e.g. from the Mission Manager's
-  // "flights with this mission" list).
+  // Jump to a flight in the Logbook when a library page or flight link asks for it.
   $effect(() => {
     const id = $requestOpenFlightId;
     if (id == null) return;
     requestOpenFlightId.set(null);
-    activeTab = 'logbook';
+    untrack(() => showTab('logbook'));
     batteryManagerOpen.set(false); // leave the Battery Manager so the flight detail is shown
     vehicleManagerOpen.set(false); // leave the Vehicle Manager too (same reason)
     void selectFlight(id);
@@ -3928,7 +4062,7 @@
     const id = $requestOpenMissionId;
     if (id == null) return;
     requestOpenMissionId.set(null);
-    activeTab = 'mission';
+    untrack(() => showTab('mission'));
     missionManagerOpen.set(true);
     missionManagerSelectedId.set(id);
   });
@@ -3949,6 +4083,7 @@
         const p = event.payload;
         const vid = p.vehicleId ?? null;
         bumpPendingEpoch(vid);
+        if (pendingTrackRestore?.vid === vid) pendingTrackRestore = null; // that flight is over
         const stats: EndFlightStats = {
           durationSec: p.duration_sec,
           maxAltM: p.max_alt_m,
@@ -3991,6 +4126,17 @@
       awaitingResumeReconnect = false;
       endFlightDialog?.close();
     });
+    // The vehicle may not be announced yet when its recorder reports (MSP-tunnel probe).
+    void listen<{ vehicleId?: string; points: { lat: number; lon: number; alt_msl: number; mode: string; ts_ms: number }[] }>(
+      'flight-track-restored',
+      (event) => {
+        const vid = event.payload.vehicleId ?? null;
+        if (vid !== null && vid !== get(activeVehicleId) && get(vehicles).has(vid)) return;
+        const points = event.payload.points.map((p) => ({ lat: p.lat, lon: p.lon, alt_m: p.alt_msl, mode_primary: p.mode, timestamp_ms: p.ts_ms }));
+        pendingTrackRestore = { vid, points };
+        applyTrackRestore();
+      },
+    );
     // Connection lost while recording (device gone, e.g. USB unplugged) → recovery prompt.
     void listen<{ temp_path: string; craft_name: string; start_time: string; duration_sec: number; sample_count: number; vehicleId?: string }>(
       'flight-recording-interrupted',
@@ -3998,6 +4144,7 @@
         lostWhileHidden = false;
         const vid = event.payload.vehicleId ?? null;
         bumpPendingEpoch(vid);
+        if (pendingTrackRestore?.vid === vid) pendingTrackRestore = null;
         const flown = endedMissionFor(vid); // captured now, the prompt may open later (§5e M3)
         enqueueFlightDialog(vid, () => onRecordingInterrupted(event.payload, vid, flown));
       },
@@ -4351,6 +4498,7 @@
     width={dockW}
     height={dockH}
     widgetActive={phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed')}
+    onopenpanel={showVideoPanel}
   />
   {/if}
   {#if phoneSearchShown}
@@ -4500,6 +4648,8 @@
     onModelOverrideChange={(v) => { modelOverride = v; }}
     playbackTrack={mapTrack}
     {warnAltitudeM}
+    altitudeUnit={interfaceSettings.altitudeUnit}
+    speedUnit={interfaceSettings.speedUnit}
     {replaySource}
     hasLinkedPartner={selectedFlight?.linked_flight_id != null && linkedPartnerTrack.length > 0}
     onSwitchSource={switchReplaySource}
@@ -4584,14 +4734,6 @@
     <DebugPanelCmp onclose={() => debugOpen = false} />
   {/if}
 
-  <!-- ======= ERROR BAR ======= -->
-  {#if errorMsg}
-    <div class="error-bar">
-      <span>{errorMsg}</span>
-      <button class="error-dismiss" onclick={() => (errorMsg = "")}>✕</button>
-    </div>
-  {/if}
-
   <!-- ======= STATUS BAR ======= -->
   {#if !phoneUi}
   <div class="zone-status-bar">
@@ -4631,8 +4773,7 @@
             {connStatus}
             {fcInfo}
             onOpenVehicle={(id) => {
-              activeTab = 'logbook';
-              settings.patch({ activeTab: 'logbook' });
+              showTab('logbook');
               vehicleManagerOpen.set(true);
               vehicleManagerSelectedId.set(id);
             }}
@@ -4676,6 +4817,7 @@
             {warnAltitudeM}
             batteryAlertPct={$settings.batteryAlertPct}
             {systemMessages}
+            systemMessageSound={$settings.systemMessageSound ?? true}
             {logLevel}
             {interfaceSettings}
             radar={radarSettings}
@@ -4769,7 +4911,7 @@
           <!-- Re-init the panel on connect/disconnect + when the FC's geozone/fence capability resolves
                (loaded async after connect) so an already-open panel reflects the new FC without a tab switch. -->
           {#key `${$connection.status}-${geozonesAvailable}-${fenceAvailable}-${rallyAvailable}`}
-            <AirspaceManagerPanel reference={radarReference} distanceUnit={interfaceSettings.distanceUnit} />
+            <AirspaceManagerPanel reference={radarReference} uav={airspaceUav} mapFollows={mapViewMode === '2d' && map2dViewMode !== 'free'} distanceUnit={interfaceSettings.distanceUnit} />
           {/key}
         {:else if activeTab === 'video'}
           <VideoPanel dbPath={flightLogDbPath} transferUi={dbTransferUi} />
@@ -4797,6 +4939,7 @@
     {#if rawTelemetryOpen && connStatus === 'connected'}
       <RawTelemetryModal {telem} onclose={() => (rawTelemetryOpen = false)} />
     {/if}
+    <SystemSwitchDialog />
     <ConfirmDialog bind:this={confirmDialog} />
     {#if dbUpgrade}
       <DbUpgradeNotice title={$t('settings.dbUpgradeTitle')} message={$t('settings.dbUpgradeMsg', { values: { size: formatBackupSize(dbUpgrade.size_bytes) } })} />
@@ -4810,6 +4953,8 @@
     <EndFlightDialog bind:this={endFlightDialog} {interfaceSettings} />
     <RecoveryPrompt bind:this={recoveryPrompt} />
     <DisconnectArmedDialog bind:this={disconnectArmedDialog} />
+    <!-- In this layer, or an open panel (the phone's full-width logbook) covers the message. -->
+    <ErrorToast message={errorMsg} onclose={() => (errorMsg = "")} />
     </div><!-- .panels-inert -->
     {#if dbCompacting}
       <CompactDbModal />
@@ -5407,28 +5552,7 @@
        the free band beside an open panel, as it does on the desktop. */
     --toast-band-left: calc(62px + var(--safe-left, 0px));
   }
-  /* BOTTOM band: between the chip row (+ Debug) and the map-control column (38 + 8 + 8 from the
-     map area's right edge). The error bar sits in the chip row itself, centred and capped to the
-     band instead of spanning the screen; a long message ellipsizes, the ✕ stays. */
-  :global(html.is-phone) .error-bar {
-    left: calc(var(--phone-bottom-w, 0px) + var(--phone-debug-w, 0px) + 8px);
-    right: calc(var(--phone-panel-w, 0px) - var(--phone-shift, 0px) + 54px);
-    bottom: calc(8px + var(--safe-bottom, 0px) + var(--phone-bar-lift, 0px));
-    margin-inline: auto;
-    width: max-content;
-    max-width: calc(100% - var(--phone-bottom-w, 0px) - var(--phone-debug-w, 0px) - var(--phone-panel-w, 0px) + var(--phone-shift, 0px) - 62px);
-    box-sizing: border-box;
-    gap: 8px;
-    border-radius: 6px;
-    transition: right 0.3s ease;
-  }
-  :global(html.is-phone) .error-bar > span {
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /* The resume banner goes one row up (the chip row may hold the error bar at the same time — a
+  /* The resume banner goes one row up (the chip row may hold the error toast at the same time — a
      failed reconnect attempt while waiting for one), centred between the nav rail and the map
      controls and capped to that gap. */
   :global(html.is-phone) .resume-banner {
@@ -5484,31 +5608,6 @@
     :global(html.is-mobile) .panel-bottom-wrap > :global(.widget-panel) {
       width: 100%;
     }
-  }
-
-  /* --- Error Bar --- */
-  .error-bar {
-    position: absolute;
-    bottom: 24px;
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 6px 12px;
-    background: #d40000;
-    color: #fff;
-    font-size: 12px;
-    z-index: 300;
-  }
-
-  .error-dismiss {
-    background: none;
-    border: none;
-    color: #fff;
-    font-size: 14px;
-    cursor: pointer;
-    padding: 0 4px;
   }
 
 </style>

@@ -66,8 +66,8 @@ async function showFailure(ui: DbTransferUi, title: string, error: unknown): Pro
 }
 
 /** After a `.kflight` was written to `kflightPath`: offer to put the flights' recordings beside it.
- *  `flightIds` null = every flight. Returns the line for the caller's result message, '' when nothing
- *  was copied. */
+ *  `flightIds` null = every flight; only that export names the recordings that were not found (a
+ *  selection shows them in the logbook). Returns the lines for the caller's result message. */
 export async function offerVideoExport(
   ui: DbTransferUi,
   flightIds: number[] | null,
@@ -78,7 +78,8 @@ export async function offerVideoExport(
   try {
     const args = { flightIds, ...where(dbPath) };
     const found = await invoke<VideoSet>('flightlog_export_videos_info', args);
-    if (found.count === 0) return '';
+    const missing = flightIds === null && found.missing > 0 ? ui.tr(`${K}.exportAllMissing`, { count: String(found.missing) }) : '';
+    if (found.count === 0) return missing;
     let message = ui.tr(`${K}.exportMsg`, { count: String(found.count), size: formatBackupSize(found.bytes) });
     if (found.missing > 0) message += '\n\n' + ui.tr(`${K}.exportMissing`, { count: String(found.missing) });
     const answer = await ui.show({
@@ -87,10 +88,11 @@ export async function offerVideoExport(
       buttons: [{ label: ui.tr(`${K}.exportCopy`), value: 'copy', primary: true }],
       cancelLabel: ui.tr(`${K}.exportSkip`),
     });
-    if (answer !== 'copy') return '';
+    if (answer !== 'copy') return missing;
     const copied = await copyWithProgress(ui, found.bytes, () =>
       invoke<VideoSet>('flightlog_export_videos', { ...args, outputPath: kflightPath }));
-    return ui.tr(`${K}.exportDone`, { count: String(copied.count), folder: videoFolderName(kflightPath) });
+    const done = ui.tr(`${K}.exportDone`, { count: String(copied.count), folder: videoFolderName(kflightPath) });
+    return missing ? `${done}\n${missing}` : done;
   } catch (e) {
     await showFailure(ui, ui.tr(`${K}.exportTitle`), e);
     return '';

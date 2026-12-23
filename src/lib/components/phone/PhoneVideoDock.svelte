@@ -23,21 +23,28 @@
     height,
     /** The video widget is active in the phone grid → no dock, no button (D4/D5). */
     widgetActive = false,
+    /** Tap on the button while the source is retried: the Video panel has the status and the source choice. */
+    onopenpanel,
   }: {
     left: number;
     top: number;
     width: number;
     height: number;
     widgetActive?: boolean;
+    onopenpanel?: () => void;
   } = $props();
 
   const live = $derived($videoState.status === 'live');
+  /** The source dropped and is being retried: the window parks itself, the amber button opens the Video panel. */
+  const reconnecting = $derived($videoState.reconnecting);
   /** The map sits in this frame (swapped) — +page renders it top-level, the body is omitted. */
-  const mapHere = $derived($videoState.mapLocation === 'floating');
+  const mapHere = $derived(live && $videoState.mapLocation === 'floating');
   // Not in widget edit mode: the window is parked for it (below), and a tap on the button would
   // first end edit mode — which recalls the window — and then toggle it away again, stored.
-  const showButton = $derived(live && !widgetActive && !phoneEdit.editing);
+  const showButton = $derived((live || reconnecting) && !widgetActive && !phoneEdit.editing);
   const open = $derived($videoState.floating && live && !widgetActive);
+  /** Narrow derived: a raw store read would re-run the mount effect on every video-store patch. */
+  const nativeSink = $derived($videoState.nativeSink);
 
   // Mounted once opened while a source is live; with the native sink it stays mounted while parked — re-cutting
   // the Android SurfaceView's transparent region per toggle blanked the map. Only a source going away (or the
@@ -48,19 +55,22 @@
   $effect(() => {
     if (open) {
       mounted = true;
-      requestAnimationFrame(() => { parked = false; });
+      // A hidden WebView defers rAF: a late callback would un-park a window that was closed meanwhile.
+      const raf = requestAnimationFrame(() => { parked = false; });
+      return () => cancelAnimationFrame(raf);
     } else {
       parked = true;
       if (!mounted) return;
       // Parked: stays mounted (see above) — with the native sink only; a DOM video (MJPEG, camera)
       // would keep decoding off screen.
-      if (live && !widgetActive && $videoState.nativeSink) return;
+      if (live && !widgetActive && nativeSink) return;
       if (!frameEl) { mounted = false; return; }
       const el = frameEl;
       const done = () => { el.removeEventListener('transitionend', done); if (parked) mounted = false; };
       el.addEventListener('transitionend', done);
-      // Backstop: a display:none ancestor never fires transitionend.
-      setTimeout(done, 450);
+      // Backstop: no transitionend under a display:none ancestor, or when the frame never left its parked position.
+      const timer = setTimeout(done, 450);
+      return () => { el.removeEventListener('transitionend', done); clearTimeout(timer); };
     }
   });
 
@@ -68,7 +78,8 @@
   // map (+page moves its layer with the frame) and the button becomes a map icon in the corner the 2D/3D controls
   // vacate; double-tap the full-screen video to bring the map back.
   function toggle() {
-    toggleFloating();
+    if (reconnecting) onopenpanel?.();
+    else toggleFloating();
   }
 
   // Widget edit mode parks the docked window (it covers the bottom slots on most screens) and brings it back
@@ -87,10 +98,17 @@
     });
   });
   const label = $derived(
-    mapHere
+    reconnecting
+      ? $t('video.dockReconnecting')
+      : mapHere
       ? ($videoState.floating ? $t('video.dockMapHide') : $t('video.dockMapShow'))
       : ($videoState.floating ? $t('video.dockHide') : $t('video.dockShow')),
   );
+
+  // Live only: without a picture the map would leave the screen for an empty frame.
+  function swapMapIn() {
+    if (live) setMapLocation('floating');
+  }
 
   let videoEl = $state<HTMLVideoElement | null>(null);
   $effect(() => {
@@ -114,7 +132,8 @@
 {#if showButton}
   <button
     class="dock-btn"
-    class:open={$videoState.floating}
+    class:open={$videoState.floating && live}
+    class:warn={reconnecting}
     class:map-mode={mapHere}
     onclick={toggle}
     title={label}
@@ -155,8 +174,8 @@
       <div
         class="dw-body"
         class:nv-active={live && $videoState.nativeSink}
-        ondblclick={mouseDoubleClick(() => setMapLocation('floating'))}
-        use:doubleTap={() => setMapLocation('floating')}
+        ondblclick={mouseDoubleClick(swapMapIn)}
+        use:doubleTap={swapMapIn}
       >
         {#if live && $videoState.nativeSink}
           <!-- Nothing of its own: until the layer is armed the frame's opaque ground covers the map. A
@@ -214,6 +233,10 @@
   .dock-btn.open {
     background: var(--btn-active-bg);
     border-color: #37a8db;
+  }
+  .dock-btn.warn {
+    border-color: #f5a623;
+    color: #f5a623;
   }
   /* Video primary: the 2D/3D + follow buttons are hidden (mini map), the map toggle takes their
      corner. */

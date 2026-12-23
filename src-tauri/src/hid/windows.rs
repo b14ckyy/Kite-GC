@@ -1,24 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Windows HID backend — Windows.Gaming.Input `RawGameController`. Unlike the WGI *Gamepad* projection
-// (which forces an Xbox layout and misclassifies HOTAS / RC-transmitter axes as buttons), the raw
-// controller exposes the device's true axes / buttons / switches. We read the live reading every tick.
-// See docs/archive/MSP_RC_CONTROL.md §6.
-//
-// XInput fallback: on some machines (seen on Windows 11 26100 with the newer `dc1-controller` Xbox
-// driver stack) WGI *lists* an Xbox-class pad — 6 axes / 14 buttons / 0 switches, generic display name —
-// but `GetCurrentReading` never returns a report (timestamp stays 0) and `Gamepad.Gamepads` is empty,
-// while the classic XInput API reads the very same pad fine. So an Xbox-class entry that stays silent
-// AND is absent from `Gamepad.Gamepads` (the discriminator — a working stack lists it there) is read
-// through XInput instead, with the WGI object kept only for identity (name, stable id). The
-// XInput layout is emitted in WGI's raw order (LX LY RX RY LT RT; Menu View A B X Y DPad up/down/left/right
-// LB RB LS RS) so a mapping learned on one source keeps working if the other one takes over.
+// Windows HID backend: WGI `RawGameController` gives true axes / buttons / switches (the Gamepad projection
+// forces an Xbox layout onto HOTAS and RC transmitters). Xbox-class pads that WGI lists but never reads are
+// read through XInput, emitted in WGI's raw control order so one mapping fits both sources.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use windows::Gaming::Input::{Gamepad, GameControllerSwitchPosition, RawGameController};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 use windows::Win32::UI::Input::XboxController::{
     XInputGetState, XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_BUTTON_FLAGS,
     XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT, XINPUT_GAMEPAD_DPAD_UP,
@@ -48,13 +39,19 @@ struct DeviceEntry {
     buttons: usize,
     switches: usize,
     source: Source,
-    /// When this entry was created / last re-armed — the XInput fallback kicks in after
-    /// `XINPUT_FALLBACK_AFTER` of WGI silence (a WGI pad that is merely at rest gets that long to report).
+    /// When this entry was created / last re-armed; WGI gets `XINPUT_FALLBACK_AFTER` from here.
     since: Instant,
+    /// XInput slot of this silent pad and its packet number when first sampled.
+    xinput_seen: Option<(u32, u32)>,
+    /// Since when XInput has reported input that WGI has not.
+    xinput_ahead_since: Option<Instant>,
 }
 
-/// How long an Xbox-class pad may stay silent on WGI before we read it through XInput instead.
+/// How long an Xbox-class pad may stay silent on WGI before XInput is consulted.
 const XINPUT_FALLBACK_AFTER: Duration = Duration::from_millis(1500);
+
+/// How long WGI may lag behind an input XInput already shows (WGI reads only in the foreground).
+const XINPUT_AHEAD_FOR: Duration = Duration::from_millis(300);
 
 /// XInput button order = WGI's raw order for Xbox pads (see module docs).
 const XINPUT_BUTTONS: [XINPUT_GAMEPAD_BUTTON_FLAGS; 14] = [
@@ -79,12 +76,18 @@ fn is_xbox_layout(axes: usize, buttons: usize, switches: usize) -> bool {
     axes == 6 && buttons == 14 && switches == 0
 }
 
-/// The distinctive symptom of the broken stack: WGI lists the pad as a RawGameController but NOT as a
-/// Gamepad. A working stack puts every Xbox-class pad into `Gamepad.Gamepads` within a few hundred
-/// milliseconds, so on a working stack this stays false and the XInput path is never taken — a pad
-/// that merely rests (timestamp 0 until its first input) is left to WGI. Sampled in `rescan()`.
+/// One symptom of the broken stack: a raw controller is listed, but no Gamepad. A working stack lists
+/// every Xbox-class pad there within a few hundred milliseconds. Sampled in `rescan()`.
 fn wgi_gamepads_empty() -> bool {
     Gamepad::Gamepads().map(|v| v.Size().unwrap_or(0) == 0).unwrap_or(true)
+}
+
+/// WGI delivers readings only while a window of this process is the foreground window; XInput always.
+fn kite_in_foreground() -> bool {
+    let mut pid = 0u32;
+    // SAFETY: `pid` is a valid out pointer; a null foreground window leaves it 0.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)) };
+    pid == std::process::id()
 }
 
 /// Live XInput state of `user` (0..=3), or None when nothing is connected there.
@@ -130,8 +133,8 @@ pub struct WgiBackend {
     ids: HashMap<String, usize>,
     next_id: usize,
     last_scan: Option<Instant>,
-    /// `Gamepad.Gamepads().Size() == 0`, sampled once per rescan (500 ms) — the XInput fallback's
-    /// discriminator. Cached so a resting Xbox-layout entry does not cost a WinRT call every 20 ms tick.
+    /// `Gamepad.Gamepads().Size() == 0`, sampled once per rescan (500 ms): one of the two XInput fallback
+    /// triggers, cached so a resting Xbox-layout entry does not cost a WinRT call every 20 ms tick.
     gamepads_empty: bool,
 }
 
@@ -146,7 +149,7 @@ impl WgiBackend {
         }
     }
 
-    /// Re-enumerate connected controllers, preserving stable ids. Returns true if the device set changed.
+    /// Re-enumerate connected controllers, preserving stable ids.
     fn rescan(&mut self) {
         let controllers = match RawGameController::RawGameControllers() {
             Ok(c) => c,
@@ -164,8 +167,7 @@ impl WgiBackend {
             self.devices.drain(..).map(|d| (d.uuid.clone(), d)).collect();
 
         let mut entries = Vec::new();
-        // Intentionally index with GetAt instead of into_iter() — the iterator can crash under some
-        // hosts (see gilrs issue 132).
+        // Index with GetAt, not into_iter(): the iterator can crash under some hosts.
         for i in 0..count {
             let Ok(ctrl) = controllers.GetAt(i) else { continue };
             let uuid = ctrl
@@ -199,6 +201,8 @@ impl WgiBackend {
                 uuid,
                 source: Source::Wgi,
                 since: Instant::now(),
+                xinput_seen: None,
+                xinput_ahead_since: None,
             });
         }
         self.devices = entries;
@@ -236,16 +240,20 @@ impl super::HidBackend for WgiBackend {
             .filter(|d| is_xbox_layout(d.axes, d.buttons, d.switches))
             .count();
         let self_gamepads_empty = self.gamepads_empty;
+        // With several Xbox-class pads the rank may name the wrong slot: another pad's input is no evidence.
+        let only_xbox_pad =
+            self.devices.iter().filter(|d| is_xbox_layout(d.axes, d.buttons, d.switches)).count() == 1;
         let dev = self.devices.iter_mut().find(|d| d.id == id)?;
 
         if let Source::XInput(user) = dev.source {
             if let Some(snap) = xinput_snapshot(id, user) {
                 return Some(snap);
             }
-            // The XInput slot went away (unplugged / re-enumerated): back to WGI, grace period re-armed.
             log::info!("[hid] '{}' lost its XInput slot {user} — back to Windows.Gaming.Input", dev.name);
             dev.source = Source::Wgi;
             dev.since = Instant::now();
+            dev.xinput_seen = None;
+            dev.xinput_ahead_since = None;
         }
 
         let mut buttons = vec![false; dev.buttons];
@@ -256,19 +264,44 @@ impl super::HidBackend for WgiBackend {
             .GetCurrentReading(&mut buttons, &mut switches, &mut axes)
             .ok()?;
 
-        // WGI returns a zero-initialised reading (all axes 0.0 → −1.0 after remap) with timestamp 0
-        // until the device delivers its first report — some controllers stay silent at rest. Suppress
-        // it so we never surface/stream bogus neutral values at startup; the first input (any movement)
-        // produces a real reading. evdev (Linux) reads the kernel's cached state, so it isn't affected.
+        // Timestamp 0 = no report yet: WGI hands out a zero-initialised reading (every axis at −1 after
+        // the remap) until the first input, and some pads stay silent at rest. Never surface it.
         if timestamp == 0 {
-            // Xbox-class pad, still silent after the grace period AND missing from Gamepad.Gamepads → the
-            // broken stack: read it through XInput (module docs). A resting pad on a working stack is in
-            // Gamepads and stays on WGI.
-            if is_xbox_layout(dev.axes, dev.buttons, dev.switches) && dev.since.elapsed() >= XINPUT_FALLBACK_AFTER && self_gamepads_empty {
-                if let Some(user) = (0..4u32).filter(|u| xinput_state(*u).is_some()).nth(xbox_rank) {
+            if is_xbox_layout(dev.axes, dev.buttons, dev.switches) && dev.since.elapsed() >= XINPUT_FALLBACK_AFTER {
+                // Once the slot is known only that one is asked: XInputGetState on an empty slot is slow.
+                let slot = match dev.xinput_seen {
+                    Some((user, _)) => xinput_state(user).map(|st| (user, st)),
+                    None => (0..4u32).filter_map(|u| xinput_state(u).map(|st| (u, st))).nth(xbox_rank),
+                };
+                let Some((user, st)) = slot else {
+                    dev.xinput_seen = None;
+                    dev.xinput_ahead_since = None;
+                    // Nothing at this rank: look again after the grace period, not every tick.
+                    if !self_gamepads_empty {
+                        dev.since = Instant::now();
+                    }
+                    return None;
+                };
+                // A resting pad is silent on both APIs, and WGI reads only while Kite has the foreground:
+                // XInput input that WGI still lacks after `XINPUT_AHEAD_FOR` in the foreground is the
+                // broken stack, whatever `Gamepad.Gamepads` says.
+                match dev.xinput_seen {
+                    Some((_, packet)) if packet == st.dwPacketNumber => {}
+                    Some(_) if kite_in_foreground() => {
+                        dev.xinput_ahead_since.get_or_insert_with(Instant::now);
+                    }
+                    _ => {
+                        dev.xinput_seen = Some((user, st.dwPacketNumber));
+                        dev.xinput_ahead_since = None;
+                    }
+                }
+                let ahead = only_xbox_pad
+                    && dev.xinput_ahead_since.is_some_and(|t| t.elapsed() >= XINPUT_AHEAD_FOR);
+                if self_gamepads_empty || ahead {
                     log::info!(
-                        "[hid] '{}' delivers no Windows.Gaming.Input readings — reading it through XInput (user {user})",
-                        dev.name
+                        "[hid] '{}' delivers no Windows.Gaming.Input readings — reading it through XInput (user {user}, {})",
+                        dev.name,
+                        if self_gamepads_empty { "Gamepad list empty" } else { "XInput ahead of WGI" }
                     );
                     dev.source = Source::XInput(user);
                     return xinput_snapshot(id, user);
@@ -276,6 +309,8 @@ impl super::HidBackend for WgiBackend {
             }
             return None;
         }
+        dev.xinput_seen = None;
+        dev.xinput_ahead_since = None;
 
         Some(HidSnapshot {
             id,

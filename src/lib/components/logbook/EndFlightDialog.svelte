@@ -41,6 +41,7 @@
 
 <script lang="ts">
   import Toggle from '$lib/components/panel/Toggle.svelte';
+  import Dialog from '$lib/components/panel/Dialog.svelte';
   import { t } from 'svelte-i18n';
   import { get } from 'svelte/store';
   import type { InterfaceSettings } from '$lib/stores/settings';
@@ -112,6 +113,28 @@
   // saved; if it matches no pack the caller offers to create one (see +page onRecordingEnded).
   let batteries = $state<BatteryPack[]>([]);
   let listOpen = $state(false);
+
+  // The list sits in the dialog's scroll field, which clips it: it opens toward the side with more room,
+  // capped to that room. Rects are in screen px, the layer is scaled by a transform: hence `k`.
+  let comboEl = $state<HTMLDivElement | null>(null);
+  let listUp = $state(false);
+  let listMax = $state(120);
+  $effect(() => {
+    if (!listOpen || filteredBatteries.length === 0 || !comboEl) return;
+    let field = comboEl.parentElement;
+    while (field && !/auto|scroll/.test(getComputedStyle(field).overflowY)) field = field.parentElement;
+    if (!field) return;
+    const f = field.getBoundingClientRect();
+    const c = comboEl.getBoundingClientRect();
+    const k = f.height > 0 ? field.offsetHeight / f.height : 1;
+    // 16: list margin, padding and border plus the field's border, with a little slack.
+    const below = (f.bottom - c.bottom) * k - 16;
+    const above = (c.top - f.top) * k - 16;
+    const need = Math.min(120, comboEl.querySelector('ul')?.scrollHeight ?? 120);
+    const up = below < need && above > below;
+    listUp = up;
+    listMax = Math.max(28, Math.min(120, up ? above : below));
+  });
 
   // `serial` is a comma-separated list (one flight may link several packs). It's kept input-normalized
   // (upper alnum + the separators) live. The picker operates on the *active* (last) token being typed;
@@ -225,8 +248,6 @@
     });
   }
   function confirmDiscard() { settle({ batterySerial: '', notes: '', linkMission: false, discard: true }); }
-  // Modal: deliberately no backdrop-click / Escape dismissal — closing is an explicit Save or
-  // Discard (a stray click next to the popup must not lose the just-recorded flight).
 
   let ui = $derived(interfaceSettings);
   function fmtAlt(m: number | null | undefined): string { return m == null ? '—' : formatConverted(convertAltitude(m, ui.altitudeUnit), 1); }
@@ -235,136 +256,124 @@
 </script>
 
 {#if open && stats}
-  <!-- Modal: the backdrop intentionally has no click/Escape handler so it can't be dismissed by
-       a stray click — the flight is only kept (Save) or dropped (Discard) by an explicit button. -->
-  <div class="dialog-backdrop">
-    <div class="dialog-box">
-      <div class="dialog-title">{$t('endFlight.title')}</div>
-
-      <div class="fc-info-grid">
-        <span class="fc-label">{$t('logbook.duration')}</span><span class="fc-value">{formatDurationSec(stats.durationSec)}</span>
-        <span class="fc-label">{$t('logbook.totalDistance')}</span><span class="fc-value">{fmtDist(stats.totalDistM)}</span>
-        <span class="fc-label">{$t('logbook.maxAlt')}</span><span class="fc-value">{fmtAlt(stats.maxAltM)}</span>
-        <span class="fc-label">{$t('logbook.maxSpeed')}</span><span class="fc-value">{fmtSpeed(stats.maxSpeedMs)}</span>
-        <span class="fc-label">{$t('logbook.maxDistance')}</span><span class="fc-value">{fmtDist(stats.maxDistM)}</span>
-        <span class="fc-label">{$t('logbook.batteryUsed')}</span><span class="fc-value">{stats.batteryUsedMah ?? '—'} mAh</span>
-        {#if stats.locationName}
-          <span class="fc-label">{$t('logbook.location')}</span><span class="fc-value">{stats.locationName}</span>
-        {/if}
-      </div>
-
-      {#if recorded}
-        <div class="ef-divider"></div>
-        {#if identity}
-          <label class="fld">
-            <span class="fld-label">{$t('endFlight.vehicle')}</span>
-            <select class="fld-input" bind:value={vehicleId}>
-              <option value={null}>{$t('endFlight.vehicleNone')}</option>
-              {#each vehicleOptions as v (v.id)}<option value={v.id}>{vehiclePickLabel(v)}</option>{/each}
-            </select>
-            {#if vehicleHint}<span class="vehicle-hint" class:vehicle-hint-warn={resolution?.uid_conflict && vehicleId === resolution?.vehicle?.id}>{vehicleHint}</span>{/if}
-          </label>
-        {/if}
-        <label class="fld">
-          <span class="fld-label">{$t('endFlight.battery')}</span>
-          <div class="battery-combo">
-            <!-- svelte-ignore a11y_autofocus -->
-            <input
-              class="fld-input"
-              type="text"
-              placeholder={$t('endFlight.batteryHint')}
-              value={serial}
-              autofocus
-              autocapitalize="characters"
-              autocomplete="off"
-              spellcheck="false"
-              onfocus={() => (listOpen = true)}
-              oninput={(e) => { serial = normalizeSerialInput(e.currentTarget.value); listOpen = true; }}
-              onblur={() => setTimeout(() => (listOpen = false), 120)}
-            />
-            {#if listOpen && filteredBatteries.length > 0}
-              <ul class="battery-dropdown">
-                {#each filteredBatteries as b (b.id)}
-                  <li>
-                    <button type="button" class="battery-opt" onmousedown={(e) => { e.preventDefault(); pickSerial(b.serial); }}>
-                      <span class="bo-serial">{b.serial}</span>
-                      {#if batteryMeta(b)}<span class="bo-meta">{batteryMeta(b)}</span>{/if}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </div>
-          {#if serialIsNew}<span class="battery-new-hint">{$t('endFlight.batteryNewHint')}</span>{/if}
-        </label>
-        <label class="fld">
-          <span class="fld-label">{$t('logbook.notes')}</span>
-          <textarea class="fld-input fld-area" rows="2" bind:value={notes}></textarea>
-        </label>
-        {#if missionConfirm}
-          <div class="ef-check">
-            <Toggle bind:checked={linkMission} id="ef-link-mission" />
-            <label for="ef-link-mission">{$t('endFlight.linkMission')}</label>
-          </div>
-        {/if}
-        {#if confirmingArchived && archivedMatch}
-          <div class="ef-discard-warn">
-            {$t('endFlight.batteryArchivedWarn', { values: { status: $t(`batteryMgr.statusVal.${archivedMatch.status}`) } })}
-          </div>
-          <div class="dialog-buttons">
-            <button class="dialog-btn" onclick={() => (confirmingArchived = false)}>{$t('endFlight.cancel')}</button>
-            <button class="dialog-btn dialog-btn-danger" onclick={save}>{$t('endFlight.batteryArchivedYes')}</button>
-          </div>
-        {:else if confirmingDiscard}
-          <div class="ef-discard-warn">{$t('endFlight.discardConfirm')}</div>
-          <div class="dialog-buttons">
-            <button class="dialog-btn" onclick={() => (confirmingDiscard = false)}>{$t('endFlight.cancel')}</button>
-            <button class="dialog-btn dialog-btn-danger" onclick={confirmDiscard}>{$t('endFlight.discardConfirmYes')}</button>
-          </div>
-        {:else}
-          <div class="dialog-buttons">
-            <button class="dialog-btn dialog-btn-danger" onclick={() => (confirmingDiscard = true)}>{$t('endFlight.discard')}</button>
-            <span class="ef-spacer"></span>
-            <button class="dialog-btn dialog-btn-primary" onclick={save}>{$t('endFlight.save')}</button>
-          </div>
-        {/if}
-      {:else}
-        <div class="ef-note">{$t('endFlight.notRecordedHint')}</div>
-        <div class="dialog-buttons">
-          <button class="dialog-btn dialog-btn-primary" onclick={() => settle(null)}>{$t('endFlight.close')}</button>
-        </div>
+  <!-- No onclose: neither Escape nor a stray click next to it may lose the just-recorded flight. -->
+  <Dialog title={$t('endFlight.title')} width={510}>
+    <div class="fc-info-grid">
+      <span class="fc-label">{$t('logbook.duration')}</span><span class="fc-value">{formatDurationSec(stats.durationSec)}</span>
+      <span class="fc-label">{$t('logbook.totalDistance')}</span><span class="fc-value">{fmtDist(stats.totalDistM)}</span>
+      <span class="fc-label">{$t('logbook.maxAlt')}</span><span class="fc-value">{fmtAlt(stats.maxAltM)}</span>
+      <span class="fc-label">{$t('logbook.maxSpeed')}</span><span class="fc-value">{fmtSpeed(stats.maxSpeedMs)}</span>
+      <span class="fc-label">{$t('logbook.maxDistance')}</span><span class="fc-value">{fmtDist(stats.maxDistM)}</span>
+      <span class="fc-label">{$t('logbook.batteryUsed')}</span><span class="fc-value">{stats.batteryUsedMah ?? '—'} mAh</span>
+      {#if stats.locationName}
+        <span class="fc-label">{$t('logbook.location')}</span><span class="fc-value">{stats.locationName}</span>
       {/if}
     </div>
-  </div>
+
+    {#if recorded}
+      <div class="ef-divider"></div>
+      {#if identity}
+        <label class="fld">
+          <span class="fld-label">{$t('endFlight.vehicle')}</span>
+          <select class="fld-input" bind:value={vehicleId}>
+            <option value={null}>{$t('endFlight.vehicleNone')}</option>
+            {#each vehicleOptions as v (v.id)}<option value={v.id}>{vehiclePickLabel(v)}</option>{/each}
+          </select>
+          {#if vehicleHint}<span class="vehicle-hint" class:vehicle-hint-warn={resolution?.uid_conflict && vehicleId === resolution?.vehicle?.id}>{vehicleHint}</span>{/if}
+        </label>
+      {/if}
+      <label class="fld">
+        <span class="fld-label">{$t('endFlight.battery')}</span>
+        <div class="battery-combo" bind:this={comboEl}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input
+            class="fld-input"
+            type="text"
+            placeholder={$t('endFlight.batteryHint')}
+            value={serial}
+            autofocus
+            autocapitalize="characters"
+            autocomplete="off"
+            spellcheck="false"
+            onfocus={() => (listOpen = true)}
+            oninput={(e) => { serial = normalizeSerialInput(e.currentTarget.value); listOpen = true; }}
+            onblur={() => setTimeout(() => (listOpen = false), 120)}
+          />
+          {#if listOpen && filteredBatteries.length > 0}
+            <ul class="battery-dropdown" class:battery-dropdown-up={listUp} style:max-height={`${listMax}px`}>
+              {#each filteredBatteries as b (b.id)}
+                <li>
+                  <button type="button" class="battery-opt" onmousedown={(e) => { e.preventDefault(); pickSerial(b.serial); }}>
+                    <span class="bo-serial">{b.serial}</span>
+                    {#if batteryMeta(b)}<span class="bo-meta">{batteryMeta(b)}</span>{/if}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+        {#if serialIsNew}<span class="battery-new-hint">{$t('endFlight.batteryNewHint')}</span>{/if}
+      </label>
+      <label class="fld">
+        <span class="fld-label">{$t('logbook.notes')}</span>
+        <textarea class="fld-input fld-area" rows="2" bind:value={notes}></textarea>
+      </label>
+      {#if missionConfirm}
+        <div class="ef-check">
+          <Toggle bind:checked={linkMission} id="ef-link-mission" />
+          <label for="ef-link-mission">{$t('endFlight.linkMission')}</label>
+        </div>
+      {/if}
+    {:else}
+      <div class="ef-note">{$t('endFlight.notRecordedHint')}</div>
+    {/if}
+
+    {#snippet buttons()}
+      {#if !recorded}
+        <button class="dialog-btn dialog-btn-primary" onclick={() => settle(null)}>{$t('endFlight.close')}</button>
+      {:else if confirmingArchived && archivedMatch}
+        <div class="ef-discard-warn">
+          {$t('endFlight.batteryArchivedWarn', { values: { status: $t(`batteryMgr.statusVal.${archivedMatch.status}`) } })}
+        </div>
+        <button class="dialog-btn" onclick={() => (confirmingArchived = false)}>{$t('endFlight.cancel')}</button>
+        <button class="dialog-btn dialog-btn-danger" onclick={save}>{$t('endFlight.batteryArchivedYes')}</button>
+      {:else if confirmingDiscard}
+        <div class="ef-discard-warn">{$t('endFlight.discardConfirm')}</div>
+        <button class="dialog-btn" onclick={() => (confirmingDiscard = false)}>{$t('endFlight.cancel')}</button>
+        <button class="dialog-btn dialog-btn-danger" onclick={confirmDiscard}>{$t('endFlight.discardConfirmYes')}</button>
+      {:else}
+        <button class="dialog-btn dialog-btn-danger" onclick={() => (confirmingDiscard = true)}>{$t('endFlight.discard')}</button>
+        <span class="kdlg-spacer"></span>
+        <button class="dialog-btn dialog-btn-primary" onclick={save}>{$t('endFlight.save')}</button>
+      {/if}
+    {/snippet}
+  </Dialog>
 {/if}
 
 <style>
-  .dialog-backdrop { position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; }
-  .dialog-box { background: #2e2e2e; border: 1px solid rgba(55, 168, 219, 0.45); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); padding: 20px 24px 16px; min-width: min(390px, 100%); max-width: 510px; }
-  .dialog-title { font-size: 14px; font-weight: 700; color: #e0e0e0; margin-bottom: 14px; }
-
   .fc-info-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 13px; }
   .fc-label { color: #949494; }
   .fc-value { color: #e0e0e0; font-weight: 600; }
 
   .ef-divider { height: 1px; background: #3a3a3a; margin: 14px 0 12px; }
-  .ef-note { font-size: 12px; color: #949494; margin: 12px 0 4px; }
+  .ef-note { font-size: 12px; color: #949494; margin: 12px 0 0; }
 
   .fld { display: block; margin-bottom: 12px; }
+  .fld:last-child { margin-bottom: 0; }
   .fld-label { display: block; font-size: 11px; font-weight: 600; color: #949494; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
-  .fld-input { box-sizing: border-box; width: 100%; padding: 6px 8px; font-size: 13px; color: #e0e0e0; background: #1f1f1f; border: 1px solid #444; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  .fld-input { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; font-size: 12px; color: #e0e0e0; background: #434343; border: 1px solid #555; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
   .fld-input:focus { outline: none; border-color: #37a8db; }
-  .fld-area { resize: vertical; }
+  .fld-area { height: auto; padding: 5px 8px; resize: vertical; }
 
-  /* Battery serial combobox: filter input + dropdown of existing packs. */
   .battery-combo { position: relative; }
   .battery-dropdown {
     position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
     margin: 2px 0 0; padding: 4px; list-style: none;
-    max-height: 120px; overflow-y: auto;
+    overflow-y: auto;
     background: #262626; border: 1px solid #444; border-radius: 4px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   }
+  .battery-dropdown-up { top: auto; bottom: 100%; margin: 0 0 2px; }
   .battery-opt {
     display: flex; align-items: baseline; gap: 8px; width: 100%;
     padding: 5px 8px; border: none; border-radius: 3px; background: transparent;
@@ -377,13 +386,11 @@
   .vehicle-hint { display: block; margin-top: 4px; font-size: 11px; color: #949494; }
   .vehicle-hint-warn { color: #e0b050; }
 
-  .ef-check { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #e0e0e0; margin: 4px 0 18px; }
+  .ef-check { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #e0e0e0; margin: 4px 0 2px; }
   .ef-check label { cursor: pointer; }
 
-  .ef-discard-warn { font-size: 12px; color: #f0b0b0; background: rgba(212, 0, 0, 0.12); border: 1px solid rgba(212, 0, 0, 0.4); border-radius: 4px; padding: 8px 10px; margin: 10px 0 12px; }
+  .ef-discard-warn { font-size: 12px; color: #f0b0b0; background: rgba(212, 0, 0, 0.12); border: 1px solid rgba(212, 0, 0, 0.4); border-radius: 4px; padding: 8px 10px; flex: 1 0 100%; box-sizing: border-box; }
 
-  .dialog-buttons { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; }
-  .ef-spacer { flex: 1 1 auto; }
   .dialog-btn { height: 28px; padding: 0 14px; font-size: 12px; font-weight: 600; border-radius: 4px; border: 1px solid #555; background: #434343; color: #e0e0e0; cursor: pointer; transition: background 0.15s; }
   .dialog-btn:hover { background: #505050; }
   .dialog-btn-primary { background: #1a6b94; border-color: #2590c8; color: #fff; }

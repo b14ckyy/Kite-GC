@@ -4,9 +4,8 @@
 -->
 
 <script lang="ts">
-  // Batch-edit popup for selected ArduPilot/PX4 waypoints — counterpart of BatchEditPopup (INAV): one APPLY (undo-
-  // friendly), "---" where values differ. Altitude + relative change, frame toggle (mixed frames block the absolute
-  // field), and Add action (a DO_ command appended to every selected WP).
+  // Batch edit for the selected ArduPilot/PX4 waypoints, counterpart of BatchEditPopup: one Apply = one undo
+  // step; "---" marks values that differ.
   import { t } from 'svelte-i18n';
   import { get } from 'svelte/store';
   import {
@@ -61,7 +60,7 @@
   let pendingAction = $state<ArduAction | null>(null);
   let initAlt = NaN;
   let busy = $state(false);
-  let loaded = false;
+  let loadedKey = '';
 
   /** Common raw value across a list, or NaN if they differ / empty. */
   function commonRaw(vals: number[]): number {
@@ -75,14 +74,11 @@
     pendingAction = null;
   }
 
-  // Load once when the popup opens.
+  // Load when the popup opens and when the selection changes while it is open; value edits keep the fields.
   $effect(() => {
-    if ($arduBatchEdit && !loaded) {
-      load();
-      loaded = true;
-    } else if (!$arduBatchEdit) {
-      loaded = false;
-    }
+    const key = $arduBatchEdit ? selWps.map((x) => x.i).join(',') : '';
+    if (key && key !== loadedKey) load();
+    loadedKey = key;
   });
 
   // Close if the selection empties (e.g. leaving edit mode clears it).
@@ -97,14 +93,25 @@
     if (s !== lastSystem) { lastSystem = s; closeArduBatchEdit(); }
   });
 
-  // Click / tap anywhere outside the popup closes it (the opening context-menu click already fired its
-  // pointerdown before the popup existed, so it never self-closes).
+  // Click / tap outside closes it, except on the map and the waypoint table: picks there change the
+  // selection, and the layer moves or closes the popup with it.
   let popupEl: HTMLDivElement | undefined = $state();
   function onWinPointerDown(e: PointerEvent) {
     if (!$arduBatchEdit) return;
     if (popupEl && e.target instanceof Node && popupEl.contains(e.target)) return;
+    if (e.target instanceof Element && e.target.closest('.leaflet-container, .wp-row')) return;
     closeArduBatchEdit();
   }
+
+  // Right of the marker, or left of it where the window ends.
+  let popW = $state(0);
+  let popH = $state(0);
+  const pos = $derived.by(() => {
+    const a = $arduBatchEdit;
+    if (!a) return { x: 0, y: 0 };
+    const x = a.right + 8 + popW > window.innerWidth ? a.left - 8 - popW : a.right + 8;
+    return { x: Math.max(0, Math.min(x, window.innerWidth - popW)), y: Math.max(0, Math.min(a.top, window.innerHeight - popH)) };
+  });
 
   // ── Frame toggle: unify ALL selected location WPs to one frame ──────
   function cycleFrame() {
@@ -191,7 +198,7 @@
 
 {#if $arduBatchEdit}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="batch-popup" bind:this={popupEl} style="left:{$arduBatchEdit.x}px; top:{$arduBatchEdit.y}px;">
+  <div class="batch-popup ctl-flight" bind:this={popupEl} bind:offsetWidth={popW} bind:offsetHeight={popH} style="left:{pos.x}px; top:{pos.y}px;">
     <div class="bp-header">
       <span class="bp-title">{$t('mission.batchEdit')} · {selWps.length}</span>
       <button class="bp-x" onclick={closeArduBatchEdit} title={$t('video.close')}>✕</button>
@@ -299,13 +306,15 @@
     flex-shrink: 0;
   }
   .bp-toggle {
+    box-sizing: border-box;
+    height: var(--ctl-h);
     flex-shrink: 0;
     min-width: 46px;
     background: #333;
     color: #cfe8f5;
     border: 1px solid rgba(55, 168, 219, 0.4);
     border-radius: 4px;
-    padding: 4px 6px;
+    padding: 0 6px;
     font-size: 11px;
     cursor: pointer;
   }
@@ -333,11 +342,13 @@
     border-top: 1px solid #444;
   }
   .bp-apply {
+    box-sizing: border-box;
+    height: var(--ctl-h);
     background: rgba(55, 168, 219, 0.18);
     color: #cfe8f5;
     border: 1px solid rgba(55, 168, 219, 0.5);
     border-radius: 5px;
-    padding: 5px 14px;
+    padding: 0 14px;
     font-weight: 600;
     cursor: pointer;
   }
