@@ -8,45 +8,50 @@ use std::path::Path;
 
 use chrono::Duration;
 
+use super::track_height::{has_valid_gps, track_heights, HeightRef};
 use super::types::{Flight, TelemetryRecord};
 
-/// Get the best altitude for a record.
-/// Preference: nav_alt_m (INAV fused, relative to home) → baro_alt_m (relative to home).
-/// Returns altitude relative to home/launch point.
-fn best_alt_relative(r: &TelemetryRecord) -> f64 {
-    r.nav_alt_m.unwrap_or_else(|| r.baro_alt_m.unwrap_or(0.0))
+fn kml_mode(href: HeightRef) -> &'static str {
+    match href {
+        HeightRef::Msl | HeightRef::Anchored(_) => "absolute",
+        // Google Earth reads this as "above the ground below each point": only for a track without sea level.
+        HeightRef::Launch => "relativeToGround",
+    }
 }
 
-/// Ramer-Douglas-Peucker track simplification in 3D.
-/// Reduces GPS jitter (especially during hover) while preserving the flight path shape.
-fn simplify_track_dp<'a>(track: &[&'a TelemetryRecord], epsilon: f64) -> Vec<&'a TelemetryRecord> {
+/// A record with the height the export writes for it.
+#[derive(Clone, Copy)]
+struct Fix<'a> {
+    r: &'a TelemetryRecord,
+    h: f64,
+}
+
+/// Ramer-Douglas-Peucker in 3D on the written heights, so `epsilon` bounds the error of the exported track.
+fn simplify_track_dp<'a>(track: &[Fix<'a>], epsilon: f64) -> Vec<Fix<'a>> {
     if track.len() <= 2 {
         return track.to_vec();
     }
     dp_recurse(track, epsilon)
 }
 
-fn dp_recurse<'a>(track: &[&'a TelemetryRecord], epsilon: f64) -> Vec<&'a TelemetryRecord> {
+fn dp_recurse<'a>(track: &[Fix<'a>], epsilon: f64) -> Vec<Fix<'a>> {
     if track.len() <= 2 {
         return track.to_vec();
     }
-    let first = track.first().unwrap();
-    let last = track.last().unwrap();
+    let first = track[0];
+    let last = track[track.len() - 1];
 
-    let (lat0, lon0) = (first.lat.unwrap_or(0.0), first.lon.unwrap_or(0.0));
-    let (lat1, lon1) = (last.lat.unwrap_or(0.0), last.lon.unwrap_or(0.0));
-    let alt0 = best_alt_relative(first);
-    let alt1 = best_alt_relative(last);
+    let (lat0, lon0) = (first.r.lat.unwrap_or(0.0), first.r.lon.unwrap_or(0.0));
+    let (lat1, lon1) = (last.r.lat.unwrap_or(0.0), last.r.lon.unwrap_or(0.0));
 
     let mut max_dist = 0.0f64;
     let mut max_idx = 0usize;
 
-    for (offset, r) in track[1..track.len() - 1].iter().enumerate() {
-        let lat = r.lat.unwrap_or(0.0);
-        let lon = r.lon.unwrap_or(0.0);
-        let alt = best_alt_relative(r);
+    for (offset, f) in track[1..track.len() - 1].iter().enumerate() {
+        let lat = f.r.lat.unwrap_or(0.0);
+        let lon = f.r.lon.unwrap_or(0.0);
         let d = point_to_line_distance_3d(
-            lat, lon, alt, lat0, lon0, alt0, lat1, lon1, alt1,
+            lat, lon, f.h, lat0, lon0, first.h, lat1, lon1, last.h,
         );
         if d > max_dist {
             max_dist = d;
@@ -61,7 +66,7 @@ fn dp_recurse<'a>(track: &[&'a TelemetryRecord], epsilon: f64) -> Vec<&'a Teleme
         left.extend(right);
         left
     } else {
-        vec![*first, *last]
+        vec![first, last]
     }
 }
 
@@ -109,42 +114,22 @@ fn point_to_line_distance_3d(
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
-/// Check if a GPS coordinate is valid (not 0,0 / NaN / out of range).
-fn is_valid_gps(lat: f64, lon: f64) -> bool {
-    lat.is_finite()
-        && lon.is_finite()
-        && (-90.0..=90.0).contains(&lat)
-        && (-180.0..=180.0).contains(&lon)
-        && !(lat == 0.0 && lon == 0.0)
-}
-
-/// Filter track to only records with valid raw GPS coordinates.
-fn filter_valid_gps(track: &[TelemetryRecord]) -> Vec<&TelemetryRecord> {
-    track
-        .iter()
-        .filter(|r| {
-            matches!((r.lat, r.lon), (Some(la), Some(lo)) if is_valid_gps(la, lo))
-        })
-        .collect()
-}
-
 /// Remove position spikes: points where the distance from the previous point
 /// implies an unreasonable speed (> 150 m/s ≈ 540 km/h).
-fn remove_spikes<'a>(track: &[&'a TelemetryRecord]) -> Vec<&'a TelemetryRecord> {
+fn remove_spikes<'a>(track: &[Fix<'a>]) -> Vec<Fix<'a>> {
     if track.len() <= 2 {
         return track.to_vec();
     }
-    let mut result = Vec::with_capacity(track.len());
+    let mut result: Vec<Fix<'a>> = Vec::with_capacity(track.len());
     result.push(track[0]);
 
     for &cur in &track[1..] {
-        let prev = result.last().unwrap();
+        let prev = result.last().unwrap().r;
         let (lat0, lon0) = (prev.lat.unwrap_or(0.0), prev.lon.unwrap_or(0.0));
-        let (lat1, lon1) = (cur.lat.unwrap_or(0.0), cur.lon.unwrap_or(0.0));
-        let dt_s = (cur.timestamp_ms - prev.timestamp_ms).max(1) as f64 / 1000.0;
+        let (lat1, lon1) = (cur.r.lat.unwrap_or(0.0), cur.r.lon.unwrap_or(0.0));
+        let dt_s = (cur.r.timestamp_ms - prev.timestamp_ms).max(1) as f64 / 1000.0;
         let dist = haversine_m(lat0, lon0, lat1, lon1);
         let speed = dist / dt_s;
-        // Skip points implying > 150 m/s (540 km/h) — clearly erroneous
         if speed <= 150.0 {
             result.push(cur);
         }
@@ -162,22 +147,29 @@ fn haversine_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     r * 2.0 * a.sqrt().asin()
 }
 
-/// Export a flight track to the given path. Format is detected from the file extension.
+/// Format from the file extension. KML, KMZ and GPX write the `track_height` heights, taken over the whole
+/// track before the position filter; `launch_ground` as there.
 pub fn export_track(
     flight: &Flight,
     track: &[TelemetryRecord],
+    alt_relative: bool,
+    launch_ground: Option<f64>,
     output_path: &Path,
 ) -> Result<(), String> {
-    let valid_track = filter_valid_gps(track);
-    if valid_track.is_empty() {
+    let (href, heights) = track_heights(track, alt_relative, launch_ground);
+    let valid: Vec<Fix> = track
+        .iter()
+        .zip(heights)
+        .filter(|(r, _)| has_valid_gps(r))
+        .map(|(r, h)| Fix { r, h })
+        .collect();
+    if valid.is_empty() {
         return Err("No valid GPS data in this flight.".to_string());
     }
 
-    // Remove position spikes (erroneous jumps)
-    let clean_track = remove_spikes(&valid_track);
-
-    // Douglas-Peucker simplification: epsilon in meters.
-    // 0.5 m reduces jitter from GPS noise while preserving real maneuvers.
+    let clean_track = remove_spikes(&valid);
+    let mode = kml_mode(href);
+    // epsilon 0.5 m: below the GPS's own error, so the simplification adds nothing visible.
     let simplified = simplify_track_dp(&clean_track, 0.5);
 
     let ext = output_path
@@ -187,9 +179,9 @@ pub fn export_track(
         .to_lowercase();
 
     match ext.as_str() {
-        "kmz" => export_kmz(flight, &simplified, output_path),
+        "kmz" => export_kmz(flight, &simplified, mode, output_path),
         "kml" => {
-            let kml = build_kml(flight, &simplified);
+            let kml = build_kml(flight, &simplified, mode);
             std::fs::write(output_path, kml)
                 .map_err(|e| format!("Failed to write KML: {}", e))
         }
@@ -198,7 +190,7 @@ pub fn export_track(
             std::fs::write(output_path, gpx)
                 .map_err(|e| format!("Failed to write GPX: {}", e))
         }
-        "csv" => export_csv(flight, &valid_track, output_path),
+        "csv" => export_csv(flight, &valid.iter().map(|f| f.r).collect::<Vec<_>>(), output_path),
         _ => Err(format!("Unsupported export format: .{}", ext)),
     }
 }
@@ -207,10 +199,11 @@ pub fn export_track(
 
 fn export_kmz(
     flight: &Flight,
-    track: &[&TelemetryRecord],
+    track: &[Fix],
+    mode: &str,
     output_path: &Path,
 ) -> Result<(), String> {
-    let kml = build_kml(flight, track);
+    let kml = build_kml(flight, track, mode);
     let file = std::fs::File::create(output_path)
         .map_err(|e| format!("Failed to create KMZ file: {}", e))?;
     let mut zip = zip::ZipWriter::new(file);
@@ -227,14 +220,14 @@ fn export_kmz(
 
 // ── KML ─────────────────────────────────────────────────────────────
 
-fn build_kml(flight: &Flight, track: &[&TelemetryRecord]) -> String {
+fn build_kml(flight: &Flight, track: &[Fix], mode: &str) -> String {
     let name = xml_escape(&flight_name(flight));
     let desc = xml_escape(&flight_description(flight));
 
     let mut coords = String::new();
-    for r in track.iter() {
-        if let (Some(lon), Some(lat)) = (r.lon, r.lat) {
-            let alt = best_alt_relative(r);
+    for f in track.iter() {
+        if let (Some(lon), Some(lat)) = (f.r.lon, f.r.lat) {
+            let alt = f.h;
             if !coords.is_empty() {
                 coords.push(' ');
             }
@@ -258,7 +251,7 @@ fn build_kml(flight: &Flight, track: &[&TelemetryRecord]) -> String {
       <name>Flight Track</name>
       <styleUrl>#flightPath</styleUrl>
       <LineString>
-        <altitudeMode>relativeToGround</altitudeMode>
+        <altitudeMode>{mode}</altitudeMode>
         <coordinates>{coords}</coordinates>
       </LineString>
     </Placemark>
@@ -270,12 +263,13 @@ fn build_kml(flight: &Flight, track: &[&TelemetryRecord]) -> String {
 
 // ── GPX ─────────────────────────────────────────────────────────────
 
-fn build_gpx(flight: &Flight, track: &[&TelemetryRecord]) -> String {
+fn build_gpx(flight: &Flight, track: &[Fix]) -> String {
     let name = xml_escape(&flight_name(flight));
     let flight_start = flight.start_time;
 
     let mut trkpts = String::new();
-    for r in track.iter() {
+    for f in track.iter() {
+        let r = f.r;
         if let (Some(lat), Some(lon)) = (r.lat, r.lon) {
             let time = flight_start + Duration::milliseconds(r.timestamp_ms);
             let time_str = time.format("%Y-%m-%dT%H:%M:%S%.3fZ");
@@ -283,7 +277,7 @@ fn build_gpx(flight: &Flight, track: &[&TelemetryRecord]) -> String {
                 "      <trkpt lat=\"{:.7}\" lon=\"{:.7}\">\n",
                 lat, lon
             ));
-            let alt = best_alt_relative(r);
+            let alt = f.h;
             trkpts.push_str(&format!("        <ele>{:.1}</ele>\n", alt));
             trkpts.push_str(&format!("        <time>{}</time>\n", time_str));
             if let Some(spd) = r.speed_ms {
@@ -432,4 +426,77 @@ fn xml_escape(s: &str) -> String {
 
 fn opt_f64(v: Option<f64>) -> String {
     v.map_or(String::new(), |f| format!("{:.6}", f))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Record `i` at `i` seconds, with a whole-metre GPS height and a baro profile reading 5 % short.
+    fn rec(i: i64, pos: Option<(f64, f64)>) -> TelemetryRecord {
+        let t = i as f64;
+        serde_json::from_value(json!({
+            "id": i, "flight_id": 0, "timestamp_ms": i * 1000,
+            "lat": pos.map(|p| p.0), "lon": pos.map(|p| p.1),
+            "alt_m": (300.0 + 2.0 * t).round(), "baro_alt_m": 1.9 * t,
+        }))
+        .expect("a telemetry record")
+    }
+
+    /// `(lat, ele)` of every `<trkpt>`, as written.
+    fn gpx_points(gpx: &str) -> Vec<(String, String)> {
+        gpx.split("<trkpt lat=\"")
+            .skip(1)
+            .map(|p| {
+                let lat = p.split('"').next().unwrap_or_default().to_string();
+                let ele = p.split("<ele>").nth(1).and_then(|e| e.split("</ele>").next()).unwrap_or_default();
+                (lat, ele.to_string())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn kml_mode_follows_the_reference() {
+        assert_eq!(kml_mode(HeightRef::Msl), "absolute");
+        assert_eq!(kml_mode(HeightRef::Anchored(412.5)), "absolute");
+        assert_eq!(kml_mode(HeightRef::Launch), "relativeToGround");
+    }
+
+    #[test]
+    fn the_export_writes_the_heights_of_the_whole_track() {
+        // A zig-zag the simplification keeps; row 5 has no position, row 10 is a position spike. Both read 4 m
+        // high on GPS, so whether they count moves the heights of their neighbours.
+        let mut track: Vec<TelemetryRecord> = (0..20)
+            .map(|i| match i {
+                5 => rec(i, None),
+                10 => rec(i, Some((51.0, 8.0))),
+                _ => rec(i, Some((50.0 + i as f64 * 1e-4, if i % 2 == 0 { 8.0 } else { 8.0002 }))),
+            })
+            .collect();
+        for i in [5, 10] {
+            track[i].alt_m = track[i].alt_m.map(|a| a + 4.0);
+        }
+        let (_, heights) = track_heights(&track, false, None);
+        let flight: Flight = serde_json::from_value(json!({
+            "id": 0, "start_time": "2026-01-01T00:00:00Z", "source": "live", "craft_name": "Wing",
+            "fc_variant": "INAV", "fc_version": "8.0.0", "board_id": "", "platform_type": 1, "protocol": "MSP",
+        }))
+        .expect("a flight");
+        let path = std::env::temp_dir().join(format!("kite-track-export-test-{}.gpx", std::process::id()));
+        export_track(&flight, &track, false, None, &path).expect("the export");
+        let gpx = std::fs::read_to_string(&path).expect("the exported file");
+        let _ = std::fs::remove_file(&path);
+
+        let points = gpx_points(&gpx);
+        assert!(points.len() >= 15, "{} points written", points.len());
+        for (lat, ele) in points {
+            let i = track
+                .iter()
+                .position(|r| r.lat.map(|l| format!("{l:.7}")).as_deref() == Some(lat.as_str()))
+                .expect("every written point is a track record");
+            assert_ne!(i, 10, "the spike is written");
+            assert_eq!(ele, format!("{:.1}", heights[i]), "record {i}");
+        }
+    }
 }

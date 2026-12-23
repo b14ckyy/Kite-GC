@@ -64,6 +64,8 @@ export interface TelemetryData {
   lat: number;
   lon: number;
   altMsl: number;
+  /** `altMsl` is sea level already (a replayed track height): it must not go through `resolveTrueMsl`. */
+  altMslTrue?: boolean;
   groundSpeed: number;
   numSat: number;
   fixType: number;

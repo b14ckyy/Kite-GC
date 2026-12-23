@@ -861,8 +861,16 @@ inside the box of the feature release they belong to, so the notes for one relea
       when a command without a position (Change Speed, a delay) stood before the jump target. A
       jump to a tag is part of the profile now, too. [#412]
     - **3D map: a Cesium Ion token that Cesium rejected left the globe black**, at every start and
-      without a message. Kite asks for a valid token now and shows the 3D map without terrain relief
-      until it has one; without a connection it does the same and does not ask. [#420]
+      without a message. Kite asks for a valid token now and shows the map without terrain relief
+      until it has one. [#420]
+    - **Track export: the heights were relative to the launch point.** In Google Earth a level flight
+      followed the terrain below it, and a GPX put the flight near sea level. KMZ, KML and GPX carry
+      heights above mean sea level now. [#421] · [#422]
+    - **Replay: the 3D track drifted off the real height** on long climbs and fast flights, and a
+      vertical climb was drawn at one height. The 3D replay and Terrain Analysis use the same
+      sea-level heights as the track export now. [#423]
+    - **3D map: loading a flight put the camera right at the aircraft**, and changing the track colour
+      moved it there again. A loaded flight is framed as a whole now, seen from the south. [#423]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
@@ -1300,3 +1308,6 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#413]: https://github.com/b14ckyy/Kite-GC/pull/413
 [#414]: https://github.com/b14ckyy/Kite-GC/pull/414
 [#420]: https://github.com/b14ckyy/Kite-GC/pull/420
+[#421]: https://github.com/b14ckyy/Kite-GC/pull/421
+[#422]: https://github.com/b14ckyy/Kite-GC/pull/422
+[#423]: https://github.com/b14ckyy/Kite-GC/pull/423

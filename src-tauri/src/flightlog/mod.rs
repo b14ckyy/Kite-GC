@@ -21,6 +21,7 @@ pub mod recorder;
 pub mod timezone;
 pub mod tlog_logger;
 pub mod track_export;
+pub mod track_height;
 pub mod types;
 pub mod video_files;
 pub mod video_link;

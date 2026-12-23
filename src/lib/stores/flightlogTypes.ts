@@ -374,6 +374,9 @@ export interface TelemetryRecord {
   /** The GPS receivers as they stood at this timestamp. Attached on the frontend after loading the
    *  track (from gps_records); absent for flights without raw receiver samples. */
   gpsReceivers?: GpsReceiver[];
+  /** Sea-level height (m) of this record by the track export's method, attached after loading the track.
+   *  Absent for a flight that has only launch-relative heights, or when the heights did not load. */
+  height_msl?: number;
 }
 
 /** A raw GPS receiver sample row (`gps_records`), as returned by `flightlog_get_gps_records`. */
