@@ -79,6 +79,8 @@ export interface TelemetryData {
 
   // Altitude (baro/nav)
   altitude: number;
+  /** An altitude frame has arrived this connection: until then `altitude` is the 0 default, not an estimate. */
+  altitudeSeen?: boolean;
   vario: number;
 
   // Airspeed
@@ -324,6 +326,11 @@ export function resolveTrueMsl(altMsl: number, ref: { msl: boolean }, anchor: nu
 let prevArmed = false;
 let anchorBusy = false;
 
+/** The arm-edge terrain lookup of a relative-only link is still running: its height is not known yet. */
+export function groundAnchorPending(): boolean {
+  return anchorBusy;
+}
+
 /** Arm edge of a relative-only link: anchor the ground MSL when on the ground, else detect an MSL altitude
  *  and tell the recorder. */
 async function captureGroundAnchor(t: TelemetryData, sawDisarmed: boolean): Promise<void> {
@@ -499,6 +506,7 @@ async function startTelemetryListenersInner() {
       upd(event.payload, (t) => ({
         ...t,
         altitude: event.payload.altitude,
+        altitudeSeen: true,
         vario: event.payload.vario,
         lastUpdate: Date.now(),
       }));

@@ -10,6 +10,7 @@
   import { get } from "svelte/store";
   import { radarAlertDebug, type AlertLevel } from "$lib/controllers/radarAlerts";
   import { gpsInject } from "$lib/stores/telemetry";
+  import { liveHeightDebug } from "$lib/stores/liveHeight";
   import { settings } from "$lib/stores/settings";
   import { fleetEnabled, fleetGroupRecording, setFleetMode } from "$lib/stores/fleetMode";
   import { invoke } from "@tauri-apps/api/core";
@@ -948,6 +949,19 @@
           <span class="stat-sep">|</span>
           <span class="stat-label">{$t('debug.telLtmFrames')}</span>
           <span class="stat-value">{telemSnapshot.ltm_frames}</span>
+        {/if}
+      </div>
+      <div class="stat-group">
+        <span class="stat-label">Live height: GPS minus estimate</span>
+        <span class="stat-value">{$liveHeightDebug.level?.toFixed(1) ?? '-'} m ({$liveHeightDebug.samples} samples)</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Ground correction</span>
+        <span class="stat-value">{$liveHeightDebug.shift.toFixed(1)} m</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Terrain</span>
+        <span class="stat-value">{$liveHeightDebug.groundM?.toFixed(1) ?? '-'} m</span>
+        {#if $liveHeightDebug.inherited}
+          <span class="gate-badge stable">kept from a lost link</span>
         {/if}
       </div>
     </div>

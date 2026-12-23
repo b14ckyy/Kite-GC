@@ -36,6 +36,7 @@
     (window as any).CESIUM_BASE_URL = '/cesium';
   }
     import { telemetry, altReference, groundAnchor, resolveTrueMsl } from "$lib/stores/telemetry";
+  import { liveTrueMsl, liveGroundShift } from "$lib/stores/liveHeight";
   import { liveTrack, type LiveTrackPoint } from "$lib/stores/liveTrack";
   import { homePosition, homeLocked, vehicleHomes, type HomePosition, type VehicleHome } from "$lib/stores/home";
   import { allTelemetry, type TelemetryData } from "$lib/stores/telemetry";
@@ -288,6 +289,15 @@
   // changes (active WP, greying, geoid) still rebuild + redraw each render.
   let inavAltCache: { sig: string; alts: Map<number, WpMsl>; launchGround: number | null } | null = null;
   let arduAltCache: { sig: string; alts: Map<number, ArduWpAlt>; homeRefMsl: number | null } | null = null;
+  // The live ground correction in whole metres: the FC's home altitude is moved by it, so heights relative
+  // to home stay beside the aircraft. Whole metres, left only by 0.75 m, keep its jitter from re-rendering
+  // the mission.
+  let homeShift3d = 0;
+  // The live marker's height is taken when the height frame changes: the level's own slow drift between two
+  // frames would re-base the smoother at a second cadence and shorten its intervals. Without a new frame it is
+  // refreshed after this long, well past the slowest link's frame interval.
+  const LIVE_HEIGHT_REFRESH_MS = 3000;
+  let liveHeightIn = NaN, liveHeightRef = NaN, liveHeightAtMs = 0, liveHeightMsl = 0;
   let curMission: Mission = get(mission);
   let curShowMission = get(showMission);
   let curReplayActive = get(replayActive);
@@ -426,15 +436,23 @@
   // copernicusGround_MSL) at the first track point — GPS-independent, so a tower/rooftop start isn't
   // snapped to ground.
   let geoidOffset = 0;
+  // Aircraft and their tracks are drawn this far (m) above their height: a model standing on the ground keeps
+  // its lower half out of the terrain. Drawing only, no reading carries it.
+  const CRAFT_LIFT_M = 1;
   // Replay anchor for records without `height_msl` (ellipsoid = startMslGps + geoidOffset + launch height):
   // GPS MSL at the first fix, terrain there for a relative flight; also the geoid's fallback ground.
   let startMslGps = 0;
 
-  // geoidOffset is derived ONCE per scene from terrain at the first thing drawn (live fix, replay track or a
-  // mission/launch WP). One in-flight promise (computeGeoidOnce) is shared, so a linked mission waits for the
-  // SAME offset instead of drawing at 0 and racing a re-render.
+  // One offset per scene: an overlay's sample stands until the aircraft's own replaces it (`geoidAtCraft`);
+  // callers share the in-flight promise instead of drawing at 0.
   let geoidComputed = false;
+  // The offset was sampled at the aircraft's own position (live fix, replay start). One sampled at an overlay's
+  // reference (mission, airspaces, radar) is replaced by it: the two terrain sets differ by metres from place
+  // to place, and it is the aircraft that has to stand on the ground.
+  let geoidAtCraft = false;
+  let geoidEnsuring = -1; // the `geoidGen` whose aircraft sample is in flight
   let geoidPromise: Promise<boolean> | null = null; // the in-flight single-flight computation
+  let geoidPromiseAtCraft = false;
   let geoidGen = 0; // bumped on a source switch so an in-flight sample can't apply a stale offset
   // Connection-edge detection for source-switch clearing.
   let prevConnStatus: ConnectionStatus = get(connection).status;
@@ -1458,7 +1476,6 @@
       }, 400);
     });
 
-        // Subscribe to live telemetry
     unsubTelemetry = telemetry.subscribe((telem) => {
       if (!viewer) return;
 
@@ -1481,14 +1498,27 @@
       // (prevents the live UAV lingering over replay).
       if (curReplayActive) { wasArmed = armed; return; }
 
-      // Derive the geoid undulation for the live location once per session.
       ensureGeoid(telem.lat, telem.lon);
 
-      // MSL altitude + geoid offset for correct ellipsoid height. Relative-only protocols (LTM/CRSF) are
-      // anchored to the ground MSL captured at arm; with no anchor, fall back to the raw value (legacy
-      // behaviour) rather than dropping the UAV.
-      const altMsl = resolveTrueMsl(telem.altMsl, get(altReference), get(groundAnchor)) ?? telem.altMsl ?? telem.altitude;
-      const alt = Math.max(altMsl + geoidOffset, 0);
+      const mslLink = get(altReference).msl;
+      const heightIn = telem.altitudeSeen && mslLink ? telem.altitude : telem.altMsl;
+      // What the height stands on: a new ground correction or anchor shows at once.
+      const heightRef = mslLink ? liveGroundShift() : (get(groundAnchor) ?? NaN);
+      const nowMs = performance.now();
+      if (heightIn !== liveHeightIn || !Object.is(heightRef, liveHeightRef) || nowMs - liveHeightAtMs > LIVE_HEIGHT_REFRESH_MS) {
+        liveHeightIn = heightIn;
+        liveHeightRef = heightRef;
+        liveHeightAtMs = nowMs;
+        // A relative-only link without a ground anchor has no sea-level height: the raw value keeps the UAV drawn.
+        liveHeightMsl = liveTrueMsl(telem) ?? telem.altMsl ?? telem.altitude;
+      }
+      const altMsl = liveHeightMsl;
+      const alt = Math.max(altMsl + geoidOffset + CRAFT_LIFT_M, 0);
+      const groundShift = liveGroundShift();
+      if (Math.abs(groundShift - homeShift3d) > 0.75) {
+        homeShift3d = Math.round(groundShift);
+        if (curArduMission.length) scheduleMissionRender();
+      }
       updateUavPosition3D(telem.lat, telem.lon, alt, telem.yaw, telem.navState, armed, telem.roll, telem.pitch);
 
       // Go-to-UAV on connect: jump once to the craft (range ~600 m ≈ 2D zoom 16), deferred to the first
@@ -1502,7 +1532,6 @@
         );
       }
 
-      // FPV HUD data (live source).
       hud.heading = telem.yaw; hud.pitch = telem.pitch; hud.roll = telem.roll;
       hud.altM = telem.altitude;
       // Airspeed when available (matches the 2D Speed widget), else ground speed.
@@ -1782,7 +1811,7 @@
         pendingConnectArmCheck = true;
         pendingUavJump3d = true; // jump to the UAV on the first 3D fix after this connect
         geoidGen++; geoidPromise = null;
-        geoidComputed = false;
+        geoidComputed = false; geoidAtCraft = false;
       }
       if (c.status === 'disconnected') pendingUavJump3d = false;
       if (c.status !== was) scheduleMissionRender(); // launch "L" visibility depends on the connection
@@ -2094,15 +2123,17 @@
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
     };
   }
-  /** Fleet home marker: an "H" in a dot of the vehicle colour, so it reads apart from the plain dot of
-   *  the same vehicle's Guided target without a text label. Drawn at 2× for a crisp billboard; one
-   *  canvas per colour. */
+  /** Home badge: an "H" in a dot of the given colour (fleet: the vehicle's), apart from the plain dot of a
+   *  Guided target. Drawn at 2× for a crisp billboard; one canvas per colour and size. */
   const FLEET3D_HOME_PX = 18;
+  /** The connected aircraft's own home: the size of the 2D map's marker. */
+  const HOME3D_PX = 24;
   const fleet3dHomeBadges = new Map<string, HTMLCanvasElement>();
-  function fleet3dHomeBadge(css: string): HTMLCanvasElement {
-    const cached = fleet3dHomeBadges.get(css);
+  function fleet3dHomeBadge(css: string, px = FLEET3D_HOME_PX): HTMLCanvasElement {
+    const key = `${css}|${px}`;
+    const cached = fleet3dHomeBadges.get(key);
     if (cached) return cached;
-    const s = FLEET3D_HOME_PX * 2;
+    const s = px * 2;
     const c = document.createElement('canvas');
     c.width = s;
     c.height = s;
@@ -2125,7 +2156,7 @@
       g.fillStyle = '#fff';
       g.fillText('H', s / 2, s / 2 + 1);
     }
-    fleet3dHomeBadges.set(css, c);
+    fleet3dHomeBadges.set(key, c);
     return c;
   }
   // Fleet mode: the ACTIVE vehicle has no fleet model (the main UAV entity is it), so its name label
@@ -2200,8 +2231,9 @@
       const rec: Fleet3dRec = fleet3d.get(v.vehicleId) ?? { trailPts: [], trailArmed: false, color };
       rec.color = color;
       fleet3d.set(v.vehicleId, rec);
-      const altMsl = resolveTrueMsl(tv.altMsl, get(altReference), get(groundAnchor)) ?? tv.altMsl ?? tv.altitude;
-      const alt = Math.max(altMsl + geoidOffset, 0);
+      const trueMsl = isActiveVehicle ? liveTrueMsl(tv) : resolveTrueMsl(tv.altMsl, get(altReference), get(groundAnchor));
+      const altMsl = trueMsl ?? tv.altMsl ?? tv.altitude;
+      const alt = Math.max(altMsl + geoidOffset + CRAFT_LIFT_M, 0);
       const position = Cesium.Cartesian3.fromDegrees(tv.lon, tv.lat, alt);
       const armed = (tv.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
 
@@ -3914,13 +3946,15 @@
   // the DISPLAYED state (no jump or pause). Far jumps snap. The smoothed state also drives follow/orbit.
   let smEntity: Cesium.Entity | undefined;
   let smRaf = 0;
-  // position channel: interpolate from→to over pInt (started at pT0); lat/lon/alt held as scalars
+  // position channel: lat/lon from→to over pInt (from pT0), the altitude over its own vInt (from vT0): live
+  // it comes in its own frames, and a shared clock cuts every second interval short.
   let pFromLat = 0, pFromLon = 0, pFromAlt = 0, pToLat = 0, pToLon = 0, pToAlt = 0;
   let pT0 = 0, pInt = 0.2, pHas = false;
+  let vT0 = 0, vInt = 0.2;
   // attitude channel
   let aFrom: Cesium.Quaternion | null = null, aTo: Cesium.Quaternion | null = null;
   let aFromHead = 0, aToHead = 0, aT0 = 0, aInt = 0.1;
-  const pBuf: number[] = [], aBuf: number[] = [];
+  const pBuf: number[] = [], vBuf: number[] = [], aBuf: number[] = [];
   const SM_MIN = 0.05, SM_MAX = 1.5, SM_SNAP_M = 25, SM_POS_EPS = 0.05, SM_LEAD = 1.12, SM_BUF = 8;
   const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
   const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -4001,7 +4035,8 @@
   function resetUavSmoothing() {
     if (smRaf) cancelFrame(smRaf);
     smRaf = 0; smEntity = undefined; pHas = false; aFrom = aTo = null;
-    pInt = 0.2; aInt = 0.1; pBuf.length = 0; aBuf.length = 0;
+    pInt = 0.2; vInt = 0.2; aInt = 0.1; pBuf.length = 0; vBuf.length = 0; aBuf.length = 0;
+    liveHeightIn = NaN;
   }
 
   function pushUavSample(entity: Cesium.Entity, lat: number, lon: number, alt: number, heading: number, quat: Cesium.Quaternion) {
@@ -4011,7 +4046,7 @@
       // Snap: first sample, source/entity switch, or a teleport (scrub).
       if (smRaf) { cancelFrame(smRaf); smRaf = 0; }
       smEntity = entity;
-      pFromLat = pToLat = lat; pFromLon = pToLon = lon; pFromAlt = pToAlt = alt; pT0 = now; pHas = true; pBuf.length = 0;
+      pFromLat = pToLat = lat; pFromLon = pToLon = lon; pFromAlt = pToAlt = alt; pT0 = vT0 = now; pHas = true; pBuf.length = 0; vBuf.length = 0;
       aFrom = quat; aTo = quat; aFromHead = aToHead = heading; aT0 = now; aBuf.length = 0;
       applySmoothed(cart(lat, lon, alt), quat, lat, lon, alt, heading);
       viewer?.scene.requestRender();
@@ -4019,15 +4054,24 @@
     }
     let moved = false;
     // Position: re-base only on a real move, continuing from the current displayed point.
-    const pDist = Cesium.Cartesian3.distance(cart(pToLat, pToLon, pToAlt), cart(lat, lon, alt));
+    const pDist = Cesium.Cartesian3.distance(cart(pToLat, pToLon, pToAlt), cart(lat, lon, pToAlt));
     if (pDist > SM_POS_EPS) {
       moved = true;
       const gap = (now - pT0) / 1000;
       const pf = Math.min(1, gap / pInt);
-      pFromLat = lerpN(pFromLat, pToLat, pf); pFromLon = lerpN(pFromLon, pToLon, pf); pFromAlt = lerpN(pFromAlt, pToAlt, pf);
-      pToLat = lat; pToLon = lon; pToAlt = alt;
+      pFromLat = lerpN(pFromLat, pToLat, pf); pFromLon = lerpN(pFromLon, pToLon, pf);
+      pToLat = lat; pToLon = lon;
       pInt = isJitter(pDist, SM_JITTER_M, SM_JITTER_MPS, gap, pInt) ? Math.min(pInt, SM_JITTER_GLIDE) : pushInterval(pBuf, gap);
       pT0 = now;
+    }
+    const vDist = Math.abs(alt - pToAlt);
+    if (vDist > SM_POS_EPS) {
+      moved = true;
+      const gap = (now - vT0) / 1000;
+      pFromAlt = lerpN(pFromAlt, pToAlt, Math.min(1, gap / vInt));
+      pToAlt = alt;
+      vInt = isJitter(vDist, SM_JITTER_M, SM_JITTER_MPS, gap, vInt) ? Math.min(vInt, SM_JITTER_GLIDE) : pushInterval(vBuf, gap);
+      vT0 = now;
     }
     // Attitude: re-base only on a real change, from the current displayed orientation.
     if (!Cesium.Quaternion.equalsEpsilon(aTo!, quat, 1e-5)) {
@@ -4062,13 +4106,14 @@
     smHidden = false;
     const now = performance.now();
     const pf = Math.min(1, ((now - pT0) / 1000) / pInt);
+    const vf = Math.min(1, ((now - vT0) / 1000) / vInt);
     const af = Math.min(1, ((now - aT0) / 1000) / aInt);
-    const lat = lerpN(pFromLat, pToLat, pf), lon = lerpN(pFromLon, pToLon, pf), alt = lerpN(pFromAlt, pToAlt, pf);
+    const lat = lerpN(pFromLat, pToLat, pf), lon = lerpN(pFromLon, pToLon, pf), alt = lerpN(pFromAlt, pToAlt, vf);
     const quat = Cesium.Quaternion.slerp(aFrom!, aTo!, af, new Cesium.Quaternion());
     const heading = lerpAngle(aFromHead, aToHead, af);
     applySmoothed(cart(lat, lon, alt), quat, lat, lon, alt, heading);
     viewer.scene.requestRender();
-    if (pf < 1 || af < 1) smRaf = requestFrame(smTick);
+    if (pf < 1 || vf < 1 || af < 1) smRaf = requestFrame(smTick);
   }
 
   function applySmoothed(pos: Cesium.Cartesian3, quat: Cesium.Quaternion, lat: number, lon: number, alt: number, heading: number) {
@@ -4122,25 +4167,15 @@
     const position = Cesium.Cartesian3.fromDegrees(lon, lat, alt);
 
     if (!homeEntity) {
+      // A billboard, not point + label: a point's pixelSize is in render-buffer pixels (soft at reduced
+      // resolution), and a label is not clamped with it.
       homeEntity = viewer.entities.add({
         position,
-        point: {
-          pixelSize: 12,
-          color: Cesium.Color.fromCssColorString('#27ae60'),
-          outlineColor: Cesium.Color.WHITE,
-          outlineWidth: 2,
+        billboard: {
+          image: fleet3dHomeBadge('#27ae60', HOME3D_PX),
+          width: HOME3D_PX,
+          height: HOME3D_PX,
           heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-        label: {
-          text: 'H',
-          font: 'bold 14px sans-serif',
-          fillColor: Cesium.Color.WHITE,
-          outlineColor: Cesium.Color.BLACK,
-          outlineWidth: 2,
-          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-          pixelOffset: new Cesium.Cartesian2(0, -14),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
       });
@@ -4177,7 +4212,7 @@
    *  the completed run into a static segment and recolours the growing one. */
   function appendTrailPoint3D(pt: LiveTrackPoint) {
     if (!viewer) return;
-    const alt = pt.alt_m + geoidOffset; // raw MSL + geoid → ellipsoid height (correct once geoid is known)
+    const alt = pt.alt_m + geoidOffset + CRAFT_LIFT_M; // ellipsoid height, right once the geoid is known
     const pos = Cesium.Cartesian3.fromDegrees(pt.lon, pt.lat, alt);
 
     if (lastTrailLat !== 0 || lastTrailLon !== 0) {
@@ -4266,7 +4301,7 @@
     startMslGps = 0;
     wasArmed = false;
     geoidGen++; geoidPromise = null;
-    geoidComputed = false;
+    geoidComputed = false; geoidAtCraft = false;
     // Camera follow state (so it re-anchors on the new source)
     chaseInited = false;
     orbitInited = false;
@@ -4275,15 +4310,16 @@
     viewer.scene.requestRender();
   }
 
-  /** Geoid undulation N = cesiumGround_ellipsoid − copernicusGround_MSL, ONCE per scene (else `MSL +
-   *  geoidOffset` sinks by tens of m). Single-flight: concurrent callers share the promise. Resolves to success;
-   *  callers draw at 0 on failure. `fallbackGroundMsl` (replay first-fix MSL) stands in for missing Copernicus. */
-  function computeGeoidOnce(lat: number, lon: number, fallbackGroundMsl?: number): Promise<boolean> {
-    if (geoidComputed) return Promise.resolve(true);
-    if (geoidPromise) return geoidPromise; // join the in-flight computation
+  /** Geoid undulation N = cesiumGround_ellipsoid − copernicusGround_MSL (else `MSL + geoidOffset` sinks by tens
+   *  of m). Concurrent callers share the promise; false = callers draw at 0. `fallbackGroundMsl` stands in for
+   *  missing Copernicus, `atCraft` replaces an overlay's offset. */
+  function computeGeoidOnce(lat: number, lon: number, fallbackGroundMsl?: number, atCraft = false): Promise<boolean> {
+    if (geoidComputed && (geoidAtCraft || !atCraft)) return Promise.resolve(true);
+    if (geoidPromise && (geoidPromiseAtCraft || !atCraft)) return geoidPromise; // join the in-flight computation
     if (!viewer || !worldTerrainRequested) return Promise.resolve(false);
     const v = viewer, gen = geoidGen;
-    geoidPromise = (async () => {
+    let run: Promise<boolean> | null = null;
+    run = (async () => {
       try {
         const terrainProvider = await waitForTerrain(v);
         if (!terrainProvider) { console.warn('[Map3D] No terrain provider available, geoidOffset=0'); return false; }
@@ -4294,27 +4330,40 @@
         const groundMsl = copernicusGround ?? fallbackGroundMsl;
         if (groundMsl == null) { console.warn('[Map3D] No ground MSL for geoid, geoidOffset=0'); return false; }
         if (gen !== geoidGen) return false; // a source switch happened mid-sample → discard
+        if (geoidAtCraft && !atCraft) return true; // the aircraft's own sample came in meanwhile
+        const replaced = geoidComputed;
         geoidOffset = sampled[0].height - groundMsl;
         geoidComputed = true;
-        console.log(`[Map3D] Geoid N: ${geoidOffset.toFixed(1)}m (cesium=${sampled[0].height.toFixed(1)}, groundMSL=${groundMsl.toFixed(1)})`);
+        geoidAtCraft = atCraft;
+        console.log(`[Map3D] Geoid N: ${geoidOffset.toFixed(1)}m (cesium=${sampled[0].height.toFixed(1)}, groundMSL=${groundMsl.toFixed(1)}${atCraft ? ', at the aircraft' : ''})`);
+        // Overlays drawn at the offset this one replaces; the caller re-places mission and track.
+        if (replaced) { void updateAirspaces3D(); updateRadar3D(); void updateGeozones3D(); }
         return true;
       } catch (e) {
         console.warn('[Map3D] Geoid sample failed', e);
         return false;
       } finally {
-        geoidPromise = null;
+        if (geoidPromise === run) geoidPromise = null;
       }
     })();
-    return geoidPromise;
+    geoidPromise = run;
+    geoidPromiseAtCraft = atCraft;
+    return run;
   }
 
-  /** Compute the geoid offset if not done and re-place the mission. Must stay a no-op once known: per telemetry
-   *  frame it would re-render (and flicker) the waypoints. */
+  /** Derive the geoid offset at the live aircraft and re-place the mission. Must stay a no-op once known: per
+   *  telemetry frame it would re-render (and flicker) the waypoints. */
   async function ensureGeoid(lat: number, lon: number) {
-    if (geoidComputed) return; // already derived → nothing to re-place (mission store changes re-render)
-    const ok = await computeGeoidOnce(lat, lon);
-    // Re-place everything drawn at offset 0 before the geoid was known: the mission and the full live
-    // trail (its first points were placed at the wrong height / sunk into the ground).
+    if (geoidAtCraft || geoidEnsuring === geoidGen) return;
+    const gen = geoidGen;
+    geoidEnsuring = gen;
+    const had = geoidComputed;
+    const ok = await computeGeoidOnce(lat, lon, undefined, true);
+    if (geoidEnsuring === gen) geoidEnsuring = -1;
+    if (gen !== geoidGen) return; // the scene changed meanwhile: its own frames ask again
+    // No sample at the aircraft: an overlay's offset stands rather than being asked for per frame.
+    if (!ok && had && geoidComputed) geoidAtCraft = true;
+    // Re-place what was drawn at another offset: the mission and the full live trail.
     if (ok) { scheduleMissionRender(); rebuildLiveTrail3D(); viewer?.scene.requestRender(); }
   }
 
@@ -4427,7 +4476,7 @@
       if (uavEntity) { viewer.entities.remove(uavEntity); uavEntity = undefined; }
       if (homeEntity) { viewer.entities.remove(homeEntity); homeEntity = undefined; }
       geoidGen++; geoidPromise = null;
-      geoidComputed = false;
+      geoidComputed = false; geoidAtCraft = false;
     }
 
     if (track.length < 2) { decoValidTrack = []; decoLoading = false; return; }
@@ -4450,7 +4499,7 @@
     // Geoid offset from terrain only (not GPS alt), so it's the true MSL→ellipsoid conversion; waits for World
     // Terrain and shares the mission's single-flight path. The fallback ground is the start anchor above — never
     // the raw `alt_m`, which is near zero for relative protocols.
-    if (firstPt) await computeGeoidOnce(firstPt.lat!, firstPt.lon!, startMslGps);
+    if (firstPt) await computeGeoidOnce(firstPt.lat!, firstPt.lon!, startMslGps, true);
     if (gen !== playbackDrawGen) return;
 
     const validTrack = track.filter(
@@ -4576,8 +4625,8 @@
 
   /** Ellipsoid height of a replay record; line, model, shadow and curtain all place it here. */
   function replayHeight(p: TelemetryRecord): number {
-    if (p.height_msl != null) return p.height_msl + geoidOffset;
-    return startMslGps + geoidOffset + (p.nav_alt_m ?? p.baro_alt_m ?? 0);
+    if (p.height_msl != null) return p.height_msl + geoidOffset + CRAFT_LIFT_M;
+    return startMslGps + geoidOffset + CRAFT_LIFT_M + (p.nav_alt_m ?? p.baro_alt_m ?? 0);
   }
 
   function posFromRecord(p: TelemetryRecord): Cesium.Cartesian3 {
@@ -5196,7 +5245,7 @@
   function arduAltInputSig(wps: ArduWaypoint[]): string {
     const h = curHome3d;
     const conn = get(connection).status === 'connected' ? 1 : 0;
-    const parts: string[] = [`H${h.set ? 1 : 0},${h.source},${h.lat.toFixed(7)},${h.lon.toFixed(7)},${h.alt}`, `C${conn}`];
+    const parts: string[] = [`H${h.set ? 1 : 0},${h.source},${h.lat.toFixed(7)},${h.lon.toFixed(7)},${h.alt},${homeShift3d}`, `C${conn}`];
     for (let i = 0; i < wps.length; i++) {
       const w = wps[i];
       parts.push(`${i}:${w.command},${w.frame},${w.lat},${w.lon},${w.alt}`);
@@ -5223,7 +5272,7 @@
       // REL reference: the FC home MSL only when it's the authoritative FC home — a 'manual' home (stale
       // INAV-launch mirror, alt ≈ 0) anchors REL altitudes at sea level → WPs sink. Offline we therefore
       // sample the terrain under the takeoff/first waypoint instead.
-      homeRefMsl = (curHome3d.set && curHome3d.source === 'fc') ? curHome3d.alt : null;
+      homeRefMsl = (curHome3d.set && curHome3d.source === 'fc') ? curHome3d.alt + homeShift3d : null;
       if (homeRefMsl == null) {
         const anchor = arduTakeoffLatLon3d(wps);
         if (anchor) {
