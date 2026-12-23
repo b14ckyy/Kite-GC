@@ -33,7 +33,8 @@ export function toTelemetryData(r: TelemetryRecord, fcVariant = 'INAV'): Telemet
     // GPS — always use raw GPS for position (nav fused local offsets are inaccurate for geo coords)
     lat: r.lat ?? 0,
     lon: r.lon ?? 0,
-    altMsl: r.alt_m ?? 0,
+    altMsl: r.height_msl ?? r.alt_m ?? 0,
+    altMslTrue: r.height_msl != null,
     groundSpeed: r.speed_ms ?? 0,
     numSat: r.num_sat ?? 0,
     fixType: r.fix_type ?? 0,

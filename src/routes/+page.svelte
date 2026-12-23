@@ -108,6 +108,7 @@
   import { anyCase } from '$lib/helpers/fileFilters';
   import { liveTrack, appendLivePoint, clearLiveTrack, backfillLivePoints, restoreLivePoints, type LiveTrackPoint } from '$lib/stores/liveTrack';
   import { toTelemetryData } from '$lib/adapters/telemetryAdapter';
+  import { heightMslAt } from '$lib/helpers/trackHeight';
   import { activeWpNumber, replayWpTotal } from '$lib/stores/navStatus';
   import { missionManagerOpen, missionManagerSelectedId, requestOpenFlightId, requestOpenMissionId, missionLibraryRevision } from '$lib/stores/missionManager';
   import { batteryManagerOpen, batteryManagerCreateSerial, normalizeSerial } from '$lib/stores/batteryManager';
@@ -3566,14 +3567,21 @@
       (replaySource === 'blackbox' || (selectedFlight as Flight | null)?.source === 'blackbox'),
   );
 
+  // A hi-res row has no track height of its own: the loaded track's, interpolated at the row's time.
+  const hiresPoint = $derived(
+    hiresActive && hiresSamplePoint
+      ? { ...hiresSamplePoint, height_msl: heightMslAt(activeReplayTrack, hiresSamplePoint.timestamp_ms) }
+      : null,
+  );
+
   // Unified telemetry: live data when connected, playback data when replaying. While hi-res is
   // active the full-rate sample overrides the 10 Hz row (same shape, same clock, denser rows); the
   // per-instance lists exist on the stored row only.
   const telem = $derived(
     playbackActive && !isPrimaryConnected && playbackPoint
       ? toTelemetryData(
-          hiresActive && hiresSamplePoint
-            ? { ...hiresSamplePoint, gpsReceivers: playbackPoint.gpsReceivers, batteries: playbackPoint.batteries }
+          hiresPoint
+            ? { ...hiresPoint, gpsReceivers: playbackPoint.gpsReceivers, batteries: playbackPoint.batteries }
             : playbackPoint,
           replayFcVariant,
         )
@@ -4668,7 +4676,7 @@
     {hiresActive}
     {hiresParsing}
     onHiresToggle={(active) => { void toggleHires(active); }}
-    hiresRecord={hiresActive ? hiresSamplePoint : null}
+    hiresRecord={hiresPoint}
   />
 
 

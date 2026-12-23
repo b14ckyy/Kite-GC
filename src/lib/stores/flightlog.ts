@@ -393,6 +393,7 @@ export async function getFlight(id: number, dbPath: string): Promise<Flight | nu
 }
 
 export async function getFlightTrack(id: number, dbPath: string): Promise<TelemetryRecord[]> {
+  const heights = loadTrackHeights(id, dbPath);
   const track = await invoke<TelemetryRecord[]>('flightlog_get_track', {
     flightId: id,
     dbPath: dbPath || undefined,
@@ -433,7 +434,37 @@ export async function getFlightTrack(id: number, dbPath: string): Promise<Teleme
     return [] as GpsRecord[];
   });
   if (gps.length > 0) attachGpsReceivers(track, gps);
+  attachTrackHeights(track, await heights);
   return track;
+}
+
+interface TrackHeights {
+  reference: 'msl' | 'anchored' | 'launch';
+  heights: (number | null)[];
+}
+
+/** The heights are an extra as well: a failed call leaves the track on its stored altitudes. */
+function loadTrackHeights(id: number, dbPath: string): Promise<TrackHeights | null> {
+  return invoke<TrackHeights>('flightlog_get_track_heights', {
+    flightId: id,
+    dbPath: dbPath || undefined,
+  }).catch((e) => {
+    console.warn('[flightlog] track heights not loaded:', e);
+    return null;
+  });
+}
+
+/** `heights` is index-aligned with `flightlog_get_track`; launch-relative heights are no sea level and stay off. */
+function attachTrackHeights(track: TelemetryRecord[], res: TrackHeights | null): void {
+  if (!res || res.reference === 'launch') return;
+  if (res.heights.length !== track.length) {
+    console.warn(`[flightlog] track heights skipped: ${res.heights.length} for ${track.length} records`);
+    return;
+  }
+  for (let i = 0; i < track.length; i++) {
+    const h = res.heights[i];
+    if (h != null && Number.isFinite(h)) track[i].height_msl = h;
+  }
 }
 
 /** As live: a receiver whose message stopped for this long counts as lost but stays listed. */

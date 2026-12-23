@@ -423,8 +423,8 @@
   // copernicusGround_MSL) at the first track point — GPS-independent, so a tower/rooftop start isn't
   // snapped to ground.
   let geoidOffset = 0;
-  // GPS MSL at the first fix — absolute anchor for the (relative, fused) track altitude.
-  // Track ellipsoid = startMslGps + geoidOffset + nav_alt_m.
+  // GPS MSL at the first fix: the replay anchor for records without `height_msl` (ellipsoid = startMslGps +
+  // geoidOffset + launch height) and the geoid's fallback ground.
   let startMslGps = 0;
 
   // geoidOffset is derived ONCE per scene from terrain at the first thing drawn (live fix, replay track or a
@@ -4414,25 +4414,13 @@
     );
     if (validTrack.length < 2) return;
 
-    // Lookup map: lat,lng key → RELATIVE (fused, arming-relative) altitude per valid track point. Uses
-    // nav_alt_m (EKF, smooth, 0 at arm), baro as fallback — NOT raw GPS altitude (too erratic for shape).
-    const relLookup = new Map<string, number>();
-    for (const pt of validTrack) {
-      const key = `${pt.lat!.toFixed(6)},${pt.lon!.toFixed(6)}`;
-      relLookup.set(key, pt.nav_alt_m ?? pt.baro_alt_m ?? 0);
-    }
-
-    // [lat, lon] → Cartesian3 at GPS-MSL start anchor + geoid + the point's relative fused altitude. DECIMATED:
-    // positions closer than TRACK_MIN_STEP_M are dropped (first/last kept) — hover phases pile vertices on one
-    // spot that cost shader time forever and are invisible at width 5.
-    function segmentToPositions3D(points: [number, number][]): Cesium.Cartesian3[] {
+    // DECIMATED: positions closer than TRACK_MIN_STEP_M are dropped (first/last kept) — hover phases pile
+    // vertices on one spot that cost shader time forever and are invisible at width 5.
+    function segmentToPositions3D(recs: TelemetryRecord[]): Cesium.Cartesian3[] {
       const out: Cesium.Cartesian3[] = [];
-      for (let i = 0; i < points.length; i++) {
-        const [lat, lon] = points[i];
-        const key = `${lat.toFixed(6)},${lon.toFixed(6)}`;
-        const rel = relLookup.get(key) ?? 0;
-        const pos = Cesium.Cartesian3.fromDegrees(lon, lat, startMslGps + geoidOffset + rel);
-        if (out.length > 0 && i < points.length - 1) {
+      for (let i = 0; i < recs.length; i++) {
+        const pos = posFromRecord(recs[i]);
+        if (out.length > 0 && i < recs.length - 1) {
           const prev = out[out.length - 1];
           if (Cesium.Cartesian3.distanceSquared(prev, pos) < TRACK_MIN_STEP_M * TRACK_MIN_STEP_M) continue;
         }
@@ -4480,19 +4468,24 @@
     let bounds: Cesium.Cartesian3[] = [];
 
     if (segments.length > 0) {
-      for (const seg of segments) {
+      // The segmenters add one point per record and open every later segment on the previous one's last
+      // point, so a segment's records follow from the point counts alone.
+      let next = 0;
+      for (const [k, seg] of segments.entries()) {
+        const start = k === 0 ? 0 : next - 1;
+        const recs = validTrack.slice(start, start + seg.points.length);
+        next = start + seg.points.length;
         if (seg.points.length < 2) continue;
-        const positions = segmentToPositions3D(seg.points);
+        const positions = segmentToPositions3D(recs);
         if (positions.length < 2) continue;
         if (!firstPosition) firstPosition = positions[0];
         bounds.push(...positions);
         addTrackLine(positions, seg.color);
       }
+      if (next !== validTrack.length) console.warn(`[Map3D] track segments cover ${next} of ${validTrack.length} records`);
     } else {
       // Fallback: single-color line (e.g. 'none' mode)
-      const positions = segmentToPositions3D(
-        validTrack.map((p) => [p.lat!, p.lon!] as [number, number])
-      );
+      const positions = segmentToPositions3D(validTrack);
       if (positions.length < 2) { decoLoading = false; return; }
       firstPosition = positions[0];
       bounds = positions;
@@ -4539,9 +4532,14 @@
   // the replay position (all of it when not replaying), chunked so the entity count stays bounded and only the
   // small in-progress chunk is redrawn.
 
+  /** Ellipsoid height of a replay record; line, model, shadow and curtain all place it here. */
+  function replayHeight(p: TelemetryRecord): number {
+    if (p.height_msl != null) return p.height_msl + geoidOffset;
+    return startMslGps + geoidOffset + (p.nav_alt_m ?? p.baro_alt_m ?? 0);
+  }
+
   function posFromRecord(p: TelemetryRecord): Cesium.Cartesian3 {
-    const rel = p.nav_alt_m ?? p.baro_alt_m ?? 0; // relative fused altitude (matches the track line)
-    return Cesium.Cartesian3.fromDegrees(p.lon!, p.lat!, startMslGps + geoidOffset + rel);
+    return Cesium.Cartesian3.fromDegrees(p.lon!, p.lat!, replayHeight(p));
   }
 
   /** One black ground-clamped shadow polyline. */
@@ -5310,7 +5308,7 @@
 
     const lat = point.lat;
     const lon = point.lon;
-    const alt = startMslGps + geoidOffset + (point.nav_alt_m ?? point.baro_alt_m ?? 0);
+    const alt = replayHeight(point);
     const color = getNavStateColor(point.nav_state ?? 0); // marker = nav state
     const cesiumColor = Cesium.Color.fromCssColorString(color);
     const position = Cesium.Cartesian3.fromDegrees(lon, lat, alt);

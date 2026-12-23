@@ -201,10 +201,9 @@
       // History terrain + flight path from the incremental profiler
       hist = await profiler.update(histBuf);
 
-      // Resolve true MSL: relative-only protocols (LTM/CRSF) are anchored to the ground MSL captured at
-      // arm; without an anchor the true altitude is unknown (→ AGL N/A). Fall back to the relative value
-      // only to keep the plot positioned.
-      const tm = resolveTrueMsl(t.altMsl, get(altReference), get(groundAnchor));
+      // True MSL: a replayed track height is sea level already; relative-only protocols (LTM/CRSF) stand on the
+      // ground MSL captured at arm, without it AGL is N/A. The relative value then only keeps the plot placed.
+      const tm = t.altMslTrue ? t.altMsl : resolveTrueMsl(t.altMsl, get(altReference), get(groundAnchor));
       mslValid = tm != null;
       curAltMsl = tm ?? t.altMsl;
       terrainAtUav = forward.length ? forward[0].elev : null;

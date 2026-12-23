@@ -513,6 +513,8 @@ export interface TrackPoint {
   lat: number | null;
   lon: number | null;
   alt_m: number | null;
+  /** The loaded track's sea-level height; wins over `alt_m` (whole-metre steps, or launch-relative). */
+  height_msl?: number;
   timestamp_ms?: number;
   /** Logged signal strength at this fix (Track mode replay/live) — for the measured-link line. */
   rssi?: number | null;
@@ -524,8 +526,8 @@ export interface TrackPoint {
  */
 export async function buildTrackProfile(track: TrackPoint[]): Promise<ProfileData | null> {
   const pts = track.filter(
-    (p): p is TrackPoint & { lat: number; lon: number; alt_m: number } =>
-      p.lat != null && p.lon != null && p.alt_m != null,
+    (p): p is TrackPoint & { lat: number; lon: number } =>
+      p.lat != null && p.lon != null && (p.height_msl ?? p.alt_m) != null,
   );
   if (pts.length < 2) return null;
 
@@ -540,7 +542,7 @@ export async function buildTrackProfile(track: TrackPoint[]): Promise<ProfileDat
   bridgeGaps(raw);
   const terrain: TerrainSample[] = raw.map((s) => ({ dist: s.dist_m, elev: s.elev_m, lat: s.lat, lon: s.lon }));
 
-  const path: PathPoint[] = pts.map((p, i) => ({ dist: dist[i], altMsl: p.alt_m }));
+  const path: PathPoint[] = pts.map((p, i) => ({ dist: dist[i], altMsl: (p.height_msl ?? p.alt_m)! }));
 
   // Per-terrain-sample RSSI: the nearest track fix's value (only if the track carries any RSSI).
   const trackRssi = pts.map((p) => p.rssi ?? null);

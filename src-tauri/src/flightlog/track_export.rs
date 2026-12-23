@@ -8,116 +8,15 @@ use std::path::Path;
 
 use chrono::Duration;
 
+use super::track_height::{has_valid_gps, track_heights, HeightRef};
 use super::types::{Flight, TelemetryRecord};
 
-/// Height relative to the launch point.
-fn launch_alt(r: &TelemetryRecord) -> Option<f64> {
-    r.nav_alt_m.or(r.baro_alt_m)
-}
-
-/// `alt_m` when it carries a value: 0.0 is also what a link stores before it has delivered a GPS height.
-fn gps_alt(r: &TelemetryRecord) -> Option<f64> {
-    r.alt_m.filter(|a| a.is_finite() && *a != 0.0)
-}
-
-/// `relative` = the GPS altitude counts from the arming point (`flights.alt_relative`).
-fn has_sea_level(track: &[&TelemetryRecord], relative: bool) -> bool {
-    !relative && track.iter().any(|r| gps_alt(r).is_some())
-}
-
-/// Half the time span the GPS-minus-profile difference is averaged over: long enough to level whole-metre
-/// GPS heights, short enough that a baro reading bent by airspeed or throttle does not carry the track off.
-const SHIFT_HALF_WINDOW_MS: i64 = 2_500;
-/// The written height stays this close to a record's GPS height, whatever the profile says there.
-const MAX_OFF_GPS_M: f64 = 5.0;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum HeightRef {
-    /// Mean sea level: the GPS heights, with the launch profile filling in the shape between their steps.
-    /// Not the profile on one shift for the flight: baro scale error puts a 2 km climb 50 m off at either end.
-    Msl,
-    /// Mean sea level for a flight without one: launch heights on this terrain height of the launch point.
-    Anchored(f64),
-    /// The launch point: no sea-level height and no terrain height to stand on.
-    Launch,
-}
-
-impl HeightRef {
-    /// `launch_ground` = terrain height at `launch_point`, for a flight without sea-level heights.
-    fn for_track(track: &[&TelemetryRecord], relative: bool, launch_ground: Option<f64>) -> Self {
-        if has_sea_level(track, relative) {
-            HeightRef::Msl
-        } else {
-            launch_ground.map_or(HeightRef::Launch, HeightRef::Anchored)
-        }
+fn kml_mode(href: HeightRef) -> &'static str {
+    match href {
+        HeightRef::Msl | HeightRef::Anchored(_) => "absolute",
+        // Google Earth reads this as "above the ground below each point": only for a track without sea level.
+        HeightRef::Launch => "relativeToGround",
     }
-
-    /// The written height of every record, in track order.
-    fn heights(self, track: &[&TelemetryRecord]) -> Vec<f64> {
-        let launch = |r: &&TelemetryRecord| launch_alt(r).or(gps_alt(r)).unwrap_or(0.0);
-        match self {
-            HeightRef::Msl => sea_level_heights(track, SHIFT_HALF_WINDOW_MS),
-            HeightRef::Anchored(ground) => track.iter().map(|r| launch(r) + ground).collect(),
-            HeightRef::Launch => track.iter().map(launch).collect(),
-        }
-    }
-
-    fn kml_mode(self) -> &'static str {
-        match self {
-            HeightRef::Msl | HeightRef::Anchored(_) => "absolute",
-            // Google Earth reads this as "above the ground below each point": only for a track without sea level.
-            HeightRef::Launch => "relativeToGround",
-        }
-    }
-}
-
-/// Profile plus the mean of (GPS minus profile) within `half_window_ms` of the record, kept within
-/// `MAX_OFF_GPS_M` of its GPS height; a record without a profile has its GPS height. Timestamps must
-/// not decrease.
-fn sea_level_heights(track: &[&TelemetryRecord], half_window_ms: i64) -> Vec<f64> {
-    let pairs: Vec<(i64, f64)> = track
-        .iter()
-        .filter_map(|r| Some((r.timestamp_ms, gps_alt(r)? - launch_alt(r)?)))
-        .filter(|(_, d)| d.is_finite())
-        .collect();
-    let mut sums = Vec::with_capacity(pairs.len() + 1);
-    sums.push(0.0);
-    for (_, d) in &pairs {
-        sums.push(sums[sums.len() - 1] + d);
-    }
-    let (mut lo, mut hi) = (0usize, 0usize);
-    // What a leading record without either height gets: the first GPS height, not sea level.
-    let mut last = track.iter().find_map(|r| gps_alt(r)).unwrap_or(0.0);
-    track
-        .iter()
-        .map(|r| {
-            while hi < pairs.len() && pairs[hi].0 <= r.timestamp_ms + half_window_ms {
-                hi += 1;
-            }
-            while lo < hi && pairs[lo].0 < r.timestamp_ms - half_window_ms {
-                lo += 1;
-            }
-            let shift = if hi > lo {
-                Some((sums[hi] - sums[lo]) / (hi - lo) as f64)
-            } else {
-                // A gap in the pairs: the nearer of the pair before and the pair after.
-                let before = lo.checked_sub(1).map(|i| pairs[i]);
-                let after = pairs.get(hi).copied();
-                match (before, after) {
-                    (Some(b), Some(a)) => Some(if r.timestamp_ms - b.0 <= a.0 - r.timestamp_ms { b.1 } else { a.1 }),
-                    (b, a) => b.or(a).map(|p| p.1),
-                }
-            };
-            last = match (launch_alt(r), shift, gps_alt(r)) {
-                (Some(profile), Some(shift), Some(gps)) => {
-                    gps + (profile + shift - gps).clamp(-MAX_OFF_GPS_M, MAX_OFF_GPS_M)
-                }
-                (Some(profile), Some(shift), None) => profile + shift,
-                (profile, _, gps) => gps.or(profile).unwrap_or(last),
-            };
-            last
-        })
-        .collect()
 }
 
 /// A record with the height the export writes for it.
@@ -215,39 +114,20 @@ fn point_to_line_distance_3d(
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
-/// Check if a GPS coordinate is valid (not 0,0 / NaN / out of range).
-fn is_valid_gps(lat: f64, lon: f64) -> bool {
-    lat.is_finite()
-        && lon.is_finite()
-        && (-90.0..=90.0).contains(&lat)
-        && (-180.0..=180.0).contains(&lon)
-        && !(lat == 0.0 && lon == 0.0)
-}
-
-/// Filter track to only records with valid raw GPS coordinates.
-fn filter_valid_gps(track: &[TelemetryRecord]) -> Vec<&TelemetryRecord> {
-    track
-        .iter()
-        .filter(|r| {
-            matches!((r.lat, r.lon), (Some(la), Some(lo)) if is_valid_gps(la, lo))
-        })
-        .collect()
-}
-
 /// Remove position spikes: points where the distance from the previous point
 /// implies an unreasonable speed (> 150 m/s ≈ 540 km/h).
-fn remove_spikes<'a>(track: &[&'a TelemetryRecord]) -> Vec<&'a TelemetryRecord> {
+fn remove_spikes<'a>(track: &[Fix<'a>]) -> Vec<Fix<'a>> {
     if track.len() <= 2 {
         return track.to_vec();
     }
-    let mut result = Vec::with_capacity(track.len());
+    let mut result: Vec<Fix<'a>> = Vec::with_capacity(track.len());
     result.push(track[0]);
 
     for &cur in &track[1..] {
-        let prev = result.last().unwrap();
+        let prev = result.last().unwrap().r;
         let (lat0, lon0) = (prev.lat.unwrap_or(0.0), prev.lon.unwrap_or(0.0));
-        let (lat1, lon1) = (cur.lat.unwrap_or(0.0), cur.lon.unwrap_or(0.0));
-        let dt_s = (cur.timestamp_ms - prev.timestamp_ms).max(1) as f64 / 1000.0;
+        let (lat1, lon1) = (cur.r.lat.unwrap_or(0.0), cur.r.lon.unwrap_or(0.0));
+        let dt_s = (cur.r.timestamp_ms - prev.timestamp_ms).max(1) as f64 / 1000.0;
         let dist = haversine_m(lat0, lon0, lat1, lon1);
         let speed = dist / dt_s;
         // Skip points implying > 150 m/s (540 km/h) — clearly erroneous
@@ -268,21 +148,8 @@ fn haversine_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     r * 2.0 * a.sqrt().asin()
 }
 
-/// Whether the export needs the terrain height at `launch_point`: the flight has no sea-level heights.
-pub fn wants_launch_ground(track: &[TelemetryRecord], alt_relative: bool) -> bool {
-    !has_sea_level(&filter_valid_gps(track), alt_relative)
-}
-
-/// Where the heights of a flight without sea level count from: the arming position, else the first fix.
-pub fn launch_point(flight: &Flight, track: &[TelemetryRecord]) -> Option<(f64, f64)> {
-    match (flight.start_lat, flight.start_lon) {
-        (Some(lat), Some(lon)) if is_valid_gps(lat, lon) => Some((lat, lon)),
-        _ => filter_valid_gps(track).first().and_then(|r| Some((r.lat?, r.lon?))),
-    }
-}
-
-/// Format from the file extension. KML, KMZ and GPX state sea-level heights: the launch profile on the
-/// GPS heights, or for a flight without them (`wants_launch_ground`) on `launch_ground`.
+/// Format from the file extension. KML, KMZ and GPX write the `track_height` heights, taken over the whole
+/// track before the position filter; `launch_ground` as there.
 pub fn export_track(
     flight: &Flight,
     track: &[TelemetryRecord],
@@ -290,18 +157,21 @@ pub fn export_track(
     launch_ground: Option<f64>,
     output_path: &Path,
 ) -> Result<(), String> {
-    let valid_track = filter_valid_gps(track);
-    if valid_track.is_empty() {
+    let (href, heights) = track_heights(track, alt_relative, launch_ground);
+    let valid: Vec<Fix> = track
+        .iter()
+        .zip(heights)
+        .filter(|(r, _)| has_valid_gps(r))
+        .map(|(r, h)| Fix { r, h })
+        .collect();
+    if valid.is_empty() {
         return Err("No valid GPS data in this flight.".to_string());
     }
 
-    let clean_track = remove_spikes(&valid_track);
-    let href = HeightRef::for_track(&clean_track, alt_relative, launch_ground);
-    let fixes: Vec<Fix> =
-        clean_track.iter().zip(href.heights(&clean_track)).map(|(r, h)| Fix { r, h }).collect();
-    let mode = href.kml_mode();
+    let clean_track = remove_spikes(&valid);
+    let mode = kml_mode(href);
     // epsilon 0.5 m: below the GPS's own error, so the simplification adds nothing visible.
-    let simplified = simplify_track_dp(&fixes, 0.5);
+    let simplified = simplify_track_dp(&clean_track, 0.5);
 
     let ext = output_path
         .extension()
@@ -321,7 +191,7 @@ pub fn export_track(
             std::fs::write(output_path, gpx)
                 .map_err(|e| format!("Failed to write GPX: {}", e))
         }
-        "csv" => export_csv(flight, &valid_track, output_path),
+        "csv" => export_csv(flight, &valid.iter().map(|f| f.r).collect::<Vec<_>>(), output_path),
         _ => Err(format!("Unsupported export format: .{}", ext)),
     }
 }
@@ -564,148 +434,71 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// `t` = seconds into the flight, `gps` = GPS altitude, `rel` = baro altitude above the launch point.
-    fn rec(t: f64, gps: Option<f64>, rel: Option<f64>) -> TelemetryRecord {
+    /// Record `i` at `i` seconds, with a whole-metre GPS height and a baro profile reading 5 % short.
+    fn rec(i: i64, pos: Option<(f64, f64)>) -> TelemetryRecord {
+        let t = i as f64;
         serde_json::from_value(json!({
-            "id": 0, "flight_id": 0, "timestamp_ms": (t * 1000.0).round() as i64, "lat": 50.0, "lon": 8.0,
-            "alt_m": gps, "baro_alt_m": rel,
+            "id": i, "flight_id": 0, "timestamp_ms": i * 1000,
+            "lat": pos.map(|p| p.0), "lon": pos.map(|p| p.1),
+            "alt_m": (300.0 + 2.0 * t).round(), "baro_alt_m": 1.9 * t,
         }))
         .expect("a telemetry record")
     }
 
-    fn written(track: &[TelemetryRecord], relative: bool, ground: Option<f64>) -> (HeightRef, Vec<f64>) {
-        let refs: Vec<&TelemetryRecord> = track.iter().collect();
-        let h = HeightRef::for_track(&refs, relative, ground);
-        (h, h.heights(&refs))
-    }
-
-    /// `seconds` of records at 5 Hz with the given GPS and profile heights over time.
-    fn climb(seconds: usize, gps: impl Fn(f64) -> f64, profile: impl Fn(f64) -> f64) -> Vec<TelemetryRecord> {
-        (0..seconds * 5)
-            .map(|i| {
-                let t = i as f64 / 5.0;
-                rec(t, Some(gps(t)), Some(profile(t)))
+    /// `(lat, ele)` of every `<trkpt>`, as written.
+    fn gpx_points(gpx: &str) -> Vec<(String, String)> {
+        gpx.split("<trkpt lat=\"")
+            .skip(1)
+            .map(|p| {
+                let lat = p.split('"').next().unwrap_or_default().to_string();
+                let ele = p.split("<ele>").nth(1).and_then(|e| e.split("</ele>").next()).unwrap_or_default();
+                (lat, ele.to_string())
             })
             .collect()
     }
 
     #[test]
-    fn whole_metre_gps_heights_leave_no_steps() {
-        let track = climb(300, |t| (300.0 + t).round(), |t| t);
-        let (h, out) = written(&track, false, None);
-        assert_eq!(h, HeightRef::Msl);
-        assert_eq!(h.kml_mode(), "absolute");
-        for (i, w) in out.windows(2).enumerate() {
-            assert!((w[1] - w[0] - 0.2).abs() < 0.1, "step {} at record {i}", w[1] - w[0]);
+    fn kml_mode_follows_the_reference() {
+        assert_eq!(kml_mode(HeightRef::Msl), "absolute");
+        assert_eq!(kml_mode(HeightRef::Anchored(412.5)), "absolute");
+        // Google Earth's "above the ground below each point": only for a track without sea level.
+        assert_eq!(kml_mode(HeightRef::Launch), "relativeToGround");
+    }
+
+    #[test]
+    fn the_export_writes_the_heights_of_the_whole_track() {
+        // A zig-zag the simplification keeps; row 5 has no position, row 10 is a position spike. Both read 4 m
+        // high on GPS, so whether they count moves the heights of their neighbours.
+        let mut track: Vec<TelemetryRecord> = (0..20)
+            .map(|i| match i {
+                5 => rec(i, None),
+                10 => rec(i, Some((51.0, 8.0))),
+                _ => rec(i, Some((50.0 + i as f64 * 1e-4, if i % 2 == 0 { 8.0 } else { 8.0002 }))),
+            })
+            .collect();
+        for i in [5, 10] {
+            track[i].alt_m = track[i].alt_m.map(|a| a + 4.0);
         }
-        assert!((out[750] - 450.0).abs() < 0.3, "mid flight {}", out[750]);
-    }
+        let (_, heights) = track_heights(&track, false, None);
+        let flight: Flight = serde_json::from_value(json!({
+            "id": 0, "start_time": "2026-01-01T00:00:00Z", "source": "live", "craft_name": "Wing",
+            "fc_variant": "INAV", "fc_version": "8.0.0", "board_id": "", "platform_type": 1, "protocol": "MSP",
+        }))
+        .expect("a flight");
+        let path = std::env::temp_dir().join(format!("kite-track-export-test-{}.gpx", std::process::id()));
+        export_track(&flight, &track, false, None, &path).expect("the export");
+        let gpx = std::fs::read_to_string(&path).expect("the exported file");
+        let _ = std::fs::remove_file(&path);
 
-    #[test]
-    fn a_profile_with_a_scale_error_stays_on_the_gps_heights() {
-        // The profile reads 5 % short: one shift for the flight would be 50 m off at either end of this climb.
-        let track = climb(2000, |t| 300.0 + t, |t| 0.95 * t);
-        let (_, out) = written(&track, false, None);
-        for (i, r) in track.iter().enumerate() {
-            let want = r.alt_m.unwrap();
-            assert!((out[i] - want).abs() < 1.0, "record {i}: {} for {want}", out[i]);
+        let points = gpx_points(&gpx);
+        assert!(points.len() >= 15, "{} points written", points.len());
+        for (lat, ele) in points {
+            let i = track
+                .iter()
+                .position(|r| r.lat.map(|l| format!("{l:.7}")).as_deref() == Some(lat.as_str()))
+                .expect("every written point is a track record");
+            assert_ne!(i, 10, "the spike is written");
+            assert_eq!(ele, format!("{:.1}", heights[i]), "record {i}");
         }
-    }
-
-    #[test]
-    fn a_profile_that_starts_off_does_not_move_the_rest() {
-        // The estimator settles during the first 5 s: 71 m low, then right.
-        let track = climb(300, |t| 300.0 + t, |t| if t < 5.0 { t - 71.0 } else { t });
-        let (_, out) = written(&track, false, None);
-        assert!((out[600] - 420.0).abs() < 0.01, "two minutes in: {}", out[600]);
-        assert!((out[0] - 300.0).abs() <= MAX_OFF_GPS_M, "first record: {}", out[0]);
-    }
-
-    #[test]
-    fn a_bent_baro_reading_stays_near_the_gps_height() {
-        // Throttle up at 60 s: the baro reads 20 m high for one second.
-        let track = climb(120, |t| 300.0 + t, |t| if (60.0..61.0).contains(&t) { t + 20.0 } else { t });
-        let (_, out) = written(&track, false, None);
-        for (i, r) in track.iter().enumerate() {
-            let off = (out[i] - r.alt_m.unwrap()).abs();
-            assert!(off <= MAX_OFF_GPS_M + 1e-9, "record {i}: {off} m off its GPS height");
-        }
-    }
-
-    #[test]
-    fn records_missing_one_of_the_two_heights() {
-        let mut track = climb(120, |t| 300.0 + t, |t| t);
-        track[100].baro_alt_m = None;
-        track[100].alt_m = Some(333.0);
-        track[200].alt_m = None;
-        // 0.0 is what a link stores before it has a GPS height.
-        track[300].alt_m = Some(0.0);
-        let (_, out) = written(&track, false, None);
-        assert_eq!(out[100], 333.0);
-        assert!((out[200] - 340.0).abs() < 0.01, "{}", out[200]);
-        assert!((out[300] - 360.0).abs() < 0.01, "{}", out[300]);
-    }
-
-    #[test]
-    fn a_gap_in_the_gps_heights_takes_the_nearest_shift() {
-        // GPS minus profile is 300 before the gap (100 s to 500 s) and 310 after it.
-        let mut track = climb(600, |t| if t < 300.0 { 300.0 + t } else { 310.0 + t }, |t| t);
-        for r in &mut track[500..2500] {
-            r.alt_m = None;
-        }
-        let (_, out) = written(&track, false, None);
-        assert!((out[1000] - 500.0).abs() < 0.01, "200 s, nearer the start of the gap: {}", out[1000]);
-        assert!((out[2000] - 710.0).abs() < 0.01, "400 s, nearer its end: {}", out[2000]);
-    }
-
-    #[test]
-    fn a_leading_record_without_any_height_starts_at_the_first_gps_height() {
-        let mut track = climb(10, |t| 300.0 + t, |t| t);
-        track[0].alt_m = Some(0.0);
-        track[0].baro_alt_m = None;
-        let (_, out) = written(&track, false, None);
-        assert_eq!(out[0], 300.2);
-    }
-
-    #[test]
-    fn a_track_of_gps_heights_alone_is_written_as_it_is() {
-        let track = [rec(0.0, Some(412.0), None), rec(1.0, Some(430.5), None)];
-        let (h, out) = written(&track, false, None);
-        assert_eq!(h, HeightRef::Msl);
-        assert_eq!(out, [412.0, 430.5]);
-        // A terrain height is for flights without sea level only.
-        assert_eq!(written(&track, false, Some(99.0)).0, HeightRef::Msl);
-    }
-
-    #[test]
-    fn a_relative_flight_stays_on_launch_heights_without_terrain() {
-        let track = [rec(0.0, Some(0.0), Some(0.0)), rec(1.0, Some(25.0), Some(24.0))];
-        let (h, out) = written(&track, true, None);
-        assert_eq!(h, HeightRef::Launch);
-        assert_eq!(out, [0.0, 24.0]);
-        assert_eq!(h.kml_mode(), "relativeToGround");
-    }
-
-    #[test]
-    fn a_relative_flight_stands_on_the_terrain_of_its_launch_point() {
-        let track = [rec(0.0, Some(0.0), Some(0.0)), rec(1.0, Some(25.0), Some(24.0)), rec(2.0, Some(31.0), None)];
-        let (h, out) = written(&track, true, Some(412.5));
-        assert_eq!(h, HeightRef::Anchored(412.5));
-        // Without a profile the GPS height of such a flight is a launch height too.
-        assert_eq!(out, [412.5, 436.5, 443.5]);
-        assert_eq!(h.kml_mode(), "absolute");
-        assert!(wants_launch_ground(&track, true) && !wants_launch_ground(&track, false));
-    }
-
-    #[test]
-    fn without_a_gps_height_there_is_no_sea_level() {
-        let track = [rec(0.0, None, Some(0.0)), rec(1.0, None, Some(12.0))];
-        assert_eq!(written(&track, false, None).0, HeightRef::Launch);
-        // 0.0 throughout is the placeholder of a link that never delivered a GPS height.
-        let zeros = [rec(0.0, Some(0.0), Some(0.0)), rec(1.0, Some(0.0), Some(12.0))];
-        assert_eq!(written(&zeros, false, None).0, HeightRef::Launch);
-        let (h, out) = written(&zeros, false, Some(200.0));
-        assert_eq!(h, HeightRef::Anchored(200.0));
-        assert_eq!(out[1], 212.0);
     }
 }
