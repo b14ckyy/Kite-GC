@@ -20,11 +20,18 @@ fn has_sea_level(track: &[TelemetryRecord], relative: bool) -> bool {
     !relative && track.iter().any(|r| gps_alt(r).is_some())
 }
 
-/// Half the time span the GPS-minus-profile difference is averaged over: long enough to level whole-metre
-/// GPS heights, short enough that a baro reading bent by airspeed or throttle does not carry the track off.
-const SHIFT_HALF_WINDOW_MS: i64 = 2_500;
-/// The written height stays this close to a record's GPS height, whatever the profile says there.
-const MAX_OFF_GPS_M: f64 = 5.0;
+/// Half the time span the GPS-minus-profile difference is averaged over. A minute: the GPS height wanders
+/// by several metres within seconds (worse in aerobatics), the profile drifts over minutes and with height.
+const SHIFT_HALF_WINDOW_MS: i64 = 60_000;
+/// Half the span of the GPS mean the result is held to: single readings are too noisy to hold anything to.
+const GPS_MEAN_HALF_WINDOW_MS: i64 = 2_500;
+/// The result stays this close to that GPS mean: only a gross disagreement (a jump in the profile) is cut.
+const MAX_OFF_GPS_M: f64 = 15.0;
+/// A start closer than this to the terrain of the launch point is taken as standing on it; the difference
+/// is GPS and terrain error. Further off, the GPS height stands (a tower, a recording begun in the air).
+const LAUNCH_SNAP_M: f64 = 12.0;
+/// The start height is the median over this span, so one bad first reading does not decide.
+const LAUNCH_SPAN_MS: i64 = 3_000;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum HeightRef {
@@ -38,7 +45,7 @@ pub enum HeightRef {
 }
 
 impl HeightRef {
-    /// `launch_ground` = terrain height at `launch_point`, for a flight without sea-level heights.
+    /// `launch_ground` = terrain height at `launch_point`: what a flight without sea-level heights stands on.
     fn for_track(track: &[TelemetryRecord], relative: bool, launch_ground: Option<f64>) -> Self {
         if has_sea_level(track, relative) {
             HeightRef::Msl
@@ -68,58 +75,105 @@ impl HeightRef {
 
 /// The reference and one height per record of `track`, in its order. `track` = every stored row of the
 /// flight (`db::get_flight_track`), also those without a position; timestamps must not decrease.
+/// `launch_ground` = terrain height at `launch_point`, None when there is no terrain data.
 pub fn track_heights(
     track: &[TelemetryRecord],
     alt_relative: bool,
     launch_ground: Option<f64>,
 ) -> (HeightRef, Vec<f64>) {
     let href = HeightRef::for_track(track, alt_relative, launch_ground);
-    (href, href.heights(track))
+    let mut heights = href.heights(track);
+    if let (HeightRef::Msl, Some(ground)) = (href, launch_ground) {
+        if let Some(shift) = launch_snap(track, &heights, ground) {
+            heights.iter_mut().for_each(|h| *h += shift);
+        }
+    }
+    (href, heights)
+}
+
+/// The shift that stands the start of the track on `ground`, when it is within `LAUNCH_SNAP_M` of it.
+fn launch_snap(track: &[TelemetryRecord], heights: &[f64], ground: f64) -> Option<f64> {
+    let first = track.iter().position(has_valid_gps)?;
+    let until = track[first].timestamp_ms + LAUNCH_SPAN_MS;
+    let mut start: Vec<f64> = track[first..]
+        .iter()
+        .zip(&heights[first..])
+        .take_while(|(r, _)| r.timestamp_ms <= until)
+        .filter(|(r, _)| has_valid_gps(r))
+        .map(|(_, h)| *h)
+        .collect();
+    start.sort_by(f64::total_cmp);
+    let shift = ground - start[start.len() / 2];
+    (shift.abs() < LAUNCH_SNAP_M).then_some(shift)
+}
+
+/// Means of `(time, value)` samples around query times that must not decrease.
+struct WindowMean<'a> {
+    samples: &'a [(i64, f64)],
+    sums: Vec<f64>,
+    half_ms: i64,
+    lo: usize,
+    hi: usize,
+}
+
+impl<'a> WindowMean<'a> {
+    fn new(samples: &'a [(i64, f64)], half_ms: i64) -> Self {
+        let mut sums = Vec::with_capacity(samples.len() + 1);
+        sums.push(0.0);
+        for (_, v) in samples {
+            sums.push(sums[sums.len() - 1] + v);
+        }
+        Self { samples, sums, half_ms, lo: 0, hi: 0 }
+    }
+
+    /// Mean of the samples within `half_ms` of `t`, None when there is none.
+    fn at(&mut self, t: i64) -> Option<f64> {
+        while self.hi < self.samples.len() && self.samples[self.hi].0 <= t + self.half_ms {
+            self.hi += 1;
+        }
+        while self.lo < self.hi && self.samples[self.lo].0 < t - self.half_ms {
+            self.lo += 1;
+        }
+        (self.hi > self.lo).then(|| (self.sums[self.hi] - self.sums[self.lo]) / (self.hi - self.lo) as f64)
+    }
+
+    /// After an empty `at(t)`: the nearer of the sample before and the sample after `t`.
+    fn nearest(&self, t: i64) -> Option<f64> {
+        let before = self.lo.checked_sub(1).map(|i| self.samples[i]);
+        let after = self.samples.get(self.hi).copied();
+        match (before, after) {
+            (Some(b), Some(a)) => Some(if t - b.0 <= a.0 - t { b.1 } else { a.1 }),
+            (b, a) => b.or(a).map(|p| p.1),
+        }
+    }
 }
 
 /// Profile plus the mean of (GPS minus profile) within `half_window_ms` of the record, kept within
-/// `MAX_OFF_GPS_M` of its GPS height; a record without a profile has its GPS height. Timestamps must
-/// not decrease.
+/// `MAX_OFF_GPS_M` of the GPS mean around it; a record without a profile has its GPS height. Timestamps
+/// must not decrease.
 fn sea_level_heights(track: &[TelemetryRecord], half_window_ms: i64) -> Vec<f64> {
     let pairs: Vec<(i64, f64)> = track
         .iter()
         .filter_map(|r| Some((r.timestamp_ms, gps_alt(r)? - launch_alt(r)?)))
         .filter(|(_, d)| d.is_finite())
         .collect();
-    let mut sums = Vec::with_capacity(pairs.len() + 1);
-    sums.push(0.0);
-    for (_, d) in &pairs {
-        sums.push(sums[sums.len() - 1] + d);
-    }
-    let (mut lo, mut hi) = (0usize, 0usize);
+    let fixes: Vec<(i64, f64)> = track.iter().filter_map(|r| Some((r.timestamp_ms, gps_alt(r)?))).collect();
+    let mut shifts = WindowMean::new(&pairs, half_window_ms);
+    let mut gps_means = WindowMean::new(&fixes, GPS_MEAN_HALF_WINDOW_MS);
     // What a leading record without either height gets: the first GPS height, not sea level.
-    let mut last = track.iter().find_map(gps_alt).unwrap_or(0.0);
+    let mut last = fixes.first().map_or(0.0, |f| f.1);
     track
         .iter()
         .map(|r| {
-            while hi < pairs.len() && pairs[hi].0 <= r.timestamp_ms + half_window_ms {
-                hi += 1;
-            }
-            while lo < hi && pairs[lo].0 < r.timestamp_ms - half_window_ms {
-                lo += 1;
-            }
-            let shift = if hi > lo {
-                Some((sums[hi] - sums[lo]) / (hi - lo) as f64)
-            } else {
-                // A gap in the pairs: the nearer of the pair before and the pair after.
-                let before = lo.checked_sub(1).map(|i| pairs[i]);
-                let after = pairs.get(hi).copied();
-                match (before, after) {
-                    (Some(b), Some(a)) => Some(if r.timestamp_ms - b.0 <= a.0 - r.timestamp_ms { b.1 } else { a.1 }),
-                    (b, a) => b.or(a).map(|p| p.1),
-                }
-            };
-            last = match (launch_alt(r), shift, gps_alt(r)) {
-                (Some(profile), Some(shift), Some(gps)) => {
-                    gps + (profile + shift - gps).clamp(-MAX_OFF_GPS_M, MAX_OFF_GPS_M)
-                }
-                (Some(profile), Some(shift), None) => profile + shift,
-                (profile, _, gps) => gps.or(profile).unwrap_or(last),
+            let t = r.timestamp_ms;
+            let shift = shifts.at(t).or_else(|| shifts.nearest(t));
+            let gps_mean = gps_means.at(t);
+            last = match (launch_alt(r), shift) {
+                (Some(profile), Some(shift)) => match gps_mean {
+                    Some(gps) => gps + (profile + shift - gps).clamp(-MAX_OFF_GPS_M, MAX_OFF_GPS_M),
+                    None => profile + shift,
+                },
+                (profile, _) => gps_alt(r).or(profile).unwrap_or(last),
             };
             last
         })
@@ -139,12 +193,7 @@ pub(super) fn has_valid_gps(r: &TelemetryRecord) -> bool {
     matches!((r.lat, r.lon), (Some(la), Some(lo)) if is_valid_gps(la, lo))
 }
 
-/// Whether the heights need the terrain height at `launch_point`: the flight has no sea-level heights.
-pub fn wants_launch_ground(track: &[TelemetryRecord], alt_relative: bool) -> bool {
-    !has_sea_level(track, alt_relative)
-}
-
-/// Where the heights of a flight without sea level count from: the arming position, else the first fix.
+/// Where a flight starts: the arming position, else the first fix. Its terrain height is `launch_ground`.
 pub fn launch_point(flight: &Flight, track: &[TelemetryRecord]) -> Option<(f64, f64)> {
     match (flight.start_lat, flight.start_lon) {
         (Some(lat), Some(lon)) if is_valid_gps(lat, lon) => Some((lat, lon)),
@@ -198,27 +247,32 @@ mod tests {
         let (_, out) = written(&track, false, None);
         for (i, r) in track.iter().enumerate() {
             let want = r.alt_m.unwrap();
-            assert!((out[i] - want).abs() < 1.0, "record {i}: {} for {want}", out[i]);
+            // Inside the flight the window is centred; at either end it is one-sided and 1.5 m off.
+            let tol = if (300..9700).contains(&i) { 0.01 } else { 1.6 };
+            assert!((out[i] - want).abs() < tol, "record {i}: {} for {want}", out[i]);
         }
     }
 
     #[test]
-    fn a_profile_that_starts_off_does_not_move_the_rest() {
-        // The estimator settles during the first 5 s: 71 m low, then right.
-        let track = climb(300, |t| 300.0 + t, |t| if t < 5.0 { t - 71.0 } else { t });
+    fn a_gps_height_that_wanders_for_seconds_does_not_carry_the_track_off() {
+        // Inverted in a roll from 60 s to 70 s: the receiver reads 10 m low, the estimate stays right.
+        let track = climb(120, |t| if (60.0..70.0).contains(&t) { 290.0 + t } else { 300.0 + t }, |t| t);
         let (_, out) = written(&track, false, None);
-        assert!((out[600] - 420.0).abs() < 0.01, "two minutes in: {}", out[600]);
-        assert!((out[0] - 300.0).abs() <= MAX_OFF_GPS_M, "first record: {}", out[0]);
+        for (i, h) in out.iter().enumerate() {
+            let truth = 300.0 + i as f64 / 5.0;
+            assert!((h - truth).abs() < 1.7, "record {i}: {h} for {truth}");
+        }
     }
 
     #[test]
-    fn a_bent_baro_reading_stays_near_the_gps_height() {
-        // Throttle up at 60 s: the baro reads 20 m high for one second.
-        let track = climb(120, |t| 300.0 + t, |t| if (60.0..61.0).contains(&t) { t + 20.0 } else { t });
+    fn a_jump_in_the_profile_stays_within_the_bound_of_the_gps_heights() {
+        // The estimator resets at 5 s: 71 m low before, right after.
+        let track = climb(300, |t| 300.0 + t, |t| if t < 5.0 { t - 71.0 } else { t });
         let (_, out) = written(&track, false, None);
+        assert!((out[600] - 420.0).abs() < 0.01, "two minutes in: {}", out[600]);
         for (i, r) in track.iter().enumerate() {
             let off = (out[i] - r.alt_m.unwrap()).abs();
-            assert!(off <= MAX_OFF_GPS_M + 1e-9, "record {i}: {off} m off its GPS height");
+            assert!(off <= MAX_OFF_GPS_M + 0.6, "record {i}: {off} m off its GPS height");
         }
     }
 
@@ -263,8 +317,8 @@ mod tests {
         let (h, out) = written(&track, false, None);
         assert_eq!(h, HeightRef::Msl);
         assert_eq!(out, [412.0, 430.5]);
-        // A terrain height is for flights without sea level only.
-        assert_eq!(written(&track, false, Some(99.0)).0, HeightRef::Msl);
+        // Far off the terrain height of the launch point: the GPS heights stand.
+        assert_eq!(written(&track, false, Some(99.0)), (HeightRef::Msl, vec![412.0, 430.5]));
     }
 
     #[test]
@@ -282,7 +336,6 @@ mod tests {
         assert_eq!(h, HeightRef::Anchored(412.5));
         // Without a profile the GPS height of such a flight is a launch height too.
         assert_eq!(out, [412.5, 436.5, 443.5]);
-        assert!(wants_launch_ground(&track, true) && !wants_launch_ground(&track, false));
     }
 
     #[test]
@@ -302,7 +355,31 @@ mod tests {
         let mut track = [rec(0.0, Some(412.0), Some(0.0)), rec(1.0, Some(0.0), Some(12.0))];
         track[0].lat = None;
         track[0].lon = None;
-        assert!(!wants_launch_ground(&track, false));
         assert_eq!(written(&track, false, None).0, HeightRef::Msl);
+    }
+
+    #[test]
+    fn a_start_near_the_terrain_of_the_launch_point_stands_on_it() {
+        // Ten seconds on the ground, then a climb; the GPS reads 7 m above the terrain height.
+        let flight = |gps0: f64| climb(60, move |t| gps0 + (t - 10.0).max(0.0), |t| (t - 10.0).max(0.0));
+        let (h, out) = written(&flight(307.0), false, Some(300.0));
+        assert_eq!(h, HeightRef::Msl);
+        assert!((out[0] - 300.0).abs() < 0.01, "start {}", out[0]);
+        assert!((out[299] - 349.8).abs() < 0.01, "the whole track moves with it: {}", out[299]);
+        // Below the ground works the same way.
+        assert!((written(&flight(295.0), false, Some(300.0)).1[0] - 300.0).abs() < 0.01);
+        // 12 m or more off: a tower, a hill the terrain data does not show, a recording begun in the air.
+        assert!((written(&flight(312.0), false, Some(300.0)).1[0] - 312.0).abs() < 0.01);
+        assert!((written(&flight(280.0), false, Some(300.0)).1[0] - 280.0).abs() < 0.01);
+        // No terrain data: nothing to stand on.
+        assert!((written(&flight(307.0), false, None).1[0] - 307.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn one_bad_first_reading_does_not_decide_the_start() {
+        let mut track = climb(60, |t| 307.0 + (t - 10.0).max(0.0), |t| (t - 10.0).max(0.0));
+        track[0].alt_m = Some(250.0);
+        let (_, out) = written(&track, false, Some(300.0));
+        assert!((out[10] - 300.0).abs() < 0.5, "two seconds in: {}", out[10]);
     }
 }

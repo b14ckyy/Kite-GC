@@ -1435,7 +1435,7 @@ pub async fn flightlog_export_track(
     })
     .await
     .map_err(|e| format!("Track export task failed: {}", e))??;
-    let launch_ground = launch_ground(&flight, &track, alt_relative, &terrain).await;
+    let launch_ground = launch_ground(&flight, &track, &terrain).await;
     tauri::async_runtime::spawn_blocking(move || {
         crate::user_file::with_write_path(&output_path, |p| {
             track_export::export_track(&flight, &track, alt_relative, launch_ground, p)
@@ -1445,20 +1445,14 @@ pub async fn flightlog_export_track(
     .map_err(|e| format!("Track export task failed: {}", e))?
 }
 
-/// A flight without sea-level heights stands on the terrain of its launch point (None offline, uncached).
+/// Terrain height at the launch point, which the track heights stand on or start from (None offline, uncached).
 async fn launch_ground(
     flight: &Flight,
     track: &[TelemetryRecord],
-    alt_relative: bool,
     terrain: &crate::terrain::TerrainProvider,
 ) -> Option<f64> {
-    use crate::flightlog::track_height;
-    match track_height::launch_point(flight, track) {
-        Some((lat, lon)) if track_height::wants_launch_ground(track, alt_relative) => {
-            terrain.elevation(lat, lon).await.map(f64::from)
-        }
-        _ => None,
-    }
+    let (lat, lon) = crate::flightlog::track_height::launch_point(flight, track)?;
+    terrain.elevation(lat, lon).await.map(f64::from)
 }
 
 #[derive(serde::Serialize)]
@@ -1489,7 +1483,7 @@ pub async fn flightlog_get_track_heights(
     })
     .await
     .map_err(|e| format!("Track heights task failed: {}", e))??;
-    let launch_ground = launch_ground(&flight, &track, alt_relative, &terrain).await;
+    let launch_ground = launch_ground(&flight, &track, &terrain).await;
     let (href, heights) = track_height::track_heights(&track, alt_relative, launch_ground);
     Ok(TrackHeights { reference: href.name(), heights })
 }
