@@ -52,8 +52,8 @@ A replayed flight is drawn on the same heights the [track export](logbook.md#exp
 shape is the flight controller's altitude estimate, the GPS altitude sets the level, and a start
 close to the terrain height of the launch point stands on the ground. A flight that carried only
 heights relative to the arming point stands on that terrain height as well. Where the terrain data of
-the place has to be downloaded first, the flight is shown right away and moves to its place once the
-data is there.
+the place has to be downloaded first, the logbook and the 2D map show the flight right away; in 3D
+the track appears, or moves to its place, once the data is there.
 
 Loading a flight frames its whole track, seen from the south and looking 30° down (in the **Free**
 camera mode; a follow mode goes to the aircraft).
