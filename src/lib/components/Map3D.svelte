@@ -36,6 +36,7 @@
     (window as any).CESIUM_BASE_URL = '/cesium';
   }
     import { telemetry, altReference, groundAnchor, resolveTrueMsl } from "$lib/stores/telemetry";
+  import { liveTrueMsl, liveGroundShift } from "$lib/stores/liveHeight";
   import { liveTrack, type LiveTrackPoint } from "$lib/stores/liveTrack";
   import { homePosition, homeLocked, vehicleHomes, type HomePosition, type VehicleHome } from "$lib/stores/home";
   import { allTelemetry, type TelemetryData } from "$lib/stores/telemetry";
@@ -288,6 +289,15 @@
   // changes (active WP, greying, geoid) still rebuild + redraw each render.
   let inavAltCache: { sig: string; alts: Map<number, WpMsl>; launchGround: number | null } | null = null;
   let arduAltCache: { sig: string; alts: Map<number, ArduWpAlt>; homeRefMsl: number | null } | null = null;
+  // The live ground correction in whole metres: the FC's home altitude is moved by it, so heights relative
+  // to home stay beside the aircraft. Whole metres, left only by 0.75 m, keep its jitter from re-rendering
+  // the mission.
+  let homeShift3d = 0;
+  // The live marker's height is taken when the height frame changes: the level's own slow drift between two
+  // frames would re-base the smoother at a second cadence and shorten its intervals. Without a new frame it is
+  // refreshed after this long, well past the slowest link's frame interval.
+  const LIVE_HEIGHT_REFRESH_MS = 3000;
+  let liveHeightIn = NaN, liveHeightRef = NaN, liveHeightAtMs = 0, liveHeightMsl = 0;
   let curMission: Mission = get(mission);
   let curShowMission = get(showMission);
   let curReplayActive = get(replayActive);
@@ -426,6 +436,9 @@
   // copernicusGround_MSL) at the first track point — GPS-independent, so a tower/rooftop start isn't
   // snapped to ground.
   let geoidOffset = 0;
+  // Aircraft and their tracks are drawn this far (m) above their height: a model standing on the ground keeps
+  // its lower half out of the terrain. Drawing only, no reading carries it.
+  const CRAFT_LIFT_M = 1;
   // Replay anchor for records without `height_msl` (ellipsoid = startMslGps + geoidOffset + launch height):
   // GPS MSL at the first fix, terrain there for a relative flight; also the geoid's fallback ground.
   let startMslGps = 0;
@@ -1458,7 +1471,6 @@
       }, 400);
     });
 
-        // Subscribe to live telemetry
     unsubTelemetry = telemetry.subscribe((telem) => {
       if (!viewer) return;
 
@@ -1481,14 +1493,27 @@
       // (prevents the live UAV lingering over replay).
       if (curReplayActive) { wasArmed = armed; return; }
 
-      // Derive the geoid undulation for the live location once per session.
       ensureGeoid(telem.lat, telem.lon);
 
-      // MSL altitude + geoid offset for correct ellipsoid height. Relative-only protocols (LTM/CRSF) are
-      // anchored to the ground MSL captured at arm; with no anchor, fall back to the raw value (legacy
-      // behaviour) rather than dropping the UAV.
-      const altMsl = resolveTrueMsl(telem.altMsl, get(altReference), get(groundAnchor)) ?? telem.altMsl ?? telem.altitude;
-      const alt = Math.max(altMsl + geoidOffset, 0);
+      const mslLink = get(altReference).msl;
+      const heightIn = telem.altitudeSeen && mslLink ? telem.altitude : telem.altMsl;
+      // What the height stands on: a new ground correction or anchor shows at once.
+      const heightRef = mslLink ? liveGroundShift() : (get(groundAnchor) ?? NaN);
+      const nowMs = performance.now();
+      if (heightIn !== liveHeightIn || !Object.is(heightRef, liveHeightRef) || nowMs - liveHeightAtMs > LIVE_HEIGHT_REFRESH_MS) {
+        liveHeightIn = heightIn;
+        liveHeightRef = heightRef;
+        liveHeightAtMs = nowMs;
+        // A relative-only link without a ground anchor has no sea-level height: the raw value keeps the UAV drawn.
+        liveHeightMsl = liveTrueMsl(telem) ?? telem.altMsl ?? telem.altitude;
+      }
+      const altMsl = liveHeightMsl;
+      const alt = Math.max(altMsl + geoidOffset + CRAFT_LIFT_M, 0);
+      const groundShift = liveGroundShift();
+      if (Math.abs(groundShift - homeShift3d) > 0.75) {
+        homeShift3d = Math.round(groundShift);
+        if (curArduMission.length) scheduleMissionRender();
+      }
       updateUavPosition3D(telem.lat, telem.lon, alt, telem.yaw, telem.navState, armed, telem.roll, telem.pitch);
 
       // Go-to-UAV on connect: jump once to the craft (range ~600 m ≈ 2D zoom 16), deferred to the first
@@ -1502,7 +1527,6 @@
         );
       }
 
-      // FPV HUD data (live source).
       hud.heading = telem.yaw; hud.pitch = telem.pitch; hud.roll = telem.roll;
       hud.altM = telem.altitude;
       // Airspeed when available (matches the 2D Speed widget), else ground speed.
@@ -2200,8 +2224,9 @@
       const rec: Fleet3dRec = fleet3d.get(v.vehicleId) ?? { trailPts: [], trailArmed: false, color };
       rec.color = color;
       fleet3d.set(v.vehicleId, rec);
-      const altMsl = resolveTrueMsl(tv.altMsl, get(altReference), get(groundAnchor)) ?? tv.altMsl ?? tv.altitude;
-      const alt = Math.max(altMsl + geoidOffset, 0);
+      const trueMsl = isActiveVehicle ? liveTrueMsl(tv) : resolveTrueMsl(tv.altMsl, get(altReference), get(groundAnchor));
+      const altMsl = trueMsl ?? tv.altMsl ?? tv.altitude;
+      const alt = Math.max(altMsl + geoidOffset + CRAFT_LIFT_M, 0);
       const position = Cesium.Cartesian3.fromDegrees(tv.lon, tv.lat, alt);
       const armed = (tv.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
 
@@ -3914,13 +3939,15 @@
   // the DISPLAYED state (no jump or pause). Far jumps snap. The smoothed state also drives follow/orbit.
   let smEntity: Cesium.Entity | undefined;
   let smRaf = 0;
-  // position channel: interpolate from→to over pInt (started at pT0); lat/lon/alt held as scalars
+  // position channel: lat/lon from→to over pInt (from pT0), the altitude over its own vInt (from vT0): live
+  // it comes in its own frames, and a shared clock cuts every second interval short.
   let pFromLat = 0, pFromLon = 0, pFromAlt = 0, pToLat = 0, pToLon = 0, pToAlt = 0;
   let pT0 = 0, pInt = 0.2, pHas = false;
+  let vT0 = 0, vInt = 0.2;
   // attitude channel
   let aFrom: Cesium.Quaternion | null = null, aTo: Cesium.Quaternion | null = null;
   let aFromHead = 0, aToHead = 0, aT0 = 0, aInt = 0.1;
-  const pBuf: number[] = [], aBuf: number[] = [];
+  const pBuf: number[] = [], vBuf: number[] = [], aBuf: number[] = [];
   const SM_MIN = 0.05, SM_MAX = 1.5, SM_SNAP_M = 25, SM_POS_EPS = 0.05, SM_LEAD = 1.12, SM_BUF = 8;
   const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
   const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -4001,7 +4028,8 @@
   function resetUavSmoothing() {
     if (smRaf) cancelFrame(smRaf);
     smRaf = 0; smEntity = undefined; pHas = false; aFrom = aTo = null;
-    pInt = 0.2; aInt = 0.1; pBuf.length = 0; aBuf.length = 0;
+    pInt = 0.2; vInt = 0.2; aInt = 0.1; pBuf.length = 0; vBuf.length = 0; aBuf.length = 0;
+    liveHeightIn = NaN;
   }
 
   function pushUavSample(entity: Cesium.Entity, lat: number, lon: number, alt: number, heading: number, quat: Cesium.Quaternion) {
@@ -4011,7 +4039,7 @@
       // Snap: first sample, source/entity switch, or a teleport (scrub).
       if (smRaf) { cancelFrame(smRaf); smRaf = 0; }
       smEntity = entity;
-      pFromLat = pToLat = lat; pFromLon = pToLon = lon; pFromAlt = pToAlt = alt; pT0 = now; pHas = true; pBuf.length = 0;
+      pFromLat = pToLat = lat; pFromLon = pToLon = lon; pFromAlt = pToAlt = alt; pT0 = vT0 = now; pHas = true; pBuf.length = 0; vBuf.length = 0;
       aFrom = quat; aTo = quat; aFromHead = aToHead = heading; aT0 = now; aBuf.length = 0;
       applySmoothed(cart(lat, lon, alt), quat, lat, lon, alt, heading);
       viewer?.scene.requestRender();
@@ -4019,15 +4047,24 @@
     }
     let moved = false;
     // Position: re-base only on a real move, continuing from the current displayed point.
-    const pDist = Cesium.Cartesian3.distance(cart(pToLat, pToLon, pToAlt), cart(lat, lon, alt));
+    const pDist = Cesium.Cartesian3.distance(cart(pToLat, pToLon, pToAlt), cart(lat, lon, pToAlt));
     if (pDist > SM_POS_EPS) {
       moved = true;
       const gap = (now - pT0) / 1000;
       const pf = Math.min(1, gap / pInt);
-      pFromLat = lerpN(pFromLat, pToLat, pf); pFromLon = lerpN(pFromLon, pToLon, pf); pFromAlt = lerpN(pFromAlt, pToAlt, pf);
-      pToLat = lat; pToLon = lon; pToAlt = alt;
+      pFromLat = lerpN(pFromLat, pToLat, pf); pFromLon = lerpN(pFromLon, pToLon, pf);
+      pToLat = lat; pToLon = lon;
       pInt = isJitter(pDist, SM_JITTER_M, SM_JITTER_MPS, gap, pInt) ? Math.min(pInt, SM_JITTER_GLIDE) : pushInterval(pBuf, gap);
       pT0 = now;
+    }
+    const vDist = Math.abs(alt - pToAlt);
+    if (vDist > SM_POS_EPS) {
+      moved = true;
+      const gap = (now - vT0) / 1000;
+      pFromAlt = lerpN(pFromAlt, pToAlt, Math.min(1, gap / vInt));
+      pToAlt = alt;
+      vInt = isJitter(vDist, SM_JITTER_M, SM_JITTER_MPS, gap, vInt) ? Math.min(vInt, SM_JITTER_GLIDE) : pushInterval(vBuf, gap);
+      vT0 = now;
     }
     // Attitude: re-base only on a real change, from the current displayed orientation.
     if (!Cesium.Quaternion.equalsEpsilon(aTo!, quat, 1e-5)) {
@@ -4062,13 +4099,14 @@
     smHidden = false;
     const now = performance.now();
     const pf = Math.min(1, ((now - pT0) / 1000) / pInt);
+    const vf = Math.min(1, ((now - vT0) / 1000) / vInt);
     const af = Math.min(1, ((now - aT0) / 1000) / aInt);
-    const lat = lerpN(pFromLat, pToLat, pf), lon = lerpN(pFromLon, pToLon, pf), alt = lerpN(pFromAlt, pToAlt, pf);
+    const lat = lerpN(pFromLat, pToLat, pf), lon = lerpN(pFromLon, pToLon, pf), alt = lerpN(pFromAlt, pToAlt, vf);
     const quat = Cesium.Quaternion.slerp(aFrom!, aTo!, af, new Cesium.Quaternion());
     const heading = lerpAngle(aFromHead, aToHead, af);
     applySmoothed(cart(lat, lon, alt), quat, lat, lon, alt, heading);
     viewer.scene.requestRender();
-    if (pf < 1 || af < 1) smRaf = requestFrame(smTick);
+    if (pf < 1 || vf < 1 || af < 1) smRaf = requestFrame(smTick);
   }
 
   function applySmoothed(pos: Cesium.Cartesian3, quat: Cesium.Quaternion, lat: number, lon: number, alt: number, heading: number) {
@@ -4177,7 +4215,7 @@
    *  the completed run into a static segment and recolours the growing one. */
   function appendTrailPoint3D(pt: LiveTrackPoint) {
     if (!viewer) return;
-    const alt = pt.alt_m + geoidOffset; // raw MSL + geoid → ellipsoid height (correct once geoid is known)
+    const alt = pt.alt_m + geoidOffset + CRAFT_LIFT_M; // ellipsoid height, right once the geoid is known
     const pos = Cesium.Cartesian3.fromDegrees(pt.lon, pt.lat, alt);
 
     if (lastTrailLat !== 0 || lastTrailLon !== 0) {
@@ -4576,8 +4614,8 @@
 
   /** Ellipsoid height of a replay record; line, model, shadow and curtain all place it here. */
   function replayHeight(p: TelemetryRecord): number {
-    if (p.height_msl != null) return p.height_msl + geoidOffset;
-    return startMslGps + geoidOffset + (p.nav_alt_m ?? p.baro_alt_m ?? 0);
+    if (p.height_msl != null) return p.height_msl + geoidOffset + CRAFT_LIFT_M;
+    return startMslGps + geoidOffset + CRAFT_LIFT_M + (p.nav_alt_m ?? p.baro_alt_m ?? 0);
   }
 
   function posFromRecord(p: TelemetryRecord): Cesium.Cartesian3 {
@@ -5196,7 +5234,7 @@
   function arduAltInputSig(wps: ArduWaypoint[]): string {
     const h = curHome3d;
     const conn = get(connection).status === 'connected' ? 1 : 0;
-    const parts: string[] = [`H${h.set ? 1 : 0},${h.source},${h.lat.toFixed(7)},${h.lon.toFixed(7)},${h.alt}`, `C${conn}`];
+    const parts: string[] = [`H${h.set ? 1 : 0},${h.source},${h.lat.toFixed(7)},${h.lon.toFixed(7)},${h.alt},${homeShift3d}`, `C${conn}`];
     for (let i = 0; i < wps.length; i++) {
       const w = wps[i];
       parts.push(`${i}:${w.command},${w.frame},${w.lat},${w.lon},${w.alt}`);
@@ -5223,7 +5261,7 @@
       // REL reference: the FC home MSL only when it's the authoritative FC home — a 'manual' home (stale
       // INAV-launch mirror, alt ≈ 0) anchors REL altitudes at sea level → WPs sink. Offline we therefore
       // sample the terrain under the takeoff/first waypoint instead.
-      homeRefMsl = (curHome3d.set && curHome3d.source === 'fc') ? curHome3d.alt : null;
+      homeRefMsl = (curHome3d.set && curHome3d.source === 'fc') ? curHome3d.alt + homeShift3d : null;
       if (homeRefMsl == null) {
         const anchor = arduTakeoffLatLon3d(wps);
         if (anchor) {
