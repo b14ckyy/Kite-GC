@@ -65,9 +65,10 @@ export async function selectFlightData(
   flightId: number,
   dbPath: string,
   locale: string,
+  onLateHeights?: Parameters<typeof getFlightTrack>[2],
 ): Promise<FlightSelection> {
   let flight = await getFlight(flightId, dbPath);
-  const track = await getFlightTrack(flightId, dbPath);
+  const track = await getFlightTrack(flightId, dbPath, onLateHeights);
   const storedAltRelative = await flightAltRelative(flightId, dbPath).catch((e) => {
     console.warn('[logbook] altitude reference not read:', e);
     return null;
@@ -181,8 +182,9 @@ export async function removeFlight(
 export async function getPartnerTrack(
   flightId: number,
   dbPath: string,
+  onLateHeights?: Parameters<typeof getFlightTrack>[2],
 ): Promise<TelemetryRecord[]> {
-  return getFlightTrack(flightId, dbPath);
+  return getFlightTrack(flightId, dbPath, onLateHeights);
 }
 
 /** Import a blackbox log; returns the raw backend result ('success' or 'duplicate' — the caller confirms). */

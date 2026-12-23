@@ -151,7 +151,8 @@
 
     const sig =
       mode === 'track'
-        ? `t:${trk.length}:${trk.length ? trk[trk.length - 1].timestamp_ms ?? '' : ''}`
+        ? // The last record's height is in it: heights that arrive after the track must give a new profile.
+          `t:${trk.length}:${trk.length ? trk[trk.length - 1].timestamp_ms ?? '' : ''}:${trk.length ? trk[trk.length - 1].height_msl ?? '' : ''}`
         : `w:${wps.length}:${wps
             .map((w) => `${w.lat},${w.lon},${w.altitude},${w.alt_mode ?? ''}`)
             .join('|')}:${lp ? `${lp.lat},${lp.lng}` : '-'}:n${markerNums ? markerNums.join(',') : '-'}`;

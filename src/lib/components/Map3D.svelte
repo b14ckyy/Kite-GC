@@ -152,6 +152,7 @@
     playbackTrack = [],
     playbackPoint = null,
     playbackAltRelative = false,
+    playbackHeightsRev = 0,
     replayStartEpochMs = null,
     trackColorMode = 'flightmode' as TrackColorMode,
     platformType = PLATFORM_MULTIROTOR as PlatformType,
@@ -180,6 +181,8 @@
     playbackPoint?: TelemetryRecord | null;
     /** The replayed flight's `alt_m` is relative to the arming point, not MSL. */
     playbackAltRelative?: boolean;
+    /** Changes when the records of `playbackTrack` got their `height_msl` after the track was drawn. */
+    playbackHeightsRev?: number;
     /** Absolute flight-start epoch (ms); playbackPoint.timestamp_ms is relative to this. */
     replayStartEpochMs?: number | null;
     trackColorMode?: TrackColorMode;
@@ -423,8 +426,8 @@
   // copernicusGround_MSL) at the first track point — GPS-independent, so a tower/rooftop start isn't
   // snapped to ground.
   let geoidOffset = 0;
-  // GPS MSL at the first fix — absolute anchor for the (relative, fused) track altitude.
-  // Track ellipsoid = startMslGps + geoidOffset + nav_alt_m.
+  // Replay anchor for records without `height_msl` (ellipsoid = startMslGps + geoidOffset + launch height):
+  // GPS MSL at the first fix, terrain there for a relative flight; also the geoid's fallback ground.
   let startMslGps = 0;
 
   // geoidOffset is derived ONCE per scene from terrain at the first thing drawn (live fix, replay track or a
@@ -830,6 +833,36 @@
       viewer.flyTo(target, {
         duration: 1.2,
         offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-45), 0),
+      });
+    };
+    requestAnimationFrame(() => tryFly(0));
+  }
+
+  // Camera pitch when a loaded replay track is framed: flat enough to read the height profile.
+  const TRACK_FRAME_PITCH_DEG = -30;
+  const TRACK_FRAME_MIN_RADIUS_M = 100;
+
+  /** Frame the whole replay track: from the south, range fitted to the viewport. Free look only: a follow
+   *  mode gets the aircraft as before. Same suppression and layout deferral as `recenter3D`. */
+  function frameTrack3d(positions: Cesium.Cartesian3[]) {
+    if (!viewer) return;
+    if (positions.length < 2 || !isFreeLook()) { recenter3D(); return; }
+    if (performance.now() < recenterSuppressUntil) return;
+    const sphere = Cesium.BoundingSphere.fromPoints(positions);
+    // A hover or a bench log is a few metres across: fitted, the camera would sit right at the aircraft.
+    sphere.radius = Math.max(sphere.radius, TRACK_FRAME_MIN_RADIUS_M);
+    const tryFly = (attempt: number) => {
+      if (!viewer) return;
+      const c = viewer.canvas;
+      if ((c.clientWidth < 2 || c.clientHeight < 2) && attempt < 30) {
+        requestAnimationFrame(() => tryFly(attempt + 1));
+        return;
+      }
+      pendingUavJump3d = false; // a log load is the latest positioning intent
+      stopEntityTracking();
+      viewer.camera.flyToBoundingSphere(sphere, {
+        duration: 1.2,
+        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(TRACK_FRAME_PITCH_DEG), 0), // range 0 = fit
       });
     };
     requestAnimationFrame(() => tryFly(0));
@@ -4340,8 +4373,18 @@
 
   // ── Playback Track ──
 
+  // Only another track moves the camera: a new colour mode or late heights redraw the one that is shown.
+  let drawnTrack: TelemetryRecord[] | null = null;
+  // A draw is async (terrain, geoid) and a later request overtakes it: the newest one draws, and the
+  // framing that an overtaken draw owed is still done.
+  let playbackDrawGen = 0;
+  let frameAfterDraw = false;
+
   $effect(() => {
     if (!viewer) return;
+    void playbackHeightsRev;
+    if (playbackTrack !== drawnTrack) frameAfterDraw = true;
+    drawnTrack = playbackTrack;
     updatePlaybackTrack3D(playbackTrack, trackColorMode, playbackAltRelative);
   });
 
@@ -4357,6 +4400,7 @@
 
     async function updatePlaybackTrack3D(track: TelemetryRecord[], colorMode: TrackColorMode, altRelative: boolean) {
     if (!viewer) return;
+    const gen = ++playbackDrawGen;
 
     // Mark a load in progress and drop the previous track reference up front: this function is async
     // (awaits terrain), and the playbackPoint effect may fire updateFlownDeco() during the await — the
@@ -4388,7 +4432,6 @@
 
     if (track.length < 2) { decoValidTrack = []; decoLoading = false; return; }
 
-    // Find first valid GPS point to compute geoid undulation
     const firstPt = track.find(
       (p) => p.lat != null && p.lon != null && isValidGpsCoordinate(p.lat!, p.lon!) && p.alt_m != null
     );
@@ -4399,6 +4442,7 @@
     startMslGps = firstPt?.alt_m ?? 0;
     if (altRelative && firstPt) {
       const ground = await terrainGroundMsl(firstPt.lat!, firstPt.lon!);
+      if (gen !== playbackDrawGen) return;
       // No terrain sample (offline / gap in coverage) → keep the raw value rather than inventing one.
       if (ground != null) startMslGps = ground;
     }
@@ -4407,32 +4451,20 @@
     // Terrain and shares the mission's single-flight path. The fallback ground is the start anchor above — never
     // the raw `alt_m`, which is near zero for relative protocols.
     if (firstPt) await computeGeoidOnce(firstPt.lat!, firstPt.lon!, startMslGps);
+    if (gen !== playbackDrawGen) return;
 
-    // Filter to valid GPS points and convert to Cartesian3 with geoid correction
     const validTrack = track.filter(
       (p) => p.lat != null && p.lon != null && isValidGpsCoordinate(p.lat!, p.lon!)
     );
     if (validTrack.length < 2) return;
 
-    // Lookup map: lat,lng key → RELATIVE (fused, arming-relative) altitude per valid track point. Uses
-    // nav_alt_m (EKF, smooth, 0 at arm), baro as fallback — NOT raw GPS altitude (too erratic for shape).
-    const relLookup = new Map<string, number>();
-    for (const pt of validTrack) {
-      const key = `${pt.lat!.toFixed(6)},${pt.lon!.toFixed(6)}`;
-      relLookup.set(key, pt.nav_alt_m ?? pt.baro_alt_m ?? 0);
-    }
-
-    // [lat, lon] → Cartesian3 at GPS-MSL start anchor + geoid + the point's relative fused altitude. DECIMATED:
-    // positions closer than TRACK_MIN_STEP_M are dropped (first/last kept) — hover phases pile vertices on one
-    // spot that cost shader time forever and are invisible at width 5.
-    function segmentToPositions3D(points: [number, number][]): Cesium.Cartesian3[] {
+    // DECIMATED: positions closer than TRACK_MIN_STEP_M are dropped (first/last kept) — hover phases pile
+    // vertices on one spot that cost shader time forever and are invisible at width 5.
+    function segmentToPositions3D(recs: TelemetryRecord[]): Cesium.Cartesian3[] {
       const out: Cesium.Cartesian3[] = [];
-      for (let i = 0; i < points.length; i++) {
-        const [lat, lon] = points[i];
-        const key = `${lat.toFixed(6)},${lon.toFixed(6)}`;
-        const rel = relLookup.get(key) ?? 0;
-        const pos = Cesium.Cartesian3.fromDegrees(lon, lat, startMslGps + geoidOffset + rel);
-        if (out.length > 0 && i < points.length - 1) {
+      for (let i = 0; i < recs.length; i++) {
+        const pos = posFromRecord(recs[i]);
+        if (out.length > 0 && i < recs.length - 1) {
           const prev = out[out.length - 1];
           if (Cesium.Cartesian3.distanceSquared(prev, pos) < TRACK_MIN_STEP_M * TRACK_MIN_STEP_M) continue;
         }
@@ -4460,7 +4492,6 @@
       }));
     }
 
-    // Build color-segmented polylines
     let segments: TrackSegment[] = [];
 
     if (colorMode === 'flightmode') {
@@ -4474,25 +4505,28 @@
       segments = result.segments;
     }
 
-    // Parent entity as a grouping container so we can flyTo() the whole track; individual polyline
-    // entities are added as children for proper colored segments.
     let firstPosition: Cesium.Cartesian3 | undefined;
     let bounds: Cesium.Cartesian3[] = [];
 
     if (segments.length > 0) {
-      for (const seg of segments) {
+      // The segmenters add one point per record and open every later segment on the previous one's last
+      // point, so a segment's records follow from the point counts alone.
+      let next = 0;
+      for (const [k, seg] of segments.entries()) {
+        const start = k === 0 ? 0 : next - 1;
+        const recs = validTrack.slice(start, start + seg.points.length);
+        next = start + seg.points.length;
         if (seg.points.length < 2) continue;
-        const positions = segmentToPositions3D(seg.points);
+        const positions = segmentToPositions3D(recs);
         if (positions.length < 2) continue;
         if (!firstPosition) firstPosition = positions[0];
         bounds.push(...positions);
         addTrackLine(positions, seg.color);
       }
+      if (next !== validTrack.length) console.warn(`[Map3D] track segments cover ${next} of ${validTrack.length} records`);
     } else {
       // Fallback: single-color line (e.g. 'none' mode)
-      const positions = segmentToPositions3D(
-        validTrack.map((p) => [p.lat!, p.lon!] as [number, number])
-      );
+      const positions = segmentToPositions3D(validTrack);
       if (positions.length < 2) { decoLoading = false; return; }
       firstPosition = positions[0];
       bounds = positions;
@@ -4518,10 +4552,11 @@
         position: firstPosition,
         point: { pixelSize: 0 }, // invisible
       });
-      // Recenter on load (covers a 2D→3D switch with a log + log→log switches), deferred until the canvas
-      // is laid out so the first switch isn't a no-op.
-      needsInitialRecenter = false;
-      recenter3D();
+      if (frameAfterDraw) {
+        frameAfterDraw = false;
+        needsInitialRecenter = false;
+        frameTrack3d(bounds);
+      }
     }
 
     // Re-place the replay model at the corrected height. The playbackPoint effect places it as soon as the
@@ -4539,9 +4574,14 @@
   // the replay position (all of it when not replaying), chunked so the entity count stays bounded and only the
   // small in-progress chunk is redrawn.
 
+  /** Ellipsoid height of a replay record; line, model, shadow and curtain all place it here. */
+  function replayHeight(p: TelemetryRecord): number {
+    if (p.height_msl != null) return p.height_msl + geoidOffset;
+    return startMslGps + geoidOffset + (p.nav_alt_m ?? p.baro_alt_m ?? 0);
+  }
+
   function posFromRecord(p: TelemetryRecord): Cesium.Cartesian3 {
-    const rel = p.nav_alt_m ?? p.baro_alt_m ?? 0; // relative fused altitude (matches the track line)
-    return Cesium.Cartesian3.fromDegrees(p.lon!, p.lat!, startMslGps + geoidOffset + rel);
+    return Cesium.Cartesian3.fromDegrees(p.lon!, p.lat!, replayHeight(p));
   }
 
   /** One black ground-clamped shadow polyline. */
@@ -5310,7 +5350,7 @@
 
     const lat = point.lat;
     const lon = point.lon;
-    const alt = startMslGps + geoidOffset + (point.nav_alt_m ?? point.baro_alt_m ?? 0);
+    const alt = replayHeight(point);
     const color = getNavStateColor(point.nav_state ?? 0); // marker = nav state
     const cesiumColor = Cesium.Color.fromCssColorString(color);
     const position = Cesium.Cartesian3.fromDegrees(lon, lat, alt);
@@ -5320,7 +5360,6 @@
     const heading = td.yaw;
     const orientation = uavOrientation(position, heading, td.pitch, td.roll);
 
-    // FPV HUD data (replay source).
     hud.heading = heading; hud.pitch = td.pitch; hud.roll = td.roll;
     hud.altM = point.nav_alt_m ?? point.baro_alt_m ?? 0;
     // Airspeed when the record has it (live recording / ArduPilot ARSP / INAV blackbox), else groundspeed.

@@ -108,13 +108,14 @@
   import { anyCase } from '$lib/helpers/fileFilters';
   import { liveTrack, appendLivePoint, clearLiveTrack, backfillLivePoints, restoreLivePoints, type LiveTrackPoint } from '$lib/stores/liveTrack';
   import { toTelemetryData } from '$lib/adapters/telemetryAdapter';
+  import { heightMslAt } from '$lib/helpers/trackHeight';
   import { activeWpNumber, replayWpTotal } from '$lib/stores/navStatus';
   import { missionManagerOpen, missionManagerSelectedId, requestOpenFlightId, requestOpenMissionId, missionLibraryRevision } from '$lib/stores/missionManager';
   import { batteryManagerOpen, batteryManagerCreateSerial, normalizeSerial } from '$lib/stores/batteryManager';
   import { vehicleManagerOpen, vehicleManagerCreatePrefill, vehicleManagerSelectedId } from '$lib/stores/vehicleManager';
   import { settleEndFlightVehicle } from '$lib/controllers/vehicleLinkController';
   import type { BlackboxImportStatus } from '$lib/stores/flightlog';
-  import { missionDbGet, missionDbForFlight, flightLoggedWpCount, missionDbSave, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear } from '$lib/stores/flightlog';
+  import { missionDbGet, missionDbForFlight, flightLoggedWpCount, missionDbSave, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear, applyTrackHeights, type TrackHeightList } from '$lib/stores/flightlog';
   import EndFlightDialog from "$lib/components/logbook/EndFlightDialog.svelte";
   import type { EndFlightStats, EndFlightIdentity } from "$lib/components/logbook/EndFlightDialog.svelte";
   import RecoveryPrompt from "$lib/components/logbook/RecoveryPrompt.svelte";
@@ -2750,9 +2751,22 @@
       logbookCtrl.importUlog(fp, flightLogDbPath, force, $locale ?? 'en'));
   }
 
+  // Counts heights that arrived after their track was shown (terrain download): the 3D replay redraws.
+  let trackHeightsRev = $state(0);
+
+  /** The records are `$state` proxies by now: the heights go in through them, to whichever shown track they belong. */
+  function lateTrackHeights(flightId: number, heights: TrackHeightList) {
+    const track = [selectedFlightTrack, linkedPartnerTrack].find(
+      (t) => t.length === heights.length && t[0]?.flight_id === flightId,
+    );
+    if (!track) return;
+    applyTrackHeights(track, heights);
+    if (track === activeReplayTrack) trackHeightsRev++;
+  }
+
   async function selectFlight(flightId: number) {
     selectedFlightId = flightId;
-    const data = await logbookCtrl.selectFlightData(flightId, activeDbPath, $locale ?? 'en');
+    const data = await logbookCtrl.selectFlightData(flightId, activeDbPath, $locale ?? 'en', lateTrackHeights);
     // The location / weather lookup inside can take a moment — another flight may be selected by now.
     if (selectedFlightId !== flightId) return;
     selectedFlight = data.flight;
@@ -2824,7 +2838,8 @@
 
     // Pre-load linked partner track for source switching
     if (data.flight?.linked_flight_id) {
-      const partnerTrack = await logbookCtrl.getPartnerTrack(data.flight.linked_flight_id, activeDbPath);
+      const partnerTrack = await logbookCtrl.getPartnerTrack(data.flight.linked_flight_id, activeDbPath, lateTrackHeights);
+      if (selectedFlightId !== flightId) return;
       linkedPartnerTrack = partnerTrack;
     }
 
@@ -2832,6 +2847,7 @@
     // included, so a linked REC flight still finds the BBX blob).
     try {
       const info = await hiresInfo(flightId, activeDbPath);
+      if (selectedFlightId !== flightId) return;
       hiresAvailable = info.available;
       hiresCachePath = info.cache_path;
       if (info.cache_path) { hiresOwnerFlightId = flightId; hiresOwnerDbPath = activeDbPath; }
@@ -3566,14 +3582,21 @@
       (replaySource === 'blackbox' || (selectedFlight as Flight | null)?.source === 'blackbox'),
   );
 
+  // A hi-res row has no track height of its own: the loaded track's, interpolated at the row's time.
+  const hiresPoint = $derived(
+    hiresActive && hiresSamplePoint
+      ? { ...hiresSamplePoint, height_msl: heightMslAt(activeReplayTrack, hiresSamplePoint.timestamp_ms) }
+      : null,
+  );
+
   // Unified telemetry: live data when connected, playback data when replaying. While hi-res is
   // active the full-rate sample overrides the 10 Hz row (same shape, same clock, denser rows); the
   // per-instance lists exist on the stored row only.
   const telem = $derived(
     playbackActive && !isPrimaryConnected && playbackPoint
       ? toTelemetryData(
-          hiresActive && hiresSamplePoint
-            ? { ...hiresSamplePoint, gpsReceivers: playbackPoint.gpsReceivers, batteries: playbackPoint.batteries }
+          hiresPoint
+            ? { ...hiresPoint, gpsReceivers: playbackPoint.gpsReceivers, batteries: playbackPoint.batteries }
             : playbackPoint,
           replayFcVariant,
         )
@@ -4344,6 +4367,7 @@
           playbackTrack={mapTrack}
           playbackPoint={playbackPoint}
           playbackAltRelative={replayAltRelative}
+          playbackHeightsRev={trackHeightsRev}
           {replayStartEpochMs}
           {trackColorMode}
           platformType={mapPlatformType}
@@ -4668,7 +4692,7 @@
     {hiresActive}
     {hiresParsing}
     onHiresToggle={(active) => { void toggleHires(active); }}
-    hiresRecord={hiresActive ? hiresSamplePoint : null}
+    hiresRecord={hiresPoint}
   />
 
 

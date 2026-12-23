@@ -141,7 +141,9 @@ Track mode profiles a **flown** flight instead of a plan:
 - **Live**: while connected, the current flight's track streams in and the profile grows in real time.
   **Follow** keeps the view on the latest fix.
 - **Loaded**: open a flight from the **[logbook](logbook.md)** (or a blackbox / log) to analyse it
-  afterwards.
+  afterwards. Its path is drawn on the sea-level heights of the
+  [track export](logbook.md#exporting), so a flight recorded with heights relative to the arming
+  point stands on the terrain of its launch point.
 
 If the track carries **logged signal strength**, the **Logged RSSI** line plots it along the route, to
 compare with the modelled link.

@@ -103,7 +103,7 @@ impl TerrainProvider {
                 // holding `load_lock` (which serializes all tile loads) — that would freeze
                 // every terrain call (both HUD widgets + mission + geoid) for the whole replay.
                 .connect_timeout(Duration::from_secs(8))
-                .timeout(Duration::from_secs(25))
+                .timeout(Duration::from_secs(60))
                 .build()
                 .unwrap_or_default(),
             cache_dir,
