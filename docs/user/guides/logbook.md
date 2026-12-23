@@ -232,6 +232,14 @@ A flight can leave the logbook in three forms:
 | **Blackbox** (desktop) | the original onboard log stored with the flight: `.bbl` / `.txt`, `.bin` or `.ulg` | analysis in the firmware's own tools |
 | **Track** | the flown path as **KMZ / KML**, **GPX** or **CSV** | Google Earth and other map tools |
 
+A **Track** as KMZ, KML or GPX states heights above mean sea level, taken from the flight's GPS
+altitude. A flight whose telemetry carried only heights relative to the arming point (LTM, and CRSF
+without sea-level altitude, see [Passive telemetry](connecting.md#passive-telemetry-listen-only)) gets
+the terrain height of its launch point added. That needs the terrain data of the place (a connection,
+or the tile in the terrain cache); without it the KMZ / KML is written relative to the ground and the
+GPX with heights above the launch point. A terrain download that failed is tried again after a
+restart. The CSV holds the recorded columns as they are.
+
 **`.kflight`** carries the mission a flight is linked to and the weather recorded with it. On import
 the mission goes into the Mission Manager's library, or the flight is linked to the entry that is
 already there. A file from a **newer** Kite version is imported as far as this version understands
