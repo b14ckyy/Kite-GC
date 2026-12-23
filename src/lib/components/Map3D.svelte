@@ -838,6 +838,33 @@
     requestAnimationFrame(() => tryFly(0));
   }
 
+  // Camera pitch when a loaded replay track is framed: flat enough to read the height profile.
+  const TRACK_FRAME_PITCH_DEG = -30;
+
+  /** Frame the whole replay track: from the south, range fitted to the viewport. Free look only: a follow
+   *  mode gets the aircraft as before. Same suppression and layout deferral as `recenter3D`. */
+  function frameTrack3d(positions: Cesium.Cartesian3[]) {
+    if (!viewer) return;
+    if (positions.length < 2 || !isFreeLook()) { recenter3D(); return; }
+    if (performance.now() < recenterSuppressUntil) return;
+    const sphere = Cesium.BoundingSphere.fromPoints(positions);
+    const tryFly = (attempt: number) => {
+      if (!viewer) return;
+      const c = viewer.canvas;
+      if ((c.clientWidth < 2 || c.clientHeight < 2) && attempt < 30) {
+        requestAnimationFrame(() => tryFly(attempt + 1));
+        return;
+      }
+      pendingUavJump3d = false; // a log load is the latest positioning intent
+      stopEntityTracking();
+      viewer.camera.flyToBoundingSphere(sphere, {
+        duration: 1.2,
+        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(TRACK_FRAME_PITCH_DEG), 0), // range 0 = fit
+      });
+    };
+    requestAnimationFrame(() => tryFly(0));
+  }
+
   /** The mission's positions for a camera fit. Reads the stores fresh (not the cached cur* mirrors): a
    *  clear-and-switch must not frame a stale system / mission / home. Same set as the 2D map's. */
   function missionCarts(): Cesium.Cartesian3[] {
@@ -4343,20 +4370,18 @@
 
   // ── Playback Track ──
 
-  // What the last draw was for: late heights redraw the same track and must not move the camera again.
+  // Only another track moves the camera: a new colour mode or late heights redraw the one that is shown.
   let drawnTrack: TelemetryRecord[] | null = null;
-  let drawnHeightsRev = 0;
-  // A draw is async (terrain, geoid) and a later request overtakes it: the newest one draws, and a recenter
-  // that an overtaken draw owed is still done.
+  // A draw is async (terrain, geoid) and a later request overtakes it: the newest one draws, and the
+  // framing that an overtaken draw owed is still done.
   let playbackDrawGen = 0;
-  let recenterAfterDraw = false;
+  let frameAfterDraw = false;
 
   $effect(() => {
     if (!viewer) return;
-    const heightsOnly = playbackTrack === drawnTrack && playbackHeightsRev !== drawnHeightsRev;
+    void playbackHeightsRev;
+    if (playbackTrack !== drawnTrack) frameAfterDraw = true;
     drawnTrack = playbackTrack;
-    drawnHeightsRev = playbackHeightsRev;
-    if (!heightsOnly) recenterAfterDraw = true;
     updatePlaybackTrack3D(playbackTrack, trackColorMode, playbackAltRelative);
   });
 
@@ -4524,12 +4549,10 @@
         position: firstPosition,
         point: { pixelSize: 0 }, // invisible
       });
-      // Recenter on load (covers a 2D→3D switch with a log + log→log switches), deferred until the canvas
-      // is laid out so the first switch isn't a no-op.
-      if (recenterAfterDraw) {
-        recenterAfterDraw = false;
+      if (frameAfterDraw) {
+        frameAfterDraw = false;
         needsInitialRecenter = false;
-        recenter3D();
+        frameTrack3d(bounds);
       }
     }
 
