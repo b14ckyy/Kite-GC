@@ -2753,6 +2753,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-quartz-core",
  "objc2-ui-kit",
+ "quick-xml 0.39.2",
  "reqwest 0.12.28",
  "rusqlite",
  "serde",

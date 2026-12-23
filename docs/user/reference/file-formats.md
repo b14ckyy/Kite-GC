@@ -3,6 +3,12 @@
 The files Kite reads and writes, grouped by what they're for. **R** = Kite can open/import it, **W** =
 Kite can save/export it.
 
+On the desktop you can also drop logs, missions and map layers onto the window. While you drag, Kite
+marks the drop zones with what a drop there does: see
+[Flight logbook](../guides/logbook.md#importing-logs),
+[Missions](../guides/missions.md#the-mission-library-mission-manager) and
+[Custom map layers](../guides/airspace.md#adding-a-layer).
+
 ## Missions
 
 | Format | Extension | R/W | Notes |
@@ -47,6 +53,16 @@ See **[Flight logbook](../guides/logbook.md)**.
 | **Vehicle** | `.kvehicle` | R / W | One aircraft's build sheet (with its lifetime baseline). See **[Vehicles](../guides/vehicles.md)**. |
 | **Battery** | `.kbatt` | R / W | One pack's record (optionally with its consolidated usage). See **[Batteries](../guides/batteries.md)**. |
 
+## Map layers
+
+| Format | Extension | R/W | Notes |
+|---|---|---|---|
+| **KML** | `.kml` | R | Points, lines and areas with their styles, names and descriptions, shown on the 2D and 3D map. Network links, overlays, 3D models and time data are ignored. Added or opened in the Airspace Manager. |
+| **KMZ** | `.kmz` | R | A zipped KML; the icons packed into it are shown as well. Icons from the web are never loaded. |
+
+Kite keeps a copy of every file added as a permanent layer (see
+[below](#where-your-data-lives)). See **[Custom map layers](../guides/airspace.md#custom-map-layers)**.
+
 ## Controller profiles
 
 | Format | Location | Notes |
@@ -75,6 +91,10 @@ See **[Flight logbook](../guides/logbook.md)**.
 - **Caches** — 2D map tiles and terrain are cached on disk (under Settings → Map → Cache); these are the
   files that make the 2D map usable offline. The Airspace Manager's OpenAIP data is cached the same
   way (**Airspace Data** in that section; `aero-cache/` in Kite's own data folder).
+- **Custom map layers** — the copies of the KML / KMZ files added with **Add Layer**, renamed to an ID,
+  and an `index.json` with their switches, in `layers/` in Kite's own data folder. **Delete** in the
+  Airspace Manager removes a copy. See
+  **[Custom map layers](../guides/airspace.md#the-layer-list)**.
 - **Custom maps** (desktop) — your own map tiles in the custom map location, one `Z/X/Y` folder per
   map, plus a small `.kite-coverage.json` index Kite writes into each map folder. See
   **[Custom maps from a folder](../guides/custom-maps.md#custom-maps-from-a-folder)**.

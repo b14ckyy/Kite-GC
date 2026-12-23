@@ -101,7 +101,7 @@ In a normal install Kite follows each OS's conventions; in portable mode everyth
 | Raw logs (`.tlog`, raw-MSP) | `Documents\KiteGC\` | `~/Documents/KiteGC/` (XDG) | `~/Documents/KiteGC/` | `<app>/data/` |
 | Video recordings (default location) | `Videos\KiteGC\` | `~/Videos/KiteGC/` (XDG) | `~/Movies/KiteGC/` | `<app>/data/Videos/` |
 | [RC control profiles](../guides/rc-control.md) | `Documents\KiteGC\HID-Profiles\` | `~/Documents/KiteGC/HID-Profiles/` (XDG) | `~/Documents/KiteGC/HID-Profiles/` | `<app>/data/HID-Profiles/` |
-| Airspace data, terrain cache, replay work files (`aero-cache`, `terrain`, `sessions`, `hires-cache`, `scratch`) | `%APPDATA%\kite-gc\` | `~/.local/share/kite-gc/` | `~/Library/Application Support/kite-gc/` | `<app>/data/` |
+| Airspace data, [custom map layers](../guides/airspace.md#custom-map-layers), terrain cache, replay work files (`aero-cache`, `layers`, `terrain`, `sessions`, `hires-cache`, `scratch`) | `%APPDATA%\kite-gc\` | `~/.local/share/kite-gc/` | `~/Library/Application Support/kite-gc/` | `<app>/data/` |
 | Downloaded helper tools | `%APPDATA%\kite-gc\bin\` | `~/.local/share/kite-gc/bin/` | `~/Library/Application Support/kite-gc/bin/` | `<app>/data/bin/` |
 | [Custom maps](../guides/custom-maps.md#the-map-folder) (default location) | `%APPDATA%\kite-gc\custom_maps\` | `~/.local/share/kite-gc/custom_maps/` | `~/Library/Application Support/kite-gc/custom_maps/` | `<app>/data/custom_maps/` |
 | Preferences & layout (settings, widget/panel layout) | web-view storage in your user profile | web-view storage in your user profile | web-view storage in your user profile | `<app>/data/` |

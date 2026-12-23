@@ -77,6 +77,7 @@ left side, green the right, the yellow spike the nose; the same model draws the 
 | **Geozones, geofence, rally points** | zones as volumes between their altitude limits | [Safety](safety.md) |
 | **Safe home & autoland** | the guard rings, and the autoland approach as a real descent profile | [Safety](safety.md) |
 | **Airspace & obstacles** | volumes and markers from the Airspace Manager | [Airspace Manager](airspace.md) |
+| **Custom map layers** | your KML / KMZ shapes at the heights the file gives | [Custom map layers](airspace.md#custom-map-layers) |
 
 ## Camera modes
 

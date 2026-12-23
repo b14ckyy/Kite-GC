@@ -333,7 +333,10 @@ Importing a mission the library already has adds nothing.
 once if you like; `.mission`, `.waypoints` and `.plan` files are only loaded onto the map. A dropped
 `.kmission` is also shown on the map when the map holds no mission (in either editor); with a vehicle
 connected, only when it is a mission for that vehicle's flight stack. If the drop also contains a plain
-mission file, that one gets the map.
+mission file, that one gets the map. On the desktop, while you drag, the window is marked with what
+the drop does: **Add to the mission library** for `.kmission` files, **Add to the mission library and
+load the mission** when a plain mission file comes with them, **Load mission** for a plain mission file
+alone.
 
 ![The Mission Manager](../assets/guides/missions/mission_manager.webp)
 /// caption

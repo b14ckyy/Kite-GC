@@ -85,6 +85,7 @@
   import { PLATFORM_MULTIROTOR } from "$lib/helpers/uavIcons";
   import { flightPathVector } from "$lib/utils/flightPath";
   import { modelUriForPlatform } from "$lib/helpers/uavModels";
+  import { createCustomLayers3d, type CustomLayers3d } from "$lib/helpers/customLayers3d";
   import {
     mission, showMission, replayActive, launchPoint, tempEditWp,
     hasLocation, toDeg, WpAction, type Waypoint, type Mission,
@@ -496,6 +497,7 @@
   let obstacle3dAxes: Cesium.Primitive | undefined;
   const OBSTACLE_3D_AXIS_PX = 3;
   let unsubAero3d: (() => void) | undefined;
+  let customLayers3d: CustomLayers3d | undefined;
   let unsubAeroSel3d: (() => void) | undefined;
   let unsubAeroFocus3d: (() => void) | undefined;
   let uavLatLon: { lat: number; lon: number } | undefined; // last good UAV fix → fallback reference
@@ -1707,6 +1709,7 @@
     unsubAero3d = aeroData.subscribe(() => { updateObstacles3D(); updateAirspaces3D(); updateAirports3D(); });
     // Columns drawn before the terrain arrived stand on the fallback ground and have no axis line.
     void waitForTerrain(viewer).then((tp) => { if (tp) updateObstacles3D(); });
+    customLayers3d = createCustomLayers3d(viewer, { geoidOffset: () => geoidOffset, ensureGeoid: computeGeoidOnce });
     // Selection and focus: the initial emissions are skipped (the data subscription above already built,
     // and a focus left over from earlier must not move a freshly opened view).
     let aeroSelInit3d = true, aeroFocusInit3d = true;
@@ -1777,6 +1780,7 @@
     unsubFence3d?.();
     unsubRally3d?.();
     unsubAero3d?.();
+    customLayers3d?.destroy();
     unsubAeroSel3d?.();
     unsubAeroFocus3d?.();
     if (orbitTurnRaf) cancelAnimationFrame(orbitTurnRaf);

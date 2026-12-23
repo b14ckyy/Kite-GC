@@ -6,6 +6,7 @@
 <script lang="ts">
   // Airspace Manager panel: the OpenAIP nearby list, the layer settings and the FC geozone / fence /
   // rally editors. See Dev-Docs active/AIRSPACE_MANAGER.md.
+  import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
@@ -46,24 +47,40 @@
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { requestMapAccess } from '$lib/stores/panelYield';
+  import Foldout from '$lib/components/panel/Foldout.svelte';
+  import { open as openDialog } from '$lib/helpers/fileDialog';
+  import { openFilters } from '$lib/helpers/fileFilters';
+  import {
+    mapLayers, importLayer, deleteLayer, setLayerVisible, openTempLayer, clearTempLayer,
+    type LayerInfo,
+  } from '$lib/stores/mapLayers';
 
-  let { reference = null, uav = null, mapFollows = false, distanceUnit = 'metric' }: {
+  let { reference = null, uav = null, mapFollows = false, distanceUnit = 'metric', onerror = undefined, layerDragging = false, layerDrops = 0 }: {
     reference?: { lat: number; lon: number } | null;
     /** The connected aircraft, for the "inside this airspace" hint; null without one. */
     uav?: { lat: number; lon: number; altMslM: number | null; altAglM: number | null } | null;
     /** The 2D map is shown and follows the aircraft: an OpenAIP entry does not move it, so the panel stays. */
     mapFollows?: boolean;
     distanceUnit?: DistanceUnit;
+    /** Shows a message in the app's error toast. */
+    onerror?: (message: string) => void;
+    /** A layer file is dragged over the window: the layer view shows without changing the panel's own view. */
+    layerDragging?: boolean;
+    /** Counts layer drops; one that comes while the panel is mounted keeps the layer view. */
+    layerDrops?: number;
   } = $props();
 
   const LIST_CAP = 10; // entries per group, nearest first
 
-  // Single-column panel with two views: the Nearby list (info variant) and the Settings/editor view
-  // (compact variant). When the OpenAIP subsystem is off but a geozone-capable FC is connected, only the
-  // Settings view exists (geozone editor + its overlay toggles) — there is no OpenAIP nearby data.
+  // Without the OpenAIP subsystem only the Settings view exists (no nearby data); a layer drag shows it as well.
   const airspaceEnabled = $derived($settings.airspace.enabled);
   let settingsView = $state(false);
-  const showSettings = $derived(!airspaceEnabled || settingsView);
+  const showSettings = $derived(!airspaceEnabled || settingsView || layerDragging);
+  const mountDrops = untrack(() => layerDrops);
+  // Pre, so it lands before the template sees the drag preview end: the other view is never rendered in between.
+  $effect.pre(() => {
+    if (layerDrops !== mountDrops) untrack(() => { settingsView = true; });
+  });
   $effect(() => { if (showSettings) void refreshAeroCacheStats(); });
   const storedCountries = $derived($aeroCacheStats?.countries ?? []);
   function fmtSize(bytes: number): string {
@@ -469,6 +486,74 @@
     const values = { country: p.country, layer: $t(PROGRESS_LAYER_KEY[p.layer]), page: p.page, pages: p.pages };
     return p.pages > 0 ? $t('airspace.loadingPage', { values }) : $t('airspace.loading', { values });
   }
+
+  // ── Custom map layers (KML / KMZ) ──
+  const hasTempLayer = $derived($mapLayers.some((l) => l.kind === 'temp'));
+  let layerBusy = $state(false);
+  let openLayers = $state<Record<string, boolean>>({});
+
+  const IGNORED_KINDS = new Set([
+    'networkLink', 'groundOverlay', 'screenOverlay', 'photoOverlay', 'model', 'tour', 'time', 'region', 'view',
+    'balloonStyle', 'labelStyle', 'listStyle', 'remoteIcon', 'missingIcon', 'unsupportedIcon', 'iconLimit',
+    'externalStyle', 'missingStyle', 'extraKml',
+  ]);
+  function ignoredLabel(kind: string): string {
+    if (kind === 'element:*') return $t('mapLayers.ignored.otherElements');
+    if (kind.startsWith('element:')) return kind.slice('element:'.length);
+    return IGNORED_KINDS.has(kind) ? $t(`mapLayers.ignored.${kind}`) : kind;
+  }
+  function leftOut(l: LayerInfo): string {
+    const items = (l.report?.ignored ?? []).map(([kind, n]) => $t('mapLayers.ignoredItem', { values: { label: ignoredLabel(kind), n } }));
+    return items.length ? $t('mapLayers.leftOut', { values: { items: items.join(', ') } }) : '';
+  }
+  function layerTitle(l: LayerInfo): string {
+    return l.name || l.sourceName || $t('mapLayers.unnamed');
+  }
+
+  /** A picked KML / KMZ path; a file with another extension is refused unread (Android's picker has no filter). */
+  async function pickLayerFile(title: string): Promise<string | null> {
+    const path = await openDialog({ title, multiple: false, filters: openFilters($t('mapLayers.filterName'), ['kml', 'kmz']) });
+    if (!path || typeof path !== 'string') return null;
+    const name = await invoke<string>('file_display_name', { path });
+    if (/\.[a-z0-9]+$/i.test(name) && !/\.km[lz]$/i.test(name)) {
+      onerror?.($t('mapLayers.notKml', { values: { file: name } }));
+      return null;
+    }
+    return path;
+  }
+
+  async function runLayerAction(pickTitle: string, action: (path: string) => Promise<unknown>, failKey: string) {
+    if (layerBusy) return;
+    layerBusy = true;
+    try {
+      const path = await pickLayerFile(pickTitle);
+      if (path) await action(path);
+    } catch (e) {
+      onerror?.($t(failKey, { values: { error: String(e) } }));
+    } finally {
+      layerBusy = false;
+    }
+  }
+  const onAddLayer = () => runLayerAction($t('mapLayers.addTitle'), importLayer, 'mapLayers.importFailed');
+  const onOpenTemp = () => runLayerAction($t('mapLayers.openTitle'), openTempLayer, 'mapLayers.openFailed');
+
+  async function onClearTemp() {
+    try { await clearTempLayer(); } catch (e) { onerror?.(String(e)); }
+  }
+
+  async function onDeleteLayer(l: LayerInfo) {
+    const ans = await confirmDialog.show({
+      title: $t('mapLayers.deleteTitle'),
+      message: $t('mapLayers.deleteMsg', { values: { name: layerTitle(l) } }),
+      buttons: [{ label: $t('mapLayers.deleteConfirm'), value: 'delete', danger: true }],
+    });
+    if (ans !== 'delete') return;
+    try { await deleteLayer(l.id); } catch (e) { onerror?.(String(e)); }
+  }
+
+  function setLayerVis(l: LayerInfo, group: number | null, d2: boolean, d3: boolean) {
+    setLayerVisible(l.id, group, d2, d3).catch((e) => onerror?.(String(e)));
+  }
 </script>
 
 <PanelShell
@@ -869,6 +954,60 @@
         </div>
       </div>
     </div>
+
+    {#if airspaceEnabled}
+    <div class="cl-section">
+      <div class="gz-head">
+        <span class="gz-title">{$t('mapLayers.title')}</span>
+      </div>
+      <div class="gz-toolbar">
+        <Button icon="add" disabled={layerBusy} title={$t('mapLayers.addTip')} onclick={onAddLayer}>{$t('mapLayers.add')}</Button>
+        <Button icon="folder" disabled={layerBusy} title={$t('mapLayers.openTip')} onclick={onOpenTemp}>{$t('mapLayers.open')}</Button>
+        <Button icon="close" disabled={layerBusy || !hasTempLayer} title={$t('mapLayers.clearTip')} onclick={onClearTemp}>{$t('mapLayers.clear')}</Button>
+      </div>
+      {#if $mapLayers.length}
+        <div class="cl-dims">
+          <span class="am-dim">2D</span>
+          <span class="am-dim">3D</span>
+        </div>
+      {/if}
+      {#each $mapLayers as layer (layer.id)}
+        <Foldout
+          title={layerTitle(layer)}
+          bind:open={() => openLayers[layer.id] ?? false, (v) => (openLayers[layer.id] = v)}
+        >
+          {#snippet trailing()}
+            {#if layer.error}<span class="cl-error">{$t('mapLayers.unreadableShort')}</span>
+            {:else if layer.kind === 'temp'}{$t('mapLayers.temporary')}
+            {:else if layer.kind === 'agent'}{$t('mapLayers.generated')}{/if}
+          {/snippet}
+          {#snippet actions()}
+            {#if layer.kind === 'custom'}
+              <Button variant="danger" size="sm" icon="delete" title={$t('mapLayers.delete')} onclick={() => onDeleteLayer(layer)} />
+            {/if}
+            {#if !layer.error}
+              <Toggle checked={layer.d2} title={$t('mapLayers.show2d')} onchange={(c) => setLayerVis(layer, null, c, layer.d3)} />
+              <Toggle checked={layer.d3} title={$t('mapLayers.show3d')} onchange={(c) => setLayerVis(layer, null, layer.d2, c)} />
+            {/if}
+          {/snippet}
+          {#if layer.error}
+            <div class="cl-note cl-error">{$t('mapLayers.unreadable', { values: { error: layer.error } })}</div>
+          {:else}
+            {#each layer.groups as group, gi (gi)}
+              <div class="cl-group">
+                <span class="cl-group-name" title={group.name}>{group.name || $t('mapLayers.unnamed')}</span>
+                <span class="cl-group-count">{group.shapes}</span>
+                <Toggle checked={group.d2} title={$t('mapLayers.show2d')} onchange={(c) => setLayerVis(layer, gi, c, group.d3)} />
+                <Toggle checked={group.d3} title={$t('mapLayers.show3d')} onchange={(c) => setLayerVis(layer, gi, group.d2, c)} />
+              </div>
+            {/each}
+            <div class="cl-note">{$t('mapLayers.counts', { values: { points: layer.points, lines: layer.lines, areas: layer.areas } })}</div>
+            {#if leftOut(layer)}<div class="cl-note">{leftOut(layer)}</div>{/if}
+          {/if}
+        </Foldout>
+      {/each}
+    </div>
+    {/if}
   </div>
 {/snippet}
 
@@ -1049,4 +1188,17 @@
   .gz-issue { font-size: 11px; color: #f5a623; }
   .gz-issue.gz-err { color: #ff5a5a; }
   .gz-save { display: flex; gap: 8px; margin-top: 8px; }
+
+  /* Custom layers: the switch columns line up with the fold-out head's actions (11 px from its edge). */
+  .cl-section { margin-top: 10px; padding-top: 8px; border-top: 1px solid #272727; display: flex; flex-direction: column; gap: 4px; }
+  .cl-dims { display: flex; justify-content: flex-end; gap: 8px; padding-right: 11px; }
+  .cl-dims .am-dim { width: 36px; }
+  .cl-group {
+    display: grid; grid-template-columns: 1fr auto 36px 36px; align-items: center; gap: 8px;
+    padding: 3px 11px 3px 34px;
+  }
+  .cl-group-name { font-size: 12px; color: #e0e0e0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cl-group-count { font-size: 11px; color: #949494; font-variant-numeric: tabular-nums; }
+  .cl-note { font-size: 11px; color: #949494; padding: 2px 11px 2px 34px; overflow-wrap: anywhere; }
+  .cl-error { color: #ff5a5a; }
 </style>

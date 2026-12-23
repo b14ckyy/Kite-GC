@@ -49,6 +49,7 @@
     SEARCH_PIN_SHOW_MS, SEARCH_PIN_FADE_MS, SEARCH_PIN_SVG,
   } from "$lib/config/mapSearch";
   import CustomMapCoverageLayer from "./CustomMapCoverageLayer.svelte";
+  import CustomShapesLayer, { type CustomHit } from "./CustomShapesLayer.svelte";
   import { homePosition, homeMarkerShown, vehicleHomes, type VehicleHome } from "$lib/stores/home";
   import { editMode, geoWaypoints, launchPoint, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
   import { autopilotSystem } from "$lib/stores/autopilotContext";
@@ -983,6 +984,7 @@
   // The airspaces drawn right now: a click lists every one stacked at that spot, not just the top one.
   let drawnAirspaces: Airspace[] = [];
   let aeroPopup: L.Popup | undefined; // the airspace-list popup; a second map click toggles it off
+  let customShapes = $state.raw<ReturnType<typeof CustomShapesLayer>>();
 
   /** Airspace polygons are drawn whole (zoom and size rules only); point features are clipped to the view. */
   function updateAirspace() {
@@ -1637,14 +1639,13 @@
   }
 
   /** Map click → list *all* airspaces stacked at that point (per-polygon popups would hide one another),
-   *  sorted by lower limit so the lowest/most-relevant is on top. */
+   *  sorted by lower limit so the lowest/most-relevant is on top, then the custom-layer shapes there. */
   function onAirspaceClick(e: L.LeafletMouseEvent) {
     if (!map) return;
     if (get(editMode) || get(arduEditMode)) return; // editing waypoints (INAV or Ardu/PX4) → don't pop the airspace list
     if (activeSurveyPattern.isActive) return; // the survey pattern generator owns map clicks
     if (guidedClickArmed()) return; // Guided "fly here" owns the click → don't also pop the airspace list
     selectAirspace(null); // every other map click drops the highlight
-    if (!$settings.airspace.enabled) return;
     // Toggle: if the list popup is already open, a second map click just dismisses it.
     if (aeroPopup && aeroPopup.isOpen()) {
       map.closePopup(aeroPopup);
@@ -1652,21 +1653,25 @@
       return;
     }
     const { lat, lng } = e.latlng;
-    const all = drawnAirspaces.filter((a) => airspaceContainsPoint(a, lat, lng));
-    // Drop unclassified "free" airspace when a classified/critical one covers the same point; if there
-    // are only unclassified ones here, still show them (better than an empty popup).
-    const relevant = all.filter(airspaceIsRelevant);
-    const hits = (relevant.length ? relevant : all).sort((a, b) => a.lower.valueM - b.lower.valueM);
-    if (hits.length === 0) return;
+    let hits: Airspace[] = [];
+    if ($settings.airspace.enabled) {
+      const all = drawnAirspaces.filter((a) => airspaceContainsPoint(a, lat, lng));
+      // Drop unclassified "free" airspace when a classified/critical one covers the same point; if there
+      // are only unclassified ones here, still show them (better than an empty popup).
+      const relevant = all.filter(airspaceIsRelevant);
+      hits = (relevant.length ? relevant : all).sort((a, b) => a.lower.valueM - b.lower.valueM);
+    }
+    const custom = customShapes?.hitTest(e.latlng) ?? [];
+    if (hits.length === 0 && custom.length === 0) return;
     // closeOnClick:false → the map click is handled here (toggle), not by Leaflet's auto-close.
     aeroPopup = L.popup({ maxWidth: 280, closeOnClick: false, className: "gz-popup-container" })
       .setLatLng(e.latlng)
-      .setContent(buildAeroListPopup(hits))
+      .setContent(buildAeroListPopup(hits, custom))
       .openOn(map);
   }
 
-  /** OpenAIP text goes in as text only; Leaflet keeps clicks inside a popup off the map's click handlers. */
-  function buildAeroListPopup(hits: Airspace[]): HTMLElement {
+  /** OpenAIP and file text goes in as text only; Leaflet keeps clicks inside a popup off the map's click handlers. */
+  function buildAeroListPopup(hits: Airspace[], custom: CustomHit[]): HTMLElement {
     const tr = get(t);
     const list = document.createElement("div");
     list.className = "aero-pop";
@@ -1688,6 +1693,30 @@
       row.append(name, sub);
       row.addEventListener("click", () => selectAirspace(a.id));
       list.append(row);
+    }
+    for (const h of custom) {
+      const row = document.createElement(h.text ? "button" : "div");
+      row.className = h.text ? "aero-pop-row" : "aero-pop-row aero-pop-static";
+      if (row instanceof HTMLButtonElement) row.type = "button";
+      row.style.setProperty("--aero-color", h.color);
+      const name = document.createElement("span");
+      name.className = "aero-pop-name";
+      name.textContent = h.name || h.folder || tr("mapLayers.unnamed");
+      const sub = document.createElement("span");
+      sub.className = "aero-pop-sub";
+      sub.textContent = h.layer;
+      row.append(name, sub);
+      list.append(row);
+      if (!h.text) continue;
+      const text = document.createElement("div");
+      text.className = "aero-pop-text";
+      text.textContent = h.text;
+      text.hidden = true;
+      list.append(text);
+      row.addEventListener("click", () => {
+        text.hidden = !text.hidden;
+        aeroPopup?.update();
+      });
     }
     return list;
   }
@@ -3296,6 +3325,7 @@
     <SurveyPatternLayer {map} />
     <TerrainCursorLayer {map} />
     <RfRayLayer {map} />
+    <CustomShapesLayer {map} bind:this={customShapes} />
     {#if hasCustomMaps}<CustomMapCoverageLayer {map} />{/if}
   {/if}
 </div>
@@ -3363,6 +3393,13 @@
   :global(.aero-pop-row.active) { background: rgba(55, 168, 219, 0.22); box-shadow: inset 0 0 0 1px #37a8db; }
   :global(.aero-pop-name) { font-size: 12px; font-weight: 600; color: #e0e0e0; }
   :global(.aero-pop-sub) { font-size: 11px; color: #949494; }
+  :global(.aero-pop-row.aero-pop-static) { cursor: default; }
+  :global(.aero-pop-row.aero-pop-static:hover) { background: rgba(255, 255, 255, 0.03); }
+  /* No `display` here: the `hidden` attribute folds it. */
+  :global(.aero-pop-text) {
+    padding: 2px 8px 6px 12px; font-size: 11px; line-height: 1.4; color: #cfcfcf;
+    white-space: pre-line; overflow-wrap: anywhere;
+  }
 
   .map {
     width: 100%;
