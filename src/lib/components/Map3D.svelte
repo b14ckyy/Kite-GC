@@ -840,6 +840,7 @@
 
   // Camera pitch when a loaded replay track is framed: flat enough to read the height profile.
   const TRACK_FRAME_PITCH_DEG = -30;
+  const TRACK_FRAME_MIN_RADIUS_M = 100;
 
   /** Frame the whole replay track: from the south, range fitted to the viewport. Free look only: a follow
    *  mode gets the aircraft as before. Same suppression and layout deferral as `recenter3D`. */
@@ -848,6 +849,8 @@
     if (positions.length < 2 || !isFreeLook()) { recenter3D(); return; }
     if (performance.now() < recenterSuppressUntil) return;
     const sphere = Cesium.BoundingSphere.fromPoints(positions);
+    // A hover or a bench log is a few metres across: fitted, the camera would sit right at the aircraft.
+    sphere.radius = Math.max(sphere.radius, TRACK_FRAME_MIN_RADIUS_M);
     const tryFly = (attempt: number) => {
       if (!viewer) return;
       const c = viewer.canvas;

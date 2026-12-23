@@ -2761,7 +2761,7 @@
     );
     if (!track) return;
     applyTrackHeights(track, heights);
-    trackHeightsRev++;
+    if (track === activeReplayTrack) trackHeightsRev++;
   }
 
   async function selectFlight(flightId: number) {
