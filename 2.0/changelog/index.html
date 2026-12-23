@@ -2569,6 +2569,9 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Terrain Analysis: the jump leg of an ArduPilot / PX4 mission ended at the wrong waypoint</strong>
   when a command without a position (Change Speed, a delay) stood before the jump target. A
   jump to a tag is part of the profile now, too. <a href="https://github.com/b14ckyy/Kite-GC/pull/412">#412</a></li>
+<li><strong>3D map: a Cesium Ion token that Cesium rejected left the globe black</strong>, at every start and
+  without a message. Kite asks for a valid token now and shows the 3D map without terrain relief
+  until it has one; without a connection it does the same and does not ask. <a href="https://github.com/b14ckyy/Kite-GC/pull/420">#420</a></li>
 <li><strong>Smaller display fixes</strong> — "INAV INAV …" as the firmware of a Blackbox flight; the value
   column of the vehicle and battery sheets starting at a different position in every section;
   a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
