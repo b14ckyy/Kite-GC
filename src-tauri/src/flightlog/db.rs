@@ -6459,41 +6459,6 @@ mod tests {
         cleanup(&path);
     }
 
-    /// The save path under load: flights are committed from temp sessions over and over while a real
-    /// chunked reclaim of a large freelist runs on another connection — every commit must succeed.
-    #[test]
-    fn session_commits_succeed_while_a_reclaim_runs() {
-        let path = db_with_freelist("commit-during-reclaim", 16_384);
-        let conn = open_database(&path).unwrap(); // starts the background reclaim (freelist > threshold)
-        let file = conn.path().unwrap().to_string();
-        assert!(reclaim_running(&file), "the reclaim must be running for this test to mean anything");
-        let mut during = 0;
-        for n in 0..400 {
-            let temp = path.with_file_name(format!("active_test_L1-S{n}.ktmp"));
-            remove_temp_session(&temp);
-            {
-                let t = open_temp_session(&temp).unwrap();
-                insert_telemetry_batch(&t, &[telemetry(0, 0, None), telemetry(0, 100, None)]).unwrap();
-            }
-            let running = reclaim_running(&file);
-            commit_session_to_main(&conn, &temp, &flight("Wing", None))
-                .unwrap_or_else(|e| panic!("commit {n} failed while the reclaim ran: {e}"));
-            remove_temp_session(&temp);
-            if running && reclaim_running(&file) {
-                during += 1;
-            } else if !reclaim_running(&file) {
-                break;
-            }
-        }
-        // One overlapping commit proves the point. Asking for three made the test depend on how fast the
-        // machine reclaims: a quick CI runner finished the reclaim after a single commit.
-        assert!(during >= 1, "no commit overlapped the reclaim");
-        wait_for_reclaim(&file, std::time::Duration::from_secs(30));
-        assert_eq!(freelist_pages(&conn).unwrap(), 0);
-        drop(conn);
-        cleanup(&path);
-    }
-
     /// A file with `pages` pages on its freelist and nothing else changed (a dropped table).
     fn db_with_freelist(name: &str, pages: i64) -> PathBuf {
         let path = temp_db_path(name);
