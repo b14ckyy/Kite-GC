@@ -517,10 +517,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       mission was uploaded and the flight controller refused to arm. [#387]
     - **Loading or switching a mission frames it in the free part of the map**, beside the panel
       and the widgets, and zooms in further on a small mission. [#386]
-    - **The planned mission path has its own colour** — the lines between the waypoints are a bright
-      cyan on the 2D and the 3D map. Before, they had the blue of the trail flown in a mission mode, so
-      in AUTO the plan and the flown track could not be told apart. The live trail is as wide as the
-      path now, and jump lines are wider. [#432]
+    - **The mission path has its own colour** — bright cyan on the 2D and 3D map, no longer the
+      blue of the trail flown in a mission. The live trail and jump lines are wider. [#432]
     - **Bigger icons on the map buttons** — the 2D / 3D, follow, camera-mode and video buttons use
       one icon size that fills the button. [#263]
     - **3D mission markers** match the 2D marker size and are sharp on high-DPI screens. [#111]
