@@ -152,11 +152,25 @@ impl Drop for Replay {
     }
 }
 
-/// Pictures read ahead to re-time them; covers the deepest reordering a stream may use.
-const REORDER_WINDOW: usize = 16;
+/// Pictures read ahead to re-time them; covers a reorder depth of 16, the most H.264 allows.
+const REORDER_WINDOW: usize = 17;
+
+/// A picture with the time it is due at the decoder while the replay runs.
+struct Timed {
+    frame: Frame,
+    due_ms: i64,
+}
+
+impl Timed {
+    /// Paused, the presentation time decides: a picture flagged for the screen can only come out once
+    /// every picture shown before it went in, and a paused replay hands over no more.
+    fn at(&self, playing: bool) -> i64 {
+        if playing { self.due_ms } else { self.frame.ms }
+    }
+}
 
 /// A file holds the pictures in decode order with their presentation times, which step back at a
-/// B-frame. For pacing, the n-th picture read gets the n-th smallest time: one goes in, one comes out.
+/// B-frame. For pacing only, the n-th picture read gets the n-th smallest time.
 #[derive(Default)]
 struct DecodeTimes {
     ahead: VecDeque<Frame>,
@@ -164,15 +178,15 @@ struct DecodeTimes {
 }
 
 impl DecodeTimes {
-    fn next(&mut self, mut read: impl FnMut() -> Option<Frame>) -> Option<Frame> {
+    fn next(&mut self, mut read: impl FnMut() -> Option<Frame>) -> Option<Timed> {
         while self.ahead.len() < REORDER_WINDOW {
             let Some(f) = read() else { break };
             self.times.push(Reverse(f.ms));
             self.ahead.push_back(f);
         }
-        let mut f = self.ahead.pop_front()?;
-        f.ms = self.times.pop()?.0;
-        Some(f)
+        let frame = self.ahead.pop_front()?;
+        let due_ms = self.times.pop()?.0;
+        Some(Timed { frame, due_ms })
     }
 }
 
@@ -182,7 +196,7 @@ struct Open {
     /// Time of the last picture handed over; `None` right after a seek.
     shown_ms: Option<i64>,
     /// Read ahead of the clock.
-    pending: Option<Frame>,
+    pending: Option<Timed>,
     times: DecodeTimes,
 }
 
@@ -302,11 +316,11 @@ fn run(
                 None => o.times.next(|| o.file.next_frame().unwrap_or(None)),
             };
             let Some(f) = next else { break };
-            if f.ms > target {
+            if f.at(c.playing) > target {
                 if o.shown_ms.is_none() {
                     // The target lies before the file's first picture: that one is the nearest.
                     o.shown_ms = Some(target);
-                    hand_over(f, true);
+                    hand_over(f.frame, true);
                 } else {
                     o.pending = Some(f);
                 }
@@ -314,13 +328,13 @@ fn run(
             }
             // One picture of look-ahead tells whether this is the newest that is due.
             o.pending = o.times.next(|| o.file.next_frame().unwrap_or(None));
-            let newest = o.pending.as_ref().is_none_or(|n| n.ms > target);
+            let newest = o.pending.as_ref().is_none_or(|n| n.at(c.playing) > target);
             let show = newest && (c.rate <= 1.0 || last_shown.elapsed() >= SHOW_MIN_GAP);
             if show {
                 last_shown = Instant::now();
             }
-            o.shown_ms = Some(f.ms);
-            hand_over(f, show);
+            o.shown_ms = Some(f.at(c.playing));
+            hand_over(f.frame, show);
             handed += 1;
             if handed > 2 {
                 std::thread::sleep(Duration::from_micros(1_000_000 / CATCH_UP_FPS));
@@ -358,17 +372,26 @@ mod tests {
         ReplayPart { path: PathBuf::new(), a_video_ms: 0, a_flight_ms: a_flight, b_video_ms: video_len, b_flight_ms: b_flight }
     }
 
-    fn retimed(times: &[i64]) -> Vec<(i64, u8)> {
+    /// (due time, presentation time, position in the file) of every picture handed out.
+    fn retimed(times: &[i64]) -> Vec<(i64, i64, u8)> {
         let mut source = times.iter().enumerate().map(|(i, &ms)| Frame { ms, keyframe: i == 0, annexb: vec![i as u8] });
         let mut d = DecodeTimes::default();
-        std::iter::from_fn(|| d.next(|| source.next())).map(|f| (f.ms, f.annexb[0])).collect()
+        std::iter::from_fn(|| d.next(|| source.next())).map(|t| (t.due_ms, t.frame.ms, t.frame.annexb[0])).collect()
     }
 
     #[test]
-    fn b_frames_keep_their_file_order_and_get_rising_times() {
-        let out = retimed(&[0, 125, 41, 83, 250, 166, 208]);
-        assert_eq!(out.iter().map(|f| f.0).collect::<Vec<_>>(), [0, 41, 83, 125, 166, 208, 250]);
-        assert_eq!(out.iter().map(|f| f.1).collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6]);
+    fn b_frames_keep_their_file_order_and_get_rising_due_times() {
+        // I P B B P B B ... over more pictures than one read-ahead holds.
+        let mut file = vec![0i64];
+        for g in 0..12 {
+            file.extend([g * 125 + 125, g * 125 + 41, g * 125 + 83]);
+        }
+        let out = retimed(&file);
+        let mut sorted = file.clone();
+        sorted.sort();
+        assert_eq!(out.iter().map(|f| f.0).collect::<Vec<_>>(), sorted);
+        assert_eq!(out.iter().map(|f| f.1).collect::<Vec<_>>(), file);
+        assert_eq!(out.iter().map(|f| f.2 as usize).collect::<Vec<_>>(), (0..file.len()).collect::<Vec<_>>());
         // Without B-frames nothing changes, however long the file.
         let plain: Vec<i64> = (0..40).map(|i| i * 33).collect();
         assert_eq!(retimed(&plain).iter().map(|f| f.0).collect::<Vec<_>>(), plain);
