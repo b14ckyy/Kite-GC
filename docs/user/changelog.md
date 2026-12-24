@@ -923,6 +923,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       this still hold the credentials. [#413]
     - **Relay: the CRSF output's heading stopped at 188°** for every heading from there round to north.
       It turns through the full circle now. [#425]
+    - **Telemetry protocol: an LTM downlink could stay without data.** At full RSSI, with the aircraft
+      parked at certain attitudes or positions, Kite did not recognise the stream for minutes or not
+      at all. LTM and CRSF are recognised from their first frames now. [#428]
     - **Portable copy: RC control profiles went into the user profile.** A portable copy kept its
       controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
       now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
@@ -1323,3 +1326,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#424]: https://github.com/b14ckyy/Kite-GC/pull/424
 [#425]: https://github.com/b14ckyy/Kite-GC/pull/425
 [#426]: https://github.com/b14ckyy/Kite-GC/pull/426
+[#428]: https://github.com/b14ckyy/Kite-GC/pull/428
