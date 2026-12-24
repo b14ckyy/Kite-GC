@@ -14,5 +14,24 @@
     <!-- Required for the CoreBluetooth serial (BLE) transport; iOS blocks Bluetooth without it. -->
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Kite Ground Control uses Bluetooth to connect to your flight controller or telemetry link over BLE.</string>
+    <!-- iOS 27 SDK aborts at launch without a scene manifest. Single scene: with multiple scenes
+         tao requests a second, empty scene for the window and the screen stays black. -->
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>
+                    <string>Default Configuration</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>TaoSceneDelegate</string>
+                </dict>
+            </array>
+        </dict>
+    </dict>
 </dict>
 </plist>
