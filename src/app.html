@@ -38,6 +38,19 @@
       /* One scrollbar everywhere: thin, grey thumb, no track. `scrollbar-width` does not inherit, hence `*`.
          Hide one with `scrollbar-width: none`; Chromium ignores `::-webkit-scrollbar` once these are set. */
       * { scrollbar-width: thin; scrollbar-color: #555 transparent; }
+      /* WebKit before 26.2 knows no `scrollbar-color` and draws its own bar with a track; WebKitGTK keeps
+         its wide system bar under `thin`. Where such a bar takes space (`sb-legacy`, set at start) the
+         pseudo-elements draw ours; a set `scrollbar-width` or `scrollbar-color` would switch them off. */
+      :where(html.sb-legacy) * { scrollbar-width: auto; scrollbar-color: auto; }
+      :where(html.sb-legacy) ::-webkit-scrollbar { width: 10px; height: 10px; }
+      :where(html.sb-legacy) ::-webkit-scrollbar-thumb {
+        background: #555; background-clip: padding-box;
+        border: 2px solid transparent; border-radius: 5px;
+      }
+      :where(html.sb-legacy) ::-webkit-scrollbar-corner { background: transparent; }
+      /* WebKit sizes an empty `scrollbar-gutter` by the system bar, not by ours: there a scroll field
+         keeps its (invisible) bar always on and mirrors its width on the left (PanelShell, Dialog). */
+      html.sb-legacy { --sb-gutter: auto; --sb-oy: scroll; --sb-mirror: 1; }
 
       /* A focused field shows an accent frame, not the browser's ring (near black on a dark page). An
          outline, because a component's border rule would outrank a border colour set here; `:where` keeps

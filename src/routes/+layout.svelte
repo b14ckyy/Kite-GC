@@ -10,10 +10,14 @@
   import { settings } from '$lib/stores/settings';
   import { get } from 'svelte/store';
   import { invoke } from '@tauri-apps/api/core';
+  import { probeScrollbar } from '$lib/helpers/scrollbarWidth';
 
   // Initialize i18n with the persisted locale (or browser default)
   const saved = get(settings);
   initI18n(saved.locale);
+
+  // Before the first panel renders: its scroll field takes its side padding from the measured width.
+  probeScrollbar();
 
   // Block FRAME-level zoom app-wide (trackpad pinch, Ctrl/Cmd +/-) — it scales the whole WebView; preventDefault
   // stops only the page zoom, so the map's own handlers still zoom. WebView2 sends a pinch as ctrl+wheel, WKWebView
@@ -46,12 +50,16 @@ ${detail.stack ?? ''}` : String(detail);
     window.addEventListener('wheel', onWheel, { passive: false, capture: true });
     window.addEventListener('keydown', onKey, { capture: true });
     for (const name of gestureEvents) window.addEventListener(name, onGesture, { passive: false });
+    // macOS turns overlay scrollbars into classic ones while the app runs (a mouse is plugged in, the
+    // system setting changes); no event reports it.
+    window.addEventListener('focus', probeScrollbar);
 
     return () => {
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);
       window.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('keydown', onKey, { capture: true });
+      window.removeEventListener('focus', probeScrollbar);
       for (const name of gestureEvents) window.removeEventListener(name, onGesture);
     };
   });

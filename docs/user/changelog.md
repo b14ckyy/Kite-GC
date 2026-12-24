@@ -20,7 +20,13 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Drop zones** — while a file is dragged over the window, Kite shows what a drop does where and
       brings up the panel that takes it: flight logs, missions and map layers (desktop). [#418]
 
+    **Improved**
+
+    - **A scrollbar no longer moves a panel's content** — scroll fields in panels and dialogs keep the
+      bar's width free on both sides, so the content stays centred when the bar appears. [#433]
+
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
+[#433]: https://github.com/b14ckyy/Kite-GC/pull/433
 
 ???+ note "2.0 — Beta · Pre-release"
 

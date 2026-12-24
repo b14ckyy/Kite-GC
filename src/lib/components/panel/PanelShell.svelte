@@ -373,7 +373,11 @@
     border: 1px solid #555;
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.12);
-    padding: 6px;
+    /* The bar's width is kept free on both sides, so it never moves the content (`--sb-*`: app.html). */
+    overflow-y: var(--sb-oy, auto);
+    scrollbar-gutter: var(--sb-gutter, stable both-edges);
+    padding: 6px max(0px, calc(6px - var(--sb-w, 0px)));
+    padding-left: calc(max(0px, 6px - var(--sb-w, 0px)) + var(--sb-mirror, 0) * var(--sb-w, 0px));
   }
   /* Info panels are unframed and content-sized (no minimum height). */
   .ps-info .ps-field {
