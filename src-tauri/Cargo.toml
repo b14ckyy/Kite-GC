@@ -34,6 +34,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }  # raw_value: .kmission carries JSON text unparsed
 serde_repr = "0.1"
 log = "0.4"
+socket2 = "0.6"  # SO_RCVBUF of the RTP socket (video/rtsp/client.rs); already in the tree through tokio
 rusqlite = { version = "0.31", features = ["bundled"] }
 reqwest = { version = "0.12", features = ["json", "rustls-tls", "http2", "gzip"], default-features = false }
 chrono = { version = "0.4", features = ["serde"] }
