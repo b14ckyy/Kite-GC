@@ -9,10 +9,10 @@ Each version heading ends with the line's support status — **Live**, **Mainten
 [release support](release-support.md) page. Patch releases (1.0.1, 1.0.2, …) are listed
 inside the box of the feature release they belong to, so the notes for one release line stay together.
 
-???+ note "2.0 — Beta · Pre-release"
+???+ note "2.0 — Release candidate · Pre-release"
 
-    **2.0 is in beta.** Its features are complete with 2.0.0-b2; until the final release it
-    only takes fixes. Kite 1.0 stays the stable version meanwhile. The betas are on the
+    **2.0 is a release candidate.** Its features are complete; until the final release it
+    only takes fixes. Kite 1.0 stays the stable version meanwhile. The pre-releases are on the
     [releases page](https://github.com/b14ckyy/Kite-GC/releases).
 
     **Why 2.0, not 1.1:** the flight database changes its schema with this release. Kite
