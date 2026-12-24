@@ -1625,6 +1625,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#touch-screens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Touch screens
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Touch screens">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-cant-i-scroll-a-panel-or-pinch-the-map-by-touch-on-a-raspberry-pi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why can't I scroll a panel or pinch the map by touch on a Raspberry Pi?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#flight-controller-setup" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2129,6 +2157,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#touch-screens" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Touch screens
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Touch screens">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-cant-i-scroll-a-panel-or-pinch-the-map-by-touch-on-a-raspberry-pi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why can't I scroll a panel or pinch the map by touch on a Raspberry Pi?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#flight-controller-setup" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2279,6 +2335,13 @@ Linux Bluetooth stack, not from Kite, and an app cannot change it. Windows is no
 <p>What helps: switch the computer's Bluetooth off and on, or leave the radio switched off for about a
 minute, then let Kite connect again. See
 <strong><a href="../guides/rc-control/#a-frsky-radio-over-bluetooth">RC control → A FrSky radio over Bluetooth</a></strong>.</p>
+<h2 id="touch-screens">Touch screens<a class="headerlink" href="#touch-screens" title="Permanent link">¶</a></h2>
+<h3 id="why-cant-i-scroll-a-panel-or-pinch-the-map-by-touch-on-a-raspberry-pi">Why can't I scroll a panel or pinch the map by touch on a Raspberry Pi?<a class="headerlink" href="#why-cant-i-scroll-a-panel-or-pinch-the-map-by-touch-on-a-raspberry-pi" title="Permanent link">¶</a></h3>
+<p>Raspberry Pi OS hands its common touch displays to applications as a mouse by default (<em>Mouse
+Emulation</em>). Kite then gets a single mouse pointer: taps and dragging the map work, but a swipe does
+not scroll a panel and two fingers do not zoom the map. It is a setting of the system, not of Kite.</p>
+<p>What helps: open the Raspberry Pi <strong>Control Centre</strong>, tab <strong>Screens</strong>, right-click the display and
+choose <strong>Touchscreen → Mode → Multitouch</strong>, then <strong>Apply</strong>.</p>
 <h2 id="flight-controller-setup">Flight controller setup<a class="headerlink" href="#flight-controller-setup" title="Permanent link">¶</a></h2>
 <h3 id="can-kite-edit-flight-controller-parameters">Can Kite edit flight controller parameters?<a class="headerlink" href="#can-kite-edit-flight-controller-parameters" title="Permanent link">¶</a></h3>
 <p>Only the ones that belong to a mission or to its safety net. Kite is a <strong>mission planner, mission
