@@ -4235,8 +4235,6 @@
     pendingTrailColor = modeColor(pt.mode_primary);
   }
 
-  /** Add one confirmed point to the colour-segmented active run (a colour change bakes the completed
-   *  run into a static segment and recolours the growing one). */
   function commitTrailPoint(pos: Cesium.Cartesian3, color: string) {
     if (!viewer) return;
     if (color !== trailCurrentColor3D && activeTrailPositions.length >= 2) {
@@ -5328,7 +5326,7 @@
       }
     }
 
-    // Flight-path legs (blue); a leg touching a takeoff is dashed (its position is an anchor estimate).
+    // Flight-path legs; a leg touching a takeoff is dashed (its position is an anchor estimate).
     for (let s = 0; s < fp.length - 1; s++) {
       const loose = cmdIsTakeoff(wps[fpIdx[s]]?.command) || cmdIsTakeoff(wps[fpIdx[s + 1]]?.command);
       model.lines.push({ positions: [fp[s], fp[s + 1]], color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: loose });

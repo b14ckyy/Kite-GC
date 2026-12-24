@@ -64,8 +64,6 @@
 
   const MAX_WAYPOINTS = MAX_WAYPOINTS_TOTAL;
 
-  // Fly-by-Home: dashed legs in the path colour, and a ring around the home / launch marker where
-  // the legs stop instead of overdrawing it.
   const FBH_LINE_COLOR = MISSION_PATH_COLOR;
   const FBH_RING_RADIUS_PX = 18; // encircles the 22px launch marker without overlap
 
