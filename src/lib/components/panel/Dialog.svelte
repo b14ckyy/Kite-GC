@@ -150,7 +150,8 @@
     border: 1px solid #555;
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.12);
-    padding: 6px 8px;
+    scrollbar-gutter: stable both-edges;
+    padding: 6px max(0px, calc(8px - var(--sb-w, 0px)));
   }
 
   .kdlg-buttons {

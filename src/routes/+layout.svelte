@@ -15,6 +15,14 @@
   const saved = get(settings);
   initI18n(saved.locale);
 
+  // Width of a classic scrollbar, 0 where bars overlay the content: a scroll field reserves that width
+  // on both sides and gives up as much of its side padding (`--sb-w` in PanelShell and Dialog).
+  const sbProbe = document.createElement('div');
+  sbProbe.style.cssText = 'position:absolute;top:-100px;width:50px;height:50px;overflow:scroll';
+  document.body.appendChild(sbProbe);
+  document.documentElement.style.setProperty('--sb-w', `${sbProbe.offsetWidth - sbProbe.clientWidth}px`);
+  sbProbe.remove();
+
   // Block FRAME-level zoom app-wide (trackpad pinch, Ctrl/Cmd +/-) — it scales the whole WebView; preventDefault
   // stops only the page zoom, so the map's own handlers still zoom. WebView2 sends a pinch as ctrl+wheel, WKWebView
   // as gesture* events; WebKitGTK ignores preventDefault, so lib.rs pins its zoom level at 1.0 instead.
