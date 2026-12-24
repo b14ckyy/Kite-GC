@@ -48,6 +48,9 @@
         border: 2px solid transparent; border-radius: 5px;
       }
       :where(html.sb-legacy) ::-webkit-scrollbar-corner { background: transparent; }
+      /* WebKit sizes an empty `scrollbar-gutter` by the system bar, not by ours: there a scroll field
+         keeps its (invisible) bar always on and mirrors its width on the left (PanelShell, Dialog). */
+      html.sb-legacy { --sb-gutter: auto; --sb-oy: scroll; --sb-mirror: 1; }
 
       /* A focused field shows an accent frame, not the browser's ring (near black on a dark page). An
          outline, because a component's border rule would outrank a border colour set here; `:where` keeps
