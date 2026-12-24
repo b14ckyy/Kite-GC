@@ -812,27 +812,43 @@ fn deliver(ordered: &mut Vec<RtpPacket>, depack: &mut Depack, on_frame: &mut dyn
     }
 }
 
-/// Asked of the system for the RTP socket. Linux caps it at `net.core.rmem_max` without an error.
+/// Linux caps it at `net.core.rmem_max` without an error; getsockopt then reports twice the capped value.
 const RTP_RCVBUF: usize = 1 << 20;
-/// Datagrams waiting for the receive loop. Bounded: a loop that falls this far behind loses packets
-/// rather than build up delay.
+/// Datagrams waiting for the receive loop: a stalled loop can fall this far behind (about 2.4 s at
+/// 5 Mbit/s) and catches up at once; beyond it new datagrams are dropped. A loop that keeps up leaves it empty.
 const RTP_QUEUE: usize = 1024;
 
 /// Empties the RTP socket and does nothing else. A keyframe arrives as one burst, and the kernel drops
 /// what comes in while its buffer is full: one lost packet costs the whole picture.
 fn read_rtp(sock: &UdpSocket, reading: &AtomicBool, queue: SyncSender<std::io::Result<Vec<u8>>>) {
     let mut buf = vec![0u8; 65536];
+    let mut dropped = 0u64;
     while reading.load(Ordering::Relaxed) {
         match sock.recv(&mut buf) {
             Ok(n) => {
-                let _ = queue.try_send(Ok(buf[..n].to_vec()));
+                if queue.try_send(Ok(buf[..n].to_vec())).is_err() {
+                    dropped += 1;
+                }
             }
-            Err(e) if is_timeout(&e) => {}
+            Err(e) if is_timeout(&e) || e.kind() == ErrorKind::Interrupted => {}
             Err(e) => {
-                let _ = queue.send(Err(e));
-                return;
+                // Never the blocking send: with a full queue and a loop that has ended, the scope would wait forever.
+                let _ = queue.try_send(Err(e));
+                break;
             }
         }
+    }
+    if dropped > 0 {
+        log::warn!("RTSP: {dropped} RTP datagrams dropped, the receive loop fell behind");
+    }
+}
+
+/// Ends the reader thread when the receive loop is left, also by a panic: the scope joins before it unwinds.
+struct StopReading<'a>(&'a AtomicBool);
+
+impl Drop for StopReading<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
     }
 }
 
@@ -852,9 +868,15 @@ fn udp_loop(
     rtp_sock
         .set_read_timeout(Some(Duration::from_millis(100)))
         .ok();
-    let buffer = socket2::SockRef::from(rtp_sock);
-    let _ = buffer.set_recv_buffer_size(RTP_RCVBUF);
-    log::info!("RTSP: UDP receive buffer {} bytes", buffer.recv_buffer_size().unwrap_or(0));
+    let sock = socket2::SockRef::from(rtp_sock);
+    // Only upwards: setting the option replaces a larger system default.
+    if sock.recv_buffer_size().map_or(true, |n| n < RTP_RCVBUF) {
+        let _ = sock.set_recv_buffer_size(RTP_RCVBUF);
+    }
+    match sock.recv_buffer_size() {
+        Ok(n) => log::info!("RTSP: UDP receive buffer {n} bytes"),
+        Err(e) => log::info!("RTSP: UDP receive buffer unknown ({e})"),
+    }
     rtcp_sock.set_nonblocking(true).ok();
     // The control socket is idle during UDP play — drain keepalive replies quickly.
     ctl.stream.set_read_timeout(Some(Duration::from_millis(1))).ok();
@@ -922,9 +944,8 @@ fn udp_loop(
             }
             Ok(())
         };
-        let result = receive();
-        reading.store(false, Ordering::Relaxed);
-        result
+        let _stop = StopReading(&reading);
+        receive()
     })?;
 
     let (frames, dropped_frames) = depack.totals();
