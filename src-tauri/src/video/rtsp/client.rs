@@ -833,6 +833,8 @@ fn read_rtp(sock: &UdpSocket, reading: &AtomicBool, queue: SyncSender<std::io::R
             Err(e) if is_timeout(&e) || e.kind() == ErrorKind::Interrupted => {}
             Err(e) => {
                 // Never the blocking send: with a full queue and a loop that has ended, the scope would wait forever.
+                // Logged here, because a full queue loses the error on its way to the loop.
+                log::warn!("RTSP: RTP receive error: {e}");
                 let _ = queue.try_send(Err(e));
                 break;
             }
