@@ -47,9 +47,13 @@ pub const REGISTERED: [Protocol; 4] = [
 /// CRSF frames split across a BLE notification boundary are still recognized.
 const CARRY: usize = 64;
 
-/// Minimum plausible-frame hits before a protocol may lock, and the dominance it must show over the
-/// runner-up (winner ≥ 2× the rest combined).
+/// Minimum hits before a protocol may lock; it must also exceed twice the hits it competes with.
 const LOCK_MIN_HITS: u32 = 8;
+
+/// `hits` slots whose scanner counts checksummed frames (CRSF, LTM), tried first. The other two count
+/// single marker bytes, which any binary stream contains: LTM's S-frame carries 0xFE at full RSSI.
+const FRAMED: [usize; 2] = [1, 2];
+const MARKER: [usize; 2] = [0, 3];
 
 pub struct Detector {
     tail: VecDeque<u8>,
@@ -68,12 +72,12 @@ impl Detector {
         }
     }
 
-    /// Feed a freshly-read chunk. Updates per-protocol hit counters and may lock a protocol.
+    /// The lock is taken once and never revised; the counters keep running after it.
     pub fn push(&mut self, data: &[u8]) {
         self.total_bytes += data.len() as u64;
 
-        // Scan window = carried tail + new data. We only credit a signature whose **end** index lands
-        // in the new region (>= carry_len), so markers already counted last time aren't recounted.
+        // Only a signature whose end lands in the new data (>= carry_len) is credited, so the carried
+        // tail is never counted twice.
         let carry_len = self.tail.len();
         let mut scan = Vec::with_capacity(carry_len + data.len());
         scan.extend(self.tail.iter().copied());
@@ -84,7 +88,6 @@ impl Detector {
         self.hits[2] += scan_ltm(&scan, carry_len);
         self.hits[3] += scan_mavlink(&scan, carry_len);
 
-        // Keep the last CARRY bytes for the next boundary.
         self.tail.clear();
         let keep = scan.len().min(CARRY);
         for &b in &scan[scan.len() - keep..] {
@@ -92,19 +95,21 @@ impl Detector {
         }
 
         if self.locked.is_none() {
-            if let Some((idx, &winner)) = self
-                .hits
-                .iter()
-                .enumerate()
-                .max_by_key(|(_, c)| **c)
-            {
-                let total: u32 = self.hits.iter().sum();
-                let rest = total - winner;
-                if winner >= LOCK_MIN_HITS && winner > rest * 2 {
-                    self.locked = Some(REGISTERED[idx]);
-                }
-            }
+            self.locked = self.pick_lock();
         }
+    }
+
+    /// Marker bytes never outvote checksummed frames: a framed protocol competes with the other framed
+    /// one only, and against a marker protocol every checksummed frame counts four times.
+    fn pick_lock(&self) -> Option<Protocol> {
+        let total: u32 = self.hits.iter().sum();
+        let framed: u32 = FRAMED.iter().map(|&i| self.hits[i]).sum();
+        let wins = |hits: u32, rest: u32| hits >= LOCK_MIN_HITS && hits > rest * 2;
+        FRAMED
+            .iter()
+            .find(|&&i| wins(self.hits[i], framed - self.hits[i]))
+            .or_else(|| MARKER.iter().find(|&&i| wins(self.hits[i], total - self.hits[i] + 3 * framed)))
+            .map(|&i| REGISTERED[i])
     }
 
     pub fn locked(&self) -> Option<Protocol> {
@@ -215,4 +220,60 @@ fn scan_mavlink(scan: &[u8], carry_len: usize) -> u32 {
         }
     }
     n
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ltm(ty: u8, payload: &[u8]) -> Vec<u8> {
+        let mut f = vec![b'$', b'T', ty];
+        f.extend_from_slice(payload);
+        f.push(payload.iter().fold(0, |c, &b| c ^ b));
+        f
+    }
+
+    /// Parked with -2 deg of roll at full RSSI: two MAVLink marker bytes for every three LTM frames.
+    #[test]
+    fn ltm_locks_although_its_payload_holds_marker_bytes() {
+        let mut set = ltm(b'A', &[0, 0, 0xFE, 0xFF, 90, 0]);
+        set.extend(ltm(b'G', &[1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0x2B]));
+        set.extend(ltm(b'S', &[0x5A, 0x41, 0x16, 0, 0xFE, 0, 0x08]));
+        let mut d = Detector::new();
+        for _ in 0..3 {
+            d.push(&set);
+        }
+        assert!(d.locked() == Some(Protocol::Ltm), "hits: {:?}", d.hit_table());
+    }
+
+    /// Six marker bytes per three frames, read byte by byte: the markers reach their eight hits first.
+    #[test]
+    fn ltm_locks_when_marker_bytes_outnumber_its_frames() {
+        let mut set = ltm(b'A', &[0xFE, 0xFF, 0xFD, 0xFF, 0xFE, 0]);
+        set.extend(ltm(b'G', &[1, 2, 3, 4, 5, 6, 7, 0xFE, 0, 0, 0, 0, 0, 0x2B]));
+        set.extend(ltm(b'S', &[0x5A, 0x41, 0x16, 0, 0xFE, 0, 0x08]));
+        let mut d = Detector::new();
+        for _ in 0..4 {
+            for b in &set {
+                d.push(std::slice::from_ref(b));
+            }
+        }
+        assert!(d.locked() == Some(Protocol::Ltm), "hits: {:?}", d.hit_table());
+    }
+
+    /// FrSky and MAVLink lock on streams without any checksummed CRSF or LTM frame.
+    #[test]
+    fn marker_protocols_still_lock() {
+        let mut d = Detector::new();
+        for seq in 0..8u8 {
+            d.push(&[0xFD, 9, 0, 0, seq, 1, 1, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x11, 0x22]);
+        }
+        assert!(d.locked() == Some(Protocol::Mavlink), "hits: {:?}", d.hit_table());
+
+        let mut d = Detector::new();
+        for v in 0..8u8 {
+            d.push(&[0x7E, 0x1B, 0x10, 0x10, 0x02, v, 0, 0, 0, 0x55]);
+        }
+        assert!(d.locked() == Some(Protocol::Frsky), "hits: {:?}", d.hit_table());
+    }
 }
