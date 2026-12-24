@@ -10,29 +10,14 @@
   import { settings } from '$lib/stores/settings';
   import { get } from 'svelte/store';
   import { invoke } from '@tauri-apps/api/core';
+  import { probeScrollbar } from '$lib/helpers/scrollbarWidth';
 
   // Initialize i18n with the persisted locale (or browser default)
   const saved = get(settings);
   initI18n(saved.locale);
 
-  // Width of a classic scrollbar, 0 where bars overlay the content: a scroll field reserves that width
-  // on both sides and gives up as much of its side padding (`--sb-w` in PanelShell and Dialog).
-  const sbProbe = document.createElement('div');
-  sbProbe.style.cssText = 'position:absolute;top:-100px;width:50px;height:50px;overflow:scroll';
-  document.body.appendChild(sbProbe);
-  const sbWidth = () => sbProbe.offsetWidth - sbProbe.clientWidth;
-  // WebKitGTK knows `scrollbar-color`, but `scrollbar-width: thin` leaves its wide system bar as it is.
-  const thinIgnored = () => {
-    const thin = sbWidth();
-    sbProbe.style.setProperty('scrollbar-width', 'auto');
-    const auto = sbWidth();
-    sbProbe.style.removeProperty('scrollbar-width');
-    return thin === auto;
-  };
-  // Before the width is stored: `sb-legacy` swaps the engine's bar for ours (app.html), of another width.
-  if (sbWidth() > 0 && (!CSS.supports('scrollbar-color', 'auto') || thinIgnored())) document.documentElement.classList.add('sb-legacy');
-  document.documentElement.style.setProperty('--sb-w', `${sbWidth()}px`);
-  sbProbe.remove();
+  // Before the first panel renders: its scroll field takes its side padding from the measured width.
+  probeScrollbar();
 
   // Block FRAME-level zoom app-wide (trackpad pinch, Ctrl/Cmd +/-) — it scales the whole WebView; preventDefault
   // stops only the page zoom, so the map's own handlers still zoom. WebView2 sends a pinch as ctrl+wheel, WKWebView
@@ -65,12 +50,16 @@ ${detail.stack ?? ''}` : String(detail);
     window.addEventListener('wheel', onWheel, { passive: false, capture: true });
     window.addEventListener('keydown', onKey, { capture: true });
     for (const name of gestureEvents) window.addEventListener(name, onGesture, { passive: false });
+    // macOS turns overlay scrollbars into classic ones while the app runs (a mouse is plugged in, the
+    // system setting changes); no event reports it.
+    window.addEventListener('focus', probeScrollbar);
 
     return () => {
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);
       window.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('keydown', onKey, { capture: true });
+      window.removeEventListener('focus', probeScrollbar);
       for (const name of gestureEvents) window.removeEventListener(name, onGesture);
     };
   });

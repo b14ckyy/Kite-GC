@@ -163,6 +163,10 @@
     padding-right: 2px;
   }
   .lf-all:global(.lf-held) { overflow-y: hidden; }
+  /* WebKit sizes an empty gutter by the system bar, not by the `sb-legacy` bar: the bar stays on there,
+     and the held list pays its width as padding. */
+  :global(html.sb-legacy) .lf-all { overflow-y: scroll; scrollbar-gutter: auto; }
+  :global(html.sb-legacy) .lf-all:global(.lf-held) { overflow-y: hidden; padding-right: calc(2px + var(--sb-w)); }
   .lf-group { margin-bottom: 4px; }
   .lf-head {
     display: grid;
