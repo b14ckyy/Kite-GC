@@ -746,6 +746,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
+      on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
+      declares them.
     - **Vehicle and battery lifetime: a linked flight pair counted twice.** A flight recorded live
       and also imported from its log is in the logbook as a linked pair. A vehicle's flight count,
       time and distance included it twice, and so did a battery pack's count, time and energy when
