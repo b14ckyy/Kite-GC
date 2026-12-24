@@ -78,11 +78,15 @@ pub async fn install_update(app: AppHandle, tag: String, version: String) -> Res
     #[cfg(desktop)]
     {
         log::info!("Update: installing {tag} ({})", if crate::is_portable() { "portable" } else { "installer" });
-        if crate::is_portable() {
+        let result = if crate::is_portable() {
             install_portable(&app, &tag, &version).await
         } else {
             install_bundle(&app, &tag).await
+        };
+        if let Err(e) = &result {
+            log::warn!("Update: {tag} not installed: {e}");
         }
+        result
     }
 }
 
@@ -107,11 +111,12 @@ fn no_package(tag: &str) -> String {
     format!("Release {tag} has no update package for this platform. Download it from the release page and install it by hand.")
 }
 
-/// The plugin checks the platform before the version: a missing one is an error, `Ok(None)` only means
-/// "not newer" by its own semver ordering.
+/// The plugin reports a platform missing from the manifest as an error, not as "no update". Its own
+/// text names the keys it looked for, so it goes to the log.
 #[cfg(desktop)]
 fn manifest_error(e: tauri_plugin_updater::Error, tag: &str) -> String {
     use tauri_plugin_updater::Error;
+    log::warn!("Update: manifest check for {tag} failed: {e}");
     match e {
         Error::TargetNotFound(_) | Error::TargetsNotFound(_) => no_package(tag),
         e => format!("Update manifest failed: {e}"),
@@ -132,15 +137,16 @@ async fn install_bundle(app: &AppHandle, tag: &str) -> Result<(), String> {
         // that default, for the manifest check and the package download alike.
         .header("User-Agent", crate::user_agent::user_agent("update"))
         .map_err(|e| format!("Updater setup failed: {e}"))?
+        // The update check decided that this release is newer. The plugin's semver ordering puts
+        // "rc10" below "rc9" and would refuse it.
+        .version_comparator(|_, _| true)
         .build()
         .map_err(|e| format!("Updater setup failed: {e}"))?;
     let update = updater
         .check()
         .await
         .map_err(|e| manifest_error(e, tag))?
-        .ok_or_else(|| {
-            format!("The updater does not see release {tag} as newer than this copy. Download it from the release page and install it by hand.")
-        })?;
+        .ok_or_else(|| no_package(tag))?;
 
     let mut downloaded = 0u64;
     let on_chunk = {
