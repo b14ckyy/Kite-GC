@@ -16,6 +16,7 @@
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
 use md5::{Digest, Md5};
@@ -811,6 +812,30 @@ fn deliver(ordered: &mut Vec<RtpPacket>, depack: &mut Depack, on_frame: &mut dyn
     }
 }
 
+/// Asked of the system for the RTP socket. Linux caps it at `net.core.rmem_max` without an error.
+const RTP_RCVBUF: usize = 1 << 20;
+/// Datagrams waiting for the receive loop. Bounded: a loop that falls this far behind loses packets
+/// rather than build up delay.
+const RTP_QUEUE: usize = 1024;
+
+/// Empties the RTP socket and does nothing else. A keyframe arrives as one burst, and the kernel drops
+/// what comes in while its buffer is full: one lost packet costs the whole picture.
+fn read_rtp(sock: &UdpSocket, reading: &AtomicBool, queue: SyncSender<std::io::Result<Vec<u8>>>) {
+    let mut buf = vec![0u8; 65536];
+    while reading.load(Ordering::Relaxed) {
+        match sock.recv(&mut buf) {
+            Ok(n) => {
+                let _ = queue.try_send(Ok(buf[..n].to_vec()));
+            }
+            Err(e) if is_timeout(&e) => {}
+            Err(e) => {
+                let _ = queue.send(Err(e));
+                return;
+            }
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn udp_loop(
     cfg: &RtspConfig,
@@ -827,6 +852,9 @@ fn udp_loop(
     rtp_sock
         .set_read_timeout(Some(Duration::from_millis(100)))
         .ok();
+    let buffer = socket2::SockRef::from(rtp_sock);
+    let _ = buffer.set_recv_buffer_size(RTP_RCVBUF);
+    log::info!("RTSP: UDP receive buffer {} bytes", buffer.recv_buffer_size().unwrap_or(0));
     rtcp_sock.set_nonblocking(true).ok();
     // The control socket is idle during UDP play — drain keepalive replies quickly.
     ctl.stream.set_read_timeout(Some(Duration::from_millis(1))).ok();
@@ -842,47 +870,62 @@ fn udp_loop(
     let mut bytes: u64 = 0;
     let mut last_live = Instant::now();
 
-    while !stop.load(Ordering::Relaxed) {
-        match rtp_sock.recv(&mut buf) {
-            Ok(n) => {
-                if !got_first {
-                    got_first = true;
-                    log::info!("RTSP: first RTP packet after {} ms (UDP)", started.elapsed().as_millis());
+    let (queue, datagrams) = sync_channel(RTP_QUEUE);
+    let reading = AtomicBool::new(true);
+    std::thread::scope(|scope| {
+        let reader = std::thread::Builder::new()
+            .name("rtsp-rtp-read".into())
+            .spawn_scoped(scope, || read_rtp(rtp_sock, &reading, queue));
+        let mut receive = || -> Result<(), RunErr> {
+            reader.as_ref().map_err(|e| RunErr::Msg(format!("RTP reader thread: {e}")))?;
+            while !stop.load(Ordering::Relaxed) {
+                match datagrams.recv_timeout(Duration::from_millis(100)) {
+                    Ok(Ok(data)) => {
+                        if !got_first {
+                            got_first = true;
+                            log::info!("RTSP: first RTP packet after {} ms (UDP)", started.elapsed().as_millis());
+                        }
+                        bytes += data.len() as u64;
+                        if let Some(pkt) = rtp::parse(&data) {
+                            reorder.push(pkt, &mut ordered);
+                            deliver(&mut ordered, depack, on_frame);
+                        }
+                    }
+                    Ok(Err(e)) => return Err(RunErr::Msg(format!("RTP receive error: {e}"))),
+                    Err(RecvTimeoutError::Timeout) => {
+                        if !got_first && started.elapsed() > cfg.first_packet_timeout {
+                            return Err(RunErr::NoRtp);
+                        }
+                    }
+                    Err(RecvTimeoutError::Disconnected) => return Err(RunErr::Msg("RTP reader ended".into())),
                 }
-                bytes += n as u64;
-                if let Some(pkt) = rtp::parse(&buf[..n]) {
-                    reorder.push(pkt, &mut ordered);
-                    deliver(&mut ordered, depack, on_frame);
+
+                if let Some(live) = &cfg.live {
+                    if last_live.elapsed() >= Duration::from_millis(250) {
+                        last_live = Instant::now();
+                        publish_live(live, 1, &reorder.stats, depack, bytes);
+                    }
+                }
+
+                while rtcp_sock.recv(&mut buf).is_ok() {} // sender reports — contents unused
+
+                if let Some((ip, rtp_port)) = server {
+                    if last_rr.elapsed() >= Duration::from_secs(5) {
+                        last_rr = Instant::now();
+                        let _ = rtcp_sock.send_to(&minimal_rr(), (ip, rtp_port.saturating_add(1)));
+                    }
+                }
+                if last_keepalive.elapsed() >= keepalive_every {
+                    last_keepalive = Instant::now();
+                    ctl.keepalive(has_get_parameter, keepalive_url, true);
                 }
             }
-            Err(e) if is_timeout(&e) => {
-                if !got_first && started.elapsed() > cfg.first_packet_timeout {
-                    return Err(RunErr::NoRtp);
-                }
-            }
-            Err(e) => return Err(RunErr::Msg(format!("RTP receive error: {e}"))),
-        }
-
-        if let Some(live) = &cfg.live {
-            if last_live.elapsed() >= Duration::from_millis(250) {
-                last_live = Instant::now();
-                publish_live(live, 1, &reorder.stats, depack, bytes);
-            }
-        }
-
-        while rtcp_sock.recv(&mut buf).is_ok() {} // sender reports — contents unused
-
-        if let Some((ip, rtp_port)) = server {
-            if last_rr.elapsed() >= Duration::from_secs(5) {
-                last_rr = Instant::now();
-                let _ = rtcp_sock.send_to(&minimal_rr(), (ip, rtp_port.saturating_add(1)));
-            }
-        }
-        if last_keepalive.elapsed() >= keepalive_every {
-            last_keepalive = Instant::now();
-            ctl.keepalive(has_get_parameter, keepalive_url, true);
-        }
-    }
+            Ok(())
+        };
+        let result = receive();
+        reading.store(false, Ordering::Relaxed);
+        result
+    })?;
 
     let (frames, dropped_frames) = depack.totals();
     Ok(RtspStats {
