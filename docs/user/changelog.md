@@ -727,7 +727,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
-      declares them, and moves to Tauri 2.12, whose window code handles them.
+      declares them.
     - **Vehicle and battery lifetime: a linked flight pair counted twice.** A flight recorded live
       and also imported from its log is in the logbook as a linked pair. A vehicle's flight count,
       time and distance included it twice, and so did a battery pack's count, time and energy when
