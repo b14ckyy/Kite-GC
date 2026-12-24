@@ -23,6 +23,7 @@
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { iconForWp, fbhDivIcon } from '$lib/helpers/missionIcons';
+  import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
   import { isFlyByHome, jumpTargetDisplayNum, jumpTargetFromDisplayNum } from '$lib/helpers/missionGeometry';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { convertAltCm, nextAltMode, hasTerrain } from '$lib/helpers/altConvert';
@@ -63,9 +64,9 @@
 
   const MAX_WAYPOINTS = MAX_WAYPOINTS_TOTAL;
 
-  // Fly-by-Home rendering: dashed legs in the WP-line blue, a protective ring around
-  // the home/launch marker (so the legs stop at the ring instead of overdrawing it).
-  const FBH_LINE_COLOR = '#37a8db';
+  // Fly-by-Home: dashed legs in the path colour, and a ring around the home / launch marker where
+  // the legs stop instead of overdrawing it.
+  const FBH_LINE_COLOR = MISSION_PATH_COLOR;
   const FBH_RING_RADIUS_PX = 18; // encircles the 22px launch marker without overlap
 
   let currentMission = $state<Mission>(get(mission));
@@ -771,7 +772,7 @@
           const line = L.polyline([
             src,
             L.latLng(toDeg(targetWp.lat), toDeg(targetWp.lon)),
-          ], { color: '#8e44ad', weight: 2, dashArray: '8 4', opacity: 0.8 }).addTo(missionGroup);
+          ], { color: '#8e44ad', weight: 3, dashArray: '8 4', opacity: 0.8 }).addTo(missionGroup);
           const repeat = wp.p2 === -1 ? '∞' : wp.p2;
           line.bindTooltip($t('missionLayer.jumpLineTooltip', { values: { target: jumpTargetDisplayNum(m.waypoints, wp.p1) || '?', label: `×${repeat}` } }), { sticky: true });
           modifierLines.push(line);
@@ -842,7 +843,7 @@
         if (run.greyed) {
           L.polyline(run.pts, { color: '#666', weight: editing ? 4 : 2, opacity: 0.4, dashArray: '6 4' }).addTo(missionGroup);
         } else {
-          flightPath = L.polyline(run.pts, { color: '#37a8db', weight: editing ? 6 : 3, opacity: 0.7 }).addTo(missionGroup);
+          flightPath = L.polyline(run.pts, { color: MISSION_PATH_COLOR, weight: editing ? 6 : 3, opacity: 0.7 }).addTo(missionGroup);
           if (editing && !patternActive) flightPath.on('click', insertHandler);
         }
       }

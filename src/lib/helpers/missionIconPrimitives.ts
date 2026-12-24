@@ -51,6 +51,10 @@ export const WP_COLOR: Record<WpSemantic, WpColor> = {
   generic:  { fill: '#7f8c8d', stroke: '#2c3e50' },
 };
 
+/** The planned path, 2D and 3D. Not the waypoint blue: that is also the mission mode's track colour
+ *  (`flightModeRegistry`), and in AUTO the flown trail runs along these lines. */
+export const MISSION_PATH_COLOR = '#00e0ff';
+
 /** Resolve a semantic colour, with the selected-state override. */
 export function wpColor(semantic: WpSemantic, selected: boolean): WpColor {
   return selected ? WP_SELECTED : WP_COLOR[semantic];

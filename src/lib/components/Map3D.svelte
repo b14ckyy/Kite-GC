@@ -97,6 +97,7 @@
   } from "$lib/stores/missionArdupilot";
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
   import { arduWpIconSpec } from "$lib/helpers/missionIconsArdupilot";
+  import { MISSION_PATH_COLOR } from "$lib/helpers/missionIconPrimitives";
   import { autopilotSystem, type AutopilotSystem } from "$lib/stores/autopilotContext";
   import { frameMissionSignal, frameFleetSignal, onWaypointFocus, type WaypointFocus } from "$lib/stores/mapCamera";
   import { activeWpNumber } from "$lib/stores/navStatus";
@@ -4203,7 +4204,7 @@
     const seg = viewer.entities.add({
       polyline: {
         positions: [...activeTrailPositions],
-        width: 2,
+        width: 3,
         material: trailMaterial(trailCurrentColor3D),
         clampToGround: false,
         arcType: Cesium.ArcType.NONE,
@@ -4257,7 +4258,7 @@
       activeTrailEntity = viewer.entities.add({
         polyline: {
           positions: new Cesium.CallbackProperty(() => activeTrailPositions, false),
-          width: 2,
+          width: 3,
           material: trailMaterial(color),
           clampToGround: false,
           // Straight segments (points are metres apart): GEODESIC re-arcs the whole dynamic run on every render
@@ -5143,7 +5144,7 @@
           const srcIdx = src ? wps.indexOf(src) : -1;
           const a = srcIdx >= 0 ? wpMsl(srcIdx) : null;
           const b = hasLocation(wps[tgtIdx]?.action) ? wpMsl(tgtIdx) : null;
-          if (a && b) model.lines.push({ positions: [a, b], color: '#8e44ad', alpha: 0.8, width: 2, dashed: true });
+          if (a && b) model.lines.push({ positions: [a, b], color: '#8e44ad', alpha: 0.8, width: 3, dashed: true });
         }
         if (wp.action === WpAction.Rth) {
           const src = findPreviousGeoWp(wps, i);
@@ -5173,7 +5174,7 @@
       });
     }
 
-    if (fpActive.length > 1) model.lines.push({ positions: fpActive, color: '#37a8db', alpha: 0.8, width: 3, dashed: false });
+    if (fpActive.length > 1) model.lines.push({ positions: fpActive, color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: false });
     if (fpGreyed.length > 1) model.lines.push({ positions: fpGreyed, color: '#666666', alpha: 0.4, width: 2, dashed: true });
     return model;
   }
@@ -5323,14 +5324,14 @@
         for (let k = i - 1; k >= 0; k--) { if (cmdHasLocation(wps[k].command)) { prevLocIdx = k; break; } }
         const a = prevLocIdx >= 0 ? wpMsl(prevLocIdx) : null;
         const b = wps[tIdx] && cmdHasLocation(wps[tIdx].command) ? wpMsl(tIdx) : null;
-        if (a && b) model.lines.push({ positions: [a, b], color: '#8e44ad', alpha: 0.8, width: 2, dashed: true });
+        if (a && b) model.lines.push({ positions: [a, b], color: '#8e44ad', alpha: 0.8, width: 3, dashed: true });
       }
     }
 
     // Flight-path legs (blue); a leg touching a takeoff is dashed (its position is an anchor estimate).
     for (let s = 0; s < fp.length - 1; s++) {
       const loose = cmdIsTakeoff(wps[fpIdx[s]]?.command) || cmdIsTakeoff(wps[fpIdx[s + 1]]?.command);
-      model.lines.push({ positions: [fp[s], fp[s + 1]], color: '#37a8db', alpha: 0.8, width: 3, dashed: loose });
+      model.lines.push({ positions: [fp[s], fp[s + 1]], color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: loose });
     }
 
     return model;

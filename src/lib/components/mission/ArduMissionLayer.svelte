@@ -45,6 +45,7 @@
     addModifierSelect, disablePopupPropagation, editorMarkerTarget,
   } from '$lib/helpers/missionEditorPopup.svelte';
   import { iconForArduWp } from '$lib/helpers/missionIconsArdupilot';
+  import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
   import { settings } from '$lib/stores/settings';
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
@@ -577,7 +578,7 @@
           const label = wp.command === CMD.DO_JUMP
             ? `Jump → WP${wp.param1} ×${repeat}`
             : `Jump → Tag ${wp.param1} ×${repeat}`;
-          L.polyline([src, dst], { color: '#8e44ad', weight: 2, dashArray: '8 4', opacity: 0.8 })
+          L.polyline([src, dst], { color: '#8e44ad', weight: 3, dashArray: '8 4', opacity: 0.8 })
             .addTo(missionGroup)
             .bindTooltip(label, { sticky: true });
           // Repeat-count badge on the source waypoint marker — ArduPilot otherwise shows no count.
@@ -619,7 +620,7 @@
       for (let s = 0; s < fpPositions.length - 1; s++) {
         const loose = cmdIsTakeoff(wps[fpWpIndices[s]]?.command) || cmdIsTakeoff(wps[fpWpIndices[s + 1]]?.command);
         const leg = L.polyline([fpPositions[s], fpPositions[s + 1]], {
-          color: '#37a8db', weight: editing ? 6 : 3, opacity: 0.7,
+          color: MISSION_PATH_COLOR, weight: editing ? 6 : 3, opacity: 0.7,
           ...(loose ? { dashArray: '8 6' } : {}),
         }).addTo(missionGroup);
         if (editing && !patternActive) leg.on('click', insertOnPath);

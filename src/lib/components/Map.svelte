@@ -2207,7 +2207,7 @@
           activeTrailLine.setStyle({ color });
         }
       } else {
-        activeTrailLine = L.polyline(trailCurrentPositions, { color, weight: 2, opacity: 0.7 }).addTo(map);
+        activeTrailLine = L.polyline(trailCurrentPositions, { color, weight: 3, opacity: 0.7 }).addTo(map);
       }
     }
   }
