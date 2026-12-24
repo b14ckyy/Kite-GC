@@ -124,6 +124,17 @@ What helps: switch the computer's Bluetooth off and on, or leave the radio switc
 minute, then let Kite connect again. See
 **[RC control → A FrSky radio over Bluetooth](guides/rc-control.md#a-frsky-radio-over-bluetooth)**.
 
+## Touch screens
+
+### Why can't I scroll a panel or pinch the map by touch on a Raspberry Pi?
+
+Raspberry Pi OS hands its common touch displays to applications as a mouse by default (*Mouse
+Emulation*). Kite then gets a single mouse pointer: taps and dragging the map work, but a swipe does
+not scroll a panel and two fingers do not zoom the map. It is a setting of the system, not of Kite.
+
+What helps: open the Raspberry Pi **Control Centre**, tab **Screens**, right-click the display and
+choose **Touchscreen → Mode → Multitouch**, then **Apply**.
+
 ## Flight controller setup
 
 ### Can Kite edit flight controller parameters?
