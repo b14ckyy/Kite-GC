@@ -1615,10 +1615,10 @@
   }
 
   /** Red overlay for the mission legs flagged by the geozone safety check (NFZ crossing / leaving an
-   *  inclusion zone). Hint only — drawn on top of the mission line. */
+   *  inclusion zone). Hint only. */
   function updateGeozoneViolations() {
     if (!map) return;
-    // A dedicated pane BELOW the overlay pane (400) so the red renders *behind* the blue mission line —
+    // A dedicated pane BELOW the overlay pane (400) so the red renders *behind* the mission path —
     // it peeks out as a red outline/halo rather than covering the path (mirrors the 3D look).
     if (!map.getPane("gzViolation")) {
       map.createPane("gzViolation");
@@ -2177,7 +2177,6 @@
     if (!map) return;
     const pos = L.latLng(lat, lon);
 
-    // Only add if moved enough from last point
     if (trailCurrentPositions.length > 0 &&
         pos.distanceTo(trailCurrentPositions[trailCurrentPositions.length - 1]) < MIN_TRAIL_DIST) {
       return;
@@ -2185,21 +2184,18 @@
 
     const color = modeColor(modePrimary);
 
-    // Color changed → finalize the active segment and start a new one
     if (color !== trailCurrentColor && trailCurrentPositions.length >= 2) {
       if (activeTrailLine) {
         if (trailBatch) activeTrailLine.setLatLngs(trailCurrentPositions);
         trailSegments.push(activeTrailLine);
         activeTrailLine = undefined;
       }
-      // Start new segment from last point for continuity
       trailCurrentPositions = [trailCurrentPositions[trailCurrentPositions.length - 1]];
     }
 
     trailCurrentColor = color;
     trailCurrentPositions.push(pos);
 
-    // Update or create the active (in-progress) polyline
     if (trailCurrentPositions.length >= 2) {
       if (activeTrailLine) {
         if (!trailBatch) {
@@ -2207,7 +2203,7 @@
           activeTrailLine.setStyle({ color });
         }
       } else {
-        activeTrailLine = L.polyline(trailCurrentPositions, { color, weight: 2, opacity: 0.7 }).addTo(map);
+        activeTrailLine = L.polyline(trailCurrentPositions, { color, weight: 3, opacity: 0.7 }).addTo(map);
       }
     }
   }
