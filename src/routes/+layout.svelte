@@ -20,7 +20,10 @@
   const sbProbe = document.createElement('div');
   sbProbe.style.cssText = 'position:absolute;top:-100px;width:50px;height:50px;overflow:scroll';
   document.body.appendChild(sbProbe);
-  document.documentElement.style.setProperty('--sb-w', `${sbProbe.offsetWidth - sbProbe.clientWidth}px`);
+  const sbWidth = () => sbProbe.offsetWidth - sbProbe.clientWidth;
+  // Before the width is stored: `sb-legacy` swaps the engine's bar for ours (app.html), of another width.
+  if (sbWidth() > 0 && !CSS.supports('scrollbar-color', 'auto')) document.documentElement.classList.add('sb-legacy');
+  document.documentElement.style.setProperty('--sb-w', `${sbWidth()}px`);
   sbProbe.remove();
 
   // Block FRAME-level zoom app-wide (trackpad pinch, Ctrl/Cmd +/-) — it scales the whole WebView; preventDefault
