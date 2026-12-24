@@ -2629,6 +2629,9 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
   this still hold the credentials. <a href="https://github.com/b14ckyy/Kite-GC/pull/413">#413</a></li>
 <li><strong>Relay: the CRSF output's heading stopped at 188°</strong> for every heading from there round to north.
   It turns through the full circle now. <a href="https://github.com/b14ckyy/Kite-GC/pull/425">#425</a></li>
+<li><strong>Telemetry protocol: an LTM downlink could stay without data.</strong> At full RSSI, with the aircraft
+  parked at certain attitudes or positions, Kite did not recognise the stream for minutes or not
+  at all. LTM and CRSF are recognised from their first frames now. <a href="https://github.com/b14ckyy/Kite-GC/pull/428">#428</a></li>
 <li><strong>Portable copy: RC control profiles went into the user profile.</strong> A portable copy kept its
   controller profiles in <code>Documents/KiteGC/HID-Profiles</code> instead of its own <code>data/</code> folder. They
   now live in <code>data/HID-Profiles</code> beside the executable. Profiles you already have are not
