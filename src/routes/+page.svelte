@@ -2727,8 +2727,10 @@
         message: $t('mapLayers.trackWhere'),
         buttons: [
           { label: $t('mapLayers.trackToFile'), value: 'file' },
-          { label: $t(hasTemp ? 'mapLayers.trackReplaceLayer' : 'mapLayers.trackToLayer'), value: 'replace' },
-          ...(hasTemp ? [{ label: $t('mapLayers.trackAddLayer'), value: 'add' }] : []),
+          hasTemp
+            ? { label: $t('mapLayers.trackReplaceLayer'), value: 'replace', warning: true }
+            : { label: $t('mapLayers.trackToLayer'), value: 'replace', primary: true },
+          ...(hasTemp ? [{ label: $t('mapLayers.trackAddLayer'), value: 'add', primary: true }] : []),
         ],
       });
       if (where == null) return;

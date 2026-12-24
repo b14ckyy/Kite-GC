@@ -2855,9 +2855,12 @@
         appliedViewMode = 'free'; // the $effect would apply it a tick later — after the fit
         applyViewModeEffects('free');
       }
-      if (f.source === 'customMap' && f.bounds) {
+      if (f.source !== 'search' && f.bounds) {
         const b = f.bounds;
-        map.fitBounds(L.latLngBounds([b[1], b[0]], [b[3], b[2]]), { padding: [40, 40] });
+        const box = L.latLngBounds([b[1], b[0]], [b[3], b[2]]);
+        // A track comes from the logbook, whose panel covers part of the map; a hover is a few metres across.
+        if (f.source === 'layer') map.fitBounds(box, { ...freeAreaPadding(), maxZoom: MISSION_FRAME_MAX_ZOOM });
+        else map.fitBounds(box, { padding: [40, 40] });
         return;
       }
       jumpToSearchTarget(f);

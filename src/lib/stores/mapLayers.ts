@@ -8,6 +8,7 @@ import { writable, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { DialogOptions } from '$lib/components/ConfirmDialog.svelte';
+import { requestMapFocus } from '$lib/stores/mapFocus';
 
 export type Rgba = [number, number, number, number];
 /** `[lon, lat, alt_m]`. */
@@ -221,11 +222,18 @@ export async function openTempLayer(src: string, add = false): Promise<LayerInfo
   return info;
 }
 
-/** A logbook flight's track as the temporary layer, or added to it. Throws the backend's message. */
+/** A logbook flight's track as the temporary layer, or added to it; the maps frame the track. Throws the
+ *  backend's message. */
 export async function flightToTempLayer(flightId: number, dbPath: string, add: boolean): Promise<LayerInfo> {
-  const info = await invoke<LayerInfo>('map_layers_flight_temp', { flightId, dbPath: dbPath || undefined, add });
+  const res = await invoke<{ layer: LayerInfo; bounds: [number, number, number, number] | null }>(
+    'map_layers_flight_temp', { flightId, dbPath: dbPath || undefined, add },
+  );
   void refreshMapLayers();
-  return info;
+  if (res.bounds) {
+    const [w, s, e, n] = res.bounds;
+    requestMapFocus({ source: 'layer', bounds: res.bounds, lat: (s + n) / 2, lon: (w + e) / 2 });
+  }
+  return res.layer;
 }
 
 export type TempLayerMode = 'replace' | 'add';
@@ -240,8 +248,8 @@ export async function askTempLayerMode(
     title: tr('mapLayers.tempOpenTitle'),
     message: tr('mapLayers.tempOpenMsg'),
     buttons: [
-      { label: tr('mapLayers.tempReplace'), value: 'replace' },
-      { label: tr('mapLayers.tempAdd'), value: 'add' },
+      { label: tr('mapLayers.tempReplace'), value: 'replace', warning: true },
+      { label: tr('mapLayers.tempAdd'), value: 'add', primary: true },
     ],
   });
   return ans === 'replace' || ans === 'add' ? ans : null;
