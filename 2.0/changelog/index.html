@@ -2580,6 +2580,8 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Track export: the heights were relative to the launch point.</strong> In Google Earth a level flight
   followed the terrain below it, and a GPX put the flight near sea level. KMZ, KML and GPX carry
   heights above mean sea level now. <a href="https://github.com/b14ckyy/Kite-GC/pull/421">#421</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/422">#422</a></li>
+<li><strong>Track export: the track began late after a reconnect.</strong> In a flight continued after a lost
+  link, the first seconds after each reconnect were missing from the exported track. <a href="https://github.com/b14ckyy/Kite-GC/pull/441">#441</a></li>
 <li><strong>Replay: the 3D track drifted off the real height</strong> on long climbs and fast flights, and a
   vertical climb was drawn at one height. The 3D replay and Terrain Analysis use the same
   sea-level heights as the track export now. <a href="https://github.com/b14ckyy/Kite-GC/pull/423">#423</a></li>
