@@ -5,6 +5,8 @@
 //! thread only follows the flight time it is told, and hands the pictures that are due to the decode sink.
 //! Where no recording covers the time (before, after, between two files, file gone) there is a gap.
 
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -150,6 +152,30 @@ impl Drop for Replay {
     }
 }
 
+/// Pictures read ahead to re-time them; covers the deepest reordering a stream may use.
+const REORDER_WINDOW: usize = 16;
+
+/// A file holds the pictures in decode order with their presentation times, which step back at a
+/// B-frame. For pacing, the n-th picture read gets the n-th smallest time: one goes in, one comes out.
+#[derive(Default)]
+struct DecodeTimes {
+    ahead: VecDeque<Frame>,
+    times: BinaryHeap<Reverse<i64>>,
+}
+
+impl DecodeTimes {
+    fn next(&mut self, mut read: impl FnMut() -> Option<Frame>) -> Option<Frame> {
+        while self.ahead.len() < REORDER_WINDOW {
+            let Some(f) = read() else { break };
+            self.times.push(Reverse(f.ms));
+            self.ahead.push_back(f);
+        }
+        let mut f = self.ahead.pop_front()?;
+        f.ms = self.times.pop()?.0;
+        Some(f)
+    }
+}
+
 struct Open {
     part: usize,
     file: MkvFile,
@@ -157,6 +183,15 @@ struct Open {
     shown_ms: Option<i64>,
     /// Read ahead of the clock.
     pending: Option<Frame>,
+    times: DecodeTimes,
+}
+
+impl Open {
+    /// The file position moved: what was read ahead belongs to the old one.
+    fn forget_ahead(&mut self) {
+        self.pending = None;
+        self.times = DecodeTimes::default();
+    }
 }
 
 fn run(
@@ -192,7 +227,7 @@ fn run(
         }
         if open.as_ref().map(|o| o.part) != Some(index) {
             match MkvFile::open(&parts[index].path) {
-                Ok(file) => open = Some(Open { part: index, file, shown_ms: None, pending: None }),
+                Ok(file) => open = Some(Open { part: index, file, shown_ms: None, pending: None, times: DecodeTimes::default() }),
                 Err(e) => {
                     log::warn!("[video] replay: {} cannot be read: {e}", parts[index].path.display());
                     bad_part = Some(index);
@@ -209,7 +244,7 @@ fn run(
             if r.is_some_and(|at| Instant::now() >= at) {
                 *r = None;
                 o.shown_ms = None;
-                o.pending = None;
+                o.forget_ahead();
                 forced = true;
             }
         }
@@ -222,7 +257,7 @@ fn run(
                 if o.file.seek_before(key).is_err() {
                     continue;
                 }
-                o.pending = None;
+                o.forget_ahead();
                 if let Ok(Some(f)) = o.file.next_frame() {
                     o.shown_ms = Some(f.ms);
                     hand_over(f, true);
@@ -255,7 +290,7 @@ fn run(
             if o.file.seek_before(target).is_err() {
                 continue;
             }
-            o.pending = None;
+            o.forget_ahead();
             o.shown_ms = None;
         }
         // Everything that is due. After a seek that is the run from the keyframe to the target: the
@@ -264,7 +299,7 @@ fn run(
         loop {
             let next = match o.pending.take() {
                 Some(f) => Some(f),
-                None => o.file.next_frame().unwrap_or(None),
+                None => o.times.next(|| o.file.next_frame().unwrap_or(None)),
             };
             let Some(f) = next else { break };
             if f.ms > target {
@@ -278,7 +313,7 @@ fn run(
                 break;
             }
             // One picture of look-ahead tells whether this is the newest that is due.
-            o.pending = o.file.next_frame().unwrap_or(None);
+            o.pending = o.times.next(|| o.file.next_frame().unwrap_or(None));
             let newest = o.pending.as_ref().is_none_or(|n| n.ms > target);
             let show = newest && (c.rate <= 1.0 || last_shown.elapsed() >= SHOW_MIN_GAP);
             if show {
@@ -321,6 +356,22 @@ mod tests {
 
     fn part(a_flight: i64, b_flight: i64, video_len: i64) -> ReplayPart {
         ReplayPart { path: PathBuf::new(), a_video_ms: 0, a_flight_ms: a_flight, b_video_ms: video_len, b_flight_ms: b_flight }
+    }
+
+    fn retimed(times: &[i64]) -> Vec<(i64, u8)> {
+        let mut source = times.iter().enumerate().map(|(i, &ms)| Frame { ms, keyframe: i == 0, annexb: vec![i as u8] });
+        let mut d = DecodeTimes::default();
+        std::iter::from_fn(|| d.next(|| source.next())).map(|f| (f.ms, f.annexb[0])).collect()
+    }
+
+    #[test]
+    fn b_frames_keep_their_file_order_and_get_rising_times() {
+        let out = retimed(&[0, 125, 41, 83, 250, 166, 208]);
+        assert_eq!(out.iter().map(|f| f.0).collect::<Vec<_>>(), [0, 41, 83, 125, 166, 208, 250]);
+        assert_eq!(out.iter().map(|f| f.1).collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6]);
+        // Without B-frames nothing changes, however long the file.
+        let plain: Vec<i64> = (0..40).map(|i| i * 33).collect();
+        assert_eq!(retimed(&plain).iter().map(|f| f.0).collect::<Vec<_>>(), plain);
     }
 
     #[test]
