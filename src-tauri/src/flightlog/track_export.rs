@@ -114,8 +114,27 @@ fn point_to_line_distance_3d(
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
-/// Remove position spikes: points where the distance from the previous point
-/// implies an unreasonable speed (> 150 m/s ≈ 540 km/h).
+/// Faster than this from the last kept point is no flight (540 km/h).
+const MAX_SPEED_MS: f64 = 150.0;
+/// A far-off point is a jump (a continued session's timeline leaves the link gap out), not a spike, when the
+/// track stays within flyable reach of it this long. Time, not rows: one GPS sample is repeated in every
+/// attitude row until the next.
+const JUMP_CONFIRM_MS: i64 = 2000;
+
+fn implied_speed(a: &TelemetryRecord, b: &TelemetryRecord) -> f64 {
+    let dt_s = (b.timestamp_ms - a.timestamp_ms).max(1) as f64 / 1000.0;
+    let dist = haversine_m(a.lat.unwrap_or(0.0), a.lon.unwrap_or(0.0), b.lat.unwrap_or(0.0), b.lon.unwrap_or(0.0));
+    dist / dt_s
+}
+
+/// A point with less than `JUMP_CONFIRM_MS` of track after it is never confirmed.
+fn carries_on(from: &[Fix]) -> bool {
+    let t0 = from[0].r.timestamp_ms;
+    let Some(n) = from.iter().position(|f| f.r.timestamp_ms - t0 >= JUMP_CONFIRM_MS) else { return false };
+    from[1..=n].iter().all(|f| implied_speed(from[0].r, f.r) <= MAX_SPEED_MS)
+}
+
+/// Drops points that lie an unflyable distance from the last kept one, unless the track carries on from there.
 fn remove_spikes<'a>(track: &[Fix<'a>]) -> Vec<Fix<'a>> {
     if track.len() <= 2 {
         return track.to_vec();
@@ -123,14 +142,9 @@ fn remove_spikes<'a>(track: &[Fix<'a>]) -> Vec<Fix<'a>> {
     let mut result: Vec<Fix<'a>> = Vec::with_capacity(track.len());
     result.push(track[0]);
 
-    for &cur in &track[1..] {
+    for (i, &cur) in track.iter().enumerate().skip(1) {
         let prev = result.last().unwrap().r;
-        let (lat0, lon0) = (prev.lat.unwrap_or(0.0), prev.lon.unwrap_or(0.0));
-        let (lat1, lon1) = (cur.r.lat.unwrap_or(0.0), cur.r.lon.unwrap_or(0.0));
-        let dt_s = (cur.r.timestamp_ms - prev.timestamp_ms).max(1) as f64 / 1000.0;
-        let dist = haversine_m(lat0, lon0, lat1, lon1);
-        let speed = dist / dt_s;
-        if speed <= 150.0 {
+        if implied_speed(prev, cur.r) <= MAX_SPEED_MS || carries_on(&track[i..]) {
             result.push(cur);
         }
     }
@@ -461,6 +475,28 @@ mod tests {
         assert_eq!(kml_mode(HeightRef::Msl), "absolute");
         assert_eq!(kml_mode(HeightRef::Anchored(412.5)), "absolute");
         assert_eq!(kml_mode(HeightRef::Launch), "relativeToGround");
+    }
+
+    #[test]
+    fn a_jump_the_track_carries_on_from_is_kept_and_a_spike_is_not() {
+        // Four rows a second, 11 m/s northwards; from row 40 on 5.5 km further (a link gap the timeline leaves
+        // out). Row 20 is a spike of one row, rows 60..=63 are one bad GPS sample held by four rows.
+        let spike = |k: i64| k == 20 || (60..=63).contains(&k);
+        let track: Vec<TelemetryRecord> = (0..80)
+            .map(|k| {
+                let lat = 50.0 + k as f64 * 2.5e-5 + if k >= 40 { 0.05 } else { 0.0 };
+                let mut r = rec(k, Some(if spike(k) { (51.0, 8.0) } else { (lat, 8.0) }));
+                r.timestamp_ms = k * 250;
+                r
+            })
+            .collect();
+        let fixes: Vec<Fix> = track.iter().map(|r| Fix { r, h: 0.0 }).collect();
+        let kept: Vec<i64> = remove_spikes(&fixes).iter().map(|f| f.r.timestamp_ms / 250).collect();
+        let want: Vec<i64> = (0..80).filter(|k| !spike(*k)).collect();
+        assert_eq!(kept, want);
+
+        // Less than the confirmation time of track after the jump: it stays out.
+        assert_eq!(remove_spikes(&fixes[..44]).len(), 39);
     }
 
     #[test]
