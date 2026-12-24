@@ -2761,6 +2761,7 @@ dependencies = [
  "serde_repr",
  "serialport",
  "sha1",
+ "socket2",
  "starship-battery",
  "tar",
  "tauri",

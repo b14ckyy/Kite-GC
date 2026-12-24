@@ -10,6 +10,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import L from 'leaflet';
+  import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
   import { activeSurveyPattern, applyRectangleDragUpdate, applyCircleDragUpdate, applyPolygonDragUpdate, type LngLat, type CirclePatternParams, type PolygonPatternParams } from '$lib/stores/surveyPattern.svelte';
   import {
     computeRectangleCorners,
@@ -423,7 +424,7 @@
     for (const seg of segments) {
       if (seg.points.length < 2) continue;
       const ll: [number, number][] = seg.points.map(p => [p.lat, p.lng]);
-      const color = seg.kind === 'survey' ? '#37a8db' : '#f39c12';
+      const color = seg.kind === 'survey' ? MISSION_PATH_COLOR : '#f39c12';
       const line = L.polyline(ll, {
         color, weight: seg.kind === 'survey' ? 3 : 2,
         opacity: seg.kind === 'survey' ? 0.9 : 0.6,

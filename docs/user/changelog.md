@@ -28,10 +28,10 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
 
-???+ note "2.0 — Beta · Pre-release"
+???+ note "2.0 — Release candidate · Pre-release"
 
-    **2.0 is in beta.** Its features are complete with 2.0.0-b2; until the final release it
-    only takes fixes. Kite 1.0 stays the stable version meanwhile. The betas are on the
+    **2.0 is a release candidate.** Its features are complete; until the final release it
+    only takes fixes. Kite 1.0 stays the stable version meanwhile. The pre-releases are on the
     [releases page](https://github.com/b14ckyy/Kite-GC/releases).
 
     **Why 2.0, not 1.1:** the flight database changes its schema with this release. Kite
@@ -536,6 +536,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       mission was uploaded and the flight controller refused to arm. [#387]
     - **Loading or switching a mission frames it in the free part of the map**, beside the panel
       and the widgets, and zooms in further on a small mission. [#386]
+    - **The mission path has its own colour** — bright cyan on the 2D and 3D map, no longer the
+      blue of the trail flown in a mission. The live trail and jump lines are wider. [#432]
     - **Bigger icons on the map buttons** — the 2D / 3D, follow, camera-mode and video buttons use
       one icon size that fills the button. [#263]
     - **3D mission markers** match the 2D marker size and are sharp on high-DPI screens. [#111]
@@ -1333,3 +1335,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#425]: https://github.com/b14ckyy/Kite-GC/pull/425
 [#426]: https://github.com/b14ckyy/Kite-GC/pull/426
 [#428]: https://github.com/b14ckyy/Kite-GC/pull/428
+[#432]: https://github.com/b14ckyy/Kite-GC/pull/432
