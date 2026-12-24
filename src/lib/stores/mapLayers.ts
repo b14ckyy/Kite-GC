@@ -7,6 +7,7 @@
 import { writable, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type { DialogOptions } from '$lib/components/ConfirmDialog.svelte';
 
 export type Rgba = [number, number, number, number];
 /** `[lon, lat, alt_m]`. */
@@ -206,11 +207,44 @@ export async function setLayerVisible(id: string, group: number | null, d2: bool
   }
 }
 
-/** Loads a picked file as the temporary layer (RAM only, replaces the previous one). Throws the backend's message. */
-export async function openTempLayer(src: string): Promise<LayerInfo> {
-  const info = await invoke<LayerInfo>('map_layers_open_temp', { src });
+export const TEMP_LAYER_ID = 'temp';
+
+export function hasTempLayer(): boolean {
+  return get(mapLayers).some((l) => l.id === TEMP_LAYER_ID);
+}
+
+/** Loads a picked file as the temporary layer (RAM only); `add` combines it with what the layer holds.
+ *  Throws the backend's message. */
+export async function openTempLayer(src: string, add = false): Promise<LayerInfo> {
+  const info = await invoke<LayerInfo>('map_layers_open_temp', { src, add });
   void refreshMapLayers();
   return info;
+}
+
+/** A logbook flight's track as the temporary layer, or added to it. Throws the backend's message. */
+export async function flightToTempLayer(flightId: number, dbPath: string, add: boolean): Promise<LayerInfo> {
+  const info = await invoke<LayerInfo>('map_layers_flight_temp', { flightId, dbPath: dbPath || undefined, add });
+  void refreshMapLayers();
+  return info;
+}
+
+export type TempLayerMode = 'replace' | 'add';
+
+/** Asks replace or add only while the temporary layer has content; null = cancelled. */
+export async function askTempLayerMode(
+  show: (opts: DialogOptions) => Promise<string | null>,
+  tr: (key: string) => string,
+): Promise<TempLayerMode | null> {
+  if (!hasTempLayer()) return 'replace';
+  const ans = await show({
+    title: tr('mapLayers.tempOpenTitle'),
+    message: tr('mapLayers.tempOpenMsg'),
+    buttons: [
+      { label: tr('mapLayers.tempReplace'), value: 'replace' },
+      { label: tr('mapLayers.tempAdd'), value: 'add' },
+    ],
+  });
+  return ans === 'replace' || ans === 'add' ? ans : null;
 }
 
 export async function clearTempLayer(): Promise<void> {

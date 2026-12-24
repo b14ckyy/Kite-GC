@@ -53,7 +53,7 @@
   import { LOG_IMPORT_EXTS, LOG_OPEN_EXTS, isImportableLog, isOpenableLog, type DropPlan } from "$lib/helpers/fileDrop";
   import { FileDropController } from "$lib/controllers/fileDrop.svelte";
   import FileDropOverlay from "$lib/components/FileDropOverlay.svelte";
-  import { importLayer, openTempLayer } from "$lib/stores/mapLayers";
+  import { importLayer, openTempLayer, flightToTempLayer, askTempLayerMode, hasTempLayer } from "$lib/stores/mapLayers";
   import { exportFile, sharesExports, flightFileStem, clearExportCache, setExportErrorReporter } from "$lib/helpers/exportFile";
   import type { LibraryMission } from "$lib/stores/flightlogTypes";
   import DbUpgradeNotice from "$lib/components/DbUpgradeNotice.svelte";
@@ -2518,7 +2518,9 @@
     }
     layerDrops++;
     if (!onPanel) {
-      try { await openTempLayer(paths[0]); } catch (e) { errorMsg = $t('mapLayers.openFailed', { values: { error: String(e) } }); }
+      const mode = await askTempLayerMode(showDialog, (k) => $t(k));
+      if (!mode) return;
+      try { await openTempLayer(paths[0], mode === 'add'); } catch (e) { errorMsg = $t('mapLayers.openFailed', { values: { error: String(e) } }); }
       return;
     }
     const failures: string[] = [];
@@ -2716,6 +2718,31 @@
 
   async function exportTrack() {
     if (!selectedFlightId || !selectedFlight) return;
+    // A temporary layer can only be switched or cleared in the Airspace Manager.
+    if (airspaceSettings.enabled) {
+      const flightId = selectedFlightId;
+      const hasTemp = hasTempLayer();
+      const where = await showDialog({
+        title: $t('logbook.exportTrack'),
+        message: $t('mapLayers.trackWhere'),
+        buttons: [
+          { label: $t('mapLayers.trackToFile'), value: 'file' },
+          { label: $t(hasTemp ? 'mapLayers.trackReplaceLayer' : 'mapLayers.trackToLayer'), value: 'replace' },
+          ...(hasTemp ? [{ label: $t('mapLayers.trackAddLayer'), value: 'add' }] : []),
+        ],
+      });
+      if (where == null) return;
+      if (where !== 'file') {
+        try {
+          await flightToTempLayer(flightId, activeDbPath, where === 'add');
+        } catch (e) {
+          errorMsg = $t('mapLayers.openFailed', { values: { error: String(e) } });
+          return;
+        }
+        await showInfo($t('mapLayers.trackOnMapTitle'), $t('mapLayers.trackOnMapMsg'));
+        return;
+      }
+    }
     try {
       // The backend tells the format from the extension. Desktop picks it in the save dialog; with the
       // share sheet there is no such dialog, so it is asked for here.

@@ -126,8 +126,8 @@ use commands::logging::{set_log_level, get_log_path, list_log_files, log_session
 use commands::tiles::fetch_tile;
 use commands::custom_maps::{custom_maps_list, custom_map_tile, custom_map_resolve, custom_map_coverage};
 use commands::map_layers::{
-    map_layers_clear_temp, map_layers_delete, map_layers_icon, map_layers_import, map_layers_list,
-    map_layers_open_temp, map_layers_set_visible, map_layers_shapes,
+    map_layers_clear_temp, map_layers_delete, map_layers_flight_temp, map_layers_icon, map_layers_import,
+    map_layers_list, map_layers_open_temp, map_layers_set_visible, map_layers_shapes,
 };
 use commands::map_search::map_search_places;
 use commands::radar::{radar_configure, radar_set_center, radar_set_node_pos, radar_snapshot};
@@ -649,6 +649,7 @@ pub fn run() {
             map_layers_delete,
             map_layers_set_visible,
             map_layers_open_temp,
+            map_layers_flight_temp,
             map_layers_clear_temp,
             map_layers_shapes,
             map_layers_icon,

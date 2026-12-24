@@ -48,9 +48,29 @@ pub async fn map_layers_set_visible(
     blocking(&layers, move |l| l.set_visible(&id, group, d2, d3)).await
 }
 
+/// `add` combines the file with what the temporary layer holds; missing = replace.
 #[tauri::command]
-pub async fn map_layers_open_temp(src: String, layers: Layers<'_>) -> Result<LayerInfo, String> {
-    blocking(&layers, move |l| l.open_temp(&src)).await
+pub async fn map_layers_open_temp(src: String, add: Option<bool>, layers: Layers<'_>) -> Result<LayerInfo, String> {
+    blocking(&layers, move |l| l.open_temp(&src, add.unwrap_or(false))).await
+}
+
+/// A logbook flight's track, as the file export builds it, into the temporary layer.
+#[tauri::command]
+pub async fn map_layers_flight_temp(
+    flight_id: i64,
+    db_path: Option<String>,
+    add: bool,
+    layers: Layers<'_>,
+    terrain: State<'_, crate::terrain::TerrainProvider>,
+) -> Result<LayerInfo, String> {
+    let (flight, track, alt_relative, launch_ground) =
+        crate::commands::flightlog::load_export_track(flight_id, db_path, &terrain).await?;
+    blocking(&layers, move |l| {
+        let kml = crate::flightlog::track_export::track_kml(&flight, &track, alt_relative, launch_ground)?;
+        let doc = crate::map_layers::parse("track.kml", kml.as_bytes()).map_err(|e| e.to_string())?;
+        l.open_temp_track(doc, add)
+    })
+    .await
 }
 
 /// Async like the rest: the state lock can be held by a running import's file write.

@@ -161,15 +161,13 @@ fn haversine_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     r * 2.0 * a.sqrt().asin()
 }
 
-/// Format from the file extension. KML, KMZ and GPX write the `track_height` heights, taken over the whole
-/// track before the position filter; `launch_ground` as there.
-pub fn export_track(
-    flight: &Flight,
+/// The fixes with the `track_height` heights, taken over the whole track before the position filter
+/// (`launch_ground` as there), and the KML height mode that goes with them.
+fn valid_fixes(
     track: &[TelemetryRecord],
     alt_relative: bool,
     launch_ground: Option<f64>,
-    output_path: &Path,
-) -> Result<(), String> {
+) -> Result<(Vec<Fix<'_>>, &'static str), String> {
     let (href, heights) = track_heights(track, alt_relative, launch_ground);
     let valid: Vec<Fix> = track
         .iter()
@@ -180,11 +178,35 @@ pub fn export_track(
     if valid.is_empty() {
         return Err("No valid GPS data in this flight.".to_string());
     }
+    Ok((valid, kml_mode(href)))
+}
 
-    let clean_track = remove_spikes(&valid);
-    let mode = kml_mode(href);
-    // epsilon 0.5 m: below the GPS's own error, so the simplification adds nothing visible.
-    let simplified = simplify_track_dp(&clean_track, 0.5);
+/// Spikes removed, then simplified at 0.5 m: below the GPS's own error, so it adds nothing visible.
+fn simplified_track<'a>(valid: &[Fix<'a>]) -> Vec<Fix<'a>> {
+    simplify_track_dp(&remove_spikes(valid), 0.5)
+}
+
+/// The KML text the file export writes, for the map layers.
+pub fn track_kml(
+    flight: &Flight,
+    track: &[TelemetryRecord],
+    alt_relative: bool,
+    launch_ground: Option<f64>,
+) -> Result<String, String> {
+    let (valid, mode) = valid_fixes(track, alt_relative, launch_ground)?;
+    Ok(build_kml(flight, &simplified_track(&valid), mode))
+}
+
+/// Format from the file extension. KML, KMZ and GPX write the heights of `valid_fixes`.
+pub fn export_track(
+    flight: &Flight,
+    track: &[TelemetryRecord],
+    alt_relative: bool,
+    launch_ground: Option<f64>,
+    output_path: &Path,
+) -> Result<(), String> {
+    let (valid, mode) = valid_fixes(track, alt_relative, launch_ground)?;
+    let simplified = simplified_track(&valid);
 
     let ext = output_path
         .extension()
@@ -497,6 +519,25 @@ mod tests {
 
         // Less than the confirmation time of track after the jump: it stays out.
         assert_eq!(remove_spikes(&fixes[..44]).len(), 39);
+    }
+
+    #[test]
+    fn the_layer_parser_reads_the_track_kml_on_sea_level_heights() {
+        use crate::map_layers::{parse, AltRef, Geometry};
+        let track: Vec<TelemetryRecord> =
+            (0..8).map(|i| rec(i, Some((50.0 + i as f64 * 1e-4, if i % 2 == 0 { 8.0 } else { 8.0002 })))).collect();
+        let flight: Flight = serde_json::from_value(json!({
+            "id": 0, "start_time": "2026-01-01T00:00:00Z", "source": "live", "craft_name": "Wing",
+            "fc_variant": "INAV", "fc_version": "8.0.0", "board_id": "", "platform_type": 1, "protocol": "MSP",
+        }))
+        .expect("a flight");
+        let kml = track_kml(&flight, &track, false, None).expect("the KML");
+        let doc = parse("track.kml", kml.as_bytes()).expect("a layer document");
+        assert_eq!(doc.shapes.len(), 1);
+        assert_eq!(doc.shapes[0].alt, AltRef::Msl);
+        let Geometry::Line { pts } = &doc.shapes[0].geom else { panic!("the track is a line") };
+        assert!(pts.len() >= 4, "{} vertices", pts.len());
+        assert!((pts[0][2] - 300.0).abs() < 5.0, "first height {}", pts[0][2]);
     }
 
     #[test]

@@ -11,8 +11,10 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use serde::ser::{SerializeStruct, Serializer};
 use serde::Serialize;
 
+use super::combine::{combine, paint_lines};
 use super::model::{AltRef, Geometry, ImportReport, LayerDoc, PlanFlag, Shape, ShapeStyle};
 use super::store::{set_switch_at, switch_at, Store, Switch};
+use super::Limits;
 
 pub const TEMP_ID: &str = "temp";
 pub const AGENT_ID: &str = "agent";
@@ -256,6 +258,9 @@ struct RamLayer {
     on: Switch,
     groups: Vec<Switch>,
     rev: u32,
+    /// More than one: `doc` is a combination with one top-level folder per source.
+    sources: u32,
+    first_name: String,
 }
 
 /// The layer switch outlives a replaced document; the group switches do not.
@@ -280,6 +285,8 @@ pub struct MapLayers {
     dir: PathBuf,
     notify: OnceLock<Notify>,
     inner: Mutex<Inner>,
+    /// For combined temporary layers; a single file is parsed with the defaults.
+    limits: Limits,
 }
 
 impl MapLayers {
@@ -287,6 +294,7 @@ impl MapLayers {
         MapLayers {
             dir,
             notify: OnceLock::new(),
+            limits: Limits::DEFAULT,
             inner: Mutex::new(Inner {
                 store: None,
                 docs: HashMap::new(),
@@ -474,21 +482,79 @@ impl MapLayers {
         Ok(())
     }
 
-    /// Replaces the temporary layer; it never touches the disk.
-    pub fn open_temp(&self, src: &str) -> Result<LayerInfo, String> {
+    /// Replaces the temporary layer, or with `add` adds the file to it; it never touches the disk.
+    pub fn open_temp(&self, src: &str, add: bool) -> Result<LayerInfo, String> {
         let (source_name, bytes) = read_source(src)?;
         let doc = super::parse(&source_name, &bytes).map_err(|e| e.to_string())?;
-        let parsed = Arc::new(Parsed::new(doc));
-        let info = {
-            let mut inner = self.lock();
-            inner.temp_rev = inner.temp_rev.wrapping_add(1);
-            let layer = RamLayer { doc: parsed, source_name, on: Switch::ON, groups: Vec::new(), rev: inner.temp_rev };
-            let info = ram_info(TEMP_ID, LayerKind::Temp, &layer);
-            inner.temp = Some(layer);
-            info
-        };
-        self.changed(TEMP_ID);
-        Ok(info)
+        self.put_temp(doc, source_name, add, false)
+    }
+
+    /// As `open_temp` for a flight track; its lines get the palette colour of its position in the layer.
+    pub fn open_temp_track(&self, doc: LayerDoc, add: bool) -> Result<LayerInfo, String> {
+        let source_name = doc.name.clone();
+        self.put_temp(doc, source_name, add, true)
+    }
+
+    /// `add` into an empty slot replaces. The combination is built outside the lock and committed only if
+    /// the slot did not change meanwhile; over a limit the slot stays as it was.
+    fn put_temp(&self, mut doc: LayerDoc, source_name: String, add: bool, paint: bool) -> Result<LayerInfo, String> {
+        loop {
+            let base = if add {
+                self.lock().temp.as_ref().map(|t| (t.doc.clone(), t.rev, t.sources, t.first_name.clone()))
+            } else {
+                None
+            };
+            let Some((base, base_rev, sources, first_name)) = base else {
+                if paint {
+                    paint_lines(&mut doc, 0);
+                }
+                let first_name = doc.name.clone();
+                let parsed = Arc::new(Parsed::new(doc));
+                let info = {
+                    let mut inner = self.lock();
+                    inner.temp_rev = inner.temp_rev.wrapping_add(1);
+                    let layer = RamLayer {
+                        doc: parsed,
+                        source_name,
+                        on: Switch::ON,
+                        groups: Vec::new(),
+                        rev: inner.temp_rev,
+                        sources: 1,
+                        first_name,
+                    };
+                    let info = ram_info(TEMP_ID, LayerKind::Temp, &layer);
+                    inner.temp = Some(layer);
+                    info
+                };
+                self.changed(TEMP_ID);
+                return Ok(info);
+            };
+            if paint {
+                paint_lines(&mut doc, sources);
+            }
+            let name = format!("{first_name} + {sources}");
+            let combined = combine(&base.doc, sources > 1, &doc, name, &self.limits).map_err(|e| e.to_string())?;
+            let parsed = Arc::new(Parsed::new(combined));
+            let info = {
+                let mut inner = self.lock();
+                if inner.temp.as_ref().map(|t| t.rev) != Some(base_rev) {
+                    continue;
+                }
+                inner.temp_rev = inner.temp_rev.wrapping_add(1);
+                let rev = inner.temp_rev;
+                let t = inner.temp.as_mut().expect("checked above");
+                // The first combination turns the document's own groups into one group per source.
+                if sources == 1 {
+                    t.groups.clear();
+                }
+                t.doc = parsed;
+                t.rev = rev;
+                t.sources = sources + 1;
+                ram_info(TEMP_ID, LayerKind::Temp, t)
+            };
+            self.changed(TEMP_ID);
+            return Ok(info);
+        }
     }
 
     pub fn clear_temp(&self) {
@@ -717,7 +783,7 @@ mod tests {
 
         let tmp = TempDir::new("groups-json");
         let layers = MapLayers::new(tmp.0.join("layers"));
-        layers.open_temp(&source(&tmp, "g.kml", kml("D", &format!("{}{}", pt("rootpt"), body)).as_bytes())).unwrap();
+        layers.open_temp(&source(&tmp, "g.kml", kml("D", &format!("{}{}", pt("rootpt"), body)).as_bytes()), false).unwrap();
         let shapes = shapes_json(&layers, TEMP_ID, "3d");
         // `rootpt` at the root makes the root the stop folder: its only child is the one group.
         assert_eq!(shapes["groups"], 1);
@@ -743,7 +809,7 @@ mod tests {
         let body = format!("{}{}{}", poly(wall), poly(&square(0.0, false)), poly(&square(500.0, true)));
         let tmp = TempDir::new("plan");
         let layers = MapLayers::new(tmp.0.join("layers"));
-        layers.open_temp(&source(&tmp, "v.kml", kml("V", &body).as_bytes())).unwrap();
+        layers.open_temp(&source(&tmp, "v.kml", kml("V", &body).as_bytes()), false).unwrap();
         let count = |view: &str| shapes_json(&layers, TEMP_ID, view)["shapes"].as_array().unwrap().len();
         assert_eq!((count("2d"), count("3d")), (1, 3));
         assert!(layers.shapes(TEMP_ID, "4d").is_err());
@@ -764,12 +830,12 @@ mod tests {
         let layers = MapLayers::new(dir.clone());
         let events = recorder(&layers);
         let one = source(&tmp, "one.kml", kml("One", &folder("F", &pt("p"))).as_bytes());
-        let first = layers.open_temp(&one).unwrap();
+        let first = layers.open_temp(&one, false).unwrap();
         layers.set_visible(TEMP_ID, None, false, true).unwrap();
-        let info = layers.open_temp(&source(&tmp, "two.kml", kml("Two", &format!("{}{}", folder("F", &pt("p")), folder("G", &pt("q")))).as_bytes())).unwrap();
+        let info = layers.open_temp(&source(&tmp, "two.kml", kml("Two", &format!("{}{}", folder("F", &pt("p")), folder("G", &pt("q")))).as_bytes()), false).unwrap();
         assert_eq!((info.id.as_str(), info.kind, info.d2, info.groups.len()), (TEMP_ID, LayerKind::Temp, true, 2));
         assert!(info.rev > first.rev);
-        assert!(layers.open_temp(&source(&tmp, "bad.kml", b"nope")).is_err());
+        assert!(layers.open_temp(&source(&tmp, "bad.kml", b"nope"), false).is_err());
         layers.set_visible(TEMP_ID, Some(1), false, false).unwrap();
         assert!(layers.set_visible(TEMP_ID, Some(2), false, false).is_err());
 
@@ -789,7 +855,7 @@ mod tests {
         assert_eq!(*events.lock().unwrap(), [TEMP_ID; 5]);
 
         // The same file opened again after a clear is still new content.
-        let again = layers.open_temp(&one).unwrap();
+        let again = layers.open_temp(&one, false).unwrap();
         assert!(again.rev > info.rev);
         assert_eq!(layers.list().unwrap()[0].rev, again.rev);
     }
@@ -810,5 +876,136 @@ mod tests {
         layers.set_agent(None);
         assert!(layers.shapes(AGENT_ID, "2d").is_err());
         assert_eq!(*events.lock().unwrap(), [AGENT_ID; 4]);
+    }
+
+    fn group_names(info: &LayerInfo) -> Vec<(&str, u32)> {
+        info.groups.iter().map(|g| (g.name.as_str(), g.shapes)).collect()
+    }
+
+    fn shape_groups(layers: &MapLayers) -> Vec<(String, serde_json::Value)> {
+        shapes_json(layers, TEMP_ID, "3d")["shapes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| (s["name"].as_str().unwrap().to_string(), s["group"].clone()))
+            .collect()
+    }
+
+    #[test]
+    fn every_added_source_is_one_group() {
+        let tmp = TempDir::new("combine-groups");
+        let layers = MapLayers::new(tmp.0.join("layers"));
+        let events = recorder(&layers);
+        let loose = source(&tmp, "loose.kml", kml("Loose", &format!("{}{}", pt("a1"), pt("a2"))).as_bytes());
+        let nested_body = format!("{}{}", pt("b0"), folder("All", &format!("{}{}", folder("X", &folder("X1", &pt("b1"))), folder("Y", &pt("b2")))));
+        let nested = source(&tmp, "nested.kml", kml("Nested", &nested_body).as_bytes());
+        let chain = source(&tmp, "chain.kml", kml("Chain", &folder("A", &folder("B", &pt("c")))).as_bytes());
+
+        let first = layers.open_temp(&loose, false).unwrap();
+        assert!(first.groups.is_empty());
+        let two = layers.open_temp(&nested, true).unwrap();
+        assert_eq!((two.name.as_str(), two.source_name.as_str()), ("Loose + 1", "loose.kml"));
+        assert_eq!(group_names(&two), [("Loose", 2), ("Nested", 3)]);
+        let three = layers.open_temp(&chain, true).unwrap();
+        assert_eq!(three.name, "Loose + 2");
+        assert_eq!(group_names(&three), [("Loose", 2), ("Nested", 3), ("Chain", 1)]);
+        assert!(first.rev < two.rev && two.rev < three.rev);
+        assert_eq!((three.points, three.report.as_ref().unwrap().folders), (6, 1 + 1 + 5 + 3));
+        let g = |n: u32| serde_json::Value::from(n);
+        assert_eq!(
+            shape_groups(&layers),
+            [("a1", g(0)), ("a2", g(0)), ("b0", g(1)), ("b1", g(1)), ("b2", g(1)), ("c", g(2))].map(|(n, v)| (n.to_string(), v))
+        );
+        assert_eq!(*events.lock().unwrap(), [TEMP_ID; 3]);
+
+        // Nested folders first, a source without folders after it.
+        let info = layers.open_temp(&nested, false).unwrap();
+        assert_eq!(group_names(&info), [("All", 2)]);
+        let info = layers.open_temp(&loose, true).unwrap();
+        assert_eq!((info.name.as_str(), group_names(&info)), ("Nested + 1", vec![("Nested", 3), ("Loose", 2)]));
+    }
+
+    #[test]
+    fn switches_are_kept_from_the_second_combination_on() {
+        let tmp = TempDir::new("combine-switches");
+        let layers = MapLayers::new(tmp.0.join("layers"));
+        let two_groups = source(&tmp, "fg.kml", kml("FG", &format!("{}{}", folder("F", &pt("f")), folder("G", &pt("g")))).as_bytes());
+        let single = source(&tmp, "s.kml", kml("S", &pt("s")).as_bytes());
+        layers.open_temp(&two_groups, false).unwrap();
+        layers.set_visible(TEMP_ID, Some(1), false, false).unwrap();
+        layers.set_visible(TEMP_ID, None, false, true).unwrap();
+
+        // The structure changes from the file's groups to one per source: all start on.
+        let info = layers.open_temp(&single, true).unwrap();
+        assert_eq!((info.d2, info.d3), (false, true));
+        assert!(info.groups.iter().all(|g| g.d2 && g.d3));
+        layers.set_visible(TEMP_ID, Some(0), false, true).unwrap();
+
+        let info = layers.open_temp(&single, true).unwrap();
+        let sw: Vec<(bool, bool)> = info.groups.iter().map(|g| (g.d2, g.d3)).collect();
+        assert_eq!(sw, [(false, true), (true, true), (true, true)]);
+        assert_eq!((info.d2, info.d3), (false, true));
+
+        // A replace starts over.
+        let info = layers.open_temp(&single, false).unwrap();
+        assert_eq!((info.name.as_str(), info.d2, info.groups.len()), ("S", true, 0));
+    }
+
+    #[test]
+    fn a_combination_over_a_limit_leaves_the_slot_as_it_was() {
+        let tmp = TempDir::new("combine-limit");
+        let mut layers = MapLayers::new(tmp.0.join("layers"));
+        layers.limits = Limits { shapes: 2, ..Limits::DEFAULT };
+        let events = recorder(&layers);
+        let one = layers.open_temp(&source(&tmp, "a.kml", kml("A", &pt("a")).as_bytes()), false).unwrap();
+        let err = layers.open_temp(&source(&tmp, "b.kml", kml("B", &format!("{}{}", pt("b1"), pt("b2"))).as_bytes()), true).unwrap_err();
+        assert_eq!(err, "too large: more than 2 shapes");
+        let list = layers.list().unwrap();
+        assert_eq!((list[0].name.as_str(), list[0].rev, list[0].points), ("A", one.rev, 1));
+        assert_eq!(*events.lock().unwrap(), [TEMP_ID]);
+    }
+
+    #[test]
+    fn add_into_an_empty_slot_is_a_replace() {
+        let tmp = TempDir::new("combine-empty");
+        let layers = MapLayers::new(tmp.0.join("layers"));
+        let src = source(&tmp, "fg.kml", kml("FG", &format!("{}{}", folder("F", &pt("f")), folder("G", &pt("g")))).as_bytes());
+        let info = layers.open_temp(&src, true).unwrap();
+        assert_eq!((info.name.as_str(), info.source_name.as_str()), ("FG", "fg.kml"));
+        assert_eq!(group_names(&info), [("F", 1), ("G", 1)]);
+        layers.clear_temp();
+        let again = layers.open_temp(&src, true).unwrap();
+        assert_eq!((again.name.as_str(), again.groups.len()), ("FG", 2));
+    }
+
+    #[test]
+    fn flight_tracks_get_palette_colours_by_position() {
+        use super::super::combine::TRACK_PALETTE;
+        let track = |name: &str| {
+            let body = "<Style id=\"flightPath\"><LineStyle><color>ff0080ff</color><width>3</width></LineStyle></Style>\
+                        <Placemark><name>Flight Track</name><styleUrl>#flightPath</styleUrl><LineString><altitudeMode>relativeToGround</altitudeMode>\
+                        <coordinates>8,50,0 8.01,50.01,30</coordinates></LineString></Placemark>";
+            super::super::parse("track.kml", kml(name, body).as_bytes()).unwrap()
+        };
+        let line_colours = |layers: &MapLayers| -> Vec<serde_json::Value> {
+            let s = shapes_json(layers, TEMP_ID, "3d");
+            s["shapes"].as_array().unwrap().iter().map(|sh| s["styles"][sh["style"].as_u64().unwrap() as usize]["line"].clone()).collect()
+        };
+        let c = |i: usize| serde_json::json!(TRACK_PALETTE[i]);
+        let tmp = TempDir::new("combine-track");
+        let layers = MapLayers::new(tmp.0.join("layers"));
+        layers.open_temp_track(track("One"), false).unwrap();
+        let info = layers.open_temp_track(track("Two"), true).unwrap();
+        assert_eq!((info.name.as_str(), group_names(&info)), ("One + 1", vec![("One", 1), ("Two", 1)]));
+        assert_eq!(line_colours(&layers), [c(0), c(1)]);
+
+        // An opened file keeps its own style; a flight replacing the layer starts at the first colour.
+        let own = "<Style id=\"s\"><LineStyle><color>ff00ff00</color></LineStyle></Style><Placemark><styleUrl>#s</styleUrl><LineString><coordinates>8,50 9,51</coordinates></LineString></Placemark>";
+        layers.open_temp(&source(&tmp, "own.kml", kml("Own", own).as_bytes()), true).unwrap();
+        assert_eq!(line_colours(&layers), [c(0), c(1), serde_json::json!([0, 255, 0, 255])]);
+        layers.open_temp_track(track("Three"), true).unwrap();
+        assert_eq!(line_colours(&layers)[3], c(3));
+        layers.open_temp_track(track("Four"), false).unwrap();
+        assert_eq!(line_colours(&layers), [c(0)]);
     }
 }
