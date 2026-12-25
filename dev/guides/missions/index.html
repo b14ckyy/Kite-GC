@@ -2644,7 +2644,11 @@ in with these limits:</p>
 <li>Embedded geofence and rally sections are ignored.</li>
 </ul>
 <p><strong>Provenance badges</strong> show where the loaded plan came from: <strong>FC</strong> (downloaded), <strong>FILE</strong> (opened from
-disk) or <strong>DB</strong> (from the library), plus <strong>Modified</strong> once you've edited it.</p>
+disk) or <strong>DB</strong> (from the library), plus <strong>Modified</strong> once you've edited it. The <strong>FC</strong> badge is also
+the confirmation of a transfer: it appears after a download or an upload that went through, goes out
+when an upload fails or the connection ends, and stays lit only while the plan is unchanged since then. It
+compares with the last transfer, not live with the flight controller. A download from a flight
+controller without a mission leaves the planner empty and says so in a line below the buttons.</p>
 <h3 id="the-mission-library-mission-manager">The mission library (Mission Manager)<a class="headerlink" href="#the-mission-library-mission-manager" title="Permanent link">¶</a></h3>
 <p><strong>Save to library</strong> keeps a plan in Kite for later; saving de-duplicates by content, so re-saving an
 unchanged plan adds no copy. The <strong>Manager</strong> button on the mission toolbar (shown while edit mode is
