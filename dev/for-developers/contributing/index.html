@@ -1769,6 +1769,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#working-with-an-ai-assistant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Working with an AI assistant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#internationalisation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1881,6 +1892,17 @@
     <span class="md-ellipsis">
       
         Coding conventions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#working-with-an-ai-assistant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Working with an AI assistant
       
     </span>
   </a>
@@ -2091,6 +2113,20 @@ in the release notes, so this one line saves the archaeology at release time.</p
   and dates belong in the commit message and the pull request, not in the source.</li>
 <li>Don't restate what the code plainly does, and don't add comments to code you did not change.</li>
 </ul>
+<h2 id="working-with-an-ai-assistant">Working with an AI assistant<a class="headerlink" href="#working-with-an-ai-assistant" title="Permanent link">¶</a></h2>
+<p>Contributions written with an AI assistant are welcome; the maintainer works with one, too. Two files
+in the repository keep an assistant on the project's rules, whatever tool you use:</p>
+<ul>
+<li><strong><a href="https://github.com/b14ckyy/Kite-GC/blob/development/docs/dev/AI-ASSIST-RULES.md">AI assistant rules</a></strong> — the ruleset for the session that writes the
+  code. Save it under the file name your tool loads by itself (<code>CLAUDE.md</code>, <code>AGENTS.md</code>,
+  <code>.cursorrules</code>, …), or have the assistant read it first.</li>
+<li><strong><a href="https://github.com/b14ckyy/Kite-GC/blob/development/docs/dev/AI-AGENT-ROLES.md">AI agent roles</a></strong> — what a reviewer, an implementer or a bug hunter
+  needs to know in this repository, for assistants that work with sub-agents. Your assistant builds its
+  own briefs from it. For Claude Code there is a ready-made template:
+  <a href="https://github.com/b14ckyy/claude-agent-setup">claude-agent-setup</a>.</li>
+</ul>
+<p>You stay responsible for what you submit: run the checks, read the diff and test the change. A review
+pass by your assistant before you open the pull request catches much of what a review would send back.</p>
 <h2 id="internationalisation">Internationalisation<a class="headerlink" href="#internationalisation" title="Permanent link">¶</a></h2>
 <p>Kite ships in English, German, French, Chinese, Bulgarian, Slovak and Spanish. For contributions:</p>
 <ul>
