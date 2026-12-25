@@ -9,7 +9,9 @@ working area** (browse it on GitHub).
 
 - **[`ROADMAP.md`](ROADMAP.md)** — high-level roadmap (what's shipped, what's planned).
 - **[`AI-ASSIST-RULES.md`](AI-ASSIST-RULES.md)** — the conventions & guardrails used here for
-  **AI-assisted development**, provided as a reusable template.
+  **AI-assisted development**, written for any assistant.
+- **[`AI-AGENT-ROLES.md`](AI-AGENT-ROLES.md)** — what a sub-agent needs to know here, per role
+  (implementer, reviewer, bug hunter, …), for your assistant to build its own briefs from.
 - **`active/`** — feature plans with open work. Propose a plan here before building anything substantial.
 - **`future/`** — exploratory ideas, not yet planned (often gated on something external).
 - **`archive/`** — completed plans, moved here when shipped (kept for their detailed reasoning).

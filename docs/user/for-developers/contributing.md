@@ -124,6 +124,22 @@ in the release notes, so this one line saves the archaeology at release time.
   and dates belong in the commit message and the pull request, not in the source.
 - Don't restate what the code plainly does, and don't add comments to code you did not change.
 
+## Working with an AI assistant
+
+Contributions written with an AI assistant are welcome; the maintainer works with one, too. Two files
+in the repository keep an assistant on the project's rules, whatever tool you use:
+
+- **[AI assistant rules](https://github.com/b14ckyy/Kite-GC/blob/development/docs/dev/AI-ASSIST-RULES.md)** — the ruleset for the session that writes the
+  code. Save it under the file name your tool loads by itself (`CLAUDE.md`, `AGENTS.md`,
+  `.cursorrules`, …), or have the assistant read it first.
+- **[AI agent roles](https://github.com/b14ckyy/Kite-GC/blob/development/docs/dev/AI-AGENT-ROLES.md)** — what a reviewer, an implementer or a bug hunter
+  needs to know in this repository, for assistants that work with sub-agents. Your assistant builds its
+  own briefs from it. For Claude Code there is a ready-made template:
+  [claude-agent-setup](https://github.com/b14ckyy/claude-agent-setup).
+
+You stay responsible for what you submit: run the checks, read the diff and test the change. A review
+pass by your assistant before you open the pull request catches much of what a review would send back.
+
 ## Internationalisation
 
 Kite ships in English, German, French, Chinese, Bulgarian, Slovak and Spanish. For contributions:
