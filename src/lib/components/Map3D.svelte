@@ -1820,6 +1820,13 @@
         geoidComputed = false; geoidAtCraft = false;
       }
       if (c.status === 'disconnected') pendingUavJump3d = false;
+      // Disarmed, the aircraft goes with the link; armed, it stays at its last position until the next connect.
+      if (c.status === 'disconnected' && was === 'connected' && !wasArmed && uavEntity && viewer) {
+        resetUavSmoothing();
+        viewer.entities.remove(uavEntity); uavEntity = undefined;
+        chaseInited = false; orbitInited = false;
+        viewer.scene.requestRender();
+      }
       if (c.status !== was) scheduleMissionRender(); // launch "L" visibility depends on the connection
     });
 
