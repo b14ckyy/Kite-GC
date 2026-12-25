@@ -2181,7 +2181,7 @@ and, while it is live, resolution, frame rate and codec.</p>
   when playback looks uneven on a jittery link such as cellular; every step adds one frame of delay.</li>
 <li><strong>Native RTSP client</strong> (desktop; on by default) — Kite's own stream client with hardware decoding.
   Switch it off only when a source does not work with it; Kite then uses an external engine.
-  Android and iPad always use the native client.</li>
+  Android, iPhone and iPad always use the native client.</li>
 </ul>
 <p><strong>Auto-reconnect:</strong> when a running stream drops or stalls, Kite reconnects by itself and keeps trying
 until the stream is back or you press <strong>Stop</strong>. The video shows <strong>"Reconnecting… (n)"</strong> meanwhile. A
@@ -2278,9 +2278,9 @@ the first time they are needed.</p>
   the map. The marker in its corner switches between two sizes, the camera button hides it. While a
   dropped stream is being retried the button turns <strong>amber</strong>; tap it to open the Video panel.</li>
 </ul>
-<p>On Android an RTSP stream shows in one place at a time. On a tablet the widget steps aside while the
-floating window is shown; on a phone the docked window and its button are hidden while the Video
-widget is active.</p>
+<p>On Android and on an iPhone an RTSP stream shows in one place at a time. On an Android tablet the
+widget steps aside while the floating window is shown; on a phone the docked window and its button
+are hidden while the Video widget is active.</p>
 <figure>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../assets/guides/video/video_floating_widget.webp" data-desc-position="bottom"><img alt="The floating video window and the video widget" src="../../assets/guides/video/video_floating_widget.webp"></a></p>
 <figcaption>
@@ -2352,14 +2352,9 @@ With the <strong>Native RTSP client</strong> (the default) network video works t
 <td>no helper programs, no engine choice</td>
 </tr>
 <tr>
-<td><strong>iPad</strong></td>
+<td><strong>iPhone and iPad</strong></td>
 <td>Native RTSP client only, hardware decoding</td>
 <td></td>
-</tr>
-<tr>
-<td><strong>iPhone</strong></td>
-<td>no video at present</td>
-<td>the Video panel says so</td>
 </tr>
 </tbody>
 </table>
