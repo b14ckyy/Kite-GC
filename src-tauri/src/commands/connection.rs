@@ -59,6 +59,19 @@ struct Opened {
     compid: u8,
 }
 
+/// `connection-progress` payload: answered handshake requests of a connect in flight (`total` 0 = not
+/// countable). The frontend sets the link and config phases itself.
+#[derive(serde::Serialize, Clone)]
+struct ConnectionProgress {
+    phase: &'static str,
+    current: u32,
+    total: u32,
+}
+
+fn emit_handshake_progress(app: &AppHandle, current: u32, total: u32) {
+    let _ = app.emit("connection-progress", ConnectionProgress { phase: "handshake", current, total });
+}
+
 /// `link-closed` event payload.
 #[derive(serde::Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -441,7 +454,9 @@ fn connect_msp(
 
     // Identity, version gate, features, craft info and home (shared with the tunnel, msp/handshake.rs);
     // one attempt per request on a direct MSP link.
-    let handshake = crate::msp::handshake::run(&mut transport, 1)?;
+    let handshake = crate::msp::handshake::run(&mut transport, 1, &mut |done, total| {
+        emit_handshake_progress(&app_handle, done, total)
+    })?;
     let fc_info = handshake.fc_info;
     if let Some(fix) = handshake.home {
         let home = HomeEvent { lat: fix.lat, lon: fix.lon, alt: fix.alt };
@@ -526,7 +541,9 @@ fn connect_mavlink(
     app_handle: AppHandle,
 ) -> Result<Opened, String> {
     let mavlink_proto::Handshake { mut fc_info, sysid: fc_sysid, compid: fc_compid, uid2_valid, version_rtt } =
-        mavlink_proto::perform_handshake(&mut *byte_transport)?;
+        mavlink_proto::perform_handshake(&mut *byte_transport, &mut |done, total| {
+            emit_handshake_progress(&app_handle, done, total)
+        })?;
 
     log::info!(
         "MAVLink connected: {} (sysid={}) via {}",
@@ -701,6 +718,8 @@ fn probe_msp_tunnel(
         window.as_millis(),
         version_rtt.map_or("not answered".to_string(), |r| format!("answered in {} ms", r.as_millis()))
     );
+    // The probe wait is not countable; the INAV handshake behind it counts its requests again.
+    emit_handshake_progress(app_handle.app(), 0, 0);
     let tunnel = match TunnelTransport::open(handle.cmd_tx_clone(), fc_sysid, link_desc) {
         Ok(t) => t,
         Err(e) => {
@@ -757,7 +776,9 @@ fn probe_msp_tunnel(
     }
 
     // INAV handshake through the tunnel — two tries per request (a lost chunk means no reply at all).
-    let handshake = match crate::msp::handshake::run(&mut msp, 2) {
+    let handshake = match crate::msp::handshake::run(&mut msp, 2, &mut |done, total| {
+        emit_handshake_progress(app_handle.app(), done, total)
+    }) {
         Ok(h) => h,
         Err(e) if msp.is_connection_lost() => {
             log::warn!("MSP tunnel: MAVLink link lost during the INAV handshake ({})", e);

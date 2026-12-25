@@ -54,7 +54,7 @@ impl VehicleEmitter {
         self.id.link
     }
 
-    /// The app handle, for the few handler paths that touch managed state directly.
+    /// The app handle, for the few paths that touch managed state directly or emit without a vehicle stamp.
     pub fn app(&self) -> &AppHandle {
         &self.app
     }

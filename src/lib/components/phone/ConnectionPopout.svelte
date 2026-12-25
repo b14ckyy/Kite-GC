@@ -12,6 +12,8 @@
   import { t } from 'svelte-i18n';
   import ConnectionControls from '$lib/components/ConnectionControls.svelte';
   import RelayPanel from '$lib/components/RelayPanel.svelte';
+  import ConnectProgress from '$lib/components/ConnectProgress.svelte';
+  import { connectProgress } from '$lib/stores/connection';
   import type { PortInfo, BleDeviceInfo, TransportType, ProtocolType } from '$lib/stores/connection';
   import type { TelemetryData } from '$lib/stores/telemetry';
   import { linkActivity } from '$lib/helpers/linkActivity.svelte';
@@ -123,6 +125,9 @@
           ⇅ {$t('relay.short')}
         </button>
       </div>
+      {#if $connectProgress}
+        <div class="cp-progress"><ConnectProgress /></div>
+      {/if}
       {#if relayOpen}
         <!-- RelayPanel positions itself as a toolbar dropdown; inside the popout it flows inline. -->
         <div class="cp-relay">
@@ -223,6 +228,10 @@
     background: rgba(55, 168, 219, 0.22);
     border-color: #37a8db;
     color: #37a8db;
+  }
+
+  .cp-progress {
+    padding: 0 10px 10px;
   }
 
   .cp-relay {
