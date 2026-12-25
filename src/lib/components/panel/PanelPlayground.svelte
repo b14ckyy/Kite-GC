@@ -16,6 +16,8 @@
   import Confirmation from './Confirmation.svelte';
   import FormDialog from './FormDialog.svelte';
   import type { DialogOption } from './DialogButtonRow.svelte';
+  import ProgressBar from './ProgressBar.svelte';
+  import ProgressNotice from './ProgressNotice.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
 
   let { initial = 'compact', label = 'Panel' }:
@@ -141,7 +143,6 @@
   let fmW = $state(640);
   let fmH = $state(450);
   let fmResult = $state('none yet');
-  // Demo fields. The long form's Save stays disabled until it has a name.
   let fmName = $state('');
   let fmCells = $state(6);
   let fmCapacity = $state(5000);
@@ -178,6 +179,35 @@
     fmResult = value ?? 'closed without a button';
     fmOpen = null;
   }
+
+  // Progress demo: 12 steps in 6 s. A notice has no button, so every run ends by itself.
+  const PR_STEPS = 12;
+  let prOpen = $state<'bar' | 'wave' | null>(null);
+  let prBlocking = $state(false);
+  let prInline = $state(false);
+  let prWEdit = $state(380);
+  let prW = $state(380);
+  let prStep = $state(0);
+  let prTimer = 0;
+
+  function prRun(kind: 'bar' | 'wave') {
+    clearInterval(prTimer);
+    prStep = 0;
+    prOpen = kind;
+    prTimer = window.setInterval(() => {
+      prStep += 1;
+      if (prStep > PR_STEPS) {
+        clearInterval(prTimer);
+        prOpen = null;
+      }
+    }, 500);
+  }
+
+  let prLoop = $state(0);
+  $effect(() => {
+    const id = window.setInterval(() => { prLoop = (prLoop + 1) % 26; }, 300);
+    return () => { clearInterval(id); clearInterval(prTimer); };
+  });
 </script>
 
 {#snippet fmSizes()}
@@ -321,6 +351,36 @@
         {@render fmSizes()}
       </div>
       <div class="pg-line">Last result: {fmResult}</div>
+      <div class="pg-note pg-gap">Progress notice (panel/ProgressNotice.svelte)</div>
+      <div class="pg-gallery">
+        <Button variant="standard" onclick={() => prRun('bar')}>Notice with bar</Button>
+        <Button variant="standard" onclick={() => prRun('wave')}>Notice with animation</Button>
+      </div>
+      <div class="pg-gallery">
+        <span class="pg-inline">blocking <Toggle checked={prBlocking} onchange={(c) => (prBlocking = c)} title="blocking: centred, dimmed backdrop" /></span>
+        <span class="pg-inline">inline <Toggle checked={prInline} onchange={(c) => (prInline = c)} title="inline: placed by the caller, e.g. below the replay player" /></span>
+        <NumberStepper label="width" bind:value={prWEdit} min={200} max={700} step={10} onchange={() => (prW = prWEdit)} />
+      </div>
+      {#if prOpen && prInline && !prBlocking}
+        <div class="pg-player-mock">replay player (mock)</div>
+        <ProgressNotice
+          inline
+          title={prOpen === 'bar' ? 'Preparing HI-RES replay' : 'Compacting database'}
+          value={prOpen === 'bar' ? (Math.min(prStep, PR_STEPS) / PR_STEPS) * 100 : null}
+          counter={prOpen === 'bar' ? `${Math.min(prStep, PR_STEPS)} of ${PR_STEPS} · ~120 MB` : ''}
+          width={prW}
+        />
+      {/if}
+      <div class="pg-note pg-gap">Progress bar in a panel (panel/ProgressBar.svelte)</div>
+      <ProgressBar value={Math.min(100, prLoop * 4.17)} label="Downloading mission" counter={`${Math.min(24, prLoop)} of 24`} />
+      <div class="pg-pb-gap"></div>
+      <ProgressBar label="Sampling terrain" />
+      <div class="pg-note pg-gap">Bar only, no label and no counter</div>
+      <ProgressBar value={Math.min(100, prLoop * 4.17)} />
+      <div class="pg-note pg-gap">Progress bar in a frame (e.g. below Connect)</div>
+      <div class="pg-pb-frame">
+        <ProgressBar value={Math.min(4, Math.floor(prLoop / 6)) * 25} label="Reading configuration" counter={`${Math.min(4, Math.floor(prLoop / 6))} of 4`} />
+      </div>
       <div class="pg-note pg-gap">Placeholder content</div>
       {#each Array(8) as _, i}<div class="pg-line">placeholder row {i + 1}</div>{/each}
     {/if}
@@ -382,6 +442,16 @@
   <div class="pg-cf-sizes">{@render cfSizes()}</div>
 {/if}
 
+{#if prOpen && (prBlocking || !prInline)}
+  <ProgressNotice
+    title={prOpen === 'bar' ? 'Exporting flights' : 'Compacting database'}
+    value={prOpen === 'bar' ? (Math.min(prStep, PR_STEPS) / PR_STEPS) * 100 : null}
+    counter={prOpen === 'bar' ? `${Math.min(prStep, PR_STEPS)} of ${PR_STEPS} flights` : ''}
+    blocking={prBlocking}
+    width={prW}
+  />
+{/if}
+
 {#if fmOpen}
   <FormDialog
     title={fmOpen === 'short' ? 'Add battery usage' : 'New vehicle'}
@@ -401,6 +471,15 @@
 {/if}
 
 <style>
+  .pg-player-mock {
+    margin-top: 6px; padding: 10px; border: 1px dashed #555; border-radius: 4px;
+    font-size: 11px; color: #949494; text-align: center;
+  }
+  .pg-pb-gap { height: 8px; }
+  .pg-pb-frame {
+    width: 220px; padding: 6px 8px; border: 1px solid #555; border-radius: 4px; background: rgba(0, 0, 0, 0.12);
+  }
+
   /* Demo form fields, the look of the vehicle and battery forms. */
   .pg-form-hint { font-size: 12px; color: #bbb; margin-bottom: 8px; }
   .pg-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
