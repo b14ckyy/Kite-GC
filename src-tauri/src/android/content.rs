@@ -23,7 +23,7 @@ fn resolver<'l>(env: &mut jni::JNIEnv<'l>) -> Result<JObject<'l>, String> {
     if ctx_ptr.is_null() {
         return Err("Android context not available".to_string());
     }
-    // SAFETY: `ndk_context` holds a global reference to the Activity for the process lifetime.
+    // SAFETY: tao keeps the application context as a global ref for the process lifetime.
     let ctx = unsafe { JObject::from_raw(ctx_ptr.cast()) };
     let r = env.call_method(
         &ctx,
@@ -37,7 +37,7 @@ fn resolver<'l>(env: &mut jni::JNIEnv<'l>) -> Result<JObject<'l>, String> {
 }
 
 /// `Uri.parse(uri)`. `android.net.Uri` is a platform class, so the ordinary `find_class` works here —
-/// the bootstrap loader is reachable from any thread. Only the app's own classes need the Activity
+/// the bootstrap loader is reachable from any thread. Only the app's own classes need the app's
 /// class loader (see `jvm::app_class`).
 fn parse_uri<'l>(env: &mut jni::JNIEnv<'l>, uri: &str) -> Result<JObject<'l>, String> {
     let r = env.new_string(uri);
