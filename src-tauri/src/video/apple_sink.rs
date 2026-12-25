@@ -501,7 +501,7 @@ struct Pacing {
 const REORDER_STEPS: u32 = 3;
 
 impl Pacing {
-    /// Once per access unit, before `schedule`. True on a timeline jump: every anchor is stale.
+    /// Once per access unit, before `schedule`. True when every anchor is stale: a jump, or B-frames found.
     fn observe(&mut self, pts: i64) -> bool {
         if self.interval == 0 {
             self.interval = 1500; // 60 fps in 90 kHz ticks
@@ -518,10 +518,13 @@ impl Pacing {
                 self.since_max = 0;
                 pts - max > MAX_REORDER
             }
+            // A repeated timestamp is not a step back.
+            Some(max) if pts == max => false,
             Some(max) if max - pts <= MAX_REORDER => {
                 self.reorder = self.reorder.max(max - pts);
                 self.backsteps = self.backsteps.saturating_add(1);
-                false
+                // Anchors made before this left no room for the step back.
+                self.backsteps == REORDER_STEPS
             }
             Some(_) => {
                 self.max_pts = Some(pts);
@@ -546,9 +549,9 @@ impl Pacing {
     }
 
     fn schedule(&self, anchor: &mut Option<(i64, u32)>, tb: &CMTimebase, pts: i64, depth: u32) {
-        // B-frames get two frames minimum: one is less than Wi-Fi jitter and re-anchors keep hitching.
-        let min_frames = if self.reorders() { 2 } else { 1 };
-        let lead = depth.max(min_frames) as i64 * self.interval;
+        // B-frames get one frame more, two minimum: one is less than Wi-Fi jitter and re-anchors hitch.
+        let frames = if self.reorders() { (depth + 1).max(2) } else { depth.max(1) };
+        let lead = frames as i64 * self.interval;
         let late_ok = if self.reorders() { self.interval } else { 0 };
         // Frames still to come sit no lower than this.
         let reorder = if self.reorders() { self.reorder } else { 0 };
@@ -837,12 +840,15 @@ mod tests {
     fn pacing_learns_b_frame_order() {
         // 30 fps, two B-frames: decode order I0 P3 B1 B2 P6 B4 B5 ...
         let mut p = Pacing::default();
+        let mut stale = 0;
         for gop in 0..40i64 {
             let base = gop * 9000;
             for k in if gop == 0 { vec![0, 3, 1, 2] } else { vec![3, 1, 2] } {
-                p.observe(base + k * 3000);
+                stale += p.observe(base + k * 3000) as u32;
             }
         }
+        // Detection drops the anchors once, so buffer 1 to 3 re-anchor with room for B-frames.
+        assert_eq!(stale, 1);
         assert!(p.reorders());
         assert!(p.paced(0), "a stream that steps back must be paced at depth 0");
         assert_eq!(p.reorder, 6000);
@@ -861,6 +867,11 @@ mod tests {
         assert!((2900..=3100).contains(&p.interval), "interval {}", p.interval);
         // One late frame does not make a plain stream reorder.
         assert!(!p.observe(98 * 3000));
+        assert!(!p.paced(0));
+        // Repeated timestamps are not steps back.
+        for _ in 0..5 {
+            assert!(!p.observe(99 * 3000));
+        }
         assert!(!p.paced(0));
         // A restart far back is a jump, not a B-frame.
         assert!(p.observe(0));
