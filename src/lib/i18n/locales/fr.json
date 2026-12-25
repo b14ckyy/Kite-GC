@@ -887,7 +887,6 @@
     "rtspDone": "Terminer la modification",
     "reconnecting": "Reconnexion…",
     "reconnectStop": "Arrêter",
-    "iphoneUnsupported": "La vidéo n'est pas disponible sur iPhone. Utilisez un iPad pour la vidéo.",
     "engineMissing": "Le moteur de streaming MediaMTX est requis pour RTSP et n'est pas encore installé.",
     "invalidRtspUrl": "Ce n'est pas une adresse RTSP — elle doit commencer par rtsp:// (ou rtsps://).",
     "engineDownload": "Télécharger MediaMTX",

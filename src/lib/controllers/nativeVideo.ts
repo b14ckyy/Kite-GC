@@ -39,17 +39,17 @@
 
 import { writable, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { isAndroid } from '$lib/platform';
+import { isAndroid, isPhone } from '$lib/platform';
 
 export type NativeSurfaceId = 'main' | 'floating' | 'widget';
 
 /** Highest first: the fullscreen map-swap view beats the floating window beats the widget tile. */
 const PRIORITY: NativeSurfaceId[] = ['main', 'floating', 'widget'];
 
-/** How many surfaces the sink serves at once (VIDEO_MULTISINK_WINDOW.md D1): the widget tile plus one large
- *  surface — one only on Android, whose sink has a single output. A surface beyond the cap must stay out of the
- *  active set: an armed hole with no layer behind it is a black tile instead of the "elsewhere" note. */
-export const MAX_SURFACES = isAndroid ? 1 : 2;
+/** Surfaces the sink serves at once: two, but one on Android (its sink has a single output) and on a phone (its
+ *  interface shows one). A surface beyond the cap must stay out of the active set: an armed hole with no layer
+ *  behind it is a black tile instead of the "elsewhere" note. */
+export const MAX_SURFACES = isAndroid || isPhone ? 1 : 2;
 
 /** The surfaces the native video is presented in right now — up to two at once since the sink
  *  became a hub (VIDEO_MULTISINK_WINDOW.md §4.3). A surface renders its transparent hole only while

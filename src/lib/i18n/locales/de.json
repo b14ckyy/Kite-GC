@@ -901,7 +901,6 @@
     "rtspDone": "Bearbeiten fertig",
     "reconnecting": "Verbinde neu…",
     "reconnectStop": "Stopp",
-    "iphoneUnsupported": "Video ist auf dem iPhone nicht verfügbar. Für Video bitte ein iPad verwenden.",
     "engineMissing": "Die Streaming-Engine MediaMTX wird für RTSP benötigt und ist noch nicht installiert.",
     "invalidRtspUrl": "Das ist keine RTSP-Adresse – sie muss mit rtsp:// (oder rtsps://) beginnen.",
     "engineDownload": "MediaMTX herunterladen",
