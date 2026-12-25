@@ -1,35 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Detached video window — the MAIN window's half (VIDEO_MULTISINK_WINDOW.md PR B).
-//
-// The picture leaves the app into its own transparent, always-on-top OS window: on a multi-monitor
-// GCS the second screen becomes the video screen and is populated automatically at start (D11). The
-// window itself is a second WebView running the `/video` route, with its own surface router — it
-// publishes ONE hole under the label `video`, which the sink hub keys separately from the main
-// window's (see controllers/nativeVideo.ts and video/surface.rs).
-//
-// This module owns the *decision*: `videoState.undocked` is the wish, and the reconciler below
-// creates or destroys the window to match it. Nothing else calls the open/close commands.
-//
-//   undocked && enabled && (nativeSink || reconnecting)  →  the window exists
-//   anything else                                        →  it does not, and `undocked` is left
-//                                                            alone, so a stopped source detaches
-//                                                            again on the next start
-//
-// A dropped link counts as "still wanted": the RTSP reconnect loop clears `nativeSink` on every
-// attempt, and closing and re-creating a whole WebView window on each of them would make the picture
-// flash off the second monitor for seconds. It keeps standing and shows the reconnect notice.
-//
-// Two JS contexts cannot share stores, so the little the viewer needs is pushed over Tauri events:
-//   main  → video : `video-detached-state`     { status, error, aspect, nativeSink, reconnect }
-//   video → main  : `video-detached-ready`     (mounted — send me the state)
-//                   `video-detached-geometry`  the box to remember (physical px)
-//                   `video-detached-dock`      the viewer's dock button: take the picture back. The
-//                                              window is still ALIVE here — the reconciler closes it,
-//                                              which is what stops its video before the widgets die.
-//                   `video-detached-closed`    emitted by the BACKEND once the window is really gone
-//                                              (Alt+F4, or our own close).
+// Detached video window, the main window's half: `videoState.undocked` is the wish, the reconciler creates
+// or destroys the OS window to match `pictureDetached`, and nothing else calls the open / close commands. The viewer is a
+// second WebView without the app's stores: its state travels over Tauri events (archive/VIDEO_MULTISINK_WINDOW.md).
 
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
@@ -37,6 +11,7 @@ import { emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { availableMonitors, currentMonitor, type Monitor } from '@tauri-apps/api/window';
 import {
   videoState,
+  pictureDetached,
   setUndocked,
   setDetachBox,
   setMapLocation,
@@ -60,6 +35,10 @@ export interface DetachedState {
   reconnectAttempt: number;
   /** A replayed flight has no recording for the current time. */
   replayGap: boolean;
+  /** Native Capture's stream, read by the viewer itself; mirror and rotation are CSS on that path. */
+  mjpegUrl: string | null;
+  mirror: boolean;
+  rotate180: boolean;
 }
 
 let unlisteners: UnlistenFn[] = [];
@@ -90,7 +69,14 @@ export function stopDetachedVideo(): void {
   unlisteners = [];
 }
 
-/** The unplug button: take the picture out of the app. The map cannot come along (D7), so a map
+/** A feed the second WebView can show itself: the native decode sink, or Native Capture's MJPEG stream
+ *  (the server broadcasts to every client; RTSP on the image path is left out on purpose, not by a limit).
+ *  A camera's MediaStream cannot leave the WebView that opened it. */
+export function canDetachFeed(s: VideoState): boolean {
+  return s.nativeSink || (s.kind === 'native' && !!s.mjpegUrl);
+}
+
+/** The unplug button: take the picture out of the app. The map cannot come along, so a map
  *  parked in the floating frame goes back to full screen first. */
 export function detachVideo(): void {
   if (get(videoState).mapLocation === 'floating') setMapLocation('main');
@@ -98,7 +84,10 @@ export function detachVideo(): void {
 }
 
 function reconcile(s: VideoState): void {
-  const want = s.undocked && s.enabled && (s.nativeSink || s.reconnecting);
+  // The window stands through an RTSP reconnect and, once open, through a capture restart or error: a new
+  // WebView each time would flash the picture off the screen. `undocked` survives a stop for the next start.
+  const held = windowOpen && s.kind === 'native';
+  const want = pictureDetached(s) && s.enabled && (canDetachFeed(s) || s.reconnecting || held);
   if (busy) return;
   if (want && !windowOpen) void openWindow(s);
   else if (!want && windowOpen) void closeWindow();
@@ -216,6 +205,9 @@ function pushState(s: VideoState, force = false): void {
     reconnecting: s.reconnecting,
     reconnectAttempt: s.reconnectAttempt,
     replayGap: s.replay && s.replayGap,
+    mjpegUrl: s.kind === 'native' ? s.mjpegUrl : null,
+    mirror: s.mirror,
+    rotate180: s.rotate180,
   };
   const key = JSON.stringify(payload);
   if (!force && key === lastPushed) return;

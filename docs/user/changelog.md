@@ -70,8 +70,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 
         **A window of its own (desktop).** A button on the floating window moves the picture into
         its own always-on-top window — beside Kite or on a second monitor, where it opens again at
-        the next start, in fullscreen if you left it that way. A Wayland desktop cannot keep it
-        above other applications. [#130] · [#132] · [#135]
+        the next start, in fullscreen if you left it that way. The **Native Capture** source can use
+        this window too. A Wayland desktop cannot keep it above other applications.
+        [#130] · [#132] · [#135] · [#452]
 
         **Unobstructed fullscreen.** A new switch in the Video panel keeps the fullscreen video
         clear of the interface: the picture no longer runs underneath the widgets but takes the
@@ -287,8 +288,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       [#129] · [#132] · [#135]
     - **Detached video window** — the floating video frame moves into its own always-on-top window,
       beside Kite or on a second monitor, and returns there at the next start. Needs the native
-      RTSP client. Desktop only (Windows, macOS and Linux), not on tablets.
-      [#130] · [#132] · [#135]
+      RTSP client or the Native Capture source; Windows, macOS and Linux.
+      [#130] · [#132] · [#135] · [#452]
     - **Unobstructed fullscreen video** — a switch in the Video panel keeps the fullscreen video
       clear of the widgets instead of running underneath them, with a blurred map that follows the
       aircraft as the backdrop instead of black bars. [#90]
@@ -1330,3 +1331,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#441]: https://github.com/b14ckyy/Kite-GC/pull/441
 [#448]: https://github.com/b14ckyy/Kite-GC/pull/448
 [#449]: https://github.com/b14ckyy/Kite-GC/pull/449
+[#452]: https://github.com/b14ckyy/Kite-GC/pull/452

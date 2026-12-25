@@ -12,6 +12,7 @@
   import {
     videoStream,
     videoState,
+    videoDetached,
     bindVideoEl,
     setMapLocation,
     toggleFloating,
@@ -24,7 +25,7 @@
     FLOAT_BTN_GAP_PX,
   } from '$lib/stores/video';
   import { canvasSink, mjpegSink } from '$lib/controllers/mjpegSink';
-  import { detachVideo } from '$lib/controllers/detachedVideo';
+  import { detachVideo, canDetachFeed } from '$lib/controllers/detachedVideo';
   import { isMobile } from '$lib/platform';
   import { nativeSurface, activeNativeSurfaces, openNativeSurfaces, MAX_SURFACES } from '$lib/controllers/nativeVideo';
   import { doubleTap, mouseDoubleClick } from '$lib/helpers/doubleTap';
@@ -44,14 +45,11 @@
   /** A source is active (Start pressed): the window may show, the toggle button exists. While the
    *  picture is in the DETACHED window there is nothing here to show or park (D6), so the frame and
    *  its toggle button are both gone. */
-  const active = $derived($videoState.enabled && !$videoState.undocked);
+  const active = $derived($videoState.enabled && !$videoDetached);
   /** The map sits in this frame (swapped) — +page renders it top-level, the body is omitted. */
   const mapHere = $derived($videoState.mapLocation === 'floating');
   const live = $derived($videoState.status === 'live');
-  /** The unplug button: take the picture into its own window (D3). Native decode sink only (D2) — the DOM
-   *  paths render into THIS WebView. Each desktop platform serves it its own way (child window / second AppKit
-   *  host / second GStreamer pipeline). */
-  const canDetach = $derived(!isMobile && live && $videoState.nativeSink);
+  const canDetach = $derived(!isMobile && live && canDetachFeed($videoState));
   /** The hardware layer is positioned and shown for this window (the router's ack). */
   const armed = $derived($activeNativeSurfaces.has('floating'));
   /** …and the hole is actually cut: on mobile only once the frame stands still. */
@@ -71,7 +69,7 @@
   }
   /** Narrow deriveds, not raw store reads in the effect below (those would re-run it on every
    *  video-store patch). Detaching must skip the slide-out — see there. */
-  const detached = $derived($videoState.undocked);
+  const detached = $derived($videoDetached);
   const nativeSink = $derived($videoState.nativeSink);
   const open = $derived($videoState.floating && active);
 
