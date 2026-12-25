@@ -25,9 +25,10 @@
 //! identical sets on every keyframe), and the slice/SEI units are re-emitted length-prefixed.
 //!
 //! Presentation: with the smoothing buffer at 0 (the latency-first default) every sample is
-//! tagged `DisplayImmediately`. Depths 1–3 schedule each frame `depth × frame-interval` behind
-//! the media timeline on the layer's control timebase — the Android `Pacing` logic (EMA
-//! interval, anchor, re-anchor on jumps or depth changes).
+//! tagged `DisplayImmediately`, unless the stream has B-frames (then it is paced, see `Pacing`).
+//! Depths 1–3 schedule each frame `depth × frame-interval` behind the media timeline on the
+//! layer's control timebase — the Android `Pacing` logic (EMA interval, anchor, re-anchor on
+//! jumps or depth changes).
 //!
 //! Resume on keyframe: after a flush (decode error, `requiresFlushToResumeDecoding`) AUs are
 //! dropped until one carries an IDR/IRAP, so the decoder never restarts mid-GOP.
@@ -217,7 +218,8 @@ struct Out {
     /// This session starts on an intra frame; a flush or new parameter sets restart the wait.
     wait_for_idr: bool,
     timebase: Option<CFRetained<CMTimebase>>,
-    pacing: Pacing,
+    /// (media pts, depth) this layer's timebase was last anchored at.
+    anchor: Option<(i64, u32)>,
     /// Last rect handed to the host — placing is a main-thread hop, so it happens on change only.
     rect: [i32; 8],
 }
@@ -284,7 +286,7 @@ fn sync_outputs(outs: &mut Vec<Out>, want: &[SinkSurface], order: &mut Vec<Strin
                     layer,
                     wait_for_idr: true,
                     timebase: None,
-                    pacing: Pacing::default(),
+                    anchor: None,
                     rect,
                 });
             }
@@ -312,6 +314,7 @@ fn decode_loop(hevc: bool, rx: &Receiver<Cmd>, shared: &Shared) {
     let mut sets = ParameterSets::default();
     let mut format: Option<CFRetained<CMFormatDescription>> = None;
     let mut outs: Vec<Out> = Vec::new();
+    let mut pacing = Pacing::default();
     let mut order: Vec<String> = Vec::new();
     let mut applied_rev = u64::MAX; // force one sync before the first frame
 
@@ -369,6 +372,11 @@ fn decode_loop(hevc: bool, rx: &Receiver<Cmd>, shared: &Shared) {
                 }
                 let depth = shared.buffer_frames.load(Ordering::Relaxed);
                 let pts = ts90k as i64;
+                // Once per frame for the stream, not per layer: each layer only keeps its anchor.
+                if pacing.observe(pts) {
+                    outs.iter_mut().for_each(|o| o.anchor = None);
+                }
+                let paced = pacing.paced(depth);
                 // Computed at most once per AU, and only while some session is waiting for one.
                 let mut intra: Option<bool> = None;
                 // ONE sample per frame, enqueued into every live layer: CMSampleBuffer is
@@ -386,7 +394,7 @@ fn decode_loop(hevc: bool, rx: &Receiver<Cmd>, shared: &Shared) {
                             );
                             out.layer.0.flush();
                             out.wait_for_idr = true;
-                            out.pacing.anchor = None;
+                            out.anchor = None;
                             continue;
                         }
                         if out.layer.0.status() == AVQueuedSampleBufferRenderingStatus::Failed {
@@ -407,9 +415,10 @@ fn decode_loop(hevc: bool, rx: &Receiver<Cmd>, shared: &Shared) {
                         out.wait_for_idr = false;
                     }
 
-                    // Depth > 0 paces on this session's control timebase; depth 0 displays
-                    // immediately. Switching depth re-anchors the timeline.
-                    if depth == 0 {
+                    // Paced on this session's control timebase, or displayed on arrival (depth 0,
+                    // no B-frames). Switching depth re-anchors the timeline.
+                    if !paced {
+                        out.anchor = None;
                         if out.timebase.take().is_some() {
                             unsafe { out.layer.0.setControlTimebase(None) };
                         }
@@ -428,11 +437,11 @@ fn decode_loop(hevc: bool, rx: &Receiver<Cmd>, shared: &Shared) {
                                 }
                             },
                         };
-                        out.pacing.schedule(&tb, pts, depth);
+                        pacing.schedule(&mut out.anchor, &tb, pts, depth);
                     }
 
                     if sample.is_none() {
-                        match make_sample(hevc, desc, &au, pts, depth == 0, !show) {
+                        match make_sample(hevc, desc, &au, pts, !paced, !show) {
                             Ok(s) => sample = Some(s),
                             Err(e) => {
                                 shared.fail(e);
@@ -471,46 +480,98 @@ fn new_timebase() -> Result<CFRetained<CMTimebase>, String> {
     }
 }
 
-/// Presentation pacing for smoothing-buffer depths > 0 (the Android sink's logic): the
-/// timebase is anchored so that a frame's PTS falls `depth × frame-interval` after now; the EMA
-/// of the media frame interval sizes that cushion; a timeline jump or a changed depth re-anchors.
+/// A step back larger than this (0.5 s) is a timeline jump, not a B-frame.
+const MAX_REORDER: i64 = 45_000;
+
+/// Presentation pacing (the Android sink's logic), anchored so a frame's PTS falls `depth × interval`
+/// after now. B-frames arrive in decode order, so such a stream is always paced, with the step back added.
 #[derive(Default)]
 struct Pacing {
-    /// (media pts at anchor, depth) — once anchored, the timebase runs on its own.
-    anchor: Option<(i64, u32)>,
     /// EMA of the media-time frame interval (90 kHz ticks); seeds at 60 fps.
     interval: i64,
-    last_pts: Option<i64>,
+    /// Highest PTS so far, and frames seen since it last moved.
+    max_pts: Option<i64>,
+    since_max: i64,
+    /// Deepest step back below `max_pts` (90 kHz ticks), and how many steps back so far.
+    reorder: i64,
+    backsteps: u32,
 }
 
+/// Steps back before a stream counts as reordering: one late frame on a plain stream must not.
+const REORDER_STEPS: u32 = 3;
+
 impl Pacing {
-    fn schedule(&mut self, tb: &CMTimebase, pts: i64, depth: u32) {
+    /// Once per access unit, before `schedule`. True on a timeline jump: every anchor is stale.
+    fn observe(&mut self, pts: i64) -> bool {
         if self.interval == 0 {
             self.interval = 1500; // 60 fps in 90 kHz ticks
         }
-        if let Some(last) = self.last_pts {
-            let delta = pts - last;
-            if (450..=9000).contains(&delta) {
-                self.interval += (delta - self.interval) / 8;
+        self.since_max += 1;
+        match self.max_pts {
+            Some(max) if pts > max => {
+                // The top PTS moves by one interval per frame on average, B-frames included.
+                let per_frame = (pts - max) / self.since_max;
+                if (450..=9000).contains(&per_frame) {
+                    self.interval += (per_frame - self.interval) / 8;
+                }
+                self.max_pts = Some(pts);
+                self.since_max = 0;
+                pts - max > MAX_REORDER
+            }
+            Some(max) if max - pts <= MAX_REORDER => {
+                self.reorder = self.reorder.max(max - pts);
+                self.backsteps = self.backsteps.saturating_add(1);
+                false
+            }
+            Some(_) => {
+                self.max_pts = Some(pts);
+                self.since_max = 0;
+                true
+            }
+            None => {
+                self.max_pts = Some(pts);
+                self.since_max = 0;
+                false
             }
         }
-        self.last_pts = Some(pts);
-        let lead = depth as i64 * self.interval;
+    }
+
+    fn reorders(&self) -> bool {
+        self.backsteps >= REORDER_STEPS
+    }
+
+    /// Display on arrival only when nothing asks for a cushion and the stream never steps back.
+    fn paced(&self, depth: u32) -> bool {
+        depth > 0 || self.reorders()
+    }
+
+    fn schedule(&self, anchor: &mut Option<(i64, u32)>, tb: &CMTimebase, pts: i64, depth: u32) {
+        // B-frames get two frames minimum: one is less than Wi-Fi jitter and re-anchors keep hitching.
+        let min_frames = if self.reorders() { 2 } else { 1 };
+        let lead = depth.max(min_frames) as i64 * self.interval;
+        let late_ok = if self.reorders() { self.interval } else { 0 };
+        // Frames still to come sit no lower than this.
+        let reorder = if self.reorders() { self.reorder } else { 0 };
+        let floor = self.max_pts.unwrap_or(pts) - reorder;
         // SAFETY: plain timebase reads/writes.
         unsafe {
             let now = tb.time();
-            let now_ticks = if now.timescale == TIMESCALE { now.value } else { now.value * TIMESCALE as i64 / now.timescale.max(1) as i64 };
-            let re_anchor = match self.anchor {
+            let now_ticks = if now.timescale == TIMESCALE {
+                now.value
+            } else {
+                (now.value as i128 * TIMESCALE as i128 / now.timescale.max(1) as i128) as i64
+            };
+            let re_anchor = match *anchor {
                 Some((_, d)) if d == depth => {
                     // Drifted past the cushion or behind the clock: re-anchor (no runaway schedule).
                     let due_in = pts - now_ticks;
-                    !(0..=lead + 9000).contains(&due_in)
+                    !(-late_ok..=lead + reorder + 9000).contains(&due_in)
                 }
                 _ => true,
             };
             if re_anchor {
-                tb.set_time(CMTime::new(pts - lead, TIMESCALE));
-                self.anchor = Some((pts, depth));
+                tb.set_time(CMTime::new(floor - lead, TIMESCALE));
+                *anchor = Some((pts, depth));
             }
         }
     }
@@ -770,5 +831,39 @@ mod tests {
         assert!(sets.absorb(false, &au));
         assert!(!sets.absorb(false, &au), "identical sets must not count as a change");
         assert_eq!(sets.sps.len(), 1);
+    }
+
+    #[test]
+    fn pacing_learns_b_frame_order() {
+        // 30 fps, two B-frames: decode order I0 P3 B1 B2 P6 B4 B5 ...
+        let mut p = Pacing::default();
+        for gop in 0..40i64 {
+            let base = gop * 9000;
+            for k in if gop == 0 { vec![0, 3, 1, 2] } else { vec![3, 1, 2] } {
+                p.observe(base + k * 3000);
+            }
+        }
+        assert!(p.reorders());
+        assert!(p.paced(0), "a stream that steps back must be paced at depth 0");
+        assert_eq!(p.reorder, 6000);
+        assert!((2900..=3100).contains(&p.interval), "interval {}", p.interval);
+    }
+
+    #[test]
+    fn pacing_leaves_plain_streams_alone() {
+        let mut p = Pacing::default();
+        for i in 0..100i64 {
+            p.observe(i * 3000);
+        }
+        assert!(!p.paced(0));
+        assert!(p.paced(2));
+        assert_eq!(p.reorder, 0);
+        assert!((2900..=3100).contains(&p.interval), "interval {}", p.interval);
+        // One late frame does not make a plain stream reorder.
+        assert!(!p.observe(98 * 3000));
+        assert!(!p.paced(0));
+        // A restart far back is a jump, not a B-frame.
+        assert!(p.observe(0));
+        assert!(!p.paced(0));
     }
 }

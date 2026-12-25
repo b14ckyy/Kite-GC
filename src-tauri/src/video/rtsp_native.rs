@@ -111,6 +111,7 @@ pub enum Started {
 
 /// RTP 32-bit timestamp → monotonic 64-bit 90 kHz ticks for the sink's sample times.
 #[cfg(any(target_os = "windows", target_os = "android", target_os = "linux", target_os = "macos", target_os = "ios"))]
+#[cfg_attr(any(target_os = "macos", target_os = "ios"), allow(dead_code))] // Apple feeds the sink `RecordTs`.
 #[derive(Default)]
 struct SinkTs {
     unwrapped: u64,
@@ -118,6 +119,7 @@ struct SinkTs {
 }
 
 #[cfg(any(target_os = "windows", target_os = "android", target_os = "linux", target_os = "macos", target_os = "ios"))]
+#[cfg_attr(any(target_os = "macos", target_os = "ios"), allow(dead_code))]
 impl SinkTs {
     fn unwrap(&mut self, ts: u32) -> u64 {
         if let Some(prev) = self.last {
@@ -441,8 +443,13 @@ impl NativeRtsp {
                                 }
                             }
                         }
+                        let record_time = record_ts.next(frame.rtp_timestamp);
+                        // Apple's display layer orders frames by PTS itself, so B-frames must step back.
+                        #[cfg(any(target_os = "macos", target_os = "ios"))]
+                        let ts = record_time;
+                        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
                         let ts = sink_ts.as_mut().unwrap().unwrap(frame.rtp_timestamp);
-                        recorder.feed(frame.codec, &frame.data, record_ts.next(frame.rtp_timestamp));
+                        recorder.feed(frame.codec, &frame.data, record_time);
                         if let Some(sink) = sink_slot.lock().unwrap().as_ref() {
                             sink.push(frame.data, ts);
                             if let Some(e) = sink.error() {
