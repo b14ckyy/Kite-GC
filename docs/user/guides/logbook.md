@@ -239,6 +239,9 @@ A flight can leave the logbook in three forms:
 | **Blackbox** (desktop) | the original onboard log stored with the flight: `.bbl` / `.txt`, `.bin` or `.ulg` | analysis in the firmware's own tools |
 | **Track** | the flown path as **KMZ / KML**, **GPX** or **CSV** | Google Earth and other map tools |
 
+While the [Airspace Manager](airspace.md) is switched on, **Track** first asks where the track goes:
+into a file, or onto the map as a [temporary layer](airspace.md#a-flight-track-as-a-layer).
+
 A **Track** as KMZ, KML or GPX states heights above mean sea level. Their shape is the flight
 controller's altitude estimate; the GPS altitude sets the level, averaged over a minute either side, so
 neither whole-metre GPS steps nor a GPS height that wanders for some seconds show in the track. A

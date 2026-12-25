@@ -156,7 +156,7 @@ The **Custom Layer** block at the end of the panel's settings view has three but
 | Button | What it does |
 |---|---|
 | **Add Layer** | Imports a file as a permanent layer. Kite keeps a copy in its data folder and shows the layer again after a restart. |
-| **Open** | Shows a file as the **temporary** layer until you press **Clear** or close Kite. Nothing is stored. There is one temporary layer: opening another file replaces it. |
+| **Open** | Shows a file as the **temporary** layer until you press **Clear** or close Kite. Nothing is stored. There is one temporary layer: while it has content, Kite asks whether to **Replace** it or to **Add** the file to it. |
 | **Clear** | Removes the temporary layer. |
 
 A new layer starts with every switch on. The copy is the file as it was when you added it: later
@@ -168,7 +168,7 @@ Manager opens on its settings view and the window shows two drop zones.
 | Drop | Zone label | Result |
 |---|---|---|
 | On the Airspace Manager panel | **Import as layer** | Every dropped file is added as a permanent layer. |
-| Anywhere else | **Show temporarily** | The first dropped file opens as the temporary layer. |
+| Anywhere else | **Show temporarily** | The first dropped file opens as the temporary layer, with the same question while the layer has content. |
 
 A drag that leaves the window without a drop puts the panels back as they were. A drop that also holds
 logs or mission files is handled as those, and the KML / KMZ files in it are not taken as layers.
@@ -177,6 +177,40 @@ While the Airspace Manager is switched off, the drop first asks **Airspace Manag
 **Switch on** switches it on and goes on with the drop, **Cancel** drops nothing. Without the panel's
 tab in the rail (it is hidden then, unless a flight controller with zones is connected) the drag offers
 only **Show temporarily**.
+
+### Several sources in the temporary layer
+
+**Add** puts a file or a flight track next to what the temporary layer already holds, for example to
+compare two flights or a flight with a planned corridor:
+
+- Each source is **one group** of the layer, named after its document, with its own 2D / 3D switch.
+  The layer is named after its first source and the number of sources added to it, as in
+  `Corridor + 2`.
+- With the first addition, the groups of the file that was there alone become one group for that
+  file, and all groups start switched on. The layer's own 2D / 3D switch stays as it is.
+- The [limits](#limits-and-platform-notes) hold for the layer as a whole. A source that would take it
+  over them is refused with a message, and the layer stays as it was. This includes icons: a source
+  whose icons would take the layer over their limits is refused too, not shown without them.
+
+### A flight track as a layer
+
+While the Airspace Manager is switched on, the **Track** button of a flight in the
+[logbook](logbook.md#exporting) first asks **Where should the track go?**:
+
+| Choice | Result |
+|---|---|
+| **Save as File** | The track is exported to a file, as without the Airspace Manager. |
+| **Map Layer** | The track becomes the temporary layer. The button reads **Replace Map Layer** while the layer has content, which it then replaces. |
+| **Add to Map Layer** | The track is added to what the temporary layer holds. Offered only while it has content. |
+
+The layer is the line the KML export writes, at the
+[heights of the track export](logbook.md#exporting). Flight tracks get one of six colours by their
+position in the layer, so that two tracks differ; a file that was opened keeps its own colours. The
+map on screen moves to frame the new track, and the 3D map leaves a follow camera for it.
+
+On the 3D map the track of a running replay is drawn 1 m above these heights, like the aircraft, so
+that the model does not sink into the ground. The layer of a flight with sea-level heights therefore
+lies 1 m below its own replay track.
 
 ### The layer list
 
