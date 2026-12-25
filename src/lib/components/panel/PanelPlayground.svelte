@@ -13,7 +13,9 @@
   import Foldout from './Foldout.svelte';
   import HoldToConfirm from './HoldToConfirm.svelte';
   import Dialog from './Dialog.svelte';
-  import Confirmation, { type ConfirmationOption } from './Confirmation.svelte';
+  import Confirmation from './Confirmation.svelte';
+  import FormDialog from './FormDialog.svelte';
+  import type { DialogOption } from './DialogButtonRow.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
 
   let { initial = 'compact', label = 'Panel' }:
@@ -37,7 +39,7 @@
     name: string;
     title: string;
     message: string;
-    options?: ConfirmationOption[];
+    options?: DialogOption[];
     checkbox?: { label: string; checked?: boolean };
   }
   const cfCases: CfCase[] = [
@@ -129,7 +131,96 @@
     cfResult = (value ?? 'closed without a button') + (cfOpen?.checkbox ? `, checkbox ${checked ? 'on' : 'off'}` : '');
     cfOpen = null;
   }
+
+  let fmOpen = $state<'short' | 'long' | null>(null);
+  let fmBlocking = $state(true);
+  let fmOpenBlocking = $state(true);
+  let fmTall = $state(false);
+  let fmWEdit = $state(640);
+  let fmHEdit = $state(450);
+  let fmW = $state(640);
+  let fmH = $state(450);
+  let fmResult = $state('none yet');
+  // Demo fields. The long form's Save stays disabled until it has a name.
+  let fmName = $state('');
+  let fmCells = $state(6);
+  let fmCapacity = $state(5000);
+  let fmWeight = $state(1200);
+  let fmGear = $state(false);
+  let fmCycles = $state(0);
+  let fmHours = $state(0);
+  let fmMah = $state(0);
+  let fmCharges = $state(0);
+
+  const fmOptions = $derived<DialogOption[]>(
+    fmOpen === 'short'
+      ? [
+          { label: 'Cancel', value: 'cancel', side: 'left' },
+          { label: 'Add Usage', value: 'add', variant: 'data', icon: 'add' },
+        ]
+      : [
+          { label: 'Cancel', value: 'cancel', side: 'left' },
+          { label: 'Save', value: 'save', variant: 'data', icon: 'save', disabled: !fmName.trim() },
+        ],
+  );
+
+  function fmSetTall(tall: boolean) {
+    fmTall = tall;
+    fmW = fmWEdit = tall ? 680 : 640;
+  }
+
+  function fmShow(which: 'short' | 'long') {
+    fmOpenBlocking = fmBlocking;
+    fmOpen = which;
+  }
+
+  function fmDone(value: string | null) {
+    fmResult = value ?? 'closed without a button';
+    fmOpen = null;
+  }
 </script>
+
+{#snippet fmSizes()}
+  <NumberStepper label="width" bind:value={fmWEdit} min={240} max={1200} step={10} onchange={() => (fmW = fmWEdit)} />
+  <NumberStepper label="max height" bind:value={fmHEdit} min={100} max={900} step={10} disabled={fmTall} onchange={() => (fmH = fmHEdit)} />
+  <span class="pg-tag">{fmW} x {fmTall ? 'layer' : fmH} px</span>
+{/snippet}
+
+{#snippet fmShort()}
+  <div class="pg-form-hint">Usage this pack saw outside of Kite. It is added to the totals.</div>
+  <div class="pg-form-grid">
+    <div class="pg-fld"><span class="pg-fld-label">Cycles</span><NumberStepper bind:value={fmCycles} min={0} step={0.5} decimals={1} /></div>
+    <div class="pg-fld"><span class="pg-fld-label">Flight hours</span><NumberStepper bind:value={fmHours} min={0} step={0.5} decimals={1} /></div>
+    <div class="pg-fld"><span class="pg-fld-label">Discharged (mAh)</span><NumberStepper bind:value={fmMah} min={0} step={100} decimals={0} /></div>
+    <div class="pg-fld"><span class="pg-fld-label">Charges</span><NumberStepper bind:value={fmCharges} min={0} step={1} decimals={0} /></div>
+  </div>
+{/snippet}
+
+{#snippet fmLong()}
+  <div class="pg-form-grid">
+    <label class="pg-fld"><span class="pg-fld-label">Name *</span><input class="pg-fld-input" type="text" bind:value={fmName} /></label>
+    <label class="pg-fld"><span class="pg-fld-label">Type</span>
+      <select class="pg-fld-input"><option>Airplane</option><option>Multirotor</option><option>VTOL</option><option>Rover</option></select>
+    </label>
+    <label class="pg-fld"><span class="pg-fld-label">Manufacturer</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">Model</span><input class="pg-fld-input" type="text" /></label>
+    <div class="pg-fld"><span class="pg-fld-label">Take-off weight (g)</span><NumberStepper bind:value={fmWeight} min={0} max={50000} step={50} decimals={0} /></div>
+    <div class="pg-fld"><span class="pg-fld-label">Retractable gear</span><Toggle checked={fmGear} onchange={(c) => (fmGear = c)} title="Retractable gear" /></div>
+    <div class="pg-fld"><span class="pg-fld-label">Battery cells</span><NumberStepper bind:value={fmCells} min={1} max={24} step={1} decimals={0} /></div>
+    <div class="pg-fld"><span class="pg-fld-label">Capacity (mAh)</span><NumberStepper bind:value={fmCapacity} min={0} max={100000} step={100} decimals={0} /></div>
+    <label class="pg-fld"><span class="pg-fld-label">Flight controller</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">ESC</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">Motor</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">Propeller</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">Receiver</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">Video transmitter</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">Camera</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">GPS</span><input class="pg-fld-input" type="text" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">In service since</span><input class="pg-fld-input" type="date" /></label>
+    <label class="pg-fld"><span class="pg-fld-label">Serial number</span><input class="pg-fld-input" type="text" /></label>
+  </div>
+  <label class="pg-fld pg-fld-wide"><span class="pg-fld-label">Notes</span><textarea class="pg-fld-input pg-fld-area" rows="3"></textarea></label>
+{/snippet}
 
 {#snippet cfSizes()}
   <NumberStepper label="max width" bind:value={cfMaxWEdit} min={240} max={1200} step={10} onchange={() => (cfMaxW = cfMaxWEdit)} />
@@ -219,6 +310,17 @@
         {@render cfSizes()}
       </div>
       <div class="pg-line">Last result: {cfResult}</div>
+      <div class="pg-note pg-gap">Form (panel/FormDialog.svelte)</div>
+      <div class="pg-gallery">
+        <Button variant="standard" onclick={() => fmShow('short')}>Short form</Button>
+        <Button variant="standard" onclick={() => fmShow('long')}>Long form</Button>
+      </div>
+      <div class="pg-gallery">
+        <span class="pg-inline">blocking <Toggle checked={fmBlocking} onchange={(c) => (fmBlocking = c)} title="blocking (next dialog)" /></span>
+        <span class="pg-inline">tall <Toggle checked={fmTall} onchange={fmSetTall} title="tall: no height limit of its own" /></span>
+        {@render fmSizes()}
+      </div>
+      <div class="pg-line">Last result: {fmResult}</div>
       <div class="pg-note pg-gap">Placeholder content</div>
       {#each Array(8) as _, i}<div class="pg-line">placeholder row {i + 1}</div>{/each}
     {/if}
@@ -280,7 +382,35 @@
   <div class="pg-cf-sizes">{@render cfSizes()}</div>
 {/if}
 
+{#if fmOpen}
+  <FormDialog
+    title={fmOpen === 'short' ? 'Add battery usage' : 'New vehicle'}
+    options={fmOptions}
+    tall={fmTall}
+    blocking={fmOpenBlocking}
+    width={fmW}
+    maxHeight={fmH}
+    onresult={fmDone}
+  >
+    {#if fmOpen === 'short'}{@render fmShort()}{:else}{@render fmLong()}{/if}
+  </FormDialog>
+  <div class="pg-cf-sizes">
+    <span class="pg-inline">tall <Toggle checked={fmTall} onchange={fmSetTall} title="tall: no height limit of its own" /></span>
+    {@render fmSizes()}
+  </div>
+{/if}
+
 <style>
+  /* Demo form fields, the look of the vehicle and battery forms. */
+  .pg-form-hint { font-size: 12px; color: #bbb; margin-bottom: 8px; }
+  .pg-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .pg-fld { display: block; }
+  .pg-fld-wide { margin-top: 6px; }
+  .pg-fld-label { display: block; font-size: 11px; font-weight: 600; color: #949494; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
+  .pg-fld-input { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; font-size: 12px; color: #e0e0e0; background: #434343; border: 1px solid #555; border-radius: 4px; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  .pg-fld-input:focus { outline: none; border-color: #37a8db; }
+  .pg-fld-area { height: auto; padding: 5px 8px; resize: vertical; }
+
   .pg-switcher {
     position: fixed;
     top: 58px;

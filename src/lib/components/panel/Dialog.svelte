@@ -14,7 +14,6 @@
     width,
     maxWidth = undefined,
     maxHeight = undefined,
-    titleAlign = 'left',
     onclose = undefined,
     closeOnBackdrop = false,
     framed = true,
@@ -31,7 +30,6 @@
     maxWidth?: number;
     /** px; a cap inside the layer limit; above it the body scrolls. */
     maxHeight?: number;
-    titleAlign?: 'left' | 'center';
     /** Escape and (with `closeOnBackdrop`) a backdrop click. Absent: Escape is left alone. */
     onclose?: () => void;
     closeOnBackdrop?: boolean;
@@ -105,7 +103,7 @@
     style:--kdlg-max-h={maxHeight !== undefined ? `${maxHeight}px` : undefined}
     bind:this={box}
   >
-    {#if title}<div class="kdlg-title" class:kdlg-title-center={titleAlign === 'center'} id={`${uid}-title`}>{title}</div>{/if}
+    {#if title}<div class="kdlg-title" id={`${uid}-title`}>{title}</div>{/if}
     <div class="kdlg-body" class:kdlg-framed={framed}>{@render children()}</div>
     {#if buttons}<div class="kdlg-buttons">{@render buttons()}</div>{/if}
   </div>
@@ -154,7 +152,6 @@
     color: #e0e0e0;
     margin-bottom: 10px;
   }
-  .kdlg-title-center { text-align: center; }
 
   .kdlg-body {
     flex: 0 1 auto;
