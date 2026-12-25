@@ -2157,7 +2157,7 @@ server, or Kite cannot play the stream. Which helper is needed depends on how yo
 <tbody>
 <tr>
 <td><strong>Native RTSP client</strong></td>
-<td>with the <em>Native RTSP client</em> toggle in the Video panel on (the default); Android and iPad always use it and have no toggle</td>
+<td>with the <em>Native RTSP client</em> toggle in the Video panel on (the default); Android, iPhone and iPad always use it and have no toggle</td>
 <td><strong>no helper at all</strong>: no MediaMTX, no ffmpeg</td>
 </tr>
 <tr>
@@ -2228,7 +2228,7 @@ side an unplayable stream and an unreachable one look much alike, so on the clas
 cannot play retries forever instead of reporting a codec problem.</p>
 <ul>
 <li><strong>The codec.</strong> Over RTSP Kite supports <strong>H.264 and MJPEG</strong> everywhere. <strong>HEVC/H.265</strong> plays only
-  where the <strong>Native RTSP client</strong> decodes (Android and iPad always; Windows, Linux and macOS with the
+  where the <strong>Native RTSP client</strong> decodes (Android, iPhone and iPad always; Windows, Linux and macOS with the
   client on, the default; Windows additionally needs the "HEVC Video Extensions"), plus macOS on the
   classic path, whose browser engine plays HEVC itself. A stream in a codec the classic path cannot
   play on your system (HEVC elsewhere, and often VP8, VP9 or AV1) can fail in exactly this way there.

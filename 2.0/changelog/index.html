@@ -1771,19 +1771,18 @@ backup. A step that closes the door behind you is a major version.
 Wi-Fi links. It comes from Google Play or as an APK download. <a href="https://github.com/b14ckyy/Kite-GC/pull/79">#79</a></p>
 <p><strong>iPhone and iPad</strong> get a native app as well, contributed by Sebastian Kumor: the phone
 interface on the iPhone, the tablet interface on the iPad, connected over Bluetooth LE or
-the network (TCP / UDP) — these devices have no serial port. The iPad plays RTSP video
+the network (TCP / UDP) — these devices have no serial port. Both play RTSP video
 with hardware decoding. The app is a public beta on
 <a href="https://testflight.apple.com/join/nHHaavXa">TestFlight</a>; the App Store version follows later.
-<a href="https://github.com/b14ckyy/Kite-GC/pull/16">#16</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/221">#221</a></p>
+<a href="https://github.com/b14ckyy/Kite-GC/pull/16">#16</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/221">#221</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/444">#444</a></p>
 <p>On every mobile device, features the device cannot provide are hidden.</p>
 <p><strong>Phones have their own interface.</strong> In landscape the map fills the whole screen. A
 chain-link button opens the connection pop-out, and the instruments sit in a <strong>widget
 column</strong> on the right edge with two swipeable pages, plus three slots on the map's bottom
 edge. Long-press a widget to rearrange or resize it. <a href="https://github.com/b14ckyy/Kite-GC/pull/102">#102</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/173">#173</a></p>
-<p><strong>Video on an Android phone</strong> sits in a docked window at the bottom-right of the map; a
-camera button parks it and brings it back. It can also run in the Video widget of the
-column, and a double-tap swaps map and video. Video on the iPhone is being looked into
-but is not available yet. <a href="https://github.com/b14ckyy/Kite-GC/pull/105">#105</a></p>
+<p><strong>Video on a phone</strong> sits in a docked window at the bottom-right of the map; a camera
+button parks it and brings it back. It can also run in the Video widget of the column,
+and a double-tap swaps map and video. <a href="https://github.com/b14ckyy/Kite-GC/pull/105">#105</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/444">#444</a></p>
 <p><strong>The screen stays on while the aircraft is armed.</strong> Connected but disarmed, the device's
 own screen timeout applies. A continuous raw recording, or a telemetry feed that does not
 report arming, keeps the screen on for the whole connection, and <strong>Stay awake without
@@ -1798,9 +1797,9 @@ it again for a later update.</p>
 <details class="info">
 <summary>Native RTSP video — hardware decode, two surfaces, a window of its own</summary>
 <p>Kite has its <strong>own RTSP client</strong> and decodes H.264/H.265 with the <strong>operating system's
-hardware decoder</strong> on Windows, Android, Linux, macOS and iPad. RTSP no longer needs the
+hardware decoder</strong> on Windows, Android, Linux, macOS, iPad and iPhone. RTSP no longer needs the
 external video engine, which lowers latency and CPU load; on the desktop the classic engine
-can still be selected in the Video panel. <a href="https://github.com/b14ckyy/Kite-GC/pull/85">#85</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/88">#88</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/89">#89</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/126">#126</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/221">#221</a></p>
+can still be selected in the Video panel. <a href="https://github.com/b14ckyy/Kite-GC/pull/85">#85</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/88">#88</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/89">#89</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/126">#126</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/221">#221</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/444">#444</a></p>
 <p><strong>Two places at once (desktop).</strong> The picture runs in the Video widget and in the floating
 window or the fullscreen swap at the same time. <a href="https://github.com/b14ckyy/Kite-GC/pull/129">#129</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/132">#132</a> · <a href="https://github.com/b14ckyy/Kite-GC/pull/135">#135</a></p>
 <p><strong>A window of its own (desktop).</strong> A button on the floating window moves the picture into
@@ -1997,8 +1996,8 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <p><em>Video</em></p>
 <ul>
 <li><strong>Native RTSP video client</strong> — Kite's own RTSP client with the operating system's hardware
-  decoder (H.264/H.265) on Windows <a href="https://github.com/b14ckyy/Kite-GC/pull/85">#85</a>, Android <a href="https://github.com/b14ckyy/Kite-GC/pull/88">#88</a>, Linux <a href="https://github.com/b14ckyy/Kite-GC/pull/89">#89</a>, macOS <a href="https://github.com/b14ckyy/Kite-GC/pull/126">#126</a> and iPad
-  <a href="https://github.com/b14ckyy/Kite-GC/pull/221">#221</a>. No video on iPhone yet.</li>
+  decoder (H.264/H.265) on Windows <a href="https://github.com/b14ckyy/Kite-GC/pull/85">#85</a>, Android <a href="https://github.com/b14ckyy/Kite-GC/pull/88">#88</a>, Linux <a href="https://github.com/b14ckyy/Kite-GC/pull/89">#89</a>, macOS <a href="https://github.com/b14ckyy/Kite-GC/pull/126">#126</a>, iPad
+  <a href="https://github.com/b14ckyy/Kite-GC/pull/221">#221</a> and iPhone <a href="https://github.com/b14ckyy/Kite-GC/pull/444">#444</a>.</li>
 <li><strong>Rotate the video by 180°</strong> — for a camera mounted upside down; beside the mirror switch in
   the Video panel. <a href="https://github.com/b14ckyy/Kite-GC/pull/85">#85</a></li>
 <li><strong>RTSP: a stream that cannot play says why</strong> — an unsupported codec, an address that is not

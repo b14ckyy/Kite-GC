@@ -1974,7 +1974,7 @@ whether telemetry arrived over MSP or MAVLink.</p>
   modified) for the flight log, vehicle and battery libraries.</li>
 <li><strong>Video</strong> (<code>video/</code>) has Kite's own RTSP client (<code>video/rtsp/</code>) feeding a native hardware decode sink
   per OS — Media Foundation + D3D11 (Windows), GStreamer (Linux), VideoToolbox through
-  <code>AVSampleBufferDisplayLayer</code> (macOS, iPad), MediaCodec (Android) — that draws into a native layer
+  <code>AVSampleBufferDisplayLayer</code> (macOS, iOS), MediaCodec (Android) — that draws into a native layer
   below the transparent WebView. The classic path (MediaMTX / ffmpeg helpers) and native capture
   remain beside it.</li>
 <li><strong>Further feature modules</strong> include <code>telemetry_api/</code> (read-only JSON telemetry over TCP / UDP / HTTP),
@@ -1983,7 +1983,7 @@ whether telemetry arrived over MSP or MAVLink.</p>
   paths: Android <code>content://</code> and iOS <code>file://</code> included).</li>
 <li><strong>Platform layer:</strong> <code>src-tauri/src/android/</code> (JNI into the Kotlin side), <code>ios_device.rs</code>, and
   <code>link_presence.rs</code> (Android foreground service, screen-awake rule on every platform). The frontend
-  reads capability flags from <code>src/lib/platform.ts</code> (<code>isPhone</code>, <code>hasVideo</code>, <code>hasRcControl</code>, …) and
+  reads capability flags from <code>src/lib/platform.ts</code> (<code>isPhone</code>, <code>hasSerialPorts</code>, <code>hasRcControl</code>, …) and
   hides what a platform cannot do.</li>
 </ul>
 <h2 id="frontend-svelte-5">Frontend (Svelte 5)<a class="headerlink" href="#frontend-svelte-5" title="Permanent link">¶</a></h2>
