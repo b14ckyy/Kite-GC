@@ -148,7 +148,7 @@
   import { setNativeRightBound, MAX_SURFACES as NATIVE_SURFACE_CAP } from "$lib/controllers/nativeVideo";
   import { doubleTap, mouseDoubleClick } from "$lib/helpers/doubleTap";
   import { startFloatMove, startFloatResize } from "$lib/helpers/floatWindowGestures";
-  import { initVideo, videoState, videoStream, bindVideoEl, setMapLocation, reportMjpegError, setVideoWidgetActive, floatFrameRect, togglePhoneDockCompact, PHONE_DOCK_COMPACT, FLOAT_BEZEL_PX, FLOAT_MARGIN_PX, FLOAT_BTN_PX, FLOAT_BTN_GAP_PX } from "$lib/stores/video";
+  import { initVideo, videoState, videoDetached, videoStream, bindVideoEl, setMapLocation, reportMjpegError, setVideoWidgetActive, floatFrameRect, togglePhoneDockCompact, PHONE_DOCK_COMPACT, FLOAT_BEZEL_PX, FLOAT_MARGIN_PX, FLOAT_BTN_PX, FLOAT_BTN_GAP_PX } from "$lib/stores/video";
   import { canvasSink, mjpegSink } from "$lib/controllers/mjpegSink";
   import { nativeSurface, activeNativeSurfaces } from "$lib/controllers/nativeVideo";
   import { lowPowerActive } from "$lib/stores/lowPower";
@@ -374,7 +374,7 @@
    *  the dock shows none. */
   let bottomTilesLeft = $state(Infinity);
   const videoDockedUnderPanels = $derived(
-    !phoneUi && $videoState.enabled && !$videoState.undocked && $videoState.floating && $videoState.floatSnapped,
+    !phoneUi && $videoState.enabled && !$videoDetached && $videoState.floating && $videoState.floatSnapped,
   );
   const panelLeftOfDockTiles = $derived(
     $panelDockRight > 0 && $panelDockRight + PANEL_VIDEO_GAP_PX * uiScale <= bottomTilesLeft,
@@ -395,7 +395,7 @@
   // snapped window with the button on its right while it is out, the button alone in the corner
   // while it is parked or moved away. Nothing while no source is active (no window, no button).
   const videoReserve = $derived(
-    !$videoState.enabled || $videoState.undocked
+    !$videoState.enabled || $videoDetached
       ? 0
       : ($videoState.floating && $videoState.floatSnapped ? floatW + FLOAT_BTN_GAP_PX : 0) +
         FLOAT_MARGIN_PX + FLOAT_BTN_PX + FLOAT_BTN_GAP_PX,
