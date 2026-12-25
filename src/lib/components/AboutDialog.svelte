@@ -14,6 +14,7 @@
   } from '$lib/buildInfo';
   import { THIRD_PARTY_LICENSES, SUPPORTED_FIRMWARE } from '$lib/config/thirdPartyLicenses';
   import { deviceProfile } from '$lib/platform';
+  import { viewportWidths, viewportIsStale } from '$lib/helpers/viewportGuard';
   import Dialog from '$lib/components/panel/Dialog.svelte';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -49,6 +50,9 @@
     const dpr = Math.round(window.devicePixelRatio * 100) / 100;
     const rem = Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) * 10) / 10;
     const parts = [engineLabel(), `${w}×${h} @${dpr}`, `${rem}px`, `insets ${safeInsets()}`];
+    // Only shown when it disagrees with the window: the sign of a stale viewport.
+    const vp = viewportWidths();
+    if (viewportIsStale(vp)) parts.push(`page ${vp.page} · vw ${vp.vw}`);
     if (deviceProfile) parts.push(deviceProfile);
     return parts.join(' · ');
   }

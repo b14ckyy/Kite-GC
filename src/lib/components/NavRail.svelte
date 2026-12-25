@@ -81,7 +81,7 @@
     transition: left 0.3s ease;
     /* Bound the rail between toolbar and status bar and let it scroll (hidden scrollbar, exact 42px width) —
        otherwise `.ui-root`'s overflow clips the last icons silently on short windows / high UI scale. In logical
-       px: `.ui-scale` is 100vh / --ui-scale tall (65 = toolbar 53 + 12, 30 = status bar 24 + 6). */
+       px: `.ui-scale` is the page height / --ui-scale tall (65 = toolbar 53 + 12, 30 = status bar 24 + 6). */
     max-height: calc(100vh / var(--ui-scale, 1) - 65px - 30px);
     overflow-y: auto;
     overflow-x: hidden;
