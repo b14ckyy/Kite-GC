@@ -12,7 +12,7 @@
   import type { FcInfo, PortInfo, BleDeviceInfo, TransportType, ProtocolType } from "$lib/stores/connection";
   import { settings } from "$lib/stores/settings";
   import { tickSnapshot } from "$lib/helpers/telemetryTick.svelte";
-  import { isAndroid, isMobile, isTablet, isPhone as isPhoneDevice, hasSerialPorts, hasVideo, hasRcControl, logPlayerWidth, deviceProfile } from "$lib/platform";
+  import { isAndroid, isMobile, isTablet, isPhone as isPhoneDevice, hasSerialPorts, hasRcControl, logPlayerWidth, deviceProfile } from "$lib/platform";
   import { isDebugMode } from "$lib/stores/debug";
   import { telemetry, altReference, groundAnchor, groundAnchorPending, resolveTrueMsl, gpsInject } from "$lib/stores/telemetry";
   import { startRadarListeners, configureRadar, setRadarCenter, setRadarNode } from "$lib/stores/radarTracking";
@@ -3416,7 +3416,7 @@
   const PHONE_CTL_STEP_PX = 46; // 38 px button + 8 px gap, as the corner column
   const phoneSearchShown = $derived(phoneUi && !mapInFrame);
   const phoneSearchBottomPx = $derived(
-    8 + PHONE_CTL_STEP_PX * (hasVideo && ($videoState.status === 'live' || $videoState.reconnecting) && !phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed') ? 3 : 2),
+    8 + PHONE_CTL_STEP_PX * (($videoState.status === 'live' || $videoState.reconnecting) && !phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed') ? 3 : 2),
   );
 
   // The video store needs it: Start then leaves the floating window parked — the tile is the picture.
@@ -4531,7 +4531,6 @@
     <PhoneBottomChips {telem} />
   </div>
   <!-- Docked video window + its toggle (PHONE_VIDEO.md) — the phone's floating window. -->
-  {#if hasVideo}
   <PhoneVideoDock
     left={dockLeft}
     top={dockTop}
@@ -4540,7 +4539,6 @@
     widgetActive={phoneCtrl.isPhoneWidgetActive(phoneWidgets, 'videoFeed')}
     onopenpanel={showVideoPanel}
   />
-  {/if}
   {#if phoneSearchShown}
     <div class="phone-map-search" style:--ms-bottom="{phoneSearchBottomPx}px">
       <MapSearch variant="phone" />
