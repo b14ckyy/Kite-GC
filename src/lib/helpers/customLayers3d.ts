@@ -19,6 +19,8 @@ export interface CustomLayers3dHost {
 }
 
 export interface CustomLayers3d {
+  /** The scene's geoid offset was replaced: MSL shapes placed with the old one are rebuilt now. */
+  geoidChanged(): void;
   destroy(): void;
 }
 
@@ -483,12 +485,14 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
     scene.requestRender();
   }
 
-  /** The scene's geoid offset changes on a source switch; MSL shapes follow on the next camera stop. */
+  /** Called when the scene's offset is replaced, and on every camera stop: an offset that became known after a
+   *  source switch replaces none and arrives only here. */
   function checkGeoid() {
     const g = host.geoidOffset();
     let stale = false;
     for (const [id, b] of built) {
       if (b.geoid === null || Math.abs(b.geoid - g) <= GEOID_TOLERANCE_M) continue;
+      console.log(`[map-layers] 3D layer ${id}: geoid offset ${b.geoid.toFixed(1)} -> ${g.toFixed(1)} m, rebuilding`);
       drop(id, b);
       stale = true;
     }
@@ -520,6 +524,7 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
   });
 
   return {
+    geoidChanged: checkGeoid,
     destroy() {
       destroyed = true;
       unsub();

@@ -1422,6 +1422,23 @@ pub async fn flightlog_export_track(
     terrain: tauri::State<'_, crate::terrain::TerrainProvider>,
 ) -> Result<(), String> {
     use crate::flightlog::track_export;
+    let (flight, track, alt_relative, launch_ground) = load_export_track(flight_id, db_path, &terrain).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::user_file::with_write_path(&output_path, |p| {
+            track_export::export_track(&flight, &track, alt_relative, launch_ground, p)
+        })
+    })
+    .await
+    .map_err(|e| format!("Track export task failed: {}", e))?
+}
+
+/// A flight and its track with what `track_height` needs: whether the stored heights are launch-relative,
+/// and the launch point's terrain height.
+pub(crate) async fn load_export_track(
+    flight_id: i64,
+    db_path: Option<String>,
+    terrain: &crate::terrain::TerrainProvider,
+) -> Result<(Flight, Vec<TelemetryRecord>, bool, Option<f64>), String> {
     let (flight, track, alt_relative) = tauri::async_runtime::spawn_blocking(move || {
         let conn = open_db(&db_path.unwrap_or_default())?;
         let flight = db::get_flight(&conn, flight_id)
@@ -1434,15 +1451,9 @@ pub async fn flightlog_export_track(
         Ok::<_, String>((flight, track, alt_relative))
     })
     .await
-    .map_err(|e| format!("Track export task failed: {}", e))??;
-    let launch_ground = launch_ground(&flight, &track, &terrain).await;
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::user_file::with_write_path(&output_path, |p| {
-            track_export::export_track(&flight, &track, alt_relative, launch_ground, p)
-        })
-    })
-    .await
-    .map_err(|e| format!("Track export task failed: {}", e))?
+    .map_err(|e| format!("Track load task failed: {}", e))??;
+    let launch_ground = launch_ground(&flight, &track, terrain).await;
+    Ok((flight, track, alt_relative, launch_ground))
 }
 
 /// Terrain height at the launch point, which the track heights stand on or start from (None offline, uncached).
@@ -1470,20 +1481,7 @@ pub async fn flightlog_get_track_heights(
     terrain: tauri::State<'_, crate::terrain::TerrainProvider>,
 ) -> Result<TrackHeights, String> {
     use crate::flightlog::track_height;
-    let (flight, track, alt_relative) = tauri::async_runtime::spawn_blocking(move || {
-        let conn = open_db(&db_path.unwrap_or_default())?;
-        let flight = db::get_flight(&conn, flight_id)
-            .map_err(|e| format!("DB error: {}", e))?
-            .ok_or_else(|| "Flight not found".to_string())?;
-        let track = db::get_flight_track(&conn, flight_id)
-            .map_err(|e| format!("DB error: {}", e))?;
-        let alt_relative = db::flight_alt_is_relative(&conn, flight_id)
-            .map_err(|e| format!("DB error: {}", e))?;
-        Ok::<_, String>((flight, track, alt_relative))
-    })
-    .await
-    .map_err(|e| format!("Track heights task failed: {}", e))??;
-    let launch_ground = launch_ground(&flight, &track, &terrain).await;
+    let (_, track, alt_relative, launch_ground) = load_export_track(flight_id, db_path, &terrain).await?;
     let (href, heights) = track_height::track_heights(&track, alt_relative, launch_ground);
     log::info!(
         "Flight {flight_id}: track heights {} for {} rows, launch terrain {launch_ground:?}",

@@ -4,6 +4,7 @@
 // Custom map layers: KML / KMZ bytes -> Kite's shape model (model.rs). The parser is the filter: it
 // keeps what it knows and counts the rest; only unreadable input or an exceeded limit is an error.
 
+mod combine;
 mod kml;
 mod kmz;
 mod layers;

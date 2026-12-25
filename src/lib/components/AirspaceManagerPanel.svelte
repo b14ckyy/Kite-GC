@@ -51,7 +51,7 @@
   import { open as openDialog } from '$lib/helpers/fileDialog';
   import { openFilters } from '$lib/helpers/fileFilters';
   import {
-    mapLayers, importLayer, deleteLayer, setLayerVisible, openTempLayer, clearTempLayer,
+    mapLayers, importLayer, deleteLayer, setLayerVisible, openTempLayer, clearTempLayer, askTempLayerMode,
     type LayerInfo,
   } from '$lib/stores/mapLayers';
 
@@ -535,7 +535,12 @@
     }
   }
   const onAddLayer = () => runLayerAction($t('mapLayers.addTitle'), importLayer, 'mapLayers.importFailed');
-  const onOpenTemp = () => runLayerAction($t('mapLayers.openTitle'), openTempLayer, 'mapLayers.openFailed');
+  async function onOpenTemp() {
+    if (layerBusy) return;
+    const mode = await askTempLayerMode((o) => confirmDialog.show(o), (k) => $t(k));
+    if (!mode) return;
+    await runLayerAction($t('mapLayers.openTitle'), (p) => openTempLayer(p, mode === 'add'), 'mapLayers.openFailed');
+  }
 
   async function onClearTemp() {
     try { await clearTempLayer(); } catch (e) { onerror?.(String(e)); }

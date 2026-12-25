@@ -10,6 +10,8 @@
     label: string;
     value: string;
     danger?: boolean;
+    /** Replaces or overwrites something the user can get back. */
+    warning?: boolean;
     primary?: boolean;
   }
 
@@ -94,6 +96,7 @@
             <button
               class="dialog-btn"
               class:dialog-btn-danger={btn.danger}
+              class:dialog-btn-warning={btn.warning}
               class:dialog-btn-primary={btn.primary}
               onclick={() => close(btn.value)}
             >{btn.label}</button>
@@ -186,6 +189,16 @@
 
   .dialog-btn-danger:hover {
     background: #a52a2a;
+  }
+
+  .dialog-btn-warning {
+    background: #8f5e0f;
+    border-color: #c7851c;
+    color: #fff;
+  }
+
+  .dialog-btn-warning:hover {
+    background: #a86f14;
   }
 
   .dialog-btn-primary {

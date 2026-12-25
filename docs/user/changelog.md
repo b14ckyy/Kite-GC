@@ -19,6 +19,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       colours, with a 2D / 3D switch per folder. See [Custom map layers](guides/airspace.md#custom-map-layers). [#418]
     - **Drop zones** — while a file is dragged over the window, Kite shows what a drop does where and
       brings up the panel that takes it: flight logs, missions and map layers (desktop). [#418]
+    - **Flight tracks as map layers** — the logbook's **Track** button can put a flight on the map as a
+      temporary layer, and several flights or files side by side in it. See [A flight track as a layer](guides/airspace.md#a-flight-track-as-a-layer). [#442]
 
     **Improved**
 
@@ -27,6 +29,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
+[#442]: https://github.com/b14ckyy/Kite-GC/pull/442
 
 ???+ note "2.0 — Release candidate · Pre-release"
 

@@ -862,7 +862,7 @@
     requestAnimationFrame(() => tryFly(0));
   }
 
-  // Camera pitch when a loaded replay track is framed: flat enough to read the height profile.
+  // Camera pitch when a replay track or a layer track is framed: flat enough to read the height profile.
   const TRACK_FRAME_PITCH_DEG = -30;
   const TRACK_FRAME_MIN_RADIUS_M = 100;
 
@@ -1611,11 +1611,11 @@
       if (!skip) applyMapProvider(p);
     });
     // Jump requests (stores/mapFocus). "Show map area" flies only in free look (follow / orbit / FPV own
-    // the camera). A map search (only while 3D is showing) hands the camera over to free look first —
-    // ignoring it would look like a dead search.
+    // the camera). A map search and a track put on the map as a layer (only while 3D is showing) hand the
+    // camera over to free look first — ignoring them would look like a dead action.
     unsubCustomFocus3d = onMapFocus((f) => {
       if (!viewer) return;
-      if (f.source === 'search') {
+      if (f.source !== 'customMap') {
         if (active) void jumpToSearchTarget3d(f);
         return;
       }
@@ -4345,7 +4345,7 @@
         geoidAtCraft = atCraft;
         console.log(`[Map3D] Geoid N: ${geoidOffset.toFixed(1)}m (cesium=${sampled[0].height.toFixed(1)}, groundMSL=${groundMsl.toFixed(1)}${atCraft ? ', at the aircraft' : ''})`);
         // Overlays drawn at the offset this one replaces; the caller re-places mission and track.
-        if (replaced) { void updateAirspaces3D(); updateRadar3D(); void updateGeozones3D(); }
+        if (replaced) { void updateAirspaces3D(); updateRadar3D(); void updateGeozones3D(); customLayers3d?.geoidChanged(); }
         return true;
       } catch (e) {
         console.warn('[Map3D] Geoid sample failed', e);
@@ -6123,10 +6123,10 @@
     e.stopPropagation();
   }
 
-  // ── Map search jump (stores/mapFocus, source 'search') ──
+  // ── Map search and layer track jump (stores/mapFocus, sources 'search' and 'layer') ──
   let searchPin3d: Cesium.Entity | undefined;
   let searchPin3dTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Bumped per search jump: a jump still waiting for its terrain height is dropped by a newer one. */
+  /** Bumped per jump: a jump still waiting for its terrain height is dropped by a newer one. */
   let searchJumpGen3d = 0;
   const SEARCH_PIN_IMG = "data:image/svg+xml;base64," + btoa(SEARCH_PIN_SVG);
 
@@ -6164,10 +6164,12 @@
     return loaded !== undefined && Number.isFinite(loaded) ? loaded : 0;
   }
 
-  /** Fly to a search target: frame the hit's box (radius at least SEARCH_MIN_RADIUS_3D_M) or a
-   *  fixed sphere around a bare point, keeping the camera's heading, looking down at it. */
+  /** Fly to a search hit or a layer track, looking down at the box laid on the ground at its centre; a bare
+   *  point gets a fixed sphere. A track comes from the south at the replay framing's pitch, without a pin, but
+   *  its heights are not in the box. */
   async function jumpToSearchTarget3d(f: MapFocusRequest) {
     if (!viewer) return;
+    const track = f.source === 'layer';
     const gen = ++searchJumpGen3d;
     aeroFocusGen3d++; // a panel focus still waiting for its terrain height must not fly over this jump
     releaseToFreeLook();
@@ -6180,15 +6182,18 @@
     if (f.bounds) {
       const [w, s, e, n] = f.bounds;
       sphere = Cesium.BoundingSphere.fromRectangle3D(Cesium.Rectangle.fromDegrees(w, s, e, n), Cesium.Ellipsoid.WGS84, ground);
-      sphere.radius = Math.max(sphere.radius, SEARCH_MIN_RADIUS_3D_M);
+      sphere.radius = Math.max(sphere.radius, track ? TRACK_FRAME_MIN_RADIUS_M : SEARCH_MIN_RADIUS_3D_M);
     } else {
       sphere = new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(f.lon, f.lat, ground), SEARCH_POINT_RADIUS_3D_M);
     }
     viewer.camera.flyToBoundingSphere(sphere, {
       duration: 1.5,
-      offset: new Cesium.HeadingPitchRange(viewer.camera.heading, Cesium.Math.toRadians(SEARCH_PITCH_3D_DEG), 0), // range 0 = fit the sphere
+      // range 0 = fit the sphere
+      offset: track
+        ? new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(TRACK_FRAME_PITCH_DEG), 0)
+        : new Cesium.HeadingPitchRange(viewer.camera.heading, Cesium.Math.toRadians(SEARCH_PITCH_3D_DEG), 0),
     });
-    showSearchPin3d(f.lat, f.lon);
+    if (!track) showSearchPin3d(f.lat, f.lon);
   }
 
   function clearSearchPin3d() {
