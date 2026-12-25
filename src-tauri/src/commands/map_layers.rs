@@ -75,6 +75,10 @@ pub async fn map_layers_flight_temp(
     blocking(&layers, move |l| {
         let kml = crate::flightlog::track_export::track_kml(&flight, &track, alt_relative, launch_ground)?;
         let doc = crate::map_layers::parse("track.kml", kml.as_bytes()).map_err(|e| e.to_string())?;
+        // One valid fix makes a line of one vertex, which the parser drops without an error.
+        if doc.shapes.is_empty() {
+            return Err("No valid GPS data in this flight.".to_string());
+        }
         let bounds = doc.bounds;
         Ok(FlightLayer { layer: l.open_temp_track(doc, add)?, bounds })
     })

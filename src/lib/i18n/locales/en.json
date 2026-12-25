@@ -661,6 +661,7 @@
     "trackToLayer": "Map Layer",
     "trackReplaceLayer": "Replace Map Layer",
     "trackAddLayer": "Add to Map Layer",
+    "trackFailed": "Putting the track on the map failed: {error}",
     "trackOnMapTitle": "Track on the map",
     "trackOnMapMsg": "The flight track is on the map as a temporary layer. Switch or clear it in the Airspace Manager.",
     "ignored": {

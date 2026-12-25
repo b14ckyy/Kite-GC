@@ -19,7 +19,6 @@ pub const TRACK_PALETTE: [[u8; 4]; 6] = [
     [170, 90, 255, 255],
 ];
 
-/// Gives every line of `doc` the palette colour of position `index`.
 pub fn paint_lines(doc: &mut LayerDoc, index: u32) {
     let color = TRACK_PALETTE[index as usize % TRACK_PALETTE.len()];
     for s in &doc.shapes {

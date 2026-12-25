@@ -862,7 +862,7 @@
     requestAnimationFrame(() => tryFly(0));
   }
 
-  // Camera pitch when a loaded replay track is framed: flat enough to read the height profile.
+  // Camera pitch when a replay track or a layer track is framed: flat enough to read the height profile.
   const TRACK_FRAME_PITCH_DEG = -30;
   const TRACK_FRAME_MIN_RADIUS_M = 100;
 
@@ -6123,10 +6123,10 @@
     e.stopPropagation();
   }
 
-  // ── Map search jump (stores/mapFocus, source 'search') ──
+  // ── Map search and layer track jump (stores/mapFocus, sources 'search' and 'layer') ──
   let searchPin3d: Cesium.Entity | undefined;
   let searchPin3dTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Bumped per search jump: a jump still waiting for its terrain height is dropped by a newer one. */
+  /** Bumped per jump: a jump still waiting for its terrain height is dropped by a newer one. */
   let searchJumpGen3d = 0;
   const SEARCH_PIN_IMG = "data:image/svg+xml;base64," + btoa(SEARCH_PIN_SVG);
 
@@ -6164,9 +6164,9 @@
     return loaded !== undefined && Number.isFinite(loaded) ? loaded : 0;
   }
 
-  /** Fly to a search target: frame the hit's box (radius at least SEARCH_MIN_RADIUS_3D_M) or a
-   *  fixed sphere around a bare point, keeping the camera's heading, looking down at it. A layer track is
-   *  framed like a loaded replay track (`frameTrack3d`) and gets no pin. */
+  /** Fly to a search hit or a layer track, looking down at the box laid on the ground at its centre; a bare
+   *  point gets a fixed sphere. A track comes from the south at the replay framing's pitch, without a pin, but
+   *  its heights are not in the box. */
   async function jumpToSearchTarget3d(f: MapFocusRequest) {
     if (!viewer) return;
     const track = f.source === 'layer';

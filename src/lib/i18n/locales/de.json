@@ -661,6 +661,7 @@
     "trackToLayer": "Kartenebene",
     "trackReplaceLayer": "Kartenebene ersetzen",
     "trackAddLayer": "Zur Kartenebene hinzufügen",
+    "trackFailed": "Der Track konnte nicht auf die Karte gelegt werden: {error}",
     "trackOnMapTitle": "Track auf der Karte",
     "trackOnMapMsg": "Der Flugtrack liegt als temporäre Ebene auf der Karte. Geschaltet oder geleert wird er im Airspace Manager.",
     "ignored": {

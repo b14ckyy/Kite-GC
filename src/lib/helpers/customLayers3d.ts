@@ -485,8 +485,8 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
     scene.requestRender();
   }
 
-  /** The scene's geoid offset changes on a source switch; also checked on every camera stop, for an offset
-   *  that became known without replacing one. */
+  /** Called when the scene's offset is replaced, and on every camera stop: an offset that became known after a
+   *  source switch replaces none and arrives only here. */
   function checkGeoid() {
     const g = host.geoidOffset();
     let stale = false;

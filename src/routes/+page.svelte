@@ -2738,7 +2738,7 @@
         try {
           await flightToTempLayer(flightId, activeDbPath, where === 'add');
         } catch (e) {
-          errorMsg = $t('mapLayers.openFailed', { values: { error: String(e) } });
+          errorMsg = $t('mapLayers.trackFailed', { values: { error: String(e) } });
           return;
         }
         await showInfo($t('mapLayers.trackOnMapTitle'), $t('mapLayers.trackOnMapMsg'));
