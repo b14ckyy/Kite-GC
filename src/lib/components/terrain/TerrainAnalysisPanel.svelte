@@ -101,16 +101,29 @@
     return `${c.value.toFixed(digits)} ${c.unit}`;
   }
 
-  // Autopilot-aware mission source. INAV uses its `mission` store + the planning launch point; ArduPilot/
-  // PX4 missions live in the separate `arduMission` store, converted to the shared Waypoint shape (frame
-  // → alt_mode) with the FC home as the launch reference. Editing (correction APPLY / Add WP) stays
-  // INAV-only for now — those write via the INAV mission store; the profile DISPLAY works for all.
   const isInav = $derived($autopilotSystem === 'inav');
-  // ArduPilot/PX4 missions are converted to the shared Waypoint shape for the profile. `srcIdx` maps each
-  // converted WP back to its arduMission index (commands are dropped on conversion), so an edit (terrain
-  // correction) can write to the right source waypoint.
+  // ArduPilot/PX4 missions are converted to the INAV Waypoint shape (frame → alt_mode, home as launch
+  // reference); `srcIdx` maps each converted WP to its arduMission index (dropped commands leave gaps), so
+  // an edit writes to the right source item.
   const arduConv = $derived(isInav ? null : arduToInavIndexed($arduMission));
-  const effWaypoints = $derived(isInav ? $mission.waypoints : (arduConv?.waypoints ?? []));
+  // Converted indices of the take-offs without coordinates ("in place", 0/0).
+  const takeoffsInPlace = $derived.by(() => {
+    const found = new Set<number>();
+    const src = $arduMission;
+    arduConv?.waypoints.forEach((w, j) => {
+      if (w.lat === 0 && w.lon === 0 && src[arduConv.srcIdx[j]]?.command === MAV_CMD_NAV_TAKEOFF) found.add(j);
+    });
+    return found;
+  });
+  // Such a take-off happens at home: the map shows it there, the profile starts there. Without a home it has
+  // no position and stays out of the route.
+  const effWaypoints = $derived.by(() => {
+    if (isInav) return $mission.waypoints;
+    const wps = arduConv?.waypoints ?? [];
+    const h = $homePosition;
+    if (!h.set || takeoffsInPlace.size === 0) return wps;
+    return wps.map((w, j) => (takeoffsInPlace.has(j) ? { ...w, lat: fromDeg(h.lat), lon: fromDeg(h.lon) } : w));
+  });
   const effLaunch = $derived.by<{ lat: number; lng: number } | null>(() => {
     if (isInav) return $launchPoint ? { lat: $launchPoint.lat, lng: $launchPoint.lng } : null;
     const h = $homePosition;
@@ -381,6 +394,8 @@
       fixedWing: st.fixedWing,
       climbAngle: st.climbAngleLimit,
       descentAngle: st.descentAngleLimit,
+      // Its position is borrowed from home and its height is the climb, not a height over this ground.
+      locked: takeoffsInPlace,
     });
   });
 
