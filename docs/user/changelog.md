@@ -33,8 +33,6 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     - **Mission transfers could overlap** — a second upload or download could start while one was running,
       and the two got in each other's way. The transfer buttons now stay locked until it ends. [#459]
-    - **A failed mission upload left the FC badge lit** — the plan looked in sync with the flight
-      controller although the upload had broken off. The badge now goes out. [#459]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
