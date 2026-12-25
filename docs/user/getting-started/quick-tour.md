@@ -253,8 +253,8 @@ Each widget, at a glance:
     ![The Weather widget in its wide size](../assets/getting-started/widgets/weather_w.webp){ width="492" }
 
 ??? note "Video"
-    The live video feed as a widget. **Double-click** it to swap it with the map. Not available on
-    iPhone at present. See **[Video](../guides/video.md)**.
+    The live video feed as a widget. **Double-click** it to swap it with the map. See
+    **[Video](../guides/video.md)**.
 
     ![The Video widget](../assets/getting-started/widgets/video.webp){ width="492" }
 
@@ -316,7 +316,7 @@ The 3D view with the rail closed: only the **☰** button is left in the top-lef
   you when the grid is full.
 - **Three widget slots** on the bottom edge of the map: a larger one in the middle (square, or wide
   for Live AGL and Weather) and a smaller one on each side. Only the widgets you placed show, and an
-  empty middle slot takes no room. The Video widget cannot go into a slot. On an Android phone the
+  empty middle slot takes no room. The Video widget cannot go into a slot. The
   docked video window lies over the slots: park it with its button, or use the Video widget in the
   column when you want both.
 - **Arranging widgets**: **long-press** a widget to enter edit mode, then hold a widget briefly and

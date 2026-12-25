@@ -40,7 +40,7 @@ The backend is organised as one module folder per feature area (`msp/`, `mavlink
   modified) for the flight log, vehicle and battery libraries.
 - **Video** (`video/`) has Kite's own RTSP client (`video/rtsp/`) feeding a native hardware decode sink
   per OS — Media Foundation + D3D11 (Windows), GStreamer (Linux), VideoToolbox through
-  `AVSampleBufferDisplayLayer` (macOS, iPad), MediaCodec (Android) — that draws into a native layer
+  `AVSampleBufferDisplayLayer` (macOS, iOS), MediaCodec (Android) — that draws into a native layer
   below the transparent WebView. The classic path (MediaMTX / ffmpeg helpers) and native capture
   remain beside it.
 - **Further feature modules** include `telemetry_api/` (read-only JSON telemetry over TCP / UDP / HTTP),
@@ -49,7 +49,7 @@ The backend is organised as one module folder per feature area (`msp/`, `mavlink
   paths: Android `content://` and iOS `file://` included).
 - **Platform layer:** `src-tauri/src/android/` (JNI into the Kotlin side), `ios_device.rs`, and
   `link_presence.rs` (Android foreground service, screen-awake rule on every platform). The frontend
-  reads capability flags from `src/lib/platform.ts` (`isPhone`, `hasVideo`, `hasRcControl`, …) and
+  reads capability flags from `src/lib/platform.ts` (`isPhone`, `hasSerialPorts`, `hasRcControl`, …) and
   hides what a platform cannot do.
 
 ## Frontend (Svelte 5)

@@ -54,10 +54,10 @@ inside the box of the feature release they belong to, so the notes for one relea
 
         **iPhone and iPad** get a native app as well, contributed by Sebastian Kumor: the phone
         interface on the iPhone, the tablet interface on the iPad, connected over Bluetooth LE or
-        the network (TCP / UDP) — these devices have no serial port. The iPad plays RTSP video
+        the network (TCP / UDP) — these devices have no serial port. Both play RTSP video
         with hardware decoding. The app is a public beta on
         [TestFlight](https://testflight.apple.com/join/nHHaavXa); the App Store version follows later.
-        [#16] · [#221]
+        [#16] · [#221] · [#444]
 
         On every mobile device, features the device cannot provide are hidden.
 
@@ -66,10 +66,9 @@ inside the box of the feature release they belong to, so the notes for one relea
         column** on the right edge with two swipeable pages, plus three slots on the map's bottom
         edge. Long-press a widget to rearrange or resize it. [#102] · [#173]
 
-        **Video on an Android phone** sits in a docked window at the bottom-right of the map; a
-        camera button parks it and brings it back. It can also run in the Video widget of the
-        column, and a double-tap swaps map and video. Video on the iPhone is being looked into
-        but is not available yet. [#105]
+        **Video on a phone** sits in a docked window at the bottom-right of the map; a camera
+        button parks it and brings it back. It can also run in the Video widget of the column,
+        and a double-tap swaps map and video. [#105] · [#444]
 
         **The screen stays on while the aircraft is armed.** Connected but disarmed, the device's
         own screen timeout applies. A continuous raw recording, or a telemetry feed that does not
@@ -86,9 +85,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     ??? info "Native RTSP video — hardware decode, two surfaces, a window of its own"
         Kite has its **own RTSP client** and decodes H.264/H.265 with the **operating system's
-        hardware decoder** on Windows, Android, Linux, macOS and iPad. RTSP no longer needs the
+        hardware decoder** on Windows, Android, Linux, macOS, iPad and iPhone. RTSP no longer needs the
         external video engine, which lowers latency and CPU load; on the desktop the classic engine
-        can still be selected in the Video panel. [#85] · [#88] · [#89] · [#126] · [#221]
+        can still be selected in the Video panel. [#85] · [#88] · [#89] · [#126] · [#221] · [#444]
 
         **Two places at once (desktop).** The picture runs in the Video widget and in the floating
         window or the fullscreen swap at the same time. [#129] · [#132] · [#135]
@@ -301,8 +300,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     *Video*
 
     - **Native RTSP video client** — Kite's own RTSP client with the operating system's hardware
-      decoder (H.264/H.265) on Windows [#85], Android [#88], Linux [#89], macOS [#126] and iPad
-      [#221]. No video on iPhone yet.
+      decoder (H.264/H.265) on Windows [#85], Android [#88], Linux [#89], macOS [#126], iPad
+      [#221] and iPhone [#444].
     - **Rotate the video by 180°** — for a camera mounted upside down; beside the mirror switch in
       the Video panel. [#85]
     - **RTSP: a stream that cannot play says why** — an unsupported codec, an address that is not
@@ -1354,6 +1353,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#428]: https://github.com/b14ckyy/Kite-GC/pull/428
 [#432]: https://github.com/b14ckyy/Kite-GC/pull/432
 [#441]: https://github.com/b14ckyy/Kite-GC/pull/441
+[#444]: https://github.com/b14ckyy/Kite-GC/pull/444
 [#448]: https://github.com/b14ckyy/Kite-GC/pull/448
 [#449]: https://github.com/b14ckyy/Kite-GC/pull/449
 [#452]: https://github.com/b14ckyy/Kite-GC/pull/452

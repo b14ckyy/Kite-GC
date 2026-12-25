@@ -89,18 +89,17 @@ See **[Flight logbook](../guides/logbook.md)**.
 
 ## Video
 
-| | Android | iPad | iPhone |
-|---|---|---|---|
-| **Video** | Yes | Yes | **No video** — the Video panel says so |
-| **RTSP** | Kite's own RTSP client: H.264 / HEVC in hardware, MJPEG directly; no helper programs | Kite's own RTSP client: H.264 / HEVC in hardware (VideoToolbox) | — |
-| **Sources in the Video panel** | *Camera (device)* and *RTSP* — *Native Capture* needs ffmpeg and is desktop-only | as Android | — |
+| | Android | iPhone / iPad |
+|---|---|---|
+| **RTSP** | Kite's own RTSP client: H.264 / HEVC in hardware, MJPEG directly; no helper programs | Kite's own RTSP client: H.264 / HEVC in hardware (VideoToolbox) |
+| **Sources in the Video panel** | *Camera (device)* and *RTSP* — *Native Capture* needs ffmpeg and is desktop-only | as Android |
 
-**On an Android phone** the video sits in a **docked window** at the bottom right of the map instead
+**On a phone** the video sits in a **docked window** at the bottom right of the map instead
 of the floating window; tablets get the floating window.
 
 - Once a source runs (Video panel → **Start**), a **camera button** appears above the map buttons. It
-  slides the docked window in, and out again behind the widget column; the stream keeps running, so
-  the picture is back at once.
+  slides the docked window in, and out again behind the widget column; the stream keeps running
+  meanwhile.
 - The marker in the window's top-left corner switches between a normal and a compact size.
 - **Double-tap** the window to swap video and map: the video fills the map area and the small window
   holds a plain 2D follow map (see [Map ↔ video swap](../guides/video.md#map-video-swap)). The camera

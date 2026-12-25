@@ -3,8 +3,6 @@
 
 // Widget registry — defines all available widgets, their shape family, default size and metadata
 
-import { hasVideo } from '$lib/platform';
-
 /** Shape family: `square` tiles keep 1:1, `wide` ones are 2:1 in their wide state. */
 export type WidgetShape = 'square' | 'wide';
 
@@ -22,7 +20,7 @@ export interface WidgetDef {
   defaultSize: WidgetSize;
 }
 
-const ALL_WIDGET_DEFS: WidgetDef[] = [
+export const WIDGET_DEFS: WidgetDef[] = [
   { id: 'ahi',          label: 'AHI',            labelKey: 'widgets.ahi',          shape: 'square', defaultSize: 'L' },
   { id: 'speed',        label: 'Speed',          labelKey: 'widgets.speed',        shape: 'square', defaultSize: 'S' },
   { id: 'altitude',     label: 'Altitude',       labelKey: 'widgets.altitude',     shape: 'square', defaultSize: 'S' },
@@ -38,10 +36,6 @@ const ALL_WIDGET_DEFS: WidgetDef[] = [
   { id: 'weather',      label: 'Weather',        labelKey: 'widgets.weather',      shape: 'wide',   defaultSize: 'L' },
   { id: 'videoFeed',    label: 'Video',          labelKey: 'widgets.video',        shape: 'wide',   defaultSize: 'W' },
 ];
-
-// Every platform, the phone included since PHONE_VIDEO.md D5 (the video widget is off by default
-// there and takes a W = 2×1 slot, crop-to-fill). Not on iPhone, which has no video (`hasVideo`).
-export const WIDGET_DEFS: WidgetDef[] = hasVideo ? ALL_WIDGET_DEFS : ALL_WIDGET_DEFS.filter((w) => w.id !== 'videoFeed');
 
 export const WIDGET_MAP = new Map(WIDGET_DEFS.map(w => [w.id, w]));
 

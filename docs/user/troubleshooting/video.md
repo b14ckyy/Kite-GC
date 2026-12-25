@@ -30,7 +30,7 @@ server, or Kite cannot play the stream. Which helper is needed depends on how yo
 
 | Path | Used | Needs |
 |---|---|---|
-| **Native RTSP client** | with the *Native RTSP client* toggle in the Video panel on (the default); Android and iPad always use it and have no toggle | **no helper at all**: no MediaMTX, no ffmpeg |
+| **Native RTSP client** | with the *Native RTSP client* toggle in the Video panel on (the default); Android, iPhone and iPad always use it and have no toggle | **no helper at all**: no MediaMTX, no ffmpeg |
 | **Classic, direct path** | with the toggle off, on Windows and macOS | **MediaMTX**, a small bundled engine Kite downloads automatically the first time you start an RTSP source |
 | **Classic, image path** | with the toggle off, where the browser engine offers no direct video path (common on Linux, see [below](#linux-high-cpu-load-or-a-stuttering-picture)), and always for a source that already sends **MJPEG**, which the direct path cannot carry | only the **ffmpeg** helper, no MediaMTX |
 
@@ -71,7 +71,7 @@ side an unplayable stream and an unreachable one look much alike, so on the clas
 cannot play retries forever instead of reporting a codec problem.
 
 - **The codec.** Over RTSP Kite supports **H.264 and MJPEG** everywhere. **HEVC/H.265** plays only
-  where the **Native RTSP client** decodes (Android and iPad always; Windows, Linux and macOS with the
+  where the **Native RTSP client** decodes (Android, iPhone and iPad always; Windows, Linux and macOS with the
   client on, the default; Windows additionally needs the "HEVC Video Extensions"), plus macOS on the
   classic path, whose browser engine plays HEVC itself. A stream in a codec the classic path cannot
   play on your system (HEVC elsewhere, and often VP8, VP9 or AV1) can fail in exactly this way there.

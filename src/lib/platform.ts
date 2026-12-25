@@ -50,8 +50,6 @@ export const isTablet = isMobile && !isPhone;
  *  platform where the serial transport is genuinely absent — not hidden, absent. */
 export const hasSerialPorts = !isIOS;
 
-/** Video sources exist. Not on iPhone: on iOS video is iPad-only (RTSP_APPLE.md). */
-export const hasVideo = !(isIOS && isPhone);
 /** Recording the RTSP stream to a file: desktop only so far (no shared-storage path on mobile yet). */
 export const hasVideoRecording = !isMobile;
 

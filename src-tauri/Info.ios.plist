@@ -14,6 +14,13 @@
     <!-- Required for the CoreBluetooth serial (BLE) transport; iOS blocks Bluetooth without it. -->
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Kite Ground Control uses Bluetooth to connect to your flight controller or telemetry link over BLE.</string>
+    <!-- The phone interface is landscape only, as on Android (sensorLandscape). The iPad keeps
+         every orientation through `UISupportedInterfaceOrientations~ipad`. -->
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
     <!-- iOS 27 SDK aborts at launch without a scene manifest. Single scene: with multiple scenes
          tao requests a second, empty scene for the window and the screen stays black. -->
     <key>UIApplicationSceneManifest</key>

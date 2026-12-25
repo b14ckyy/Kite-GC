@@ -887,7 +887,6 @@
     "rtspDone": "Hotovo",
     "reconnecting": "Znova sa pripája…",
     "reconnectStop": "Zastaviť",
-    "iphoneUnsupported": "Video nie je na iPhone dostupné. Na video použite iPad.",
     "engineMissing": "Pre RTSP je potrebný streamovací engine MediaMTX, ktorý zatiaľ nie je nainštalovaný.",
     "invalidRtspUrl": "Toto nie je RTSP adresa. Musí začínať na rtsp:// (alebo rtsps://).",
     "engineDownload": "Stiahnuť MediaMTX",

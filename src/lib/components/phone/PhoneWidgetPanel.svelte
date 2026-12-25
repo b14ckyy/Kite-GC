@@ -102,15 +102,28 @@
   const packed = $derived(packPhone(shownConfig));
   const cols = $derived(packed.cols);
   $effect(() => {
-    const w = slot * cols + 2 * PAD;
+    const w = slot * cols + 2 * PAD + safeRight;
     if (w !== widthPx) widthPx = w;
   });
 
   const pages = $derived(Array.from({ length: PHONE_GRID_PAGES }, (_, p) => p));
   const onPage = (p: number) => packed.placements.filter((x) => x.page === p);
 
-  // Current page for the dots: derived from the scroll position (snap → whole pages).
   let rootEl = $state<HTMLDivElement>();
+  // The right padding holds the landscape safe area, so the column reports it too. A 180 degree flip
+  // moves the cutout to the other side without a window resize: only the content box shows it.
+  // Read a frame later: a write from the observer callback resizes this box inside the same pass.
+  let safeRight = $state(0);
+  $effect(() => {
+    const el = rootEl;
+    if (!el) return;
+    const read = () => (safeRight = Math.max(0, parseFloat(getComputedStyle(el).paddingRight) - PAD));
+    read();
+    const observer = new ResizeObserver(() => requestAnimationFrame(read));
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+  // Current page for the dots: derived from the scroll position (snap → whole pages).
   let scroller = $state<HTMLDivElement>();
   let page = $state(0);
   function onScroll() {

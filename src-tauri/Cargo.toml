@@ -68,7 +68,7 @@ trash = "5"  # recycle bin / trash for the database backup the user removes (com
 
 # USB serial on Android runs through the platform's USB Host API, which only exists in Java — the
 # driver is `UsbSerial.kt` in the Android app module and `transport/serial_android.rs` is the JNI shim
-# in front of it. `ndk-context` supplies the JavaVM + Activity that tao publishes when the WebView
+# in front of it. `ndk-context` supplies the JavaVM + context that tao publishes when the WebView
 # starts; `jni` is already in the tree via tao/wry, so this adds no new compilation.
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
