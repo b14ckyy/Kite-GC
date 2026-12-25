@@ -7,7 +7,7 @@ import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import type { FcInfo, PortInfo, BleDeviceInfo, TransportType, ProtocolType } from '$lib/stores/connection';
 import type { InavStats } from '$lib/stores/flightlogTypes';
-import { connection, connectionProtocol, fcLinkAlive, availablePorts, bleDevices, detectedPlatformType, platformTypeSource, hasMsp, isArduPilotLink } from '$lib/stores/connection';
+import { connection, connectionProtocol, connectProgress, fcLinkAlive, availablePorts, bleDevices, detectedPlatformType, platformTypeSource, hasMsp, isArduPilotLink } from '$lib/stores/connection';
 import { PLATFORM_AIRPLANE, PLATFORM_VTOL } from '$lib/helpers/uavIcons';
 import { platformForVehicleType } from '$lib/helpers/vehicleTypes';
 import { vehicleDbFindByFcUid } from '$lib/stores/flightlog';
@@ -197,12 +197,53 @@ function connectArgs(params: ConnectParams): Record<string, unknown> {
   };
 }
 
+/** Bumped by every primary connect and by a disconnect: progress of an older attempt (late handshake
+ *  events, config reads still running) must not reach `connectProgress`. */
+let progressGen = 0;
+
+/** `connection-progress` payload; the backend only reports the handshake phase. */
+interface ConnectionProgressEvent {
+  phase: 'handshake';
+  current: number;
+  total: number;
+}
+
+/** Config-read phase of connect `gen`: returns the step each settled read calls; all settled → null. */
+function startConfigProgress(gen: number, total: number): () => void {
+  if (gen !== progressGen) return () => {};
+  let done = 0;
+  connectProgress.set(total > 0 ? { phase: 'config', current: 0, total } : null);
+  return () => {
+    if (gen !== progressGen) return;
+    done += 1;
+    connectProgress.set(done >= total ? null : { phase: 'config', current: done, total });
+  };
+}
+
 export async function connectFC(params: ConnectParams): Promise<FcInfo> {
+  const gen = ++progressGen;
+  // Passive telemetry has no handshake and no config reads: no progress for it.
+  connectProgress.set(params.protocolType === 'telemetry' ? null : { phase: 'link', current: 0, total: 0 });
+  try {
+    return await openPrimaryLink(params, gen);
+  } catch (e) {
+    if (gen === progressGen) connectProgress.set(null);
+    throw e;
+  }
+}
+
+async function openPrimaryLink(params: ConnectParams, gen: number): Promise<FcInfo> {
   // Registry events first, so the backend's active-vehicle announcement (emitted as soon as the link is
   // registered, before `connect` returns) is not missed.
   await startVehicleListeners();
   await startFcModeListeners();
   await startConnectListeners();
+  // `connect` of an additional link (LinkManager) emits the same event; only this call listens.
+  const unlistenProgress = await listen<ConnectionProgressEvent>('connection-progress', (e) => {
+    if (gen !== progressGen) return;
+    const { current, total } = e.payload;
+    connectProgress.set({ phase: 'handshake', current: Math.min(current, total), total });
+  });
   let res: ConnectResult;
   try {
     res = await invoke<ConnectResult>("connect", connectArgs(params));
@@ -210,6 +251,8 @@ export async function connectFC(params: ConnectParams): Promise<FcInfo> {
     // Other links may still be up (multi-vehicle) — keep the mirror truthful for the caller's recovery.
     await refreshLinks().catch(() => {});
     throw e;
+  } finally {
+    unlistenProgress();
   }
   void refreshLinks().catch(() => {});
   const info = res.fcInfo;
@@ -269,23 +312,24 @@ export async function connectFC(params: ConnectParams): Promise<FcInfo> {
   await startTelemetryListeners();
   // Auto-start the saved telemetry relays (push telemetry → no handshake needed).
   await applyRelaysOnConnect();
-  // INAV/MSP (direct or MSP over MAVLink): always download safehomes + autoland config for the map
-  // overlay (fire-and-forget; the store updates when the ~18 MSP reads complete). See
-  // docs/active/AUTOLAND_SAFEHOME.md.
-  if (get(hasMsp)) {
-    void loadSafehomeConfig();
-    // Geozones (INAV ≥8.0; the backend returns has_geozones=false on older FCs). See docs/active/GEOZONES.md.
-    void loadGeozoneConfig();
+  // The config reads stay fire-and-forget; each settled one is a step of the progress' config phase.
+  const msp = get(hasMsp);
+  const arduPilot = get(isArduPilotLink);
+  const px4 = arduPilot && get(rcPlatform) === 'px4';
+  const step = startConfigProgress(gen, (msp ? 2 : 0) + (arduPilot ? (px4 ? 3 : 2) : 0));
+  // INAV/MSP (direct or MSP over MAVLink): safehomes + autoland config and geozones (INAV ≥8.0; the backend
+  // returns has_geozones=false on older FCs).
+  if (msp) {
+    void loadSafehomeConfig().finally(step);
+    void loadGeozoneConfig().finally(step);
   }
-  // ArduPilot/PX4 geofence + rally over MAVLink (docs/active/GEOFENCE.md) ride the mission microprotocol, so
-  // they run SEQUENTIALLY, then PX4's COM_RC_IN_MODE (same single param-receiver slot). Not on an
-  // MSP-over-MAVLink link: that FC is INAV (geozones).
-  if (get(isArduPilotLink)) {
-    const px4 = get(rcPlatform) === 'px4';
+  // ArduPilot/PX4 geofence + rally ride the mission microprotocol, so they run SEQUENTIALLY, then PX4's
+  // COM_RC_IN_MODE (same single param-receiver slot). Not on an MSP-over-MAVLink link: that FC is INAV.
+  if (arduPilot) {
     void (async () => {
-      await loadFenceConfig();
-      await loadRallyConfig();
-      if (px4) await loadPx4RcInMode();
+      await loadFenceConfig().finally(step);
+      await loadRallyConfig().finally(step);
+      if (px4) await loadPx4RcInMode().finally(step);
     })();
   }
   return info;
@@ -509,6 +553,8 @@ export async function recoverBackendLinks(): Promise<boolean> {
 }
 
 export async function disconnectFC(baudRate: number): Promise<void> {
+  progressGen++;
+  connectProgress.set(null);
   await clearRelaysOnDisconnect();
   clearSafehome();
   clearGeozones();

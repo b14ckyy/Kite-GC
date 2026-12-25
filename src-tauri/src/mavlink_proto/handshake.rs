@@ -33,7 +33,14 @@ pub struct Handshake {
 }
 
 /// MAVLink handshake: wait for an autopilot HEARTBEAT, send ours back, ask for AUTOPILOT_VERSION.
-pub fn perform_handshake(transport: &mut dyn ByteTransport) -> Result<Handshake, String> {
+/// `progress` gets (done, total): (0, 0) while the HEARTBEAT wait runs, then the heartbeat and the
+/// version answer (answered or given up) as two steps.
+pub fn perform_handshake(
+    transport: &mut dyn ByteTransport,
+    progress: &mut dyn FnMut(u32, u32),
+) -> Result<Handshake, String> {
+    const STEPS: u32 = 2;
+    progress(0, 0);
     let mut parser = MavParser::new();
     let mut buf = [0u8; 512];
     let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
@@ -54,7 +61,6 @@ pub fn perform_handshake(transport: &mut dyn ByteTransport) -> Result<Handshake,
         }
     }
 
-    // Wait for HEARTBEAT from the FC
     let fc_sysid: u8;
     let fc_compid: u8;
     let mut fc_info = FcInfo::default();
@@ -88,7 +94,6 @@ pub fn perform_handshake(transport: &mut dyn ByteTransport) -> Result<Handshake,
             }
             Ok(n) => {
                 total_bytes_read += n;
-                // Log first bytes for debugging
                 let preview_len = n.min(32);
                 log::debug!(
                     "MAVLink handshake: read {} bytes, first {}: {:02X?}",
@@ -106,7 +111,6 @@ pub fn perform_handshake(transport: &mut dyn ByteTransport) -> Result<Handshake,
                         frame.header.component_id,
                     );
                     if let MavMessage::HEARTBEAT(ref hb) = frame.message {
-                        // Ignore heartbeats from other GCS
                         if frame.header.system_id == codec::GCS_SYSTEM_ID {
                             log::debug!("MAVLink handshake: ignoring GCS heartbeat (sysid={})", frame.header.system_id);
                             continue;
@@ -144,7 +148,7 @@ pub fn perform_handshake(transport: &mut dyn ByteTransport) -> Result<Handshake,
                         // the per-vehicle fc_variant string can't express (QuadPlane reports ArduPlane).
                         fc_info.mav_type = hb.mavtype as u8;
 
-                        // Store custom_mode for later flight mode decoding
+                        // No mixer preset on MAVLink: the field carries the HEARTBEAT custom_mode for the mode decoding.
                         fc_info.mixer_preset = hb.custom_mode as i16;
 
                         log::info!(
@@ -169,7 +173,6 @@ pub fn perform_handshake(transport: &mut dyn ByteTransport) -> Result<Handshake,
         }
     }
 
-    // Send GCS HEARTBEAT back
     let header = codec::gcs_header();
     let hb_msg = codec::gcs_heartbeat();
     let mut seq = codec::MavSequence::new();
@@ -180,11 +183,11 @@ pub fn perform_handshake(transport: &mut dyn ByteTransport) -> Result<Handshake,
         .map_err(|e| format!("Failed to send GCS HEARTBEAT: {}", e))?;
 
     log::info!("MAVLink handshake complete — GCS HEARTBEAT sent");
+    progress(1, STEPS);
 
     fc_info.api_version = "MAVLink v2".into();
     fc_info.board_id = "MAVLink".into();
 
-    // Request AUTOPILOT_VERSION to get firmware version and hardware id
     let version_request = autopilot_version_request(fc_sysid, 1); // MAV_COMP_ID_AUTOPILOT1
     let frame = codec::serialize_v2(&header, &version_request, &mut seq);
     if let Err(e) = transport.write_bytes(&frame) {
@@ -247,6 +250,7 @@ pub fn perform_handshake(transport: &mut dyn ByteTransport) -> Result<Handshake,
             Err(_) => break 'version,
         }
     }
+    progress(STEPS, STEPS);
 
     Ok(Handshake { fc_info, sysid: fc_sysid, compid: fc_compid, uid2_valid, version_rtt })
 }

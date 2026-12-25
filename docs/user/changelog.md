@@ -26,10 +26,13 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     - **A scrollbar no longer moves a panel's content** — scroll fields in panels and dialogs keep the
       bar's width free on both sides, so the content stays centred when the bar appears. [#433]
+    - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
+      mission transfers and the airspace download show a bar in their panel. [#455]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
 [#442]: https://github.com/b14ckyy/Kite-GC/pull/442
+[#455]: https://github.com/b14ckyy/Kite-GC/pull/455
 
 ???+ note "2.0 — Release candidate · Pre-release"
 

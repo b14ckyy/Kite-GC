@@ -51,6 +51,9 @@
     "connect": "Verbinden",
     "disconnect": "Trennen",
     "connecting": "Verbinde...",
+    "progressLink": "Öffne Verbindung",
+    "progressHandshake": "Handshake",
+    "progressConfig": "Lese Konfiguration",
     "reconnecting": "Verbinde neu…",
     "disconnected": "Getrennt",
     "connected": "Verbunden",
@@ -614,7 +617,6 @@
     "icaoClass": "Klasse {cls}",
     "uavInside": "Das Fluggerät befindet sich in diesem Luftraum",
     "loading": "Lade OpenAIP-Daten: {country} · {layer} …",
-    "loadingPage": "Lade OpenAIP-Daten: {country} · {layer} · Seite {page} von {pages}",
     "issueKeyRejected": "OpenAIP hat den API-Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → Karte.",
     "issueRateLimited": "OpenAIP begrenzt die Anfragen. Versuche es in ein paar Minuten erneut.",
     "issueOffline": "Keine Verbindung zu OpenAIP. Früher gespeicherte Daten, falls vorhanden, werden weiter angezeigt.",
@@ -1613,7 +1615,8 @@
     "notInLibrary": "Nicht in der Fahrzeugbibliothek"
   },
   "dialog": {
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "ok": "OK"
   },
   "player": {
     "close": "Player schließen",
@@ -1845,11 +1848,9 @@
     "noMspLink": "Diese Verbindung hat keinen MSP-Zugriff auf einen INAV-Flugcontroller",
     "downloaded": "{count} WPs heruntergeladen",
     "downloading": "Wegpunkte werden heruntergeladen…",
-    "downloadingProgress": "Wegpunkte werden heruntergeladen… {current} von {total}",
     "downloadFailed": "Download fehlgeschlagen: {error}",
     "uploaded": "{count} WPs hochgeladen",
     "uploading": "Wegpunkte werden hochgeladen…",
-    "uploadingProgress": "Wegpunkte werden hochgeladen… {current} von {total}",
     "uploadFailed": "Upload fehlgeschlagen: {error}",
     "eepromSaveArmedMsg": "EEPROM kann nicht im Scharf-Zustand gespeichert werden",
     "eepromSaved": "{count} WPs ins EEPROM gespeichert",

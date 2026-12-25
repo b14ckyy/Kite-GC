@@ -11,6 +11,7 @@
   import Button from '$lib/components/panel/Button.svelte';
   import SegmentedToggle from '$lib/components/panel/SegmentedToggle.svelte';
   import ConnectionStatusBox from '$lib/components/ConnectionStatusBox.svelte';
+  import ConnectProgress from '$lib/components/ConnectProgress.svelte';
   import { hasSerialPorts } from '$lib/platform';
   import { settings } from '$lib/stores/settings';
   import { defaultNetPort } from '$lib/stores/connection';
@@ -58,7 +59,7 @@
     onConnect: () => void;
     /** Trigger a fresh bounded BLE scan window — called when the device dropdown is opened. */
     onRescanBle?: () => void;
-    /** Two rows (phone popout) instead of one inline run of controls. */
+    /** Two rows (phone popout, link manager) instead of one inline run; the caller shows the connect progress. */
     stacked?: boolean;
   } = $props();
 
@@ -223,14 +224,21 @@
 {/snippet}
 
 {#snippet connectButton()}
-  {#if isConnecting}
-    <Button variant="warning" disabled>{$t('connection.connecting')}</Button>
-  {:else if connStatus === "connected"}
+  {#if !isConnecting && connStatus === "connected"}
     <ConnectionStatusBox {telem} />
-    <Button variant="danger" onclick={onConnect}>{$t('connection.disconnect')}</Button>
-  {:else}
-    <Button variant="data" onclick={onConnect}>{$t('connection.connect')}</Button>
   {/if}
+  <!-- One element across the three states: the title bar's progress frame hangs below it. -->
+  <span class="cc-btn">
+    {#if isConnecting}
+      <Button variant="warning" disabled>{$t('connection.connecting')}</Button>
+    {:else if connStatus === "connected"}
+      <Button variant="danger" onclick={onConnect}>{$t('connection.disconnect')}</Button>
+    {:else}
+      <Button variant="data" onclick={onConnect}>{$t('connection.connect')}</Button>
+    {/if}
+    <!-- The phone popout shows its own inline; the stacked fleet form shows none. -->
+    {#if !stacked}<ConnectProgress floating />{/if}
+  </span>
 {/snippet}
 
 {#if stacked}
@@ -270,6 +278,11 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
+  }
+
+  .cc-btn {
+    position: relative;
+    display: flex;
   }
 
   /* Unified toolbar form controls — match the control-library height (28px), so selects, inputs,

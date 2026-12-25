@@ -135,6 +135,12 @@ export const hasMsp = derived(connection, linkHasMsp);
 /** Store form of `linkIsArduPilot` — ArduPilot mission panel, vehicle control, fence / rally. */
 export const isArduPilotLink = derived(connection, linkIsArduPilot);
 
+export type ConnectPhase = 'link' | 'handshake' | 'config';
+
+/** Progress of the toolbar's connect in flight, one phase after the other; null = none. Written by
+ *  connectionController only. */
+export const connectProgress = writable<{ phase: ConnectPhase; current: number; total: number } | null>(null);
+
 /** Platform type detected for the current link (handshake, QuadPlane answer); UAV Info shows it as a hint
  *  when the library or the dropdown set another. */
 export const detectedPlatformType = writable<number>(0);

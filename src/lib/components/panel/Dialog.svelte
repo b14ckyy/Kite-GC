@@ -12,6 +12,8 @@
   let {
     title,
     width,
+    maxWidth = undefined,
+    maxHeight = undefined,
     onclose = undefined,
     closeOnBackdrop = false,
     framed = true,
@@ -22,8 +24,12 @@
   }: {
     /** Empty: no title row. */
     title: string;
-    /** px; the box is `min(width, 100%)` of the backdrop. */
+    /** px; the box is `min(width, 100%)` of the backdrop (with `maxWidth`: its minimum). */
     width: number;
+    /** px; set: the box sizes to its content, from `width` up to this. */
+    maxWidth?: number;
+    /** px; a cap inside the layer limit; above it the body scrolls. */
+    maxHeight?: number;
     /** Escape and (with `closeOnBackdrop`) a backdrop click. Absent: Escape is left alone. */
     onclose?: () => void;
     closeOnBackdrop?: boolean;
@@ -90,7 +96,11 @@
     aria-modal="true"
     aria-labelledby={title ? `${uid}-title` : undefined}
     tabindex="-1"
-    style:width={`min(${width}px, 100%)`}
+    class:kdlg-capped={maxHeight !== undefined}
+    style:width={maxWidth !== undefined ? 'fit-content' : `min(${width}px, 100%)`}
+    style:min-width={maxWidth !== undefined ? `min(${width}px, 100%)` : undefined}
+    style:max-width={maxWidth !== undefined ? `min(${maxWidth}px, 100%)` : undefined}
+    style:--kdlg-max-h={maxHeight !== undefined ? `${maxHeight}px` : undefined}
     bind:this={box}
   >
     {#if title}<div class="kdlg-title" id={`${uid}-title`}>{title}</div>{/if}
@@ -110,10 +120,9 @@
     container-type: size;
   }
 
-  /* app.html gives the box border-box; its `overflow-y: auto` is overruled here, only the body scrolls.
-     90 %: a tall dialog keeps some of the page visible above and below it. Whole pixels with the
-     backdrop's parity, so height and centred top are integers: between pixel rows a repaint (hover)
-     shifts parts of the scroll field by one row. */
+  /* Only the body scrolls (app.html's `overflow-y: auto` is overruled); 90 % keeps some page visible.
+     Whole pixels with the backdrop's parity keep height and centred top integral: between pixel rows a
+     repaint (hover) shifts parts of the scroll field by one row. */
   .kdlg-box {
     display: flex;
     flex-direction: column;
@@ -130,6 +139,11 @@
     font-family: 'Segoe UI', Tahoma, sans-serif;
   }
   .kdlg-box:focus { outline: none; }
+  /* Same parity rounding, never above the cap. */
+  .kdlg-box.kdlg-capped {
+    max-height: min(90%, var(--kdlg-max-h));
+    max-height: calc(round(down, min(90cqh, var(--kdlg-max-h)) - mod(100cqh, 2px), 2px) + mod(100cqh, 2px));
+  }
 
   .kdlg-title {
     flex: 0 0 auto;

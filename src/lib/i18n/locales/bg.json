@@ -1514,7 +1514,8 @@
     "notInLibrary": "Не е в библиотеката с апарати"
   },
   "dialog": {
-    "cancel": "Отказ"
+    "cancel": "Отказ",
+    "ok": "OK"
   },
   "player": {
     "close": "Затваряне на плейъра",
@@ -1740,11 +1741,9 @@
     "noMspLink": "Тази връзка няма MSP достъп до полетен контролер INAV",
     "downloaded": "Изтеглени {count} WPs",
     "downloading": "Изтегляне на маршрутни точки…",
-    "downloadingProgress": "Изтегляне на маршрутни точки… {current} от {total}",
     "downloadFailed": "Неуспешно изтегляне: {error}",
     "uploaded": "Качени {count} WPs",
     "uploading": "Качване на маршрутни точки…",
-    "uploadingProgress": "Качване на маршрутни точки… {current} от {total}",
     "uploadFailed": "Неуспешно качване: {error}",
     "eepromSaveArmedMsg": "EEPROM не може да се запази при активен апарат",
     "eepromSaved": "Запазени {count} WPs в EEPROM",

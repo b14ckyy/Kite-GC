@@ -30,6 +30,7 @@
   import { geozoneMissionResult } from '$lib/stores/geozone';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
   import AutopilotSelect from '$lib/components/mission/AutopilotSelect.svelte';
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { aglTerrainGaps, aglTerrainGapsActive } from '$lib/stores/missionTerrain';
@@ -131,6 +132,8 @@
   let eepromSaveLoading = $state(false);
   let eepromLoadLoading = $state(false);
   let statusMessage = $state('');
+  /** A running FC transfer, shown as the progress bar in place of the status line. */
+  let transfer = $state<{ label: string; current: number; total: number } | null>(null);
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
   $effect(() => {
     if (!statusMessage) return;
@@ -157,22 +160,18 @@
     return currentTelem.lastUpdate > 0 && (currentTelem.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
   }
 
-  // Live "x of n" status while the FC streams waypoints. Returns the unlisten fn (call in `finally`).
+  // Both start the bar and return the unlisten fn (call in `finally`, with `transfer = null`). No total
+  // yet: the bar shows its wave (the FC has not answered, or AGL heights are still being resolved).
   function listenDownloadProgress() {
-    return onMissionDownloadProgress(({ current, total }) => {
-      statusMessage = total > 0
-        ? $t('mission.downloadingProgress', { values: { current, total } })
-        : $t('mission.downloading');
-    });
+    const label = $t('mission.downloading');
+    transfer = { label, current: 0, total: 0 };
+    return onMissionDownloadProgress(({ current, total }) => { transfer = { label, current, total }; });
   }
 
-  // Live "x of n" status while the mission is sent to the FC (mirrors the download counter).
   function listenUploadProgress() {
-    return onMissionUploadProgress(({ current, total }) => {
-      statusMessage = total > 0
-        ? $t('mission.uploadingProgress', { values: { current, total } })
-        : $t('mission.uploading');
-    });
+    const label = $t('mission.uploading');
+    transfer = { label, current: 0, total: 0 };
+    return onMissionUploadProgress(({ current, total }) => { transfer = { label, current, total }; });
   }
 
   async function handleDownload() {
@@ -185,7 +184,7 @@
       statusMessage = $t('mission.downloaded', { values: { count: m.waypoints.length } });
     } catch (e) {
       statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
-    } finally { un(); downloadLoading = false; }
+    } finally { un(); transfer = null; downloadLoading = false; }
   }
 
   async function handleUpload() {
@@ -198,7 +197,7 @@
       statusMessage = $t('mission.uploaded', { values: { count: getTotalWpCount() } });
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
-    } finally { un(); uploadLoading = false; }
+    } finally { un(); transfer = null; uploadLoading = false; }
   }
 
   async function handleEepromSave() {
@@ -211,7 +210,7 @@
       statusMessage = $t('mission.eepromSaved', { values: { count: getTotalWpCount() } });
     } catch (e) {
       statusMessage = $t('mission.eepromSaveFailed', { values: { error: String(e) } });
-    } finally { un(); eepromSaveLoading = false; }
+    } finally { un(); transfer = null; eepromSaveLoading = false; }
   }
 
   async function handleEepromLoad() {
@@ -224,7 +223,7 @@
       statusMessage = $t('mission.eepromLoaded', { values: { count: m.waypoints.length } });
     } catch (e) {
       statusMessage = $t('mission.eepromLoadFailed', { values: { error: String(e) } });
-    } finally { un(); eepromLoadLoading = false; }
+    } finally { un(); transfer = null; eepromLoadLoading = false; }
   }
 
   async function handleSaveFile() {
@@ -682,7 +681,15 @@
       {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
     {/if}
 
-    {#if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}
+    {#if transfer}
+      <div class="mission-progress">
+        <ProgressBar
+          value={transfer.total > 0 ? (transfer.current / transfer.total) * 100 : null}
+          label={transfer.label}
+          counter={transfer.total > 0 ? `${transfer.current} / ${transfer.total}` : ''}
+        />
+      </div>
+    {:else if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}
 
     {#if !showPatternPanel && stats.geoCount >= 2}
       <div class="mission-stats">
@@ -785,6 +792,7 @@
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
   .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
+  .mission-progress { padding: 4px 6px 5px; }
   .terrain-lock { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; white-space: pre-line; }
   .col-alt.no-terrain { color: #f39c12; font-weight: 600; }
   .col-param.jump-error { color: #f39c12; font-weight: 600; cursor: help; }

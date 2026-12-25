@@ -51,6 +51,9 @@
     "connect": "Connect",
     "disconnect": "Disconnect",
     "connecting": "Connecting...",
+    "progressLink": "Opening link",
+    "progressHandshake": "Handshake",
+    "progressConfig": "Reading configuration",
     "reconnecting": "Reconnecting…",
     "disconnected": "Disconnected",
     "connected": "Connected",
@@ -614,7 +617,6 @@
     "icaoClass": "Class {cls}",
     "uavInside": "The aircraft is inside this airspace",
     "loading": "Loading OpenAIP data: {country} · {layer} …",
-    "loadingPage": "Loading OpenAIP data: {country} · {layer} · page {page} of {pages}",
     "issueKeyRejected": "OpenAIP rejected the API key. Check it in Settings → Map.",
     "issueRateLimited": "OpenAIP is limiting requests. Try again in a few minutes.",
     "issueOffline": "No connection to OpenAIP. Data saved earlier, if any, is still shown.",
@@ -1613,7 +1615,8 @@
     "notInLibrary": "Not in the vehicle library"
   },
   "dialog": {
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "ok": "OK"
   },
   "player": {
     "close": "Close player",
@@ -1845,11 +1848,9 @@
     "noMspLink": "This link has no MSP access to an INAV flight controller",
     "downloaded": "Downloaded {count} WPs",
     "downloading": "Downloading waypoints…",
-    "downloadingProgress": "Downloading waypoints… {current} of {total}",
     "downloadFailed": "Download failed: {error}",
     "uploaded": "Uploaded {count} WPs",
     "uploading": "Uploading waypoints…",
-    "uploadingProgress": "Uploading waypoints… {current} of {total}",
     "uploadFailed": "Upload failed: {error}",
     "eepromSaveArmedMsg": "Cannot save EEPROM while armed",
     "eepromSaved": "Saved {count} WPs to EEPROM",
