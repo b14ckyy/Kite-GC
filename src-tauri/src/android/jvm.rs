@@ -1,21 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-//! Minimal JNI plumbing: reach the app's Kotlin classes from a Rust thread.
-//!
-//! `tao` publishes the `JavaVM` and the Activity through `ndk_context` when the WebView starts, which
-//! is the only handle Rust gets on the Java side. Two details make this less obvious than it looks:
-//!
-//! 1. **The class loader.** `JNIEnv::find_class` on a thread Rust created resolves against the
-//!    *system* class loader, which knows the platform classes and nothing of the app — so
-//!    `find_class("com/kitegc/app/UsbSerial")` fails with `NoClassDefFoundError` even though the class
-//!    is right there in the APK. The fix is to go through the Activity's own loader, which is what
-//!    [`app_class`] does, caching it for the life of the process.
-//!
-//! 2. **Attachment.** Every thread that touches JNI must be attached to the VM. [`env`] attaches as a
-//!    daemon, which is a no-op on an already-attached thread (so it is cheap to call per operation)
-//!    and detaches automatically when the thread exits — a plain attach would keep a finished Rust
-//!    worker thread alive from the VM's point of view.
+//! JNI plumbing for the app's Kotlin classes. On a thread Rust created, `find_class` sees only the
+//! platform classes, so app classes go through [`app_class`]; [`env`] attaches as a daemon, so a
+//! finished worker thread does not stay attached to the VM.
 
 use std::sync::OnceLock;
 
@@ -48,11 +36,8 @@ pub fn env() -> Result<JNIEnv<'static>, String> {
         .map_err(|e| format!("could not attach the thread to the Android VM: {e}"))
 }
 
-/// Look up one of the app's own classes by its dotted binary name (`com.kitegc.app.UsbSerial`).
-///
-/// Goes through the Activity's class loader — see the module docs for why `find_class` cannot be used
-/// here. The loader is resolved once and held as a global reference; the class itself is looked up per
-/// call, which is a hash lookup inside the loader and not worth caching around the lifetime rules.
+/// One of the app's own classes by dotted binary name (`com.kitegc.app.UsbSerial`), through the
+/// app's class loader. Looked up per call: a hash lookup in the loader, not worth a global ref each.
 pub fn app_class<'local>(
     env: &mut JNIEnv<'local>,
     binary_name: &str,
@@ -72,25 +57,24 @@ pub fn app_class<'local>(
     Ok(JClass::from(class))
 }
 
-/// The Activity's class loader (`activity.getClass().getClassLoader()`), cached as a global ref.
+/// Asked from the context, never from its class: that is the framework's `android.app.Application`,
+/// whose loader is the boot loader and knows none of the app's classes.
 fn class_loader(env: &mut JNIEnv) -> Result<&'static GlobalRef, String> {
     if let Some(loader) = CLASS_LOADER.get() {
         return Ok(loader);
     }
 
-    let activity_ptr = ndk_context::android_context().context();
-    if activity_ptr.is_null() {
-        return Err("Android Activity not available yet".to_string());
+    let context_ptr = ndk_context::android_context().context();
+    if context_ptr.is_null() {
+        return Err("Android context not available yet".to_string());
     }
-    // SAFETY: `ndk_context` holds a global reference to the Activity for the life of the process, so
-    // borrowing it here without taking ownership is sound.
-    let activity = unsafe { JObject::from_raw(activity_ptr.cast()) };
+    // SAFETY: tao keeps the context as a global ref for the life of the process (`ndk_context` only
+    // stores the pointer), so borrowing it without taking ownership is sound.
+    let context = unsafe { JObject::from_raw(context_ptr.cast()) };
 
-    let r = env.get_object_class(&activity);
-    let activity_class = check(env, r, "reading the Activity class")?;
     let r = env
         .call_method(
-            &activity_class,
+            &context,
             "getClassLoader",
             "()Ljava/lang/ClassLoader;",
             &[],
@@ -100,13 +84,8 @@ fn class_loader(env: &mut JNIEnv) -> Result<&'static GlobalRef, String> {
     let r = env.new_global_ref(loader);
     let loader = check(env, r, "pinning the app class loader")?;
 
-    // `activity` needs no cleanup and no `mem::forget`. In jni 0.21 `JObject` is a plain wrapper over
-    // the raw handle with no `Drop` impl — releasing a reference is explicit (`AutoLocal`,
-    // `delete_local_ref`, a local frame), so simply letting it fall out of scope releases nothing.
-    // Which is what we want: the handle belongs to `ndk_context`, which keeps the Activity alive as a
-    // global ref for the life of the process, and freeing it here would be a double-free of someone
-    // else's reference.
-
+    // `context` is a borrowed handle and must not be released: in jni 0.21 `JObject` has no `Drop`,
+    // so letting it fall out of scope frees nothing.
     Ok(CLASS_LOADER.get_or_init(|| loader))
 }
 
