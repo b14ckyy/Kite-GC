@@ -4,21 +4,9 @@
 -->
 
 <script lang="ts">
-  // The detached video window's whole UI (VIDEO_MULTISINK_WINDOW.md PR B, §5.2). It runs in a
-  // SECOND WebView — its own JS context, no app stores, no map, no telemetry — so everything it
-  // knows arrives over the event channel from the main window (controllers/detachedVideo.ts).
-  //
-  // It looks like the in-app floating window (D4): the same glass ring around the picture, the same
-  // lighter top-right corner for resizing, and the picture itself is the drag handle. The window is
-  // transparent and undecorated, so the ring IS the window's edge.
-  //
-  // Its chrome is hover-only (D5): close in the top-left — the corner the app's unplug button sits
-  // in, so the same corner takes the picture out and brings it back — and fullscreen bottom-right,
-  // clear of the resize corner. Double-click does nothing (D7).
-  //
-  // The picture is the native decode sink's hardware layer showing through a transparent hole, the
-  // same as in the app: this window runs its own surface router, publishing ONE surface (`floating`)
-  // under its own window label. See controllers/nativeVideo.ts.
+  // The detached video window's whole UI, in a SECOND WebView: no app stores, everything it knows arrives
+  // over events from the main window (controllers/detachedVideo.ts). The picture is the native sink's layer
+  // behind a hole (its own surface router, one surface `floating`) or Native Capture's stream read here.
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { getCurrentWindow, PhysicalSize } from '@tauri-apps/api/window';
@@ -30,6 +18,7 @@
     startNativeSurfaceRouter,
     stopNativeSurfaceRouter,
   } from '$lib/controllers/nativeVideo';
+  import { canvasSink, mjpegSink, startMjpegSink, stopMjpegSink } from '$lib/controllers/mjpegSink';
   import type { DetachedState } from '$lib/controllers/detachedVideo';
 
   /** The ring around the picture, per side (css px): the body's 4 px box-shadow plus its 1 px
@@ -54,6 +43,9 @@
     reconnecting: false,
     reconnectAttempt: 0,
     replayGap: false,
+    mjpegUrl: null,
+    mirror: false,
+    rotate180: false,
   });
   let fullscreen = $state(false);
   /** Is [`fullscreen`] the window's real state yet? Until it is, NOTHING may set the aspect lock:
@@ -80,6 +72,15 @@
   // In a gap the hole goes: the layer below still holds the last picture before it.
   const live = $derived(feed.status === 'live' && feed.nativeSink && !feed.replayGap);
   const armed = $derived($activeNativeSurfaces.has('floating'));
+  const mjpeg = $derived(feed.status === 'live' && !feed.nativeSink ? feed.mjpegUrl : null);
+
+  // This WebView runs its own reader on the stream; the main window's stops once no surface there shows it.
+  $effect(() => {
+    const url = mjpeg;
+    if (!url) return;
+    startMjpegSink(url);
+    return () => stopMjpegSink();
+  });
 
   // The hardware layer only follows a hole while the router runs; it runs only while there is a
   // picture to place.
@@ -357,6 +358,25 @@
       >
         {#if !armed}<span>{$t('video.starting')}</span>{/if}
       </div>
+    {:else if mjpeg}
+      {#if $canvasSink}
+        <canvas
+          class="dv-pic"
+          class:mirror={feed.mirror}
+          class:rot180={feed.rotate180}
+          style="width: {stage.w}px; height: {stage.h}px"
+          use:mjpegSink
+        ></canvas>
+      {:else}
+        <img
+          class="dv-pic"
+          class:mirror={feed.mirror}
+          class:rot180={feed.rotate180}
+          style="width: {stage.w}px; height: {stage.h}px"
+          src={mjpeg}
+          alt=""
+        />
+      {/if}
     {:else}
       <div class="dv-ph">
         {#if feed.reconnecting}
@@ -498,6 +518,27 @@
   }
   .dv-root.fs .dv-hole {
     border-radius: 0;
+  }
+  /* No pointer events: the press belongs to the frame (window drag), and an <img> would start its own drag. */
+  .dv-pic {
+    position: relative;
+    flex: none;
+    display: block;
+    object-fit: contain;
+    border-radius: 5px;
+    pointer-events: none;
+  }
+  .dv-root.fs .dv-pic {
+    border-radius: 0;
+  }
+  .dv-pic.mirror {
+    transform: scaleX(-1);
+  }
+  .dv-pic.rot180 {
+    transform: rotate(180deg);
+  }
+  .dv-pic.mirror.rot180 {
+    transform: scaleY(-1);
   }
   .dv-ph {
     position: absolute;
