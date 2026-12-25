@@ -1514,7 +1514,8 @@
     "notInLibrary": "不在飞行器库中"
   },
   "dialog": {
-    "cancel": "取消"
+    "cancel": "取消",
+    "ok": "确定"
   },
   "player": {
     "close": "关闭播放器",

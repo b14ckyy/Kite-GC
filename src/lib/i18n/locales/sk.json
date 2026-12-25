@@ -1514,7 +1514,8 @@
     "notInLibrary": "Nie je v knižnici strojov"
   },
   "dialog": {
-    "cancel": "Zrušiť"
+    "cancel": "Zrušiť",
+    "ok": "OK"
   },
   "player": {
     "close": "Zavrieť prehrávač",

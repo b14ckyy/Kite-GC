@@ -1613,7 +1613,8 @@
     "notInLibrary": "Not in the vehicle library"
   },
   "dialog": {
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "ok": "OK"
   },
   "player": {
     "close": "Close player",

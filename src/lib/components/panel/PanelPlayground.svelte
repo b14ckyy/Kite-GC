@@ -13,6 +13,7 @@
   import Foldout from './Foldout.svelte';
   import HoldToConfirm from './HoldToConfirm.svelte';
   import Dialog from './Dialog.svelte';
+  import Confirmation, { type ConfirmationOption } from './Confirmation.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
 
   let { initial = 'compact', label = 'Panel' }:
@@ -31,7 +32,110 @@
   let numVal = $state(50);
   let wide = $state(false);
   let dialog = $state<'framed' | 'plain' | null>(null);
+
+  interface CfCase {
+    name: string;
+    title: string;
+    message: string;
+    options?: ConfirmationOption[];
+    checkbox?: { label: string; checked?: boolean };
+  }
+  const cfCases: CfCase[] = [
+    { name: 'Info only', title: 'Mission saved', message: 'The mission was saved to the library.' },
+    {
+      name: 'Question',
+      title: 'Upload mission?',
+      message: 'The mission on the flight controller will be replaced by the planned one.',
+      options: [{ label: 'Cancel', value: 'cancel', side: 'left' }, { label: 'Upload', value: 'upload', variant: 'data' }],
+    },
+    {
+      name: 'Destructive',
+      title: 'Delete flight?',
+      message: 'The flight and its recorded telemetry are removed from the logbook.\nThis cannot be undone.',
+      options: [{ label: 'Cancel', value: 'cancel', side: 'left' }, { label: 'Delete', value: 'delete', variant: 'danger' }],
+    },
+    {
+      name: 'Warning + main',
+      title: 'Map layer exists',
+      message: 'A map layer with this name exists already. Replace its content or add the new features to it?',
+      options: [
+        { label: 'Cancel', value: 'cancel', side: 'left' },
+        { label: 'Replace Map Layer', value: 'replace', variant: 'warning' },
+        { label: 'Add to Map Layer', value: 'add', variant: 'data' },
+      ],
+    },
+    {
+      name: 'Three options',
+      title: 'Unsaved changes',
+      message: 'The mission has changes that are not saved yet.',
+      options: [
+        { label: 'Cancel', value: 'cancel', side: 'left' },
+        { label: 'Discard', value: 'discard', variant: 'danger', side: 'left' },
+        { label: 'Save as Copy', value: 'copy' },
+        { label: 'Save', value: 'save', variant: 'data' },
+      ],
+    },
+    {
+      name: 'Checkbox',
+      title: 'Delete vehicle?',
+      message: 'The vehicle is removed from the vehicle list.',
+      checkbox: { label: 'Also delete its flights' },
+      options: [{ label: 'Cancel', value: 'cancel', side: 'left' }, { label: 'Delete', value: 'delete', variant: 'danger' }],
+    },
+    {
+      name: 'Long text',
+      title: 'Firmware not supported',
+      message:
+        'The connected flight controller runs a firmware version that this release does not support. ' +
+        'Some functions may be missing or behave differently than described in the documentation.\n\n' +
+        'Update the firmware with the INAV Configurator before you fly. Telemetry, missions and the ' +
+        'logbook stay available, but parameters that the firmware does not report are shown as empty.\n\n' +
+        'This text is long on purpose: it must exceed four lines so the text block scrolls while the ' +
+        'title and the buttons stay where they are.',
+      options: [
+        { label: 'Disconnect', value: 'disconnect', side: 'left' },
+        { label: 'Continue', value: 'continue', variant: 'data' },
+      ],
+    },
+    {
+      name: 'Long German labels',
+      title: 'Aufnahme läuft',
+      message: 'Der Flug wird gerade aufgezeichnet. Was soll mit der laufenden Aufnahme passieren?',
+      options: [
+        { label: 'Aufnahme verwerfen', value: 'discard', variant: 'danger', side: 'left' },
+        { label: 'Verbunden bleiben', value: 'stay', variant: 'data', side: 'left' },
+        { label: 'Speichern und trennen', value: 'save' },
+        { label: 'Flug fortsetzen', value: 'continue' },
+      ],
+    },
+  ];
+
+  let cfOpen = $state.raw<CfCase | null>(null);
+  let cfBlocking = $state(true);
+  let cfOpenBlocking = $state(true);
+  // Stepper mirrors; the applied values change on a step or a committed entry, not per keystroke.
+  let cfMaxWEdit = $state(640);
+  let cfMaxHEdit = $state(260);
+  let cfMaxW = $state(640);
+  let cfMaxH = $state(260);
+  let cfResult = $state('none yet');
+
+  function cfShow(c: CfCase) {
+    cfOpenBlocking = cfBlocking;
+    cfOpen = c;
+  }
+
+  function cfDone(value: string | null, checked: boolean) {
+    cfResult = (value ?? 'closed without a button') + (cfOpen?.checkbox ? `, checkbox ${checked ? 'on' : 'off'}` : '');
+    cfOpen = null;
+  }
 </script>
+
+{#snippet cfSizes()}
+  <NumberStepper label="max width" bind:value={cfMaxWEdit} min={240} max={1200} step={10} onchange={() => (cfMaxW = cfMaxWEdit)} />
+  <NumberStepper label="max height" bind:value={cfMaxHEdit} min={100} max={900} step={10} onchange={() => (cfMaxH = cfMaxHEdit)} />
+  <span class="pg-tag">{cfMaxW} x {cfMaxH} px</span>
+{/snippet}
 
 <!-- Floating test switcher (outside the panel so it doesn't affect the panel's width). -->
 <div class="pg-switcher">
@@ -104,6 +208,17 @@
         <Button variant="standard" onclick={() => (dialog = 'framed')}>Dialog, framed</Button>
         <Button variant="standard" onclick={() => (dialog = 'plain')}>Dialog, framed=false</Button>
       </div>
+      <div class="pg-note pg-gap">Confirmation (panel/Confirmation.svelte)</div>
+      <div class="pg-gallery">
+        {#each cfCases as c}
+          <Button variant="standard" onclick={() => cfShow(c)}>{c.name}</Button>
+        {/each}
+      </div>
+      <div class="pg-gallery">
+        <span class="pg-inline">blocking <Toggle checked={cfBlocking} onchange={(c) => (cfBlocking = c)} title="blocking (next dialog)" /></span>
+        {@render cfSizes()}
+      </div>
+      <div class="pg-line">Last result: {cfResult}</div>
       <div class="pg-note pg-gap">Placeholder content</div>
       {#each Array(8) as _, i}<div class="pg-line">placeholder row {i + 1}</div>{/each}
     {/if}
@@ -150,6 +265,21 @@
   </Dialog>
 {/if}
 
+{#if cfOpen}
+  <Confirmation
+    title={cfOpen.title}
+    message={cfOpen.message}
+    options={cfOpen.options}
+    checkbox={cfOpen.checkbox}
+    blocking={cfOpenBlocking}
+    maxWidth={cfMaxW}
+    maxHeight={cfMaxH}
+    onresult={cfDone}
+  />
+  <!-- Above the dialog layer, so the sizes can be set while the dialog is open. -->
+  <div class="pg-cf-sizes">{@render cfSizes()}</div>
+{/if}
+
 <style>
   .pg-switcher {
     position: fixed;
@@ -171,6 +301,20 @@
   }
   .pg-sw:hover { background: rgba(55, 168, 219, 0.18); color: #e0e0e0; }
   .pg-sw.active { border-color: #37a8db; color: #37a8db; background: rgba(55, 168, 219, 0.15); }
+
+  .pg-cf-sizes {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.7);
+  }
 
   .pg-ph {
     border: 1px dashed rgba(55, 168, 219, 0.4); border-radius: 4px;

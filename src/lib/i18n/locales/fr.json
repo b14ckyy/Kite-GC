@@ -1514,7 +1514,8 @@
     "notInLibrary": "Absent de la bibliothèque de véhicules"
   },
   "dialog": {
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "ok": "OK"
   },
   "player": {
     "close": "Fermer le lecteur",

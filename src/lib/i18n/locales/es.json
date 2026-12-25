@@ -1514,7 +1514,8 @@
     "notInLibrary": "No está en la biblioteca de vehículos"
   },
   "dialog": {
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "ok": "Aceptar"
   },
   "player": {
     "close": "Cerrar reproductor",
