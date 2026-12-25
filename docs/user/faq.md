@@ -84,11 +84,6 @@ debug-severity texts only appear at *Debug (verbose)*. See
 
 ## Video
 
-### Why is there no video on the iPhone?
-
-At present video is available on the iPad, on Android and on the desktop, but not on the iPhone:
-the Video panel only says so there. Whether video can come to the iPhone is being looked into.
-
 ### Why does the detached video window not stay on top on Linux?
 
 On a **Wayland** desktop (GNOME's default) an application may not put its own window above other

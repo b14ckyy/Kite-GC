@@ -70,7 +70,7 @@ Type the `rtsp://…` address and press **Start**.
   when playback looks uneven on a jittery link such as cellular; every step adds one frame of delay.
 - **Native RTSP client** (desktop; on by default) — Kite's own stream client with hardware decoding.
   Switch it off only when a source does not work with it; Kite then uses an external engine.
-  Android and iPad always use the native client.
+  Android, iPhone and iPad always use the native client.
 
 **Auto-reconnect:** when a running stream drops or stalls, Kite reconnects by itself and keeps trying
 until the stream is back or you press **Stop**. The video shows **"Reconnecting… (n)"** meanwhile. A
@@ -151,9 +151,9 @@ The same feed can show in several places at once.
   the map. The marker in its corner switches between two sizes, the camera button hides it. While a
   dropped stream is being retried the button turns **amber**; tap it to open the Video panel.
 
-On Android an RTSP stream shows in one place at a time. On a tablet the widget steps aside while the
-floating window is shown; on a phone the docked window and its button are hidden while the Video
-widget is active.
+On Android and on an iPhone an RTSP stream shows in one place at a time. On an Android tablet the
+widget steps aside while the floating window is shown; on a phone the docked window and its button
+are hidden while the Video widget is active.
 
 ![The floating video window and the video widget](../assets/guides/video/video_floating_widget.webp)
 /// caption
@@ -204,8 +204,7 @@ With the **Native RTSP client** (the default) network video works the same way e
 | **macOS** | Native RTSP client, hardware decoding | with the client off, the external engine plays HEVC too |
 | **Linux** | Native RTSP client, hardware decoding on Intel / AMD graphics and the Raspberry Pi | needs the GStreamer plugins, see below |
 | **Android** | Native RTSP client only, hardware decoding | no helper programs, no engine choice |
-| **iPad** | Native RTSP client only, hardware decoding | |
-| **iPhone** | no video at present | the Video panel says so |
+| **iPhone and iPad** | Native RTSP client only, hardware decoding | |
 
 **Linux**
 
