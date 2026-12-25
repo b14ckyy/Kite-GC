@@ -144,7 +144,7 @@
   import { setNativeRightBound, MAX_SURFACES as NATIVE_SURFACE_CAP } from "$lib/controllers/nativeVideo";
   import { doubleTap, mouseDoubleClick } from "$lib/helpers/doubleTap";
   import { startFloatMove, startFloatResize } from "$lib/helpers/floatWindowGestures";
-  import { initVideo, videoState, videoStream, bindVideoEl, setMapLocation, reportMjpegError, setVideoWidgetActive, floatFrameRect, togglePhoneDockCompact, PHONE_DOCK_COMPACT, FLOAT_BEZEL_PX, FLOAT_MARGIN_PX, FLOAT_BTN_PX, FLOAT_BTN_GAP_PX } from "$lib/stores/video";
+  import { initVideo, videoState, videoDetached, videoStream, bindVideoEl, setMapLocation, reportMjpegError, setVideoWidgetActive, floatFrameRect, togglePhoneDockCompact, PHONE_DOCK_COMPACT, FLOAT_BEZEL_PX, FLOAT_MARGIN_PX, FLOAT_BTN_PX, FLOAT_BTN_GAP_PX } from "$lib/stores/video";
   import { canvasSink, mjpegSink } from "$lib/controllers/mjpegSink";
   import { nativeSurface, activeNativeSurfaces } from "$lib/controllers/nativeVideo";
   import { lowPowerActive } from "$lib/stores/lowPower";
@@ -170,7 +170,7 @@
     type TelemetryRecord,
   } from "$lib/stores/flightlog";
   import type { TrackColorMode } from "$lib/helpers/trackColors";
-  import type { UavModelOverride } from "$lib/helpers/uavIcons";
+  import { PLATFORM_GENERIC, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { modeCategory } from "$lib/helpers/flightModeRegistry";
 
   // ── Layout zone CSS custom properties (driven by layout store) ──
@@ -370,7 +370,7 @@
    *  the dock shows none. */
   let bottomTilesLeft = $state(Infinity);
   const videoDockedUnderPanels = $derived(
-    !phoneUi && $videoState.enabled && !$videoState.undocked && $videoState.floating && $videoState.floatSnapped,
+    !phoneUi && $videoState.enabled && !$videoDetached && $videoState.floating && $videoState.floatSnapped,
   );
   const panelLeftOfDockTiles = $derived(
     $panelDockRight > 0 && $panelDockRight + PANEL_VIDEO_GAP_PX * uiScale <= bottomTilesLeft,
@@ -391,7 +391,7 @@
   // snapped window with the button on its right while it is out, the button alone in the corner
   // while it is parked or moved away. Nothing while no source is active (no window, no button).
   const videoReserve = $derived(
-    !$videoState.enabled || $videoState.undocked
+    !$videoState.enabled || $videoDetached
       ? 0
       : ($videoState.floating && $videoState.floatSnapped ? floatW + FLOAT_BTN_GAP_PX : 0) +
         FLOAT_MARGIN_PX + FLOAT_BTN_PX + FLOAT_BTN_GAP_PX,
@@ -3549,15 +3549,14 @@
     });
   });
 
-  // Platform type for the UAV map symbol. Live and replay are mutually exclusive on the map
-  // (mapTrack/playbackPoint gate on !isPrimaryConnected), so: connected → live FC type;
-  // otherwise → the replayed flight's type (even if stale fcInfo still lingers after disconnect).
+  // Platform type for the UAV map symbol: connected, the live FC type; in a replay, the flight's. None known,
+  // as for a model left after a disconnect while armed: the generic arrow.
   const mapPlatformType = $derived(
     isPrimaryConnected
-      ? ((fcInfo as FcInfo | null)?.platform_type ?? 0)
-      : ((selectedFlight as Flight | null)?.platform_type
+      ? ((fcInfo as FcInfo | null)?.platform_type ?? PLATFORM_GENERIC)
+      : ((playbackActive ? (selectedFlight as Flight | null)?.platform_type : undefined)
           ?? (fcInfo as FcInfo | null)?.platform_type
-          ?? 0),
+          ?? PLATFORM_GENERIC),
   );
 
   // FC variant for the selected flight (used by mode widgets + map coloring)
@@ -5030,9 +5029,14 @@
     pointer-events: none;
   }
 
+  :global(html) {
+    height: 100%;
+  }
+
   :global(body) {
     margin: 0;
     padding: 0;
+    height: 100%;
     font-family: 'Segoe UI', Tahoma, sans-serif;
     background-color: #3d3f3e;
     color: #e0e0e0;
@@ -5057,21 +5061,21 @@
     padding: calc(6px * var(--ui-scale, 1)) calc(8px * var(--ui-scale, 1));
   }
 
-  /* ── Global UI scaling (see docs/archive/UI_SCALING.md) ──────────
-     `.ui-scale` holds all chrome, zoomed by --ui-scale (sized /scale so it fills the viewport after it);
-     `.layer-map` holds the single Map/Map3D instance UNZOOMED so it stays crisp. */
+  /* Global UI scaling (Dev-Docs archive/UI_SCALING.md): `.ui-scale` holds the chrome, scaled by --ui-scale
+     and sized /scale to fill the page; `.layer-map` keeps the map unscaled. % of the page, never vw / vh:
+     on iPad a viewport unit can stay stale after the app returns from the background. */
   .ui-root {
     position: relative;
-    width: 100vw;
-    height: 100vh;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
   }
   .ui-scale {
     position: absolute;
     top: 0;
     left: 0;
-    width: calc(100vw / var(--ui-scale, 1));
-    height: calc(100vh / var(--ui-scale, 1));
+    width: calc(100% / var(--ui-scale, 1));
+    height: calc(100% / var(--ui-scale, 1));
     /* transform: scale(), not `zoom`: WebKitGTK does not support CSS `zoom`. With origin 0 0 it maps
        logical→viewport ×scale, as the offset/rect math expects. */
     transform: scale(var(--ui-scale, 1));

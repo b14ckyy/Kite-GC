@@ -29,6 +29,8 @@ export interface CorrectionParams {
   /** degrees, 0 = off */
   climbAngle: number;
   descentAngle: number;
+  /** Waypoint indices the correction never changes. */
+  locked?: ReadonlySet<number>;
 }
 
 export interface CorrectionChange {
@@ -233,7 +235,7 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
     let cell = cells.get(m.index);
     if (!cell) {
       const inRange = m.number >= lo && m.number <= hi;
-      const correctable = isCorrectableAction(m.action) && inRange && m.ground != null;
+      const correctable = isCorrectableAction(m.action) && inRange && m.ground != null && !params.locked?.has(m.index);
       cell = {
         index: m.index,
         number: m.number,

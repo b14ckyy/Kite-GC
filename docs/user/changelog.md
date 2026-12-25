@@ -69,8 +69,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 
         **A window of its own (desktop).** A button on the floating window moves the picture into
         its own always-on-top window — beside Kite or on a second monitor, where it opens again at
-        the next start, in fullscreen if you left it that way. A Wayland desktop cannot keep it
-        above other applications. [#130] · [#132] · [#135]
+        the next start, in fullscreen if you left it that way. The **Native Capture** source can use
+        this window too. A Wayland desktop cannot keep it above other applications.
+        [#130] · [#132] · [#135] · [#452]
 
         **Unobstructed fullscreen.** A new switch in the Video panel keeps the fullscreen video
         clear of the interface: the picture no longer runs underneath the widgets but takes the
@@ -286,8 +287,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       [#129] · [#132] · [#135]
     - **Detached video window** — the floating video frame moves into its own always-on-top window,
       beside Kite or on a second monitor, and returns there at the next start. Needs the native
-      RTSP client. Desktop only (Windows, macOS and Linux), not on tablets.
-      [#130] · [#132] · [#135]
+      RTSP client or the Native Capture source; Windows, macOS and Linux.
+      [#130] · [#132] · [#135] · [#452]
     - **Unobstructed fullscreen video** — a switch in the Video panel keeps the fullscreen video
       clear of the widgets instead of running underneath them, with a blurred map that follows the
       aircraft as the backdrop instead of black bars. [#90]
@@ -550,6 +551,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       it, or shows the whole mission when none of it is in view. A selected waypoint also holds a
       follow camera, so the map stays on it until you deselect it.
       See [Missions](guides/missions.md#building-a-mission). [#330]
+    - **After a disconnect the aircraft leaves the map when it was disarmed.** Disconnected while
+      armed, it stays at its last position as the generic arrow until the next connection. [#449]
 
     *Logbook and replay*
 
@@ -923,6 +926,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
       now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
       moved: copy the files from the old folder into the new one. [#404]
+    - **Terrain Analysis: an ArduPilot take-off without coordinates.** The profile ran from 0° / 0°
+      to the first waypoint, and Kite downloaded the terrain data along that way. With a home
+      position it now starts there, where the map shows the take-off. [#448]
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
@@ -1323,3 +1329,6 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#432]: https://github.com/b14ckyy/Kite-GC/pull/432
 [#441]: https://github.com/b14ckyy/Kite-GC/pull/441
 [#444]: https://github.com/b14ckyy/Kite-GC/pull/444
+[#448]: https://github.com/b14ckyy/Kite-GC/pull/448
+[#449]: https://github.com/b14ckyy/Kite-GC/pull/449
+[#452]: https://github.com/b14ckyy/Kite-GC/pull/452

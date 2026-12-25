@@ -42,6 +42,7 @@ Both play a local capture device; they differ in **how** they open it.
 | Setup | Nothing to install | Needs the **ffmpeg** helper (downloaded automatically) |
 | Device list | What the system exposes to apps | Read from the capture hardware — can find devices the Camera list doesn't show (e.g. some USB HDMI capture dongles) |
 | Resolution / frame rate | A **request**: Auto / 480p / 720p / 1080p and Auto / 30 / 60 fps; the camera picks the closest mode | **Device-verified**: only what your device reports |
+| [Detached window](#where-the-video-shows) | No | Yes |
 
 **Start with Camera (device).** Switch to **Native Capture** if your device isn't listed, or to pin an
 exact resolution and frame rate.
@@ -142,11 +143,11 @@ The same feed can show in several places at once.
   resize it with the grip at the top right. Dropped into the bottom-left corner of the screen, it
   docks beside the bottom widgets. The **camera button** hides the window and brings it back; the
   stream keeps running meanwhile. While a Video widget is active, **Start** leaves the window hidden.
-- **Detached window** (desktop, Native RTSP client) — the floating window as a window of its own, for
-  a second monitor. Hold the pointer over the floating window and click the **unplug button** at its
-  top left. The detached window stays on top of other applications and has buttons for fullscreen
-  and for the way back into Kite. Kite remembers where it stood. It cannot show the map, so the
-  [swap](#map-video-swap) does not work there.
+- **Detached window** (desktop; Native RTSP client or Native Capture) — the floating window as a
+  window of its own, for a second monitor. Hold the pointer over the floating window and click the
+  **unplug button** at its top left. The detached window stays on top of other applications and has
+  buttons for fullscreen and for the way back into Kite. Kite remembers where it stood. It cannot
+  show the map, so the [swap](#map-video-swap) does not work there.
 - **On a phone** — instead of the floating window, a **docked window** sits at the bottom right of
   the map. The marker in its corner switches between two sizes, the camera button hides it. While a
   dropped stream is being retried the button turns **amber**; tap it to open the Video panel.

@@ -5,7 +5,7 @@
 // MediaMTX engine) and native capture (ffmpeg → embedded MJPEG server). One source, many sinks: a MediaStream
 // binds to every <video> at once; MJPEG feeds render per <img>/canvas, the native decode sink below the WebView.
 
-import { writable, get } from 'svelte/store';
+import { writable, derived, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { t } from 'svelte-i18n';
@@ -156,8 +156,8 @@ export interface VideoState {
    *  fit) — the corner toggle on the frame flips it, for video and the swapped-in map alike.
    *  Persisted. */
   phoneDockCompact: boolean;
-  /** The picture is in the DETACHED video window (its own OS window, D1/D11). Mutually exclusive with the
-   *  in-app floating window — no floating frame or park button meanwhile. Persisted; native decode sink only (D2). */
+  /** The WISH to have the picture in the detached window (its own OS window). Persisted, and it outlives a
+   *  source that cannot go there: read `pictureDetached`, not this flag. */
   undocked: boolean;
   /** Last box of the detached window; null until it has been placed once. */
   detachBox: DetachBox | null;
@@ -1731,8 +1731,7 @@ export async function setRtspTransport(transport: RtspTransport): Promise<void> 
 /** Toggle the in-process RTSP client (no MediaMTX/ffmpeg); restarts a live RTSP feed so the choice
  *  applies immediately. */
 export async function setRtspNativeClient(on: boolean): Promise<void> {
-  // Detaching is a feature of the native client alone (D2) — switching it off brings an open
-  // detached window home instead of leaving a dead frame on the desktop.
+  // An RTSP feed leaves the app only with the native client: switching it off docks the picture back.
   patch({ rtspNativeClient: on, undocked: on ? get(videoState).undocked : false });
   savePrefs();
   const st = get(videoState);
@@ -1992,6 +1991,13 @@ export function setUndocked(undocked: boolean): void {
   savePrefs();
 }
 
+/** The picture belongs to the detached window: the wish, while the selected source can go there at all (a
+ *  camera's MediaStream and RTSP without the native client cannot). No in-app floating frame meanwhile. */
+export function pictureDetached(s: VideoState): boolean {
+  return s.undocked && (s.replay || s.kind === 'native' || (s.kind === 'rtsp' && s.rtspNativeClient));
+}
+export const videoDetached = derived(videoState, pictureDetached);
+
 /** Remember where the detached window is (physical px) — reported by the window itself on every
  *  move / resize / fullscreen toggle, so the box that comes back next launch is the last one. */
 export function setDetachBox(detachBox: DetachBox): void {
@@ -2035,9 +2041,6 @@ export function setWidgetRect(rect: { x: number; y: number; w: number; h: number
   }
   patch({ widgetRect: rect });
 }
-
-// Detaching the video into its own window is a feature of the native decode route (VIDEO_MULTISINK_WINDOW.md
-// D2). No browser Picture-in-Picture: the native route never puts a frame into a <video>.
 
 /** Delay before auto-starting the Linux `camera` source, so the UI paints first (see `initVideo`). */
 const LINUX_CAMERA_AUTOSTART_DELAY_MS = 1200;

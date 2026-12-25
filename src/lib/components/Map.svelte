@@ -81,7 +81,7 @@
     type TrackSegment,
   } from "$lib/helpers/trackColors";
   import { modeColor, guidedTargetOf } from "$lib/helpers/flightModeRegistry";
-  import { PLATFORM_MULTIROTOR, type PlatformType, type UavModelOverride } from "$lib/helpers/uavIcons";
+  import { PLATFORM_GENERIC, type PlatformType, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { resolveModelKind, modelUri } from "$lib/helpers/uavModels";
   import { loadUavMesh, type UavMesh } from "$lib/helpers/uavMesh";
   import { renderUavTopDown, FIT as MODEL_FIT } from "$lib/helpers/uavTopDown";
@@ -110,7 +110,7 @@
     playbackPoint = null,
     nightMode2D = 'off',
     trackColorMode = 'flightmode' as TrackColorMode,
-    platformType = PLATFORM_MULTIROTOR as PlatformType,
+    platformType = PLATFORM_GENERIC as PlatformType,
     modelOverride = 'auto' as UavModelOverride,
     uiScale = 1,
     fcVariant = 'INAV',
@@ -283,12 +283,14 @@
 
   // ── Per-vehicle trail ownership ── the live trail variables belong to ONE vehicle (`trailOwner`). On a switch
   // the segment is finalised and its layers parked in `trailStash` (history, never fed by another vehicle); the
-  // new owner's parked layers come back (so the arm-edge clear still removes them) and the smoother resets.
+  // new owner's parked layers come back (so the arm-edge clear still removes them) and the smoother resets,
+  // unless the last link went while armed.
   interface TrailState { segments: L.Polyline[]; preArms: L.Polyline[]; wasArmed: boolean }
   const trailStash = new Map<string, TrailState>();
   let trailOwner: string | null = null;
   function switchTrailOwner(next: string | null) {
     if (next === trailOwner) return;
+    const leftArmed = wasArmed;
     if (trailOwner) {
       if (activeTrailLine) { trailSegments.push(activeTrailLine); activeTrailLine = undefined; }
       const prev = trailStash.get(trailOwner);
@@ -308,8 +310,11 @@
     preArmTrailLine = undefined; // the old pre-arm line stays parked; a new one starts here
     preArmPositions = [];
     wasArmed = st?.wasArmed ?? false;
-    followTarget = null; followCurrent = null;
     turnRateDegS = 0; prevCog = null; turnArcShown = false;
+    // The last link went while armed: the pose stays, so the model keeps standing at its last position.
+    if (next === null && leftArmed) return;
+    followTarget = null; followCurrent = null;
+    dropUavMarker();
   }
   /** Drop every parked layer of `id` (vehicle lost / new session). */
   function dropStashedTrail(id: string) {
@@ -2141,6 +2146,17 @@
     setFollowTarget(lat, lon, heading, pitch, roll, color, uavMarker, course, speed, timeMs); // eases + redraws the model
   }
 
+  /** The live marker goes with its pose: without one its canvas is redrawn empty at the next zoom, and the
+   *  empty icon still takes the clicks of what lies under it. The next position builds it again. */
+  function dropUavMarker() {
+    if (!uavMarker) return;
+    if (activeFollowMarker === uavMarker) activeFollowMarker = undefined;
+    if (modelDrawn?.marker === uavMarker) modelDrawn = null;
+    map?.removeLayer(uavMarker);
+    uavMarker = undefined;
+    redrawDirLines();
+  }
+
   function createHomeIcon(): L.DivIcon {
     return L.divIcon({
       className: "home-icon",
@@ -2535,6 +2551,8 @@
     const td = toTelemetryData(point, fcVariant);
     const heading = td.yaw;
     if (!playbackMarker) {
+      // A live model kept after an armed disconnect would lose its pose to the replay.
+      if (uavMarker) { followTarget = null; followCurrent = null; dropUavMarker(); }
       playbackMarker = L.marker([point.lat, point.lon], { icon: makeModelIcon(modelSizePx(point.lat)), zIndexOffset: 900 }).addTo(map);
     }
     setFollowTarget(point.lat, point.lon, heading, td.pitch, td.roll, color, playbackMarker, td.course, td.groundSpeed, point.timestamp_ms ?? 0); // eases + redraws
