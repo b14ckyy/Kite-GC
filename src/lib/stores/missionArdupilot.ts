@@ -201,7 +201,7 @@ export function markArduMissionSynced(flag: ArduSyncFlag, wps: ArduWaypoint[]): 
   arduProvVersion.update((n) => n + 1);
 }
 
-/** Drop the FC flag (link gone) — the on-FC mission is unknown after a disconnect. */
+/** Drop the FC flag: the FC's mission is unknown (link gone, upload broken off). */
 export function clearArduFcFlag(): void {
   if (arduSyncRefs.delete('fc')) arduProvVersion.update((n) => n + 1);
 }

@@ -294,7 +294,7 @@ export function markAllMissionsSynced(flag: MissionFlag): void {
   bumpProv();
 }
 
-/** Drop the FC flag from all slots (FC link gone). */
+/** Drop the FC flag from all slots: the FC's mission is unknown (link gone, transfer broken off). */
 export function clearFcFlags(): void {
   for (const refs of syncRefs.values()) delete refs.fc;
   bumpProv();
@@ -896,7 +896,13 @@ async function downloadFromFc(fromEeprom: boolean): Promise<Mission> {
   // No fallback: a failed read must fail the download, not select mission 1 while the FC flies another
   // (the backend returns 1 when the setting is absent).
   const activeIdx = await invoke<number>('mission_get_active_index');
-  const full = await invoke<Mission>('mission_download', { fromEeprom });
+  let full: Mission;
+  try {
+    full = await invoke<Mission>('mission_download', { fromEeprom });
+  } catch (e) {
+    if (fromEeprom) clearFcFlags(); // the FC may have loaded its stored mission before the read broke off
+    throw e;
+  }
   let m = await loadSegments(splitMultiMission(full.waypoints), activeIdx);
 
   // The library entry of what the FC holds, if there is one. Its own form replaces the download where
@@ -951,7 +957,13 @@ async function uploadToFc(saveEeprom: boolean): Promise<Mission> {
   for (let i = 1; i <= count; i++) {
     missions.push(i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []));
   }
-  const m = await invoke<Mission>('mission_upload_multi', { missions, saveEeprom });
+  let m: Mission;
+  try {
+    m = await invoke<Mission>('mission_upload_multi', { missions, saveEeprom });
+  } catch (e) {
+    clearFcFlags(); // what the FC holds after a broken upload is unknown
+    throw e;
+  }
   mission.set(m);
   markAllMissionsSynced('fc');
   return m;

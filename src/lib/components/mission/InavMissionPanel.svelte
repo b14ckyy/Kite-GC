@@ -13,7 +13,7 @@
     missionDownload, missionUpload,
     missionSaveFile, missionLoadFile,
     activeMissionIndex, missionCount,
-    switchMission, addMission, removeMission, getTotalWpCount, totalWpCount,
+    switchMission, addMission, removeMission, totalWpCount,
     canUndo, canRedo, undo, redo,
     MAX_MISSIONS, MAX_WAYPOINTS_TOTAL,
     type Waypoint, type Mission, WpAction, WP_ACTION_KEYS,
@@ -157,9 +157,10 @@
   async function handleDownload() {
     const noMsp = noMspReason();
     if (noMsp) { statusMessage = noMsp; return; }
+    statusMessage = '';
     try {
-      const m = await missionDownload(false);
-      statusMessage = $t('mission.downloaded', { values: { count: m.waypoints.length } });
+      await missionDownload(false);
+      if ($totalWpCount === 0) statusMessage = $t('mission.fcEmpty');
     } catch (e) {
       statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
     }
@@ -168,9 +169,9 @@
   async function handleUpload() {
     const noMsp = noMspReason();
     if (noMsp) { statusMessage = noMsp; return; }
+    statusMessage = '';
     try {
       await missionUpload(false);
-      statusMessage = $t('mission.uploaded', { values: { count: getTotalWpCount() } });
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
     }
@@ -179,9 +180,9 @@
   async function handleEepromSave() {
     const noMsp = noMspReason();
     if (noMsp || isArmed()) { statusMessage = isArmed() ? $t('mission.eepromSaveArmedMsg') : (noMsp ?? ''); return; }
+    statusMessage = '';
     try {
       await missionUpload(true);
-      statusMessage = $t('mission.eepromSaved', { values: { count: getTotalWpCount() } });
     } catch (e) {
       statusMessage = $t('mission.eepromSaveFailed', { values: { error: String(e) } });
     }
@@ -190,9 +191,10 @@
   async function handleEepromLoad() {
     const noMsp = noMspReason();
     if (noMsp) { statusMessage = noMsp; return; }
+    statusMessage = '';
     try {
-      const m = await missionDownload(true);
-      statusMessage = $t('mission.eepromLoaded', { values: { count: m.waypoints.length } });
+      await missionDownload(true);
+      if ($totalWpCount === 0) statusMessage = $t('mission.fcEmpty');
     } catch (e) {
       statusMessage = $t('mission.eepromLoadFailed', { values: { error: String(e) } });
     }
@@ -475,8 +477,8 @@
   const displayNums = $derived(buildDisplayNumbers(currentMission.waypoints));
   const missionEndIdx = $derived(findMissionEndIndex(currentMission.waypoints));
 
-  // Mission stats (distance / climb+descent / estimated flight time) for the footer summary.
   const stats = $derived(computeMissionStats(currentMission.waypoints));
+  const showStats = $derived(!showPatternPanel && stats.geoCount >= 2);
   function fmtDist(m: number): string {
     return formatConverted(convertDistance(m, iface.distanceUnit), m >= 1000 ? 2 : 0);
   }
@@ -653,23 +655,28 @@
       {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
     {/if}
 
-    {#if $missionTransfer}
-      <div class="mission-progress">
-        <ProgressBar
-          value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
-          label={$t($missionTransfer.kind === 'download' ? 'mission.downloading' : 'mission.uploading')}
-          counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
-        />
-      </div>
-    {:else if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}
+    {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
 
-    {#if !showPatternPanel && stats.geoCount >= 2}
-      <div class="mission-stats">
-        <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
-        {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
-        <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
-        {#if estTimeText}
-          <span class="stat" title={$t('mission.statTime')}>⏱ {estTimeText}</span>
+    {#if showStats || $missionTransfer}
+      <div class="mission-slot">
+        {#if showStats}
+          <div class="mission-stats" class:covered={!!$missionTransfer}>
+            <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
+            {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
+            <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
+            {#if estTimeText}
+              <span class="stat" title={$t('mission.statTime')}>⏱ {estTimeText}</span>
+            {/if}
+          </div>
+        {/if}
+        {#if $missionTransfer}
+          <div class="mission-progress">
+            <ProgressBar
+              value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
+              label={$t($missionTransfer.kind === 'download' ? 'mission.downloading' : 'mission.uploading')}
+              counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
+            />
+          </div>
         {/if}
       </div>
     {/if}
@@ -764,7 +771,11 @@
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
   .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
-  .mission-progress { padding: 4px 6px 5px; }
+  /* One grid cell for the stats and the bar: the bar covers the stats instead of adding a row. */
+  .mission-slot { display: grid; align-items: center; min-height: 26px; }
+  .mission-slot > .mission-stats, .mission-slot > .mission-progress { grid-area: 1 / 1; }
+  .mission-stats.covered { visibility: hidden; }
+  .mission-progress { padding: 0 6px; }
   .terrain-lock { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; white-space: pre-line; }
   .col-alt.no-terrain { color: #f39c12; font-weight: 600; }
   .col-param.jump-error { color: #f39c12; font-weight: 600; cursor: help; }
