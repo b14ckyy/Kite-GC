@@ -83,7 +83,7 @@
   import type { TelemetryRecord } from "$lib/stores/flightlog";
   import { toTelemetryData } from "$lib/adapters/telemetryAdapter";
   import type { PlatformType, UavModelOverride } from "$lib/helpers/uavIcons";
-  import { PLATFORM_MULTIROTOR } from "$lib/helpers/uavIcons";
+  import { PLATFORM_GENERIC } from "$lib/helpers/uavIcons";
   import { flightPathVector } from "$lib/utils/flightPath";
   import { modelUriForPlatform } from "$lib/helpers/uavModels";
   import { createCustomLayers3d, type CustomLayers3d } from "$lib/helpers/customLayers3d";
@@ -158,7 +158,7 @@
     playbackHeightsRev = 0,
     replayStartEpochMs = null,
     trackColorMode = 'flightmode' as TrackColorMode,
-    platformType = PLATFORM_MULTIROTOR as PlatformType,
+    platformType = PLATFORM_GENERIC as PlatformType,
     modelOverride = 'auto' as UavModelOverride,
     fcVariant = 'INAV',
     mapViewMode = '3d' as '2d' | '3d',
@@ -1823,6 +1823,13 @@
         geoidComputed = false; geoidAtCraft = false;
       }
       if (c.status === 'disconnected') pendingUavJump3d = false;
+      // Disarmed, the aircraft goes with the link; armed, it stays at its last position until the next connect.
+      if (c.status === 'disconnected' && was === 'connected' && !wasArmed && uavEntity && viewer) {
+        resetUavSmoothing();
+        viewer.entities.remove(uavEntity); uavEntity = undefined;
+        chaseInited = false; orbitInited = false;
+        viewer.scene.requestRender();
+      }
       if (c.status !== was) scheduleMissionRender(); // launch "L" visibility depends on the connection
     });
 

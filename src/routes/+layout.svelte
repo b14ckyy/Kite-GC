@@ -11,6 +11,8 @@
   import { get } from 'svelte/store';
   import { invoke } from '@tauri-apps/api/core';
   import { probeScrollbar } from '$lib/helpers/scrollbarWidth';
+  import { isIOS } from '$lib/platform';
+  import { installViewportGuard } from '$lib/helpers/viewportGuard';
 
   // Initialize i18n with the persisted locale (or browser default)
   const saved = get(settings);
@@ -53,8 +55,10 @@ ${detail.stack ?? ''}` : String(detail);
     // macOS turns overlay scrollbars into classic ones while the app runs (a mouse is plugged in, the
     // system setting changes); no event reports it.
     window.addEventListener('focus', probeScrollbar);
+    const removeViewportGuard = isIOS ? installViewportGuard() : null;
 
     return () => {
+      removeViewportGuard?.();
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);
       window.removeEventListener('wheel', onWheel, { capture: true });

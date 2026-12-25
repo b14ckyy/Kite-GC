@@ -573,6 +573,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       it, or shows the whole mission when none of it is in view. A selected waypoint also holds a
       follow camera, so the map stays on it until you deselect it.
       See [Missions](guides/missions.md#building-a-mission). [#330]
+    - **After a disconnect the aircraft leaves the map when it was disarmed.** Disconnected while
+      armed, it stays at its last position as the generic arrow until the next connection. [#449]
 
     *Logbook and replay*
 
@@ -946,6 +948,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
       now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
       moved: copy the files from the old folder into the new one. [#404]
+    - **Terrain Analysis: an ArduPilot take-off without coordinates.** The profile ran from 0° / 0°
+      to the first waypoint, and Kite downloaded the terrain data along that way. With a home
+      position it now starts there, where the map shows the take-off. [#448]
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
@@ -1345,3 +1350,5 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#428]: https://github.com/b14ckyy/Kite-GC/pull/428
 [#432]: https://github.com/b14ckyy/Kite-GC/pull/432
 [#441]: https://github.com/b14ckyy/Kite-GC/pull/441
+[#448]: https://github.com/b14ckyy/Kite-GC/pull/448
+[#449]: https://github.com/b14ckyy/Kite-GC/pull/449
