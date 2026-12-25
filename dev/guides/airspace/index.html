@@ -1093,6 +1093,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#several-sources-in-the-temporary-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several sources in the temporary layer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-flight-track-as-a-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A flight track as a layer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-layer-list" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1986,6 +2008,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#several-sources-in-the-temporary-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several sources in the temporary layer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-flight-track-as-a-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A flight track as a layer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-layer-list" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2253,7 +2297,7 @@ While it is off, neither map draws a layer and the panel has no <strong>Custom L
 </tr>
 <tr>
 <td><strong>Open</strong></td>
-<td>Shows a file as the <strong>temporary</strong> layer until you press <strong>Clear</strong> or close Kite. Nothing is stored. There is one temporary layer: opening another file replaces it.</td>
+<td>Shows a file as the <strong>temporary</strong> layer until you press <strong>Clear</strong> or close Kite. Nothing is stored. There is one temporary layer: while it has content, Kite asks whether to <strong>Replace</strong> it or to <strong>Add</strong> the file to it.</td>
 </tr>
 <tr>
 <td><strong>Clear</strong></td>
@@ -2282,7 +2326,7 @@ Manager opens on its settings view and the window shows two drop zones.</p>
 <tr>
 <td>Anywhere else</td>
 <td><strong>Show temporarily</strong></td>
-<td>The first dropped file opens as the temporary layer.</td>
+<td>The first dropped file opens as the temporary layer, with the same question while the layer has content.</td>
 </tr>
 </tbody>
 </table>
@@ -2292,6 +2336,51 @@ logs or mission files is handled as those, and the KML / KMZ files in it are not
 <strong>Switch on</strong> switches it on and goes on with the drop, <strong>Cancel</strong> drops nothing. Without the panel's
 tab in the rail (it is hidden then, unless a flight controller with zones is connected) the drag offers
 only <strong>Show temporarily</strong>.</p>
+<h3 id="several-sources-in-the-temporary-layer">Several sources in the temporary layer<a class="headerlink" href="#several-sources-in-the-temporary-layer" title="Permanent link">¶</a></h3>
+<p><strong>Add</strong> puts a file or a flight track next to what the temporary layer already holds, for example to
+compare two flights or a flight with a planned corridor:</p>
+<ul>
+<li>Each source is <strong>one group</strong> of the layer, named after its document, with its own 2D / 3D switch.
+  The layer is named after its first source and the number of sources added to it, as in
+  <code>Corridor + 2</code>.</li>
+<li>With the first addition, the groups of the file that was there alone become one group for that
+  file, and all groups start switched on. The layer's own 2D / 3D switch stays as it is.</li>
+<li>The <a href="#limits-and-platform-notes">limits</a> hold for the layer as a whole. A source that would take it
+  over them is refused with a message, and the layer stays as it was. This includes icons: a source
+  whose icons would take the layer over their limits is refused too, not shown without them.</li>
+</ul>
+<h3 id="a-flight-track-as-a-layer">A flight track as a layer<a class="headerlink" href="#a-flight-track-as-a-layer" title="Permanent link">¶</a></h3>
+<p>While the Airspace Manager is switched on, the <strong>Track</strong> button of a flight in the
+<a href="../logbook/#exporting">logbook</a> first asks <strong>Where should the track go?</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Save as File</strong></td>
+<td>The track is exported to a file, as without the Airspace Manager.</td>
+</tr>
+<tr>
+<td><strong>Map Layer</strong></td>
+<td>The track becomes the temporary layer. The button reads <strong>Replace Map Layer</strong> while the layer has content, which it then replaces.</td>
+</tr>
+<tr>
+<td><strong>Add to Map Layer</strong></td>
+<td>The track is added to what the temporary layer holds. Offered only while it has content.</td>
+</tr>
+</tbody>
+</table>
+<p>The layer is the line the KML export writes, at the
+<a href="../logbook/#exporting">heights of the track export</a>. Flight tracks get one of six colours by their
+position in the layer, so that two tracks differ; a file that was opened keeps its own colours. The
+map on screen moves to frame the new track, and the 3D map leaves a follow camera for it.</p>
+<p>On the 3D map the track of a running replay is drawn 1 m above these heights, like the aircraft, so
+that the model does not sink into the ground. The layer of a flight with sea-level heights therefore
+lies 1 m below its own replay track.</p>
 <h3 id="the-layer-list">The layer list<a class="headerlink" href="#the-layer-list" title="Permanent link">¶</a></h3>
 <p>Below the buttons every layer has a fold-out row, named after the document in the file (or the file
 name when the document has none), with its <strong>2D</strong> and <strong>3D</strong> switch. A permanent layer also has a delete
