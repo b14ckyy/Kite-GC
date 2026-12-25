@@ -67,7 +67,8 @@ The connection controls in the top bar: protocol, transport, port, baud, and **C
 Connected: the link indicator turns green and **Connect** becomes **Disconnect**.
 ///
 
-- The button shows **Connecting…**, then switches to **Disconnect** once the link is up.
+- The button shows **Connecting…**, then switches to **Disconnect** once the link is up. A small bar
+  below it shows the steps meanwhile: opening the link, the handshake, reading the configuration.
 - The **top bar** comes alive: arming readiness, per-sensor status, battery, and link quality.
 - The **flight widgets** start showing live values (attitude, altitude, speed, …).
 - Once the FC has a **GPS fix**, your aircraft appears on the **map**.
