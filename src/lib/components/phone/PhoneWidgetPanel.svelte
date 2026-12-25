@@ -102,7 +102,7 @@
   const packed = $derived(packPhone(shownConfig));
   const cols = $derived(packed.cols);
   $effect(() => {
-    const w = slot * cols + 2 * PAD;
+    const w = slot * cols + 2 * PAD + safeRight;
     if (w !== widthPx) widthPx = w;
   });
 
@@ -111,6 +111,17 @@
 
   // Current page for the dots: derived from the scroll position (snap → whole pages).
   let rootEl = $state<HTMLDivElement>();
+  // The right padding holds the landscape safe area (Dynamic Island side), so the column reports it too.
+  let safeRight = $state(0);
+  $effect(() => {
+    const el = rootEl;
+    if (!el) return;
+    const read = () => (safeRight = Math.max(0, parseFloat(getComputedStyle(el).paddingRight) - PAD));
+    const onResize = () => requestAnimationFrame(read);
+    read();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  });
   let scroller = $state<HTMLDivElement>();
   let page = $state(0);
   function onScroll() {
