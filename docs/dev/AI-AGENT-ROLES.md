@@ -142,38 +142,75 @@ docs only: anything else there is itself a finding. The checklist boxes of the p
 are claims, not evidence: the report says what the reviewer verified itself. The reviewer never posts
 to GitHub.
 
-**What a finding is here.** These lists set the rank; within a rank, sort by practical impact.
+**How a finding is ranked.** The rank follows from what the finding does, by the definitions below.
+The cases listed under each definition are **examples** from this repository: ways the definition has
+been met here before. They are not the list. A finding that fits a definition gets its rank whether
+or not it resembles an example. Within a rank, sort by practical impact.
 
-*Blocker*
+*Blocker: the change must not be merged as it is.* A finding is a blocker when a real input or a
+normal use reaches at least one of these:
+
+1. **Released behaviour breaks or silently changes** for a firmware, protocol or platform the changed
+   code serves, including one the pull request does not mention.
+2. **User data can be lost, corrupted or made unreadable**: flights, vehicles, batteries, missions,
+   settings, recordings.
+3. **The aircraft or the link is affected in a way the user did not ask for**: a command is sent, a
+   value on the vehicle is changed, a connection is ended, or a reading the pilot flies by is wrong.
+4. **The app crashes, hangs or freezes.**
+5. **An invariant other code relies on for correctness is broken**, so that code outside the diff
+   becomes wrong without being touched.
+
+Examples here:
 
 - A change on a shared MAVLink path that alters ArduPilot behaviour under a PX4 label, or the other
-  way round. `src-tauri/src/mavlink_proto/mission.rs` (`upload`, `download`, `wp_to_item`) serves
+  way round (1). `src-tauri/src/mavlink_proto/mission.rs` (`upload`, `download`, `wp_to_item`) serves
   missions **and** the geofence (`commands/fence.rs`) **and** rally points (`commands/rally.rs`);
   `mavlink_proto/control.rs::set_param` writes parameters for the geofence, the rally points and the
   vehicle control alike. Check every call site of every changed function.
-- MSP sent outside the scheduler thread, or a second request before the reply.
-- An auto-disconnect on a stall or a timeout.
-- An earlier database migration edited, or a path that can lose flights, batteries, vehicles or
-  missions.
-- A Tauri command that panics or returns anything but `Result<T, String>`.
+- An earlier database migration edited (2).
+- An auto-disconnect on a stall or a timeout (3).
+- An `$effect` that writes state it reads: Svelte's update-depth guard freezes the main thread (4).
+- A Tauri command that panics (4).
+- MSP sent outside the scheduler thread, or a second request before the reply (5).
 
-*Major*
+*Major: correct in the main path, and still to be fixed before the merge.* A finding is major when
+at least one of these holds and no blocker definition does:
 
-- A new user-visible string without `$t()`, or its key missing in `en.json`. Not a finding: units and
-  symbols, protocol and brand names, `console.*`, blocks under `import.meta.env.DEV`, the Debug
-  Monitor, a gap in another locale.
-- TypeScript `any` without `@ts-expect-error` and a reason; Svelte 4 syntax.
-- An event whose name differs by protocol, or a frontend that branches on the protocol to find it.
-- An `$effect` that writes state it reads.
-- A fix without its scope line (`Affects: …` or `Regression: …`).
-- A bare `backdrop-filter: blur()`; fixed pixel sizes inside a widget; a hand-rolled button or input.
-- `eprintln!` for a diagnostic a tester would need.
-- `+page.svelte` growing an inline interface block.
-- A dependency added without a reason in the pull request; a change of the `mavlink` crate's features.
-- A new source file without the SPDX header.
+1. **A written project rule is broken** ([`AI-ASSIST-RULES.md`](AI-ASSIST-RULES.md), the contributing
+   guide), and breaking it causes a defect or follow-up work for someone else.
+2. **A secondary path is wrong**: an error path, a less common mode, setting or platform, a limit
+   value. The main path works.
+3. **Something every change owes is missing**: the English locale key, the scope line of a fix, the
+   SPDX header of a new file, the log line of a new failure path, the changelog line of a user-visible
+   change.
+4. **A cost is added where it runs constantly**: per frame, per telemetry message, per map move.
+5. **The pull request claims something the code does not do.**
 
-*Minor*: comments or annotations added to untouched code, a refactor riding along, a doc comment the
-change made wrong, duplicated helpers that could be one (proposed as a separate step).
+Examples here:
+
+- A new user-visible string without `$t()`, or its key missing in `en.json` (1, 3). Not a finding:
+  units and symbols, protocol and brand names, `console.*`, blocks under `import.meta.env.DEV`, the
+  Debug Monitor, a gap in another locale.
+- TypeScript `any` without `@ts-expect-error` and a reason; Svelte 4 syntax; a hand-rolled button or
+  input; fixed pixel sizes inside a widget (1).
+- An event whose name differs by protocol, or a frontend that branches on the protocol to find it (1).
+- A bare `backdrop-filter: blur()`: one readback per element and frame (1, 4).
+- `eprintln!` for a diagnostic a tester would need: it never reaches a release log (1, 3).
+- `+page.svelte` growing an inline interface block (1).
+- A Tauri command that returns anything but `Result<T, String>` (1).
+- A dependency added without a reason in the pull request; a change of the `mavlink` crate's
+  features (1).
+
+*Minor: the change works and breaks no rule that costs anyone anything.* What remains is about the
+shape of the diff: it can be merged, and the author decides.
+
+Examples here: comments or annotations added to untouched code, a refactor riding along, a doc comment
+the change made wrong, duplicated helpers that could be one (proposed as a separate step).
+
+**When in doubt between two ranks,** take the higher one if the worse outcome can be reached with a
+real input, and name that input. If it cannot be shown either way, rank lower and list the open
+question under what needs verification. A finding in code the diff did not write, but makes reachable,
+is ranked like any other and marked as pre-existing.
 
 **Comments.** The convention is in
 [Contributing → Coding conventions](../user/for-developers/contributing.md#coding-conventions). The
@@ -210,7 +247,9 @@ asks, lists every call site of a changed signature, and ends with a merge recomm
   what, parameter traffic.
 - `git log -S'<symbol>'` and `git blame` find the commit that introduced a behaviour.
 
-**Known non-bugs: check before hunting**
+**Not a bug: check before hunting.** A symptom is not a bug when the behaviour is documented as
+intended (user docs, [`AI-ASSIST-RULES.md`](AI-ASSIST-RULES.md)), or when its cause lies outside Kite
+and Kite handles it as designed. Say so and stop. Examples that have been reported before:
 
 - A stalled link keeps polling and does not disconnect. That is the design.
 - The 3D map needs internet for terrain and imagery.
