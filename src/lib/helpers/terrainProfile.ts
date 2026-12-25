@@ -364,6 +364,11 @@ function isGeoAction(action: WpAction): boolean {
   return hasLocation(action) && action !== WpAction.SetPoi;
 }
 
+/** 0/0 is "no position of its own" (ArduPilot: done in place; INAV: fly-by-home), never a real point. */
+function onRoute(wp: Waypoint): boolean {
+  return isGeoAction(wp.action) && (wp.lat !== 0 || wp.lon !== 0);
+}
+
 interface RouteEntry {
   wp: Waypoint;
   index: number; // mission index
@@ -386,7 +391,10 @@ function expandRoute(waypoints: Waypoint[], markerNumbers?: number[]): RouteEntr
   const numbers: number[] = new Array(waypoints.length).fill(0);
   let dn = 0;
   for (let i = 0; i < waypoints.length; i++) {
-    if (isGeoAction(waypoints[i].action)) numbers[i] = markerNumbers ? (markerNumbers[i] ?? ++dn) : ++dn;
+    if (!isGeoAction(waypoints[i].action)) continue;
+    // Counted even when it is off the route: the map numbers it, and the later numbers must match.
+    const n = markerNumbers ? (markerNumbers[i] ?? ++dn) : ++dn;
+    if (onRoute(waypoints[i])) numbers[i] = n;
   }
 
   const route: RouteEntry[] = [];
@@ -400,14 +408,13 @@ function expandRoute(waypoints: Waypoint[], markerNumbers?: number[]): RouteEntr
       // waypoint number, so the array index is p1 − 1.
       const tIdx = wp.p1 - 1;
       const last = route.length ? route[route.length - 1] : null;
-      if (tIdx >= 0 && tIdx < waypoints.length && last && tIdx < last.index && isGeoAction(waypoints[tIdx].action)) {
-        // branch to the jump target, then resume at the WP before the jump
+      if (tIdx >= 0 && tIdx < waypoints.length && last && tIdx < last.index && onRoute(waypoints[tIdx])) {
         route.push({ wp: waypoints[tIdx], index: tIdx, number: numbers[tIdx], repeat: true, cutBefore: false, jumpTarget: true, resume: false });
         route.push({ wp: waypoints[last.index], index: last.index, number: last.number, repeat: true, cutBefore: true, jumpTarget: false, resume: true });
       }
       continue;
     }
-    if (isGeoAction(wp.action)) {
+    if (onRoute(wp)) {
       route.push({ wp, index: i, number: numbers[i], repeat: false, cutBefore: false, jumpTarget: false, resume: false });
     }
   }
