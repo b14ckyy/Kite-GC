@@ -11,6 +11,7 @@
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Toggle from '$lib/components/panel/Toggle.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
   import {
     aeroData, aeroStatus, aeroSelected, focusAero, selectAirspace, AERO_POINT_ZOOM,
     aeroCacheStats, refreshAeroCacheStats, clearAeroCache,
@@ -482,10 +483,9 @@
     keyRejected: 'airspace.issueKeyRejected', rateLimited: 'airspace.issueRateLimited', offline: 'airspace.issueOffline',
     noCountry: 'airspace.issueNoCountry', failed: 'airspace.issueFailed',
   } as const;
-  function progressText(p: AeroProgress): string {
-    const values = { country: p.country, layer: $t(PROGRESS_LAYER_KEY[p.layer]), page: p.page, pages: p.pages };
-    return p.pages > 0 ? $t('airspace.loadingPage', { values }) : $t('airspace.loading', { values });
-  }
+  // The backend reports pages per country and layer, no total: the bar starts again with each layer.
+  const progressLabel = (p: AeroProgress) =>
+    $t('airspace.loading', { values: { country: p.country, layer: $t(PROGRESS_LAYER_KEY[p.layer]) } });
 
   // ── Custom map layers (KML / KMZ) ──
   const hasTempLayer = $derived($mapLayers.some((l) => l.kind === 'temp'));
@@ -1019,7 +1019,14 @@
 {#snippet nearbyList()}
   <div class="am-list">
     {#if $aeroStatus.loading}
-      <div class="am-status">{progressText($aeroStatus.loading)}</div>
+      {@const p = $aeroStatus.loading}
+      <div class="am-progress">
+        <ProgressBar
+          value={p.pages > 0 ? (p.page / p.pages) * 100 : null}
+          label={progressLabel(p)}
+          counter={p.pages > 0 ? `${p.page} / ${p.pages}` : ''}
+        />
+      </div>
     {:else if $aeroStatus.issue}
       <div class="am-status am-status-warn">{$t(ISSUE_KEY[$aeroStatus.issue])}</div>
     {/if}
@@ -1112,6 +1119,7 @@
   /* Same look as the Radar panel's contact list (RadarPanel .radar-list). */
   .am-list { display: flex; flex-direction: column; gap: 10px; }
   .am-status { font-size: 11.5px; color: #949494; padding: 0 4px; }
+  .am-progress { padding: 0 4px 2px; }
   .am-status-warn { color: #f5a623; }
   .am-group { display: flex; flex-direction: column; gap: 2px; }
   .am-group-head {

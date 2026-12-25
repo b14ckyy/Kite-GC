@@ -42,6 +42,7 @@
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
+  import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
   import AutopilotSelect from '$lib/components/mission/AutopilotSelect.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MissionSaveDialog from '$lib/components/mission/MissionSaveDialog.svelte';
@@ -54,6 +55,8 @@
   let currentEditing  = $state<boolean>(get(arduEditMode));
   let currentConn     = $state(get(connection));
   let statusMessage   = $state('');
+  /** A running FC transfer, shown as the progress bar in place of the status line. */
+  let transfer = $state<{ label: string; current: number; total: number } | null>(null);
   let confirmDialog: ReturnType<typeof ConfirmDialog>;
   let missionSaveDialog: ReturnType<typeof MissionSaveDialog>;
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
@@ -319,20 +322,17 @@
   function removeSelected() { if (currentSel.size > 0) arduRemoveSelectedWps(); }
 
   async function handleFcDownload() {
-    statusMessage = $t('arduMission.downloading');
-    // Live "x of n" status while the FC streams items (the count arrives before the items).
-    const un = await onMissionDownloadProgress(({ current, total }) => {
-      statusMessage = total > 0
-        ? $t('mission.downloadingProgress', { values: { current, total } })
-        : $t('mission.downloading');
-    });
+    // The bar runs as a wave until the FC has sent the count, which arrives before the items.
+    const label = $t('arduMission.downloading');
+    transfer = { label, current: 0, total: 0 };
+    const un = await onMissionDownloadProgress(({ current, total }) => { transfer = { label, current, total }; });
     try {
       const count = await downloadArduMissionFromFc();
       statusMessage = $t('mission.downloaded', { values: { count } });
       frameMissionOnMap();
     } catch (e) {
       statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
-    } finally { un(); }
+    } finally { un(); transfer = null; }
   }
 
   async function handleFcUpload() {
@@ -349,13 +349,10 @@
       });
       if (ans !== 'upload') return;
     }
-    statusMessage = $t('arduMission.uploading');
-    // Live "x of n" status as the FC pulls each item (mirrors the download counter).
-    const un = await onMissionUploadProgress(({ current, total }) => {
-      statusMessage = total > 0
-        ? $t('mission.uploadingProgress', { values: { current, total } })
-        : $t('arduMission.uploading');
-    });
+    // The FC pulls each item; the bar follows its requests.
+    const label = $t('arduMission.uploading');
+    transfer = { label, current: 0, total: 0 };
+    const un = await onMissionUploadProgress(({ current, total }) => { transfer = { label, current, total }; });
     try {
       // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
       await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId: get(activeVehicleId) });
@@ -363,7 +360,7 @@
       statusMessage = $t('mission.uploaded', { values: { count: wps.length } });
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
-    } finally { un(); }
+    } finally { un(); transfer = null; }
   }
 
   // INAV-style grouped list: each location (NAV) command is a primary row; its trailing non-location
@@ -547,8 +544,8 @@
     {/if}
 
     <div class="ctrl-row">
-      <Button variant="data" icon="download" full disabled={!isMavlinkConnected} onclick={handleFcDownload}>{$t('mission.fcDownload')}</Button>
-      <Button variant="data" icon="upload" full disabled={!isMavlinkConnected} onclick={handleFcUpload}>{$t('mission.fcUpload')}</Button>
+      <Button variant="data" icon="download" full disabled={!isMavlinkConnected || !!transfer} onclick={handleFcDownload}>{$t('mission.fcDownload')}</Button>
+      <Button variant="data" icon="upload" full disabled={!isMavlinkConnected || !!transfer} onclick={handleFcUpload}>{$t('mission.fcUpload')}</Button>
     </div>
     <div class="ctrl-row">
       <Button variant="data" icon="library" full disabled={currentMission.length === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
@@ -558,7 +555,15 @@
       <Button variant="standard" icon="save" full onclick={handleSaveFile}>{$t('mission.save')}</Button>
     </div>
 
-    {#if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}
+    {#if transfer}
+      <div class="mission-progress">
+        <ProgressBar
+          value={transfer.total > 0 ? (transfer.current / transfer.total) * 100 : null}
+          label={transfer.label}
+          counter={transfer.total > 0 ? `${transfer.current} / ${transfer.total}` : ''}
+        />
+      </div>
+    {:else if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}
     {#if invalidCount > 0}<div class="mission-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
     {#if stats.geoCount >= 2}
       <div class="mission-stats">
@@ -655,6 +660,7 @@
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
   .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
+  .mission-progress { padding: 4px 6px 5px; }
   .mission-warn { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
   .mission-stats { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 3px 0; font-size: 12px; color: #9ad0e8; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
   .mission-stats .stat { white-space: nowrap; cursor: default; }
