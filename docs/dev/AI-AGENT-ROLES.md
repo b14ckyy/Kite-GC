@@ -131,6 +131,11 @@ auto-disconnect on a timeout, a bare `backdrop-filter: blur()`.
 **Git.** Work on the branch the task names. Anything that looks wrong outside the task goes into the
 report, not into the diff.
 
+**Before handing back.** The implementer checks its own diff against every blocker and major
+criterion of the [reviewer](#reviewer) below, and its comment lines against the comment convention,
+and reports per criterion: checked, found and fixed, or found and left with the reason. The review
+that follows is for what the implementer could not see, not for what these lists already name.
+
 **Report.** Files changed with `path:line` per hunk, each check command with its real outcome, the
 locale keys added, what was seen but not touched, open points.
 
@@ -159,6 +164,8 @@ normal use reaches at least one of these:
 4. **The app crashes, hangs or freezes.**
 5. **An invariant other code relies on for correctness is broken**, so that code outside the diff
    becomes wrong without being touched.
+6. **A secret leaves its place**: an API key or a token in a log line, a URL, a test fixture or the
+   repository.
 
 Examples here:
 
