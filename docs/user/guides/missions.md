@@ -301,7 +301,11 @@ in with these limits:
 - Embedded geofence and rally sections are ignored.
 
 **Provenance badges** show where the loaded plan came from: **FC** (downloaded), **FILE** (opened from
-disk) or **DB** (from the library), plus **Modified** once you've edited it.
+disk) or **DB** (from the library), plus **Modified** once you've edited it. The **FC** badge is also
+the confirmation of a transfer: it appears after a download or an upload that went through, goes out
+when an upload fails or the link drops, and stays lit only while the plan is unchanged since then. It
+compares with the last transfer, not live with the flight controller. A download from a flight
+controller without a mission leaves the planner empty and says so in a line below the buttons.
 
 ### The mission library (Mission Manager)
 
