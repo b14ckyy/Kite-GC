@@ -25,7 +25,7 @@
     type ArduWaypoint,
     framesForUpload, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
-  import { onMissionDownloadProgress, onMissionUploadProgress } from '$lib/stores/mission';
+  import { missionTransfer, runMissionTransfer } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
@@ -55,8 +55,6 @@
   let currentEditing  = $state<boolean>(get(arduEditMode));
   let currentConn     = $state(get(connection));
   let statusMessage   = $state('');
-  /** A running FC transfer, shown as the progress bar in place of the status line. */
-  let transfer = $state<{ label: string; current: number; total: number } | null>(null);
   let confirmDialog: ReturnType<typeof ConfirmDialog>;
   let missionSaveDialog: ReturnType<typeof MissionSaveDialog>;
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
@@ -322,17 +320,13 @@
   function removeSelected() { if (currentSel.size > 0) arduRemoveSelectedWps(); }
 
   async function handleFcDownload() {
-    // The bar runs as a wave until the FC has sent the count, which arrives before the items.
-    const label = $t('arduMission.downloading');
-    transfer = { label, current: 0, total: 0 };
-    const un = await onMissionDownloadProgress(({ current, total }) => { transfer = { label, current, total }; });
     try {
       const count = await downloadArduMissionFromFc();
       statusMessage = $t('mission.downloaded', { values: { count } });
       frameMissionOnMap();
     } catch (e) {
       statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
-    } finally { un(); transfer = null; }
+    }
   }
 
   async function handleFcUpload() {
@@ -349,18 +343,16 @@
       });
       if (ans !== 'upload') return;
     }
-    // The FC pulls each item; the bar follows its requests.
-    const label = $t('arduMission.uploading');
-    transfer = { label, current: 0, total: 0 };
-    const un = await onMissionUploadProgress(({ current, total }) => { transfer = { label, current, total }; });
     try {
       // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
-      await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId: get(activeVehicleId) });
+      await runMissionTransfer('upload', () =>
+        invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId: get(activeVehicleId) }),
+      );
       markArduMissionSynced('fc', wps); // FC now holds exactly this mission
       statusMessage = $t('mission.uploaded', { values: { count: wps.length } });
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
-    } finally { un(); transfer = null; }
+    }
   }
 
   // INAV-style grouped list: each location (NAV) command is a primary row; its trailing non-location
@@ -544,8 +536,8 @@
     {/if}
 
     <div class="ctrl-row">
-      <Button variant="data" icon="download" full disabled={!isMavlinkConnected || !!transfer} onclick={handleFcDownload}>{$t('mission.fcDownload')}</Button>
-      <Button variant="data" icon="upload" full disabled={!isMavlinkConnected || !!transfer} onclick={handleFcUpload}>{$t('mission.fcUpload')}</Button>
+      <Button variant="data" icon="download" full disabled={!isMavlinkConnected || !!$missionTransfer} onclick={handleFcDownload}>{$t('mission.fcDownload')}</Button>
+      <Button variant="data" icon="upload" full disabled={!isMavlinkConnected || !!$missionTransfer} onclick={handleFcUpload}>{$t('mission.fcUpload')}</Button>
     </div>
     <div class="ctrl-row">
       <Button variant="data" icon="library" full disabled={currentMission.length === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
@@ -555,12 +547,12 @@
       <Button variant="standard" icon="save" full onclick={handleSaveFile}>{$t('mission.save')}</Button>
     </div>
 
-    {#if transfer}
+    {#if $missionTransfer}
       <div class="mission-progress">
         <ProgressBar
-          value={transfer.total > 0 ? (transfer.current / transfer.total) * 100 : null}
-          label={transfer.label}
-          counter={transfer.total > 0 ? `${transfer.current} / ${transfer.total}` : ''}
+          value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
+          label={$t($missionTransfer.kind === 'download' ? 'arduMission.downloading' : 'arduMission.uploading')}
+          counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
         />
       </div>
     {:else if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}

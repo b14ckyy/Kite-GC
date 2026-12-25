@@ -20,8 +20,9 @@
     hasLocation, isModifier, missionFlags, missionModified, toDeg,
     loadedMissionId, markMissionSynced, markAllMissionsSynced,
     filledMissionCount, combinedMissionWaypoints, missionSetSize,
-    onMissionDownloadProgress, onMissionUploadProgress, tempEditWp, wpListPick,
+    tempEditWp, wpListPick,
   } from '$lib/stores/mission';
+  import { missionTransfer } from '$lib/stores/missionTransfer';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import MissionSaveDialog from '$lib/components/mission/MissionSaveDialog.svelte';
   import MissionManager from '$lib/components/mission/MissionManager.svelte';
@@ -106,9 +107,6 @@
   let confirmDialog: ReturnType<typeof ConfirmDialog>;
   let missionSaveDialog: ReturnType<typeof MissionSaveDialog>;
 
-  let downloadLoading = $state(false);
-  let uploadLoading = $state(false);
-
   // An AGL waypoint without terrain data cannot be converted for the FC or a `.mission` file.
   const terrainLocked = $derived($aglTerrainGaps.length > 0);
   const terrainLockText = $derived.by(() => {
@@ -129,11 +127,7 @@
   });
   const uploadLocked = $derived(terrainLocked || jumpLocked);
   const uploadLockText = $derived(terrainLocked ? terrainLockText : jumpLockText);
-  let eepromSaveLoading = $state(false);
-  let eepromLoadLoading = $state(false);
   let statusMessage = $state('');
-  /** A running FC transfer, shown as the progress bar in place of the status line. */
-  let transfer = $state<{ label: string; current: number; total: number } | null>(null);
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
   $effect(() => {
     if (!statusMessage) return;
@@ -160,70 +154,48 @@
     return currentTelem.lastUpdate > 0 && (currentTelem.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
   }
 
-  // Both start the bar and return the unlisten fn (call in `finally`, with `transfer = null`). No total
-  // yet: the bar shows its wave (the FC has not answered, or AGL heights are still being resolved).
-  function listenDownloadProgress() {
-    const label = $t('mission.downloading');
-    transfer = { label, current: 0, total: 0 };
-    return onMissionDownloadProgress(({ current, total }) => { transfer = { label, current, total }; });
-  }
-
-  function listenUploadProgress() {
-    const label = $t('mission.uploading');
-    transfer = { label, current: 0, total: 0 };
-    return onMissionUploadProgress(({ current, total }) => { transfer = { label, current, total }; });
-  }
-
   async function handleDownload() {
     const noMsp = noMspReason();
     if (noMsp) { statusMessage = noMsp; return; }
-    downloadLoading = true; statusMessage = $t('mission.downloading');
-    const un = await listenDownloadProgress();
     try {
       const m = await missionDownload(false);
       statusMessage = $t('mission.downloaded', { values: { count: m.waypoints.length } });
     } catch (e) {
       statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
-    } finally { un(); transfer = null; downloadLoading = false; }
+    }
   }
 
   async function handleUpload() {
     const noMsp = noMspReason();
     if (noMsp) { statusMessage = noMsp; return; }
-    uploadLoading = true; statusMessage = $t('mission.uploading');
-    const un = await listenUploadProgress();
     try {
       await missionUpload(false);
       statusMessage = $t('mission.uploaded', { values: { count: getTotalWpCount() } });
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
-    } finally { un(); transfer = null; uploadLoading = false; }
+    }
   }
 
   async function handleEepromSave() {
     const noMsp = noMspReason();
     if (noMsp || isArmed()) { statusMessage = isArmed() ? $t('mission.eepromSaveArmedMsg') : (noMsp ?? ''); return; }
-    eepromSaveLoading = true; statusMessage = $t('mission.uploading');
-    const un = await listenUploadProgress();
     try {
       await missionUpload(true);
       statusMessage = $t('mission.eepromSaved', { values: { count: getTotalWpCount() } });
     } catch (e) {
       statusMessage = $t('mission.eepromSaveFailed', { values: { error: String(e) } });
-    } finally { un(); transfer = null; eepromSaveLoading = false; }
+    }
   }
 
   async function handleEepromLoad() {
     const noMsp = noMspReason();
     if (noMsp) { statusMessage = noMsp; return; }
-    eepromLoadLoading = true; statusMessage = $t('mission.downloading');
-    const un = await listenDownloadProgress();
     try {
       const m = await missionDownload(true);
       statusMessage = $t('mission.eepromLoaded', { values: { count: m.waypoints.length } });
     } catch (e) {
       statusMessage = $t('mission.eepromLoadFailed', { values: { error: String(e) } });
-    } finally { un(); transfer = null; eepromLoadLoading = false; }
+    }
   }
 
   async function handleSaveFile() {
@@ -663,12 +635,12 @@
 
     {#if !showPatternPanel}
       <div class="ctrl-row">
-        <Button variant="data" icon="download" full disabled={downloadLoading} onclick={handleDownload}>{$t('mission.fcDownload')}</Button>
-        <Button variant="data" icon="upload" full disabled={uploadLoading || uploadLocked} title={uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
+        <Button variant="data" icon="download" full disabled={!!$missionTransfer} onclick={handleDownload}>{$t('mission.fcDownload')}</Button>
+        <Button variant="data" icon="upload" full disabled={!!$missionTransfer || uploadLocked} title={uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
       </div>
       <div class="ctrl-row">
-        <Button variant="warning" icon="download" full disabled={eepromLoadLoading} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>
-        <Button variant="warning" icon="save" full disabled={eepromSaveLoading || isArmed() || uploadLocked} title={uploadLocked ? uploadLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
+        <Button variant="warning" icon="download" full disabled={!!$missionTransfer} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>
+        <Button variant="warning" icon="save" full disabled={!!$missionTransfer || isArmed() || uploadLocked} title={uploadLocked ? uploadLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
       </div>
       <div class="ctrl-row">
         <Button variant="data" icon="library" full disabled={$totalWpCount === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
@@ -681,12 +653,12 @@
       {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
     {/if}
 
-    {#if transfer}
+    {#if $missionTransfer}
       <div class="mission-progress">
         <ProgressBar
-          value={transfer.total > 0 ? (transfer.current / transfer.total) * 100 : null}
-          label={transfer.label}
-          counter={transfer.total > 0 ? `${transfer.current} / ${transfer.total}` : ''}
+          value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
+          label={$t($missionTransfer.kind === 'download' ? 'mission.downloading' : 'mission.uploading')}
+          counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
         />
       </div>
     {:else if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}

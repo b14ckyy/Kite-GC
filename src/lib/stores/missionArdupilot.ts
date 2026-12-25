@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { activeVehicleId, isActive, vehicles } from './vehicles';
+import { runMissionTransfer } from './missionTransfer';
 import { CMD, cmdDef, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
 
@@ -497,10 +498,12 @@ export function arduClearUndoHistory(): void {
   arduSyncUndoFlags();
 }
 
-/** Download the mission from the connected MAVLink FC (ArduPilot/PX4), replace the working mission and
- *  mark it FC-synced (which gates "Set active WP"). Returns the waypoint count. Shared by the mission
- *  panel and the Vehicle Control panel; camera framing stays with the caller (a UI concern). */
-export async function downloadArduMissionFromFc(): Promise<number> {
+/** Marks the download FC-synced, which gates "Set active WP". Camera framing stays with the caller. */
+export function downloadArduMissionFromFc(): Promise<number> {
+  return runMissionTransfer('download', downloadArduFromFc);
+}
+
+async function downloadArduFromFc(): Promise<number> {
   const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId: get(activeVehicleId) });
   arduMission.set(wps);
   arduClearWpSelection();
