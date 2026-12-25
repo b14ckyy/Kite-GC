@@ -81,7 +81,7 @@
     type TrackSegment,
   } from "$lib/helpers/trackColors";
   import { modeColor, guidedTargetOf } from "$lib/helpers/flightModeRegistry";
-  import { PLATFORM_MULTIROTOR, type PlatformType, type UavModelOverride } from "$lib/helpers/uavIcons";
+  import { PLATFORM_GENERIC, type PlatformType, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { resolveModelKind, modelUri } from "$lib/helpers/uavModels";
   import { loadUavMesh, type UavMesh } from "$lib/helpers/uavMesh";
   import { renderUavTopDown, FIT as MODEL_FIT } from "$lib/helpers/uavTopDown";
@@ -110,7 +110,7 @@
     playbackPoint = null,
     nightMode2D = 'off',
     trackColorMode = 'flightmode' as TrackColorMode,
-    platformType = PLATFORM_MULTIROTOR as PlatformType,
+    platformType = PLATFORM_GENERIC as PlatformType,
     modelOverride = 'auto' as UavModelOverride,
     uiScale = 1,
     fcVariant = 'INAV',

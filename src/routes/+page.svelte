@@ -170,7 +170,7 @@
     type TelemetryRecord,
   } from "$lib/stores/flightlog";
   import type { TrackColorMode } from "$lib/helpers/trackColors";
-  import type { UavModelOverride } from "$lib/helpers/uavIcons";
+  import { PLATFORM_GENERIC, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { modeCategory } from "$lib/helpers/flightModeRegistry";
 
   // ── Layout zone CSS custom properties (driven by layout store) ──
@@ -3549,15 +3549,14 @@
     });
   });
 
-  // Platform type for the UAV map symbol. Live and replay are mutually exclusive on the map
-  // (mapTrack/playbackPoint gate on !isPrimaryConnected), so: connected → live FC type;
-  // otherwise → the replayed flight's type (even if stale fcInfo still lingers after disconnect).
+  // Platform type for the UAV map symbol: connected, the live FC type; in a replay, the flight's. None known,
+  // as for a model left after a disconnect while armed: the generic arrow.
   const mapPlatformType = $derived(
     isPrimaryConnected
-      ? ((fcInfo as FcInfo | null)?.platform_type ?? 0)
-      : ((selectedFlight as Flight | null)?.platform_type
+      ? ((fcInfo as FcInfo | null)?.platform_type ?? PLATFORM_GENERIC)
+      : ((playbackActive ? (selectedFlight as Flight | null)?.platform_type : undefined)
           ?? (fcInfo as FcInfo | null)?.platform_type
-          ?? 0),
+          ?? PLATFORM_GENERIC),
   );
 
   // FC variant for the selected flight (used by mode widgets + map coloring)

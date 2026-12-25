@@ -83,7 +83,7 @@
   import type { TelemetryRecord } from "$lib/stores/flightlog";
   import { toTelemetryData } from "$lib/adapters/telemetryAdapter";
   import type { PlatformType, UavModelOverride } from "$lib/helpers/uavIcons";
-  import { PLATFORM_MULTIROTOR } from "$lib/helpers/uavIcons";
+  import { PLATFORM_GENERIC } from "$lib/helpers/uavIcons";
   import { flightPathVector } from "$lib/utils/flightPath";
   import { modelUriForPlatform } from "$lib/helpers/uavModels";
   import {
@@ -157,7 +157,7 @@
     playbackHeightsRev = 0,
     replayStartEpochMs = null,
     trackColorMode = 'flightmode' as TrackColorMode,
-    platformType = PLATFORM_MULTIROTOR as PlatformType,
+    platformType = PLATFORM_GENERIC as PlatformType,
     modelOverride = 'auto' as UavModelOverride,
     fcVariant = 'INAV',
     mapViewMode = '3d' as '2d' | '3d',
