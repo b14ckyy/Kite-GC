@@ -24,6 +24,7 @@
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import { arduVehicleClass, arduMission, arduMissionFcSynced, MAV_CMD_SHORT, MAV_CMD_NAV_TAKEOFF } from '$lib/stores/missionArdupilot';
+  import { missionTransfer } from '$lib/stores/missionTransfer';
   import { CMD } from '$lib/helpers/arduCommandCatalog';
   import { offeredModes, guidedModeFor, type MavMode } from '$lib/helpers/mavModes';
   import {
@@ -406,7 +407,7 @@
         <!-- 7. Mission control -->
         <section class="cc-sec">
           <span class="cc-sec-title">{$t('control.section.mission')}</span>
-          <Button variant="data" icon="download" full disabled={busy('missionDownload')} onclick={handleMissionDownload}>
+          <Button variant="data" icon="download" full disabled={busy('missionDownload') || !!$missionTransfer} onclick={handleMissionDownload}>
             {$t('control.action.missionDownload')}
           </Button>
           <div class="cc-row">

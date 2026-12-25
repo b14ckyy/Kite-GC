@@ -7,11 +7,11 @@
 
 import { writable, derived, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
 import { connection } from './connection';
 import { homePosition } from './home';
 import { settings } from './settings';
 import { frameMissionOnMap } from './mapCamera';
+import { runMissionTransfer } from './missionTransfer';
 
 // ── Types (mirror Rust mission::types) ──────────────────────────────
 
@@ -294,7 +294,7 @@ export function markAllMissionsSynced(flag: MissionFlag): void {
   bumpProv();
 }
 
-/** Drop the FC flag from all slots (FC link gone). */
+/** Drop the FC flag from all slots: the FC's mission is unknown (link gone, transfer broken off). */
 export function clearFcFlags(): void {
   for (const refs of syncRefs.values()) delete refs.fc;
   bumpProv();
@@ -888,11 +888,21 @@ export async function missionLoadLibrary(wps: Waypoint[]): Promise<Mission> {
 
 /** INAV stores all missions as one list, each ending on 0xA5; the active slot follows
  *  `nav_wp_multi_mission_index`. */
-export async function missionDownload(fromEeprom = false): Promise<Mission> {
+export function missionDownload(fromEeprom = false): Promise<Mission> {
+  return runMissionTransfer('download', () => downloadFromFc(fromEeprom));
+}
+
+async function downloadFromFc(fromEeprom: boolean): Promise<Mission> {
   // No fallback: a failed read must fail the download, not select mission 1 while the FC flies another
   // (the backend returns 1 when the setting is absent).
   const activeIdx = await invoke<number>('mission_get_active_index');
-  const full = await invoke<Mission>('mission_download', { fromEeprom });
+  let full: Mission;
+  try {
+    full = await invoke<Mission>('mission_download', { fromEeprom });
+  } catch (e) {
+    if (fromEeprom) clearFcFlags(); // the FC may have loaded its stored mission before the read broke off
+    throw e;
+  }
   let m = await loadSegments(splitMultiMission(full.waypoints), activeIdx);
 
   // The library entry of what the FC holds, if there is one. Its own form replaces the download where
@@ -932,30 +942,13 @@ export async function missionFcInfo(): Promise<MissionInfo> {
   return invoke<MissionInfo>('mission_fc_info');
 }
 
-/** Waypoint-transfer progress emitted by the backend during an FC download/upload (MSP + MAVLink). */
-export interface MissionTransferProgress {
-  current: number;
-  total: number;
-}
-
-/**
- * Subscribe to FC waypoint-DOWNLOAD progress (`mission-download-progress`), for an "x of n" indicator.
- * Returns the unlisten fn — call it once the download settles (in a `finally`). Shared by the INAV and
- * ArduPilot mission panels (both backends emit the same event).
- */
-export function onMissionDownloadProgress(cb: (p: MissionTransferProgress) => void): Promise<() => void> {
-  return listen<MissionTransferProgress>('mission-download-progress', (e) => cb(e.payload));
-}
-
-/** Subscribe to FC waypoint-UPLOAD progress (`mission-upload-progress`) — same shape and usage as the
- *  download counter, for an "x of n" indicator while sending a mission (MSP single/multi + MAVLink). */
-export function onMissionUploadProgress(cb: (p: MissionTransferProgress) => void): Promise<() => void> {
-  return listen<MissionTransferProgress>('mission-upload-progress', (e) => cb(e.payload));
-}
-
 /** All slots go to the FC as one INAV multi-mission (flagged and renumbered backend-side); the FC's
  *  active mission index is not changed. */
-export async function missionUpload(saveEeprom = false): Promise<Mission> {
+export function missionUpload(saveEeprom = false): Promise<Mission> {
+  return runMissionTransfer('upload', () => uploadToFc(saveEeprom));
+}
+
+async function uploadToFc(saveEeprom: boolean): Promise<Mission> {
   if (allJumpErrors().length > 0) throw new Error('a JUMP has no valid target');
   saveCurrentToSlot();
   const count = get(missionCount);
@@ -964,7 +957,13 @@ export async function missionUpload(saveEeprom = false): Promise<Mission> {
   for (let i = 1; i <= count; i++) {
     missions.push(i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []));
   }
-  const m = await invoke<Mission>('mission_upload_multi', { missions, saveEeprom });
+  let m: Mission;
+  try {
+    m = await invoke<Mission>('mission_upload_multi', { missions, saveEeprom });
+  } catch (e) {
+    clearFcFlags(); // what the FC holds after a broken upload is unknown
+    throw e;
+  }
   mission.set(m);
   markAllMissionsSynced('fc');
   return m;

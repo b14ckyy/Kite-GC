@@ -29,10 +29,16 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
       mission transfers and the airspace download show a bar in their panel. [#455]
 
+    **Fixed**
+
+    - **Mission transfers could overlap** — a second upload or download could start while one was running,
+      and the two got in each other's way. The transfer buttons now stay locked until it ends. [#459]
+
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
 [#442]: https://github.com/b14ckyy/Kite-GC/pull/442
 [#455]: https://github.com/b14ckyy/Kite-GC/pull/455
+[#459]: https://github.com/b14ckyy/Kite-GC/pull/459
 
 ???+ note "2.0 — Release candidate · Pre-release"
 

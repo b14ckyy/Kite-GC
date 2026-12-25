@@ -16,7 +16,7 @@
   import {
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduLoadedMissionId,
     arduMissionClear, arduSelectWpSingle, arduToggleWpSelection, arduSelectWpRange,
-    arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced,
+    arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced, clearArduFcFlag,
     arduMissionFlags, arduMissionModified, downloadArduMissionFromFc,
     arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
     arduVehicleClass, setArduVehicleClass,
@@ -25,7 +25,7 @@
     type ArduWaypoint,
     framesForUpload, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
-  import { onMissionDownloadProgress, onMissionUploadProgress } from '$lib/stores/mission';
+  import { missionTransfer, runMissionTransfer } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
@@ -55,8 +55,6 @@
   let currentEditing  = $state<boolean>(get(arduEditMode));
   let currentConn     = $state(get(connection));
   let statusMessage   = $state('');
-  /** A running FC transfer, shown as the progress bar in place of the status line. */
-  let transfer = $state<{ label: string; current: number; total: number } | null>(null);
   let confirmDialog: ReturnType<typeof ConfirmDialog>;
   let missionSaveDialog: ReturnType<typeof MissionSaveDialog>;
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
@@ -322,17 +320,14 @@
   function removeSelected() { if (currentSel.size > 0) arduRemoveSelectedWps(); }
 
   async function handleFcDownload() {
-    // The bar runs as a wave until the FC has sent the count, which arrives before the items.
-    const label = $t('arduMission.downloading');
-    transfer = { label, current: 0, total: 0 };
-    const un = await onMissionDownloadProgress(({ current, total }) => { transfer = { label, current, total }; });
+    statusMessage = '';
     try {
-      const count = await downloadArduMissionFromFc();
-      statusMessage = $t('mission.downloaded', { values: { count } });
+      // An empty download shows neither badge nor count: say that the FC holds nothing.
+      if ((await downloadArduMissionFromFc()) === 0) statusMessage = $t('mission.fcEmpty');
       frameMissionOnMap();
     } catch (e) {
       statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
-    } finally { un(); transfer = null; }
+    }
   }
 
   async function handleFcUpload() {
@@ -349,18 +344,24 @@
       });
       if (ans !== 'upload') return;
     }
-    // The FC pulls each item; the bar follows its requests.
-    const label = $t('arduMission.uploading');
-    transfer = { label, current: 0, total: 0 };
-    const un = await onMissionUploadProgress(({ current, total }) => { transfer = { label, current, total }; });
+    statusMessage = '';
+    // The flags belong to the active vehicle: touch them only while it is still the one uploaded to.
+    const vehicleId = get(activeVehicleId);
+    const stillActive = () => get(activeVehicleId) === vehicleId;
     try {
-      // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
-      await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId: get(activeVehicleId) });
-      markArduMissionSynced('fc', wps); // FC now holds exactly this mission
-      statusMessage = $t('mission.uploaded', { values: { count: wps.length } });
+      await runMissionTransfer('upload', async () => {
+        try {
+          // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
+          await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId });
+        } catch (e) {
+          if (stillActive()) clearArduFcFlag(); // what the FC holds after a broken upload is unknown
+          throw e;
+        }
+      });
+      if (stillActive()) markArduMissionSynced('fc', wps); // FC now holds exactly this mission
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
-    } finally { un(); transfer = null; }
+    }
   }
 
   // INAV-style grouped list: each location (NAV) command is a primary row; its trailing non-location
@@ -544,8 +545,8 @@
     {/if}
 
     <div class="ctrl-row">
-      <Button variant="data" icon="download" full disabled={!isMavlinkConnected || !!transfer} onclick={handleFcDownload}>{$t('mission.fcDownload')}</Button>
-      <Button variant="data" icon="upload" full disabled={!isMavlinkConnected || !!transfer} onclick={handleFcUpload}>{$t('mission.fcUpload')}</Button>
+      <Button variant="data" icon="download" full disabled={!isMavlinkConnected || !!$missionTransfer} onclick={handleFcDownload}>{$t('mission.fcDownload')}</Button>
+      <Button variant="data" icon="upload" full disabled={!isMavlinkConnected || !!$missionTransfer} onclick={handleFcUpload}>{$t('mission.fcUpload')}</Button>
     </div>
     <div class="ctrl-row">
       <Button variant="data" icon="library" full disabled={currentMission.length === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
@@ -555,23 +556,28 @@
       <Button variant="standard" icon="save" full onclick={handleSaveFile}>{$t('mission.save')}</Button>
     </div>
 
-    {#if transfer}
-      <div class="mission-progress">
-        <ProgressBar
-          value={transfer.total > 0 ? (transfer.current / transfer.total) * 100 : null}
-          label={transfer.label}
-          counter={transfer.total > 0 ? `${transfer.current} / ${transfer.total}` : ''}
-        />
-      </div>
-    {:else if statusMessage}<div class="mission-status">{statusMessage}</div>{/if}
+    {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
     {#if invalidCount > 0}<div class="mission-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
-    {#if stats.geoCount >= 2}
-      <div class="mission-stats">
-        <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
-        {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
-        <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
-        {#if estTimeText}
-          <span class="stat" title={$t('mission.statTime')}>⏱ {estTimeText}</span>
+    {#if stats.geoCount >= 2 || $missionTransfer}
+      <div class="mission-slot">
+        {#if stats.geoCount >= 2}
+          <div class="mission-stats" class:covered={!!$missionTransfer}>
+            <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
+            {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
+            <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
+            {#if estTimeText}
+              <span class="stat" title={$t('mission.statTime')}>⏱ {estTimeText}</span>
+            {/if}
+          </div>
+        {/if}
+        {#if $missionTransfer}
+          <div class="mission-progress">
+            <ProgressBar
+              value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
+              label={$t($missionTransfer.kind === 'download' ? 'arduMission.downloading' : 'arduMission.uploading')}
+              counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
+            />
+          </div>
         {/if}
       </div>
     {/if}
@@ -660,7 +666,11 @@
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
   .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
-  .mission-progress { padding: 4px 6px 5px; }
+  /* One grid cell for the stats and the bar: the bar covers the stats instead of adding a row. */
+  .mission-slot { display: grid; align-items: center; min-height: 26px; }
+  .mission-slot > .mission-stats, .mission-slot > .mission-progress { grid-area: 1 / 1; }
+  .mission-stats.covered { visibility: hidden; }
+  .mission-progress { padding: 0 6px; }
   .mission-warn { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
   .mission-stats { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 3px 0; font-size: 12px; color: #9ad0e8; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
   .mission-stats .stat { white-space: nowrap; cursor: default; }
