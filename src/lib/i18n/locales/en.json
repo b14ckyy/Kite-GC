@@ -589,6 +589,7 @@
     "downloading": "Downloading… {pct}%",
     "installing": "Installing…",
     "failed": "Update failed: {error}",
+    "noRestart": "The installer did not restart the app",
     "portableNote": "Portable build: the executable is replaced in place and Kite restarts."
   },
   "airspace": {
