@@ -1,5 +1,7 @@
 # RTSP Apple sink — handover brief for the macOS/iOS session (P3)
 
+> ARCHIVED (2026-12-25) — shipped: the macOS sink with #126, the iPad with #221. Kept as the record of the handover; the text below is the state of September 2026.
+
 > **PROGRESS (2026-09-07, branch `feat/rtsp-apple`, built from the Windows session against Marc's macOS
 > Sequoia VM over SSH — not by Sebastian):** **Stages A–C done on macOS**: H.264 and HEVC decode into
 > `AVSampleBufferDisplayLayer` under the transparent WKWebView, verified in-app (OBS HEVC 720p60 from the
