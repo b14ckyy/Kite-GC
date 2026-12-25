@@ -301,7 +301,8 @@ in with these limits:
 - Embedded geofence and rally sections are ignored.
 
 **Provenance badges** show where the loaded plan came from: **FC** (downloaded), **FILE** (opened from
-disk) or **DB** (from the library), plus **Modified** once you've edited it.
+disk) or **DB** (from the library), plus **Modified** once you've edited it. The **FC** badge goes out
+when an upload fails or the connection ends: what the flight controller holds is unknown then.
 
 ### The mission library (Mission Manager)
 
