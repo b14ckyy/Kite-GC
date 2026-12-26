@@ -38,7 +38,6 @@ export function arduMissionContentHash(wps: ArduWaypoint[], format: string, vehi
   return sha256Hex(arduMissionKey(wps, format, vehicleClass));
 }
 
-/** The library mission id matching these waypoints by content hash, or null (no match). */
 export async function findArduLibraryMissionId(
   wps: ArduWaypoint[],
   dbPath: string,
@@ -167,8 +166,7 @@ export interface BuildArduMissionOpts {
   vehicleClass?: string | null;
 }
 
-/** Build the DB save payload for an ArduPilot/PX4 mission (identity hash + canonical items +
- *  computed metadata). `home_lat/lon` are null — ArduPilot home lives FC-side, not in the mission. */
+/** `home_lat/lon` stay null: ArduPilot home lives on the FC, not in the mission. */
 export async function buildArduMissionInput(
   wps: ArduWaypoint[],
   opts: BuildArduMissionOpts = {},

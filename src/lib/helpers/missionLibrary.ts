@@ -54,7 +54,8 @@ export async function missionContentHash(wps: Waypoint[]): Promise<string> {
  *  stored form) are found by exactly that hash and re-hashed. One that cannot be (no terrain, or another
  *  entry already holds the new hash) keeps its old hash and is tried again on the next run. */
 export async function rehashLibraryMissions(dbPath: string): Promise<void> {
-  for (const m of await missionDbList(dbPath)) {
+  // Oldest first: when two entries end up with one hash, the original takes it, not the later copy.
+  for (const m of (await missionDbList(dbPath)).reverse()) {
     if (m.format !== 'inav' && m.format !== 'ardupilot') continue;
     let wps: unknown;
     try {
@@ -66,7 +67,7 @@ export async function rehashLibraryMissions(dbPath: string): Promise<void> {
     try {
       const hash = m.format === 'inav' ? await inavRehash(wps, m.content_hash) : await arduRehash(wps, m.content_hash, m.vehicle_class);
       if (hash && !(await missionDbSetHash(m.id, hash, m.content_hash, dbPath))) {
-        console.warn(`[mission] library entry ${m.id} keeps its old hash: another entry holds the new one`);
+        console.warn(`[mission] library entry ${m.id} keeps its old hash: another entry holds the new one, or the entry changed meanwhile`);
       }
     } catch (e) {
       console.warn(`[mission] library entry ${m.id} keeps its old hash`, e);

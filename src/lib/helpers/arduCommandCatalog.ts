@@ -124,9 +124,10 @@ const ALL: VehicleClass[] = ['plane', 'copter', 'quadplane', 'rover', 'boat', 's
 // Reusable enum sets.
 const ON_OFF: Pick<ParamSpec, 'enumStrings' | 'enumValues'> = { enumStrings: ['Off', 'On'], enumValues: [0, 1] };
 const EXIT_LOITER: Pick<ParamSpec, 'enumStrings' | 'enumValues'> = { enumStrings: ['Loiter center', 'Cross-track'], enumValues: [0, 1] };
-// ArduPilot's loiter_ccw bit, where a field of the generic command holds a value.
+// ArduPilot's loiter_ccw bit, where a field of the generic command holds a value. Default 0 reads as
+// clockwise and is harmless where PX4 takes the same field as a radius or a yaw.
 const LOITER_DIR: NonNullable<ParamSpec['ap']> = {
-  units: undefined, default: 1, decimals: 0, min: undefined, max: undefined,
+  units: undefined, default: 0, decimals: 0, min: undefined, max: undefined,
   enumStrings: ['Clockwise', 'Counter-CW'], enumValues: [1, -1], sign: true,
 };
 // Radius stored as |r| in a u16 plus the direction bit.
@@ -516,7 +517,7 @@ export function cmdIsLoiter(id: number): boolean { return BY_ID.get(id)?.isLoite
 export function cmdIsTakeoff(id: number): boolean { return BY_ID.get(id)?.isTakeoff === true; }
 
 /** The params the editor offers. PX4: all of them. ArduPilot: those its firmware keeps for the class
- *  (null = unknown: kept by any class), in the stored range (helpers/arduStoredForm.ts). */
+ *  (class unknown: those any class keeps), in the stored range (helpers/arduStoredForm.ts). */
 export function cmdParams(
   id: number,
   firmware: Firmware,

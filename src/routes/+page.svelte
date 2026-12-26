@@ -1757,6 +1757,7 @@
     forgetDatabaseContent();
     try {
       if ((await runPendingDbUpgrade(flightLogDbPath, (p) => { dbUpgrade = p; })) === 'done') await askAboutDbBackup(flightLogDbPath);
+      void rehashLibraryMissions(flightLogDbPath).catch(() => {});
     } catch (e) {
       errorMsg = String(e);
     }
@@ -1802,6 +1803,7 @@
     if (!plan.to.exists) return;
     try {
       if ((await runPendingDbUpgrade(next, (p) => { dbUpgrade = p; })) === 'done') await askAboutDbBackup(next);
+      void rehashLibraryMissions(next).catch(() => {});
     } catch (e) {
       // A database that cannot be upgraded would fail on every access: back to the folder that worked.
       use(prev);

@@ -77,8 +77,8 @@ function arduFrameLabel(frame: number): string {
   return 'REL';
 }
 
-/** All parameters of an ArduPilot/PX4 waypoint the editor offers: Lat/Lon/Alt for location commands
- *  plus the catalog params (5/6/7 when a command repurposes x/y/z as data). Catalog labels are English. */
+/** The fields the editor offers for this waypoint (`cmdParams`). Catalog labels stay English, Lat/Lon/Alt are
+ *  translated. */
 export function arduWpDetailLines(wp: ArduWaypoint, t: TFn, firmware: Firmware, vehicle: VehicleClass): WpDetailLine[] {
   const lines: WpDetailLine[] = [];
   if (cmdHasLocation(wp.command)) {

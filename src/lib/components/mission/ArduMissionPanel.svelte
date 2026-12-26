@@ -425,7 +425,7 @@
     for (const pidx of [1, 2, 3, 4, 5, 6, 7] as const) {
       const spec = params[pidx];
       if (!spec) continue;
-      if (spec.advanced) continue; // keep the list summary concise — advanced params are detail-only
+      if (spec.advanced) continue;
       const v = paramValue(spec, vals[pidx - 1]);
       if (spec.enumStrings && spec.enumValues) parts.push(enumLabel(spec, v));
       else if (v !== 0) parts.push(`${v}${spec.units ?? ''}`);

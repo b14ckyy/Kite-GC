@@ -94,8 +94,7 @@
   // here (not just in the DOM) so a value edit — which rebuilds the popup HTML — keeps them open.
   const expandedAdv = new Set<string>();
 
-  /** Edit-mode map label: altitude + frame and up to two basic params. Speed is no per-WP field in
-   *  ArduPilot (DO_CHANGE_SPEED), so altitude leads. */
+  /** Speed is no per-WP field in ArduPilot (DO_CHANGE_SPEED), so the edit-mode label leads with altitude. */
   function arduParamLabelHtml(wp: ArduWaypoint, vehicle: VehicleClass): string {
     const lines = [`${wp.alt.toFixed(0)}m ${frameLabel(wp.frame)}`];
     const params = cmdParams(wp.command, firmware, vehicle);
@@ -163,7 +162,6 @@
       const row = paramRow(spec.label, paramFieldHtml(spec, value, dataAttr), { unit: isEnum ? spec.units : undefined, tooltip: spec.tooltip });
       if (spec.advanced) advanced += row; else normal += row;
     }
-    // Advanced (rare) params collapse under an expander, QGC-style — common fields stay uncluttered.
     if (advanced) {
       const key = target === 'primary' ? 'primary' : `mod-${modIdx}`;
       const open = expandedAdv.has(key);
@@ -322,7 +320,6 @@
     latInput?.addEventListener('change', applyCoordChange);
     lonInput?.addEventListener('change', applyCoordChange);
 
-    // Generic param binding (primary + modifiers), via data-target / data-modidx / data-pidx.
     el.querySelectorAll('[data-pidx]').forEach((node) => {
       node.addEventListener('change', () => {
         const n = node as HTMLInputElement | HTMLSelectElement;
@@ -537,8 +534,8 @@
           });
         }
 
-        // Radius in param3, param2 for NAV_LOITER_TO_ALT. Where the firmware keeps only the direction
-        // (ArduPilot's timed loiter) it flies its own loiter radius: drawn once the FC has reported it.
+        // Radius in param3, param2 for NAV_LOITER_TO_ALT. ArduPilot keeps only the direction of a timed
+        // loiter and flies its own loiter radius: drawn while `fcLoiterRadius` is known (read on Guided).
         const radiusIdx = wp.command === CMD.NAV_LOITER_TO_ALT ? 2 : 3;
         const signOnly = !!cmdParams(wp.command, firmware, vehicle)?.[radiusIdx]?.sign;
         const loiterRadius = signOnly ? (get(fcLoiterRadius) ?? 0) : (radiusIdx === 2 ? wp.param2 : wp.param3);
@@ -558,8 +555,7 @@
           );
         }
 
-        // Edit mode: permanent reference label (alt + key params) on every location WP except the
-        // selected one (its editor popup already shows the details). Mirrors the INAV edit labels.
+        // Not on the selected WP: its editor popup shows the same values.
         if (editing && hasLoc && i !== selIdx) {
           createParamLabel(latLng, arduParamLabelHtml(wp, vehicle)).addTo(missionGroup);
         }
@@ -721,7 +717,7 @@
     void activeSurveyPattern.isActive; // re-render (clear / restore) when entering or leaving pattern mode
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
-    void currentWps; void currentSelIdx; void currentEditing; void currentHome; void currentVehicle; void firmware; void connected; void $arduTempEditWp;
+    void currentWps; void currentSelIdx; void currentEditing; void currentHome; void currentVehicle; void firmware; void connected; void $arduTempEditWp; void $fcLoiterRadius;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, currentHome, currentVehicle, currentActiveWp, connected); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();
   });

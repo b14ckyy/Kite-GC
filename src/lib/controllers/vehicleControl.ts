@@ -135,7 +135,7 @@ export const guidedParams = writable<GuidedParams>({ alt: 50, speed: null, yaw: 
 
 /** The FC's configured default loiter radius (m, magnitude — `WP_LOITER_RAD` / `NAV_LOITER_RAD`),
  *  read once when Guided is activated. Drives the map's expected-loiter-track ring when no explicit
- *  Fly-Here radius is set. null = unknown / not applicable (multirotor). */
+ *  Fly-Here radius is set, and the circle of an ArduPilot timed loiter. null = unknown / not applicable. */
 export const fcLoiterRadius = writable<number | null>(null);
 
 // One param read per connection (the ingest path retriggers at 1 Hz and must not spam

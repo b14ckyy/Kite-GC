@@ -241,15 +241,15 @@ export function arduUploadForm(wps: readonly ArduWaypoint[], cls: string | null 
   return wps.map((w) => storeItem(w, cls, true));
 }
 
-/** Item text over the planner's values: PX4's identity, and ArduPilot's before the stored form. */
+/** Item text over the planner's values: PX4's identity, and the hash ArduPilot rows carry until
+ *  `rehashLibraryMissions` converts them. */
 export function arduPlannerKey(wps: readonly ArduWaypoint[]): string {
   return JSON.stringify(
     wps.map((w) => [w.command, w.frame, w.param1, w.param2, w.param3, w.param4, w.lat, w.lon, w.alt]),
   );
 }
 
-/** Canonical item text of a MAVLink mission (the library identity). PX4 keeps the planner's values:
- *  what PX4 stores was not read. */
+/** The library identity of a MAVLink mission. PX4: the planner's values (its stored form is not modelled). */
 export function arduMissionKey(wps: readonly ArduWaypoint[], format: string, cls: string | null | undefined): string {
   return arduPlannerKey(format === 'px4' ? wps : arduStoredForm(wps, cls));
 }
