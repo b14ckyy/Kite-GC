@@ -15,9 +15,10 @@
   import { getProviderById, isCustomProviderId } from '$lib/config/mapProviders';
   import { cachedTileLayer, providerLayerOptions } from '$lib/cache/CachedTileLayer';
   import { ensureCustomMapsLoaded } from '$lib/stores/customMaps';
-  import { hasLocation, toDeg, splitMultiMission, type Waypoint } from '$lib/stores/mission';
+  import { toDeg, splitMultiMission, type Waypoint } from '$lib/stores/mission';
   import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
-  import { arduPosContext, arduRoutePath } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduLibraryPosContext, arduRoutePath } from '$lib/helpers/arduTakeoffAnchor';
+  import { isFlightPathWp } from '$lib/helpers/missionGeometry';
 
   // `homeLat` / `homeLon`: the row's planned start point, where an ArduPilot take-off is shown.
   let { waypointsJson, format = 'inav', homeLat = null, homeLon = null }: {
@@ -52,7 +53,7 @@
       let wps: ArduWaypoint[];
       try { wps = JSON.parse(json); } catch { return []; }
       const planned = homeLat != null && homeLon != null ? { lat: homeLat, lon: homeLon } : null;
-      const route = arduRoutePath(wps, arduPosContext(format, wps, null, { planned, replayHome: null }));
+      const route = arduRoutePath(wps, arduLibraryPosContext(format, wps, planned));
       const ll = (p: { lat: number; lon: number }) => [p.lat, p.lon] as [number, number];
       return [{ path: route.map(ll), fit: route.filter((p) => p.inFit).map(ll) }];
     }
@@ -60,7 +61,7 @@
     try { wps = JSON.parse(json); } catch { return []; }
     return splitMultiMission(wps).map((seg) => {
       const path = seg
-        .filter((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0))
+        .filter((w) => isFlightPathWp(w.action) && !(w.lat === 0 && w.lon === 0))
         .map((w) => [toDeg(w.lat), toDeg(w.lon)] as [number, number]);
       return { path, fit: path };
     });

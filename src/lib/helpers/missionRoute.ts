@@ -137,13 +137,15 @@ export interface MissionMetadata {
   };
 }
 
-/** A located item in degrees and metres; `null` in the list breaks the path (no leg across it). */
-export type MetadataPoint = { lat: number; lon: number; altM: number } | null;
+/** A located item in degrees and metres; `null` in the list breaks the path (no leg across it). `outOfBox`:
+ *  measured, but not part of the bounding box. */
+export type MetadataPoint = { lat: number; lon: number; altM: number; outOfBox?: boolean } | null;
 
 /** Straight legs between consecutive located items, jumps not followed. All null without a located item. */
 export function computeRouteMetadata(wpCount: number, path: MetadataPoint[]): MissionMetadata {
   const bndbox: MissionMetadata['bndbox'] = { minLat: null, minLon: null, maxLat: null, maxLon: null };
   let located = 0;
+  let boxed = 0;
   let dist = 0;
   let prev: MetadataPoint = null;
   let maxA = -Infinity;
@@ -158,20 +160,25 @@ export function computeRouteMetadata(wpCount: number, path: MetadataPoint[]): Mi
       if (prev) dist += haversineM(prev.lat, prev.lon, p.lat, p.lon);
       maxA = Math.max(maxA, p.altM);
       minA = Math.min(minA, p.altM);
-      minLat = Math.min(minLat, p.lat);
-      maxLat = Math.max(maxLat, p.lat);
-      minLon = Math.min(minLon, p.lon);
-      maxLon = Math.max(maxLon, p.lon);
+      if (!p.outOfBox) {
+        boxed++;
+        minLat = Math.min(minLat, p.lat);
+        maxLat = Math.max(maxLat, p.lat);
+        minLon = Math.min(minLon, p.lon);
+        maxLon = Math.max(maxLon, p.lon);
+      }
     }
     prev = p;
   }
   if (located === 0) {
     return { wpCount, totalDistanceM: null, altDiffM: null, maxAltM: null, minAltM: null, bndbox };
   }
-  bndbox.minLat = minLat;
-  bndbox.minLon = minLon;
-  bndbox.maxLat = maxLat;
-  bndbox.maxLon = maxLon;
+  if (boxed > 0) {
+    bndbox.minLat = minLat;
+    bndbox.minLon = minLon;
+    bndbox.maxLat = maxLat;
+    bndbox.maxLon = maxLon;
+  }
   return { wpCount, totalDistanceM: located > 1 ? dist : 0, altDiffM: maxA - minA, maxAltM: maxA, minAltM: minA, bndbox };
 }
 

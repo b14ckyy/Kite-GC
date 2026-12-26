@@ -2692,17 +2692,45 @@
         ]
       },
       "computeArduMissionMetadata": {
-        "altDiffM": 10,
-        "bndbox": {
-          "maxLat": -35.3612,
-          "maxLon": 149.166,
-          "minLat": -35.3625,
-          "minLon": 149.1645
+        "ardupilot/no start": {
+          "altDiffM": 10,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 60,
+          "totalDistanceM": 198.488066546,
+          "wpCount": 3
         },
-        "maxAltM": 70,
-        "minAltM": 60,
-        "totalDistanceM": 198.488066546,
-        "wpCount": 3
+        "ardupilot/planned": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 40,
+          "totalDistanceM": 315.304973219,
+          "wpCount": 3
+        },
+        "px4": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 40,
+          "totalDistanceM": 14949840.3083,
+          "wpCount": 3
+        }
       },
       "computeArduMissionStats": {
         "ardupilot/neither": {
@@ -3104,17 +3132,45 @@
         ]
       },
       "computeArduMissionMetadata": {
-        "altDiffM": 20,
-        "bndbox": {
-          "maxLat": -35.3612,
-          "maxLon": 149.166,
-          "minLat": -35.3625,
-          "minLon": 149.1645
+        "ardupilot/no start": {
+          "altDiffM": 20,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 60,
+          "totalDistanceM": 198.488066546,
+          "wpCount": 5
         },
-        "maxAltM": 80,
-        "minAltM": 60,
-        "totalDistanceM": 198.488066546,
-        "wpCount": 5
+        "ardupilot/planned": {
+          "altDiffM": 50,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 30,
+          "totalDistanceM": 315.304973219,
+          "wpCount": 5
+        },
+        "px4": {
+          "altDiffM": 50,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 30,
+          "totalDistanceM": 14949840.3083,
+          "wpCount": 5
+        }
       },
       "computeArduMissionStats": {
         "ardupilot/neither": {
@@ -3585,17 +3641,45 @@
         ]
       },
       "computeArduMissionMetadata": {
-        "altDiffM": 30,
-        "bndbox": {
-          "maxLat": -35.3612,
-          "maxLon": 149.166,
-          "minLat": -35.3625,
-          "minLon": 149.1645
+        "ardupilot/no start": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 60,
+          "minAltM": 20,
+          "totalDistanceM": 297.047385727,
+          "wpCount": 4
         },
-        "maxAltM": 60,
-        "minAltM": 30,
-        "totalDistanceM": 297.047385727,
-        "wpCount": 4
+        "ardupilot/planned": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.16505
+          },
+          "maxAltM": 60,
+          "minAltM": 20,
+          "totalDistanceM": 363.163794967,
+          "wpCount": 4
+        },
+        "px4": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 60,
+          "minAltM": 20,
+          "totalDistanceM": 29899780.1618,
+          "wpCount": 4
+        }
       },
       "computeArduMissionStats": {
         "ardupilot/neither": {
@@ -6449,7 +6533,7 @@
   },
   "(inav-route)": {
     "computeMissionMetadata": {
-      "altDiffM": 50,
+      "altDiffM": 20,
       "bndbox": {
         "maxLat": -35.3612,
         "maxLon": 149.166,
@@ -6457,18 +6541,18 @@
         "minLon": 149.1645
       },
       "maxAltM": 50,
-      "minAltM": 0,
-      "totalDistanceM": 198.997206931,
+      "minAltM": 30,
+      "totalDistanceM": 198.488066546,
       "wpCount": 3
     },
     "computeMissionStats": {
-      "climbM": 50,
-      "descentM": 30,
+      "climbM": 20,
+      "descentM": 0,
       "estTimeS": null,
-      "geoCount": 3,
+      "geoCount": 2,
       "hasInfiniteJump": false,
       "hasUnlimitedHold": false,
-      "legDistanceM": 198.997206931
+      "legDistanceM": 198.488066546
     }
   },
   "(route-stats)": {
@@ -21139,7 +21223,7 @@
       "name": "ardu-copter.waypoints",
       "notes": null,
       "source_xml": null,
-      "total_distance_m": 792.207317123,
+      "total_distance_m": 793.721542592,
       "vehicle_class": "copter",
       "waypoints_json": "[{\"command\":22,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353632000,\"lon\":1491653000,\"alt\":20,\"autocontinue\":true},{\"command\":178,\"frame\":3,\"param1\":1,\"param2\":6,\"param3\":-1,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":2,\"param2\":0,\"param3\":0,\"param4\":90,\"lat\":-353625000,\"lon\":1491645000,\"alt\":30,\"autocontinue\":true},{\"command\":600,\"frame\":0,\"param1\":7,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":82,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353618000,\"lon\":1491652000,\"alt\":35,\"autocontinue\":true},{\"command\":82,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353615000,\"lon\":1491665000,\"alt\":35,\"autocontinue\":true},{\"command\":201,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353620000,\"lon\":1491670000,\"alt\":0,\"autocontinue\":true},{\"command\":18,\"frame\":3,\"param1\":2,\"param2\":0,\"param3\":15,\"param4\":0,\"lat\":-353623000,\"lon\":1491678000,\"alt\":40,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353630000,\"lon\":1491680000,\"alt\":40,\"autocontinue\":false},{\"command\":177,\"frame\":0,\"param1\":3,\"param2\":2,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":19,\"frame\":3,\"param1\":20,\"param2\":0,\"param3\":10,\"param4\":0,\"lat\":-353635000,\"lon\":1491670000,\"alt\":30,\"autocontinue\":true},{\"command\":601,\"frame\":2,\"param1\":7,\"param2\":1,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":195,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353628000,\"lon\":1491660000,\"alt\":5,\"autocontinue\":true},{\"command\":205,\"frame\":0,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":17,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":-1,\"lat\":-353633000,\"lon\":1491656000,\"alt\":25,\"autocontinue\":true},{\"command\":20,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true}]",
       "wp_count": 16
@@ -21155,6 +21239,19 @@
       "maxAltM": 40,
       "minAltM": 20,
       "totalDistanceM": 792.207317123,
+      "wpCount": 16
+    },
+    "computeArduMissionMetadataPlanned": {
+      "altDiffM": 20,
+      "bndbox": {
+        "maxLat": -35.3615,
+        "maxLon": 149.168,
+        "minLat": -35.3635,
+        "minLon": 149.1645
+      },
+      "maxAltM": 40,
+      "minAltM": 20,
+      "totalDistanceM": 802.623453486,
       "wpCount": 16
     },
     "computeArduMissionStats": {
@@ -22580,7 +22677,7 @@
       "name": "ardu-plane.waypoints",
       "notes": null,
       "source_xml": null,
-      "total_distance_m": 2162.12348482,
+      "total_distance_m": 2200.21882868,
       "vehicle_class": "plane",
       "waypoints_json": "[{\"command\":22,\"frame\":3,\"param1\":15,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353629000,\"lon\":1491652000,\"alt\":60,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353605000,\"lon\":1491638000,\"alt\":100,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353590000,\"lon\":1491675000,\"alt\":120,\"autocontinue\":true},{\"command\":178,\"frame\":3,\"param1\":0,\"param2\":22,\"param3\":-1,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":18,\"frame\":3,\"param1\":3,\"param2\":0,\"param3\":80,\"param4\":1,\"lat\":-353612000,\"lon\":1491701000,\"alt\":120,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353648000,\"lon\":1491690000,\"alt\":80,\"autocontinue\":true},{\"command\":189,\"frame\":0,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353650000,\"lon\":1491670000,\"alt\":0,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353642000,\"lon\":1491630000,\"alt\":40,\"autocontinue\":true},{\"command\":21,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353633000,\"lon\":1491648000,\"alt\":0,\"autocontinue\":true}]",
       "wp_count": 9
@@ -22596,6 +22693,19 @@
       "maxAltM": 120,
       "minAltM": 0,
       "totalDistanceM": 2162.12348482,
+      "wpCount": 9
+    },
+    "computeArduMissionMetadataPlanned": {
+      "altDiffM": 120,
+      "bndbox": {
+        "maxLat": -35.359,
+        "maxLon": 149.1701,
+        "minLat": -35.3648,
+        "minLon": 149.163
+      },
+      "maxAltM": 120,
+      "minAltM": 0,
+      "totalDistanceM": 2213.65489221,
       "wpCount": 9
     },
     "computeArduMissionStats": {
@@ -23745,7 +23855,7 @@
       "name": "ardu-quadplane.waypoints",
       "notes": null,
       "source_xml": null,
-      "total_distance_m": 1745.3166848,
+      "total_distance_m": 2229.41872256,
       "vehicle_class": "quadplane",
       "waypoints_json": "[{\"command\":84,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":30,\"autocontinue\":true},{\"command\":3000,\"frame\":2,\"param1\":4,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353598000,\"lon\":1491620000,\"alt\":80,\"autocontinue\":true},{\"command\":31,\"frame\":3,\"param1\":1,\"param2\":60,\"param3\":0,\"param4\":0,\"lat\":-353580000,\"lon\":1491660000,\"alt\":150,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353610000,\"lon\":1491710000,\"alt\":120,\"autocontinue\":true},{\"command\":19,\"frame\":3,\"param1\":45,\"param2\":0,\"param3\":70,\"param4\":0,\"lat\":-353640000,\"lon\":1491700000,\"alt\":100,\"autocontinue\":true},{\"command\":3000,\"frame\":2,\"param1\":3,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":85,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353634000,\"lon\":1491654000,\"alt\":0,\"autocontinue\":true}]",
       "wp_count": 8
@@ -23761,6 +23871,19 @@
       "maxAltM": 150,
       "minAltM": 0,
       "totalDistanceM": 1745.3166848,
+      "wpCount": 8
+    },
+    "computeArduMissionMetadataPlanned": {
+      "altDiffM": 150,
+      "bndbox": {
+        "maxLat": -35.358,
+        "maxLon": 149.171,
+        "minLat": -35.364,
+        "minLon": 149.162
+      },
+      "maxAltM": 150,
+      "minAltM": 0,
+      "totalDistanceM": 2236.45692936,
       "wpCount": 8
     },
     "computeArduMissionStats": {
@@ -25904,7 +26027,7 @@
       }
     ],
     "computeMissionMetadata": {
-      "altDiffM": 60,
+      "altDiffM": 30,
       "bndbox": {
         "maxLat": 47.0045,
         "maxLon": 8.005,
@@ -25912,18 +26035,18 @@
         "minLon": 8.0008
       },
       "maxAltM": 60,
-      "minAltM": 0,
-      "totalDistanceM": 1144.90438583,
+      "minAltM": 30,
+      "totalDistanceM": 953.540912196,
       "wpCount": 10
     },
     "computeMissionStats": {
-      "climbM": 230,
-      "descentM": 250,
-      "estTimeS": 278.768971296,
-      "geoCount": 14,
+      "climbM": 50,
+      "descentM": 70,
+      "estTimeS": 230.928102888,
+      "geoCount": 11,
       "hasInfiniteJump": false,
       "hasUnlimitedHold": false,
-      "legDistanceM": 2947.25346437
+      "legDistanceM": 2373.16304347
     },
     "hashWaypoints": "[[1,470012000,80008000,5000,0,0,0,0,0],[7,0,0,0,90,0,0,0,0],[1,470030000,80025000,6000,1200,0,2,0,0],[5,470040000,80010000,0,0,0,0,0,0],[3,470045000,80040000,6000,15,0,6,0,0],[1,470020000,80050000,4000,1000,0,16,0,0],[6,0,0,0,3,2,0,0,0],[7,0,0,0,-1,0,0,0,0],[1,470005000,80030000,3000,0,0,0,0,0],[4,0,0,0,1,0,0,165,0]]",
     "missionContentHash": "92625e048918e09481dfb3ff9c6efcf0edaa9016aaa9f88ae2eaf6958791cbe0",
@@ -26079,13 +26202,13 @@
           ]
         ],
         "computeMissionStats": {
-          "climbM": 230,
-          "descentM": 250,
-          "estTimeS": 278.768971296,
-          "geoCount": 14,
+          "climbM": 50,
+          "descentM": 70,
+          "estTimeS": 230.928102888,
+          "geoCount": 11,
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
-          "legDistanceM": 2947.25346437
+          "legDistanceM": 2373.16304347
         },
         "findMissionEndIndex": 9,
         "findPreviousGeoWp": [
@@ -27175,6 +27298,19 @@
       "totalDistanceM": 890.347481157,
       "wpCount": 5
     },
+    "computeArduMissionMetadataPlanned": {
+      "altDiffM": 610,
+      "bndbox": {
+        "maxLat": -35.359,
+        "maxLon": 149.1705,
+        "minLat": -35.362,
+        "minLon": 149.164
+      },
+      "maxAltM": 650,
+      "minAltM": 40,
+      "totalDistanceM": 890.347481157,
+      "wpCount": 5
+    },
     "computeArduMissionStats": {
       "none/neither": {
         "climbM": 0,
@@ -28135,7 +28271,7 @@
       "name": "mp-style.waypoints",
       "notes": null,
       "source_xml": null,
-      "total_distance_m": 613.385709284,
+      "total_distance_m": 743.728734222,
       "vehicle_class": "copter",
       "waypoints_json": "[{\"command\":22,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":20,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353621830,\"lon\":1491646760,\"alt\":50,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353610120,\"lon\":1491661290,\"alt\":50,\"autocontinue\":true},{\"command\":178,\"frame\":0,\"param1\":0,\"param2\":12,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353628880,\"lon\":1491673540,\"alt\":60,\"autocontinue\":true},{\"command\":21,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353633000,\"lon\":1491653000,\"alt\":0,\"autocontinue\":true}]",
       "wp_count": 6
@@ -28151,6 +28287,19 @@
       "maxAltM": 60,
       "minAltM": 0,
       "totalDistanceM": 613.385709284,
+      "wpCount": 6
+    },
+    "computeArduMissionMetadataPlanned": {
+      "altDiffM": 60,
+      "bndbox": {
+        "maxLat": -35.361012,
+        "maxLon": 149.167354,
+        "minLat": -35.36345,
+        "minLon": 149.164676
+      },
+      "maxAltM": 60,
+      "minAltM": 0,
+      "totalDistanceM": 758.294201455,
       "wpCount": 6
     },
     "computeArduMissionStats": {
@@ -29166,7 +29315,7 @@
       "alt_diff_m": 30.5,
       "bndbox_max_lat": -35.3602,
       "bndbox_max_lon": 149.1689,
-      "bndbox_min_lat": -35.3631,
+      "bndbox_min_lat": -35.3632621,
       "bndbox_min_lon": 149.1641,
       "content_hash": "637950d6d4db302e65c94a00765a825b564ff32806fcdd03f0a86c41a347a8ee",
       "format": "ardupilot",
@@ -29177,7 +29326,7 @@
       "name": "qgc-ardupilot.plan",
       "notes": null,
       "source_xml": null,
-      "total_distance_m": 775.687768609,
+      "total_distance_m": 788.561254846,
       "vehicle_class": "copter",
       "waypoints_json": "[{\"command\":22,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353631000,\"lon\":1491653000,\"alt\":25,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353615000,\"lon\":1491641000,\"alt\":50,\"autocontinue\":true},{\"command\":178,\"frame\":2,\"param1\":1,\"param2\":10,\"param3\":-1,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":3,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353602000,\"lon\":1491667000,\"alt\":55.5,\"autocontinue\":false},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353621000,\"lon\":1491689000,\"alt\":45,\"autocontinue\":true},{\"command\":177,\"frame\":2,\"param1\":2,\"param2\":1,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":20,\"frame\":2,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true}]",
       "wp_count": 7
@@ -29193,6 +29342,19 @@
       "maxAltM": 55.5,
       "minAltM": 25,
       "totalDistanceM": 775.687768609,
+      "wpCount": 7
+    },
+    "computeArduMissionMetadataPlanned": {
+      "altDiffM": 30.5,
+      "bndbox": {
+        "maxLat": -35.3602,
+        "maxLon": 149.1689,
+        "minLat": -35.36345,
+        "minLon": 149.1641
+      },
+      "maxAltM": 55.5,
+      "minAltM": 25,
+      "totalDistanceM": 800.452638212,
       "wpCount": 7
     },
     "computeArduMissionStats": {
@@ -30490,6 +30652,19 @@
       "wp_count": 10
     },
     "computeArduMissionMetadata": {
+      "altDiffM": 90,
+      "bndbox": {
+        "maxLat": -35.3587,
+        "maxLon": 149.169,
+        "minLat": -35.3634,
+        "minLon": 149.1621
+      },
+      "maxAltM": 90,
+      "minAltM": 0,
+      "totalDistanceM": 1852.09587481,
+      "wpCount": 10
+    },
+    "computeArduMissionMetadataPlanned": {
       "altDiffM": 90,
       "bndbox": {
         "maxLat": -35.3587,

@@ -21,7 +21,7 @@ import {
 } from '$lib/helpers/missionLibraryArdu';
 import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm } from '$lib/helpers/arduStoredForm';
 import {
-  NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduMarkerPos, arduMissionPoints, arduPosContext,
+  NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduLibraryPosContext, arduMarkerPos, arduMissionPoints, arduPosContext,
   arduRoutePath, arduRoutePos, arduTakeoffPositions, distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, outOfFit,
   placeFormerFirstTakeoff, placeNewFirstTakeoff, resolveArduTakeoffAnchor,
   type ArduAnchorInputs, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon, type TakeoffPos,
@@ -147,7 +147,8 @@ async function arduCase(name: string, text: string, fx: ArduFixture): Promise<Se
 
   out.hashArduWaypoints = arduPlannerKey(wps);
   out.arduMissionContentHash = await arduMissionContentHash(wps, fx.format, fx.vehicleClass);
-  out.computeArduMissionMetadata = computeArduMissionMetadata(wps);
+  out.computeArduMissionMetadata = computeArduMissionMetadata(wps, arduLibraryPosContext(fx.format, wps, null));
+  out.computeArduMissionMetadataPlanned = computeArduMissionMetadata(wps, arduLibraryPosContext(fx.format, wps, PLANNED));
   out.arduStoredForm = storedForm(wps, fx.vehicleClass);
 
   const maps: Record<string, Map<number, TakeoffPos | null>> = {};
@@ -399,7 +400,11 @@ function arduRoute(): Section {
       arduMissionPoints: each((c) => arduMissionPoints(wps, c)),
       arduRoutePath: each((c) => arduRoutePath(wps, c)),
       computeArduMissionStats: each((c) => computeArduMissionStats(wps, c)),
-      computeArduMissionMetadata: computeArduMissionMetadata(wps),
+      computeArduMissionMetadata: {
+        px4: computeArduMissionMetadata(wps, arduLibraryPosContext('px4', wps, PLANNED)),
+        'ardupilot/no start': computeArduMissionMetadata(wps, arduLibraryPosContext('ardupilot', wps, null)),
+        'ardupilot/planned': computeArduMissionMetadata(wps, arduLibraryPosContext('ardupilot', wps, PLANNED)),
+      },
     };
   }
   return out;

@@ -6,7 +6,7 @@
 
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { hashWaypoints, hasLocation, toDeg, altToM, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
+import { hashWaypoints, toDeg, altToM, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import { missionDbFindByHash, missionDbList, missionDbSetHash } from '$lib/stores/flightlog';
 import {
@@ -14,6 +14,7 @@ import {
   type MetadataPoint, type MissionMetadata, type RouteCommand,
 } from '$lib/helpers/missionRoute';
 import { arduMissionKey, arduPlannerKey } from '$lib/helpers/arduStoredForm';
+import { isFlightPathWp } from '$lib/helpers/missionGeometry';
 import type { ArduWaypoint } from '$lib/helpers/arduMissionTypes';
 
 export type { MissionMetadata };
@@ -98,11 +99,11 @@ export async function findLibraryMission(
   return { id: m.id, waypoints, sameForm: hashWaypoints(waypoints) === hashWaypoints(wps) };
 }
 
-/** Geometry metadata over the geo-waypoints (legs only; launch→WP1 not included). */
+/** Geometry metadata over the flown waypoints, a POI is not one (legs only; launch→WP1 not included). */
 export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
   const path: MetadataPoint[] = [];
   for (const w of wps) {
-    if (hasLocation(w.action) && !(w.lat === 0 && w.lon === 0)) {
+    if (isFlightPathWp(w.action) && !(w.lat === 0 && w.lon === 0)) {
       path.push({ lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude) });
     }
     // A mission set: no leg from the end of one mission to the start of the next.
@@ -129,19 +130,14 @@ export interface MissionStats {
   hasInfiniteJump: boolean;
 }
 
-/** Editor-facing mission stats: distance, climb/descent totals and (when known) the flight time.
- *  Only the active mission part counts (everything up to and including the first Land/RTH). JUMPs are
- *  fully simulated (cross-jumps + repeat counts expanded, see `simulateRoute`), so the distance is the
- *  real flown length; an infinite JUMP loop counts one full pass and sets `hasInfiniteJump`. The time is
- *  reported only when waypoints set an explicit cruise speed (INAV `p1`, cm/s) — see `computeRouteStats`. */
+/** Up to and including the first Land / RTH, jumps followed (`simulateRoute`: an infinite one counts one pass).
+ *  A POI is not flown. Time only when every leg has an explicit speed (`p1`, cm/s). */
 export function computeMissionStats(wps: Waypoint[]): MissionStats {
   const endIdx = wps.findIndex((w) => w.action === WpAction.Land || w.action === WpAction.Rth);
   const active = endIdx >= 0 ? wps.slice(0, endIdx + 1) : wps;
 
-  // Executable command list in INAV WP order: geo nodes carry the forward cruise speed (a Waypoint/Land
-  // with explicit p1 (>0, cm/s) sets the leg speed from there on); a Jump is a redirect (p1 = target WP
-  // number 1-based → index p1-1, p2 = repeats, -1 = infinite). simulateRoute then expands it to the real
-  // flown path so loops and cross-jumps are counted.
+  // A Waypoint / Land with p1 > 0 (cm/s) sets the leg speed from there on; a Jump's p1 is its 1-based target
+  // position, p2 the repeats (-1 = infinite).
   let curSpeedMs: number | null = null;
   const cmds: RouteCommand[] = active.map((w) => {
     if ((w.action === WpAction.Waypoint || w.action === WpAction.Land) && w.p1 > 0) {
@@ -150,7 +146,7 @@ export function computeMissionStats(wps: Waypoint[]): MissionStats {
     if (w.action === WpAction.Jump) {
       return { point: null, jump: { targetIndex: Math.round(w.p1) - 1, repeats: Math.round(w.p2) } };
     }
-    if (hasLocation(w.action) && !(w.lat === 0 && w.lon === 0)) {
+    if (isFlightPathWp(w.action) && !(w.lat === 0 && w.lon === 0)) {
       return {
         point: { lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude), legSpeedMs: curSpeedMs },
         jump: null,

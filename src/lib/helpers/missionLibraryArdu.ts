@@ -15,8 +15,8 @@ import {
 } from '$lib/stores/missionArdupilot';
 import { sha256Hex, type MissionStats } from './missionLibrary';
 import { computeRouteMetadata, computeRouteStats, metadataColumns, simulateRoute, type MissionMetadata, type RouteCommand } from './missionRoute';
-import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
-import { arduRoutePos, type ArduPosContext } from '$lib/helpers/arduTakeoffAnchor';
+import { CMD } from '$lib/helpers/arduCommandCatalog';
+import { arduLibraryPosContext, arduRoutePath, arduRoutePos, type ArduPosContext } from '$lib/helpers/arduTakeoffAnchor';
 import { arduMissionKey } from './arduStoredForm';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
 
@@ -39,10 +39,9 @@ export async function findArduLibraryMissionId(
 
 export type ArduMissionMetadata = MissionMetadata;
 
-/** ArduPilot altitudes are already metres. */
-export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMetadata {
-  const geo = wps.filter((w) => cmdHasLocation(w.command) && !(w.lat === 0 && w.lon === 0));
-  return computeRouteMetadata(wps.length, geo.map((w) => ({ lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt })));
+/** The route the stats measure (`arduRoutePath`); `ctx` from `arduLibraryPosContext`. */
+export function computeArduMissionMetadata(wps: ArduWaypoint[], ctx: ArduPosContext): ArduMissionMetadata {
+  return computeRouteMetadata(wps.length, arduRoutePath(wps, ctx).map((p) => ({ lat: p.lat, lon: p.lon, altM: p.altM, outOfBox: !p.inFit })));
 }
 
 /** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a
@@ -104,8 +103,8 @@ export async function buildArduMissionInput(
   wps: ArduWaypoint[],
   opts: BuildArduMissionOpts = {},
 ): Promise<LibraryMissionInput> {
-  const m = computeArduMissionMetadata(wps);
   const format = opts.format ?? 'ardupilot';
+  const m = computeArduMissionMetadata(wps, arduLibraryPosContext(format, wps, opts.home ?? null));
   const vehicleClass = opts.vehicleClass !== undefined
     ? opts.vehicleClass
     : format === 'px4' && get(connection).status !== 'connected' ? null : get(arduVehicleClass);

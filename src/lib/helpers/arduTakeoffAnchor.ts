@@ -165,6 +165,12 @@ export function arduPosContext(
     : { system: 'px4', takeoffs: null };
 }
 
+/** A library row's context, never live: take-offs at the start point saved with it, else their own coordinates.
+ *  `format`: the row's system column. */
+export function arduLibraryPosContext(format: string, wps: readonly ArduWaypoint[], planned: LatLon | null): ArduPosContext {
+  return arduPosContext(format === 'px4' ? 'px4' : 'ardupilot', wps, null, { planned, replayHome: null });
+}
+
 const ownPos = (w: ArduWaypoint): LatLon | null => (w.lat !== 0 || w.lon !== 0 ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null);
 
 /** Where location item `i` is: an ArduPilot take-off from `ctx.takeoffs`, a PX4 take-off at its own
