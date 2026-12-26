@@ -21,7 +21,7 @@
     arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
     arduVehicleClass, setArduVehicleClass,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    serializeWaypointFile, arduFileHome, parseWaypoints, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
+    serializeWaypointFile, arduFileHome, parseWaypoints, waypointsHomePosition, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
     type ArduWaypoint,
     framesForUpload, arduTempEditWp, arduWpListPick, arduLaunchPoint, withArduFcTransfer,
   } from '$lib/stores/missionArdupilot';
@@ -198,7 +198,7 @@
       // WPL text never starts with a brace.
       const isPlan = content.trimStart().startsWith('{');
       const wps = isPlan ? parsePlanFile(content) : parseWaypoints(content);
-      loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : null);
+      loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : waypointsHomePosition(content));
       statusMessage = $t('mission.loaded', { values: { count: wps.length } });
       frameMissionOnMap();
     } catch (e) {
