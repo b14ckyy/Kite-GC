@@ -71,7 +71,7 @@ for the next waypoint. Kite shows the take-off where it will happen:
 
 | Situation | On the 2D map |
 |---|---|
-| **Not connected** | a take-off marker you can **drag to where you plan to launch**. It has no coordinate fields in the editor: the coordinates are not flown |
+| **Not connected** | a take-off marker you can **drag to where you plan to launch**, also outside edit mode. The mission does not count as changed by it, and the editor has no coordinate fields: the coordinates are not flown |
 | **Connected, disarmed** | a small round take-off marker under the aircraft |
 | **Armed** | the green **H** home marker stands for the take-off; the path starts there |
 
@@ -84,8 +84,8 @@ Turning a waypoint into the mission's take-off puts it on the start point. Offli
 [Terrain Analysis](terrain-analysis.md) take the take-off or the start point as home for relative altitudes.
 
 **PX4 is different:** a PX4 multicopter flies to the take-off item after the climb, so there the take-off
-stays an ordinary waypoint with coordinates. When you switch the planner from ArduPilot to PX4, Kite
-reminds you to check where the take-off sits.
+stays an ordinary waypoint with coordinates. When the planner goes from ArduPilot to PX4, the take-off
+takes the place of the start point, and Kite reminds you to check where it sits.
 
 ## Altitudes
 
