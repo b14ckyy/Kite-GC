@@ -5,10 +5,11 @@ import { writable, derived, get, type Readable } from 'svelte/store';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { missionWipe, getTotalWpCount, editMode } from './mission';
-import { arduMission, arduWipe, arduSetLaunchSystem, arduEditMode } from './missionArdupilot';
+import { arduMission, arduWipe, arduEditMode } from './missionArdupilot';
 import { exitPatternMode } from './surveyPattern.svelte';
+import { autopilotSystem, writeAutopilotSystem, type AutopilotSystem } from './autopilotSystem';
 
-export type AutopilotSystem = 'inav' | 'ardupilot' | 'px4';
+export { autopilotSystem, type AutopilotSystem };
 
 export interface SystemSwitchRequest {
   from: AutopilotSystem;
@@ -27,11 +28,6 @@ function variantToSystem(variant: string): AutopilotSystem | null {
   return null;
 }
 
-function coerceSystem(s: string): AutopilotSystem {
-  if (s === 'ardupilot' || s === 'px4') return s;
-  return 'inav';
-}
-
 function sourceHasMission(system: AutopilotSystem): boolean {
   if (system === 'inav') return getTotalWpCount() > 0;
   return get(arduMission).length > 0;
@@ -41,19 +37,14 @@ function sameFamily(a: AutopilotSystem, b: AutopilotSystem): boolean {
   return (a === 'ardupilot' || a === 'px4') && (b === 'ardupilot' || b === 'px4');
 }
 
-const _system = writable<AutopilotSystem>(coerceSystem(get(settings).lastAutopilotSystem));
 const _pendingSwitch = writable<SystemSwitchRequest | null>(null);
 
-export const autopilotSystem: Readable<AutopilotSystem> = { subscribe: _system.subscribe };
-// The ArduPilot start point rules (missionArdupilot) run on ArduPilot only; leaving it for PX4 hands the point
-// to the first take-off.
-_system.subscribe(arduSetLaunchSystem);
 export const autopilotLocked: Readable<boolean> = derived(connection, c => c.status === 'connected');
 export const pendingSystemSwitch: Readable<SystemSwitchRequest | null> = { subscribe: _pendingSwitch.subscribe };
 
 export function setAutopilotSystem(system: AutopilotSystem): void {
   if (get(autopilotLocked)) return;
-  const current = get(_system);
+  const current = get(autopilotSystem);
   if (current === system) return;
   if (sameFamily(current, system)) {
     _applySwitch(system);
@@ -89,7 +80,7 @@ function _applySwitch(system: AutopilotSystem): void {
   exitPatternMode();
   editMode.set(false);
   arduEditMode.set(false);
-  _system.set(system);
+  writeAutopilotSystem(system);
   settings.patch({ lastAutopilotSystem: system });
 }
 
@@ -121,7 +112,7 @@ connection.subscribe(conn => {
   const detected = mspLink ? 'inav' : variantToSystem(conn.fcInfo.fc_variant);
   if (!detected) return;
 
-  const current = get(_system);
+  const current = get(autopilotSystem);
   if (detected === current) return;
 
   // ArduPilot and PX4 share the planner: as with the manual switch, a connect between them keeps the

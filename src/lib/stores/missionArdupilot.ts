@@ -19,6 +19,7 @@ import { createWpSelection } from '$lib/helpers/missionSelection';
 import { createUndoHistory } from '$lib/helpers/missionUndo';
 import { createProvenance, dropFc, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
 import { setArduVehicleClass } from './arduVehicleClass';
+import { autopilotSystem } from './autopilotSystem';
 
 export * from '$lib/helpers/arduMissionTypes';
 export * from '$lib/helpers/missionFileArdu';
@@ -207,7 +208,7 @@ export function arduWipe(): void {
   arduClearUndoHistory();
 }
 
-// ── Planned start point (ArduPilot only; autopilotContext switches the rules) ──
+// ── Planned start point (ArduPilot only; the system store switches the rules, end of file) ──
 
 let launchRules = false;
 // The last MAVLink system the mission was planned for: a detour over INAV keeps it.
@@ -676,3 +677,6 @@ vehicles.subscribe((known) => {
   for (const id of [...arduSlots.keys()]) if (!known.has(id) && id !== arduSlotOwner) { arduSlots.delete(id); changed = true; }
   if (changed) publishArduMissions();
 });
+
+// Last in the file: the subscribe calls back at once and needs every declaration and subscriber above.
+autopilotSystem.subscribe(arduSetLaunchSystem);

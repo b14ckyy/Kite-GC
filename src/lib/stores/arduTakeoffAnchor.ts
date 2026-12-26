@@ -6,7 +6,7 @@
 // re-render on it, and the vehicle position arrives per telemetry frame.
 
 import { derived, readable, type Readable } from 'svelte/store';
-import { autopilotSystem } from './autopilotContext';
+import { autopilotSystem } from './autopilotSystem';
 import { connection } from './connection';
 import { telemetry } from './telemetry';
 import { homePosition } from './home';
