@@ -53,7 +53,7 @@ Numbering differs per stack; each counts the way its flight controller does:
 | Stack | Home item | Numbering |
 |---|---|---|
 | **INAV** | none | main waypoints **1 … N**; modifiers have no number |
-| **ArduPilot** | item 0 is **Home**: a fixed slot shown as the home marker, **not** an editable waypoint; see [Take-off and start point on ArduPilot](#take-off-and-start-point-on-ardupilot) | every item, modifiers included, from **1** |
+| **ArduPilot** | item 0 is **Home**: a fixed slot shown as the home marker, **not** an editable waypoint; see [Take-off and start point on ArduPilot and PX4](#take-off-and-start-point-on-ardupilot-and-px4) | every item, modifiers included, from **1** |
 | **PX4** | none: item 0 is already a real waypoint | every item, modifiers included, as the flight controller lists them |
 
 ### The INAV launch point
@@ -64,7 +64,7 @@ REL altitudes, their conversion to and from AGL and the terrain clearance of a R
 it; an RTH modifier's dashed line ends at it and a Fly By Home waypoint is placed on it. While the flight controller reports its
 home, the green **H** home marker takes its place.
 
-### Take-off and start point on ArduPilot
+### Take-off and start point on ArduPilot and PX4
 
 ArduPilot does not fly to a take-off item's position: the aircraft climbs where it stands and then heads
 for the next waypoint. Kite shows the take-off where it will happen:

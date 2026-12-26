@@ -31,7 +31,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
       mission transfers and the airspace download show a bar in their panel. [#455]
     - **ArduPilot take-offs are shown where they happen** — ArduPilot ignores a take-off's position, so it
-      marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See [Take-off and start point on ArduPilot](guides/missions.md#take-off-and-start-point-on-ardupilot). [#462]
+      marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See [Take-off and start point on ArduPilot and PX4](guides/missions.md#take-off-and-start-point-on-ardupilot-and-px4). [#462]
 
     **Fixed**
 
