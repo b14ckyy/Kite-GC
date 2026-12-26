@@ -1028,6 +1028,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       takes the width its buttons need.
     - **ArduPilot Rover / Boat: "Set Reverse" was uploaded as a waypoint at 0°/0°** — Kite used a command
       id that does not exist. It is `DO_SET_REVERSE` now, also for missions saved with the old id. [#474]
+    - **ArduPilot / PX4: a mission command Kite does not know went out as a waypoint** — for example one of
+      a newer firmware in a file from another ground station. The upload is refused now and names the item. [#474]
 
     ---
 
