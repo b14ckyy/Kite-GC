@@ -6,7 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { connection } from './connection';
 import { settings } from './settings';
 import { homePosition } from './home';
-import { CMD, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { PLATFORM_AIRPLANE, PLATFORM_VTOL } from '$lib/helpers/uavIcons';
 
 // ── MAV_CMD constants ─────────────────────────────────────────────────
@@ -464,6 +464,7 @@ export function serializeWaypointFile(wps: ArduWaypoint[], home: WplHome | null)
     const c = l.split('\t');
     c[0] = String(i + 1);
     c[1] = '0';
+    c[3] = String(wireCommandId(Number(c[3])));
     return c.join('\t');
   });
   // Six decimals on the altitude, as the other ground stations write it: `isHomeLine` tells by that.

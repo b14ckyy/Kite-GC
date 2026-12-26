@@ -88,7 +88,7 @@ export const CMD = {
   DO_SET_ROI_NONE: 197, DO_DIGICAM_CONTROL: 203, DO_SET_CAM_TRIGG_DIST: 206, DO_FENCE_ENABLE: 207,
   DO_PARACHUTE: 208, DO_INVERTED_FLIGHT: 210, DO_GRIPPER: 211, DO_AUTOTUNE_ENABLE: 212,
   DO_SET_RESUME_REPEAT_DIST: 215, DO_AUX_FUNCTION: 218, DO_GUIDED_LIMITS: 222,
-  DO_SET_REVERSE: 594,
+  DO_SET_REVERSE: 194,
   JUMP_TAG: 600, DO_JUMP_TAG: 601, DO_GIMBAL_MANAGER_PITCHYAW: 1000, DO_VTOL_TRANSITION: 3000,
 } as const;
 
@@ -452,13 +452,21 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
 
 const BY_ID = new Map<number, ArduCmdDef>(ARDU_CATALOG.map((c) => [c.id, c]));
 
-// id → canonical MAV_CMD short name (the form Mission Planner shows, e.g. "DO_DIGICAM_CONTROL"),
-// surfaced as the subtle secondary label so MP/QGC users recognise the command.
+/** Ids no MAVLink dialect defines that saved missions still carry, with the command they stand for:
+ *  looked up as that command and sent as it (`wireCommandId`). */
+const LEGACY_IDS: ReadonlyMap<number, number> = new Map([[594, CMD.DO_SET_REVERSE]]);
+for (const [old, id] of LEGACY_IDS) { const def = BY_ID.get(id); if (def) BY_ID.set(old, def); }
+
+export function wireCommandId(id: number): number {
+  return LEGACY_IDS.get(id) ?? id;
+}
+
+// The secondary label: the MAV_CMD name Mission Planner shows.
 const RAW_NAME_BY_ID = new Map<number, string>(Object.entries(CMD).map(([k, v]) => [v as number, k]));
 
 /** Canonical MAV_CMD short name for a command id (MP-style), or "#<id>" if unknown. */
 export function cmdRawName(id: number): string {
-  return RAW_NAME_BY_ID.get(id) ?? `#${id}`;
+  return RAW_NAME_BY_ID.get(wireCommandId(id)) ?? `#${id}`;
 }
 
 /** Catalog definition for a command id, or undefined if not in the catalog (preserved but un-editable). */

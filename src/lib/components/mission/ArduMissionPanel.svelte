@@ -25,7 +25,7 @@
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import { onMissionDownloadProgress, onMissionUploadProgress } from '$lib/stores/mission';
-  import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+  import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { buildArduWaypointMenu } from '$lib/helpers/arduWaypointMenu';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { contextMenu } from '$lib/actions/contextMenu';
@@ -299,15 +299,16 @@
     const wps = get(arduMission);
     if (wps.length === 0) { statusMessage = $t('mission.noWpToUpload'); return; }
     statusMessage = $t('arduMission.uploading');
-    // Live "x of n" status as the FC pulls each item (mirrors the download counter).
     const un = await onMissionUploadProgress(({ current, total }) => {
       statusMessage = total > 0
         ? $t('mission.uploadingProgress', { values: { current, total } })
         : $t('arduMission.uploading');
     });
     try {
-      await invoke<void>('ardu_mission_upload', { waypoints: wps });
-      markArduMissionSynced('fc', wps); // FC now holds exactly this mission
+      // A legacy command id goes out as the command it stands for; the planner keeps its values.
+      const wire = wps.map((w) => { const command = wireCommandId(w.command); return command === w.command ? w : { ...w, command }; });
+      await invoke<void>('ardu_mission_upload', { waypoints: wire });
+      markArduMissionSynced('fc', wps); // the planner's copy, not the wire copy: the badge compares against the planner
       statusMessage = $t('mission.uploaded', { values: { count: wps.length } });
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
