@@ -11,7 +11,7 @@ import {
   missionSetSize, normalizeSlot, splitMultiMission, toDeg, type Waypoint,
 } from '$lib/stores/mission';
 import {
-  arduHasLocation, detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass,
+  detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass,
   parsePlanFile, parseWaypoints, planFirmwareTarget, planHomePosition, planVehicleClass,
   serializeWaypointFile, serializeWaypoints, waypointsHomePosition, wplHome,
   type ArduWaypoint, type WplHome,
@@ -207,10 +207,9 @@ function arduCatalog(): Section {
       cmdIsLoiter: cmdIsLoiter(id),
       cmdSupportedByPx4: cmdSupportedByPx4(id),
       cmdDefaultParams: cmdDefaultParams(id),
-      arduHasLocation: arduHasLocation(id),
     }])),
-    // Ids outside CMD: 201 is the DO_SET_ROI the store knows and the catalog does not.
-    arduHasLocationOutsideCatalog: Object.fromEntries([0, 201, 205, 9999].map((id) => [String(id), arduHasLocation(id)])),
+    // Ids outside CMD: 201 is the legacy DO_SET_ROI, which must not count as a flight-path item.
+    cmdHasLocationOutsideCatalog: Object.fromEntries([0, 201, 205, 9999].map((id) => [String(id), cmdHasLocation(id)])),
     resolveCatalog: { ardupilot: classes('ardupilot'), px4: classes('px4') },
   };
 }

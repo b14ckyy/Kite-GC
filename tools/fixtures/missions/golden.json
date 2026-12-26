@@ -250,15 +250,14 @@
     }
   },
   "(ardu-catalog)": {
-    "arduHasLocationOutsideCatalog": {
+    "cmdHasLocationOutsideCatalog": {
       "0": false,
-      "201": true,
+      "201": false,
       "205": false,
       "9999": false
     },
     "commands": {
       "16": {
-        "arduHasLocation": true,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -272,7 +271,6 @@
         "cmdSupportedByPx4": true
       },
       "17": {
-        "arduHasLocation": true,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -286,7 +284,6 @@
         "cmdSupportedByPx4": true
       },
       "18": {
-        "arduHasLocation": true,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 0,
@@ -300,7 +297,6 @@
         "cmdSupportedByPx4": false
       },
       "19": {
-        "arduHasLocation": true,
         "cmdDefaultParams": {
           "param1": 30,
           "param2": 0,
@@ -314,7 +310,6 @@
         "cmdSupportedByPx4": true
       },
       "20": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -328,7 +323,6 @@
         "cmdSupportedByPx4": true
       },
       "21": {
-        "arduHasLocation": true,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -342,7 +336,6 @@
         "cmdSupportedByPx4": true
       },
       "22": {
-        "arduHasLocation": true,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -356,7 +349,6 @@
         "cmdSupportedByPx4": true
       },
       "30": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -370,7 +362,6 @@
         "cmdSupportedByPx4": false
       },
       "31": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 50,
@@ -384,7 +375,6 @@
         "cmdSupportedByPx4": true
       },
       "82": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -398,7 +388,6 @@
         "cmdSupportedByPx4": false
       },
       "83": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -412,7 +401,6 @@
         "cmdSupportedByPx4": false
       },
       "84": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -426,7 +414,6 @@
         "cmdSupportedByPx4": true
       },
       "85": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -440,7 +427,6 @@
         "cmdSupportedByPx4": true
       },
       "92": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 0,
@@ -454,7 +440,6 @@
         "cmdSupportedByPx4": false
       },
       "93": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": -1,
           "param2": -1,
@@ -468,7 +453,6 @@
         "cmdSupportedByPx4": true
       },
       "94": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -482,7 +466,6 @@
         "cmdSupportedByPx4": false
       },
       "112": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -496,7 +479,6 @@
         "cmdSupportedByPx4": false
       },
       "114": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -510,7 +492,6 @@
         "cmdSupportedByPx4": false
       },
       "115": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -524,7 +505,6 @@
         "cmdSupportedByPx4": false
       },
       "177": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 1,
@@ -538,7 +518,6 @@
         "cmdSupportedByPx4": true
       },
       "178": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": -1,
@@ -552,7 +531,6 @@
         "cmdSupportedByPx4": true
       },
       "179": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 0,
@@ -566,7 +544,6 @@
         "cmdSupportedByPx4": true
       },
       "181": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 1,
@@ -580,7 +557,6 @@
         "cmdSupportedByPx4": false
       },
       "182": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 1,
@@ -594,7 +570,6 @@
         "cmdSupportedByPx4": false
       },
       "183": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 9,
           "param2": 1500,
@@ -608,7 +583,6 @@
         "cmdSupportedByPx4": true
       },
       "184": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 9,
           "param2": 1500,
@@ -622,7 +596,6 @@
         "cmdSupportedByPx4": false
       },
       "189": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -636,7 +609,6 @@
         "cmdSupportedByPx4": true
       },
       "195": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -650,7 +622,6 @@
         "cmdSupportedByPx4": true
       },
       "197": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -664,7 +635,6 @@
         "cmdSupportedByPx4": true
       },
       "203": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -678,7 +648,6 @@
         "cmdSupportedByPx4": true
       },
       "206": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 25,
           "param2": 0,
@@ -692,7 +661,6 @@
         "cmdSupportedByPx4": true
       },
       "207": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 0,
@@ -706,7 +674,6 @@
         "cmdSupportedByPx4": false
       },
       "208": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 2,
           "param2": 0,
@@ -720,7 +687,6 @@
         "cmdSupportedByPx4": false
       },
       "210": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -734,7 +700,6 @@
         "cmdSupportedByPx4": false
       },
       "211": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 1,
@@ -748,7 +713,6 @@
         "cmdSupportedByPx4": false
       },
       "212": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 0,
@@ -762,7 +726,6 @@
         "cmdSupportedByPx4": true
       },
       "215": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -776,7 +739,6 @@
         "cmdSupportedByPx4": false
       },
       "218": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -790,7 +752,6 @@
         "cmdSupportedByPx4": false
       },
       "222": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -804,7 +765,6 @@
         "cmdSupportedByPx4": false
       },
       "594": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -818,7 +778,6 @@
         "cmdSupportedByPx4": false
       },
       "600": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 0,
@@ -832,7 +791,6 @@
         "cmdSupportedByPx4": false
       },
       "601": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 1,
           "param2": 1,
@@ -846,7 +804,6 @@
         "cmdSupportedByPx4": false
       },
       "1000": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 0,
           "param2": 0,
@@ -860,7 +817,6 @@
         "cmdSupportedByPx4": true
       },
       "3000": {
-        "arduHasLocation": false,
         "cmdDefaultParams": {
           "param1": 4,
           "param2": 0,
@@ -2490,8 +2446,8 @@
       ]
     },
     "buildArduMissionInput": {
-      "alt_diff_m": 40,
-      "bndbox_max_lat": -35.362,
+      "alt_diff_m": 20,
+      "bndbox_max_lat": -35.3615,
       "bndbox_max_lon": 149.168,
       "bndbox_min_lat": -35.3635,
       "bndbox_min_lon": 149.1645,
@@ -2500,64 +2456,64 @@
       "home_lat": -35.363262,
       "home_lon": 149.165237,
       "max_alt_m": 40,
-      "min_alt_m": 0,
+      "min_alt_m": 20,
       "name": "ardu-copter.waypoints",
       "notes": null,
       "source_xml": null,
-      "total_distance_m": 734.838563204,
+      "total_distance_m": 792.207317123,
       "vehicle_class": "copter",
       "waypoints_json": "[{\"command\":22,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353632000,\"lon\":1491653000,\"alt\":20,\"autocontinue\":true},{\"command\":178,\"frame\":3,\"param1\":1,\"param2\":6,\"param3\":-1,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":2,\"param2\":0,\"param3\":0,\"param4\":90,\"lat\":-353625000,\"lon\":1491645000,\"alt\":30,\"autocontinue\":true},{\"command\":600,\"frame\":0,\"param1\":7,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":82,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353618000,\"lon\":1491652000,\"alt\":35,\"autocontinue\":true},{\"command\":82,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353615000,\"lon\":1491665000,\"alt\":35,\"autocontinue\":true},{\"command\":201,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353620000,\"lon\":1491670000,\"alt\":0,\"autocontinue\":true},{\"command\":18,\"frame\":3,\"param1\":2,\"param2\":0,\"param3\":15,\"param4\":0,\"lat\":-353623000,\"lon\":1491678000,\"alt\":40,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353630000,\"lon\":1491680000,\"alt\":40,\"autocontinue\":false},{\"command\":177,\"frame\":0,\"param1\":3,\"param2\":2,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":19,\"frame\":3,\"param1\":20,\"param2\":0,\"param3\":10,\"param4\":0,\"lat\":-353635000,\"lon\":1491670000,\"alt\":30,\"autocontinue\":true},{\"command\":601,\"frame\":2,\"param1\":7,\"param2\":1,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":195,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353628000,\"lon\":1491660000,\"alt\":5,\"autocontinue\":true},{\"command\":205,\"frame\":0,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":17,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":-1,\"lat\":-353633000,\"lon\":1491656000,\"alt\":25,\"autocontinue\":true},{\"command\":20,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true}]",
       "wp_count": 16
     },
     "computeArduMissionMetadata": {
-      "altDiffM": 40,
+      "altDiffM": 20,
       "bndbox": {
-        "maxLat": -35.362,
+        "maxLat": -35.3615,
         "maxLon": 149.168,
         "minLat": -35.3635,
         "minLon": 149.1645
       },
       "maxAltM": 40,
-      "minAltM": 0,
-      "totalDistanceM": 734.838563204,
+      "minAltM": 20,
+      "totalDistanceM": 792.207317123,
       "wpCount": 16
     },
     "computeArduMissionStats": {
       "none/neither": {
-        "climbM": 170,
-        "descentM": 165,
-        "estTimeS": 433.09421964,
-        "geoCount": 19,
+        "climbM": 50,
+        "descentM": 45,
+        "estTimeS": 507.32984464,
+        "geoCount": 23,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": true,
-        "legDistanceM": 2598.56531784
+        "legDistanceM": 3043.97906784
       },
       "none/planned": {
-        "climbM": 170,
-        "descentM": 165,
-        "estTimeS": 434.830242367,
-        "geoCount": 19,
+        "climbM": 50,
+        "descentM": 45,
+        "estTimeS": 509.065867368,
+        "geoCount": 23,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": true,
-        "legDistanceM": 2608.9814542
+        "legDistanceM": 3054.39520421
       },
       "plain": {
-        "climbM": 170,
-        "descentM": 165,
-        "estTimeS": 433.09421964,
-        "geoCount": 19,
+        "climbM": 50,
+        "descentM": 45,
+        "estTimeS": 507.32984464,
+        "geoCount": 23,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": true,
-        "legDistanceM": 2598.56531784
+        "legDistanceM": 3043.97906784
       },
       "standIn/neither": {
-        "climbM": 170,
-        "descentM": 165,
-        "estTimeS": 434.6373637,
-        "geoCount": 19,
+        "climbM": 50,
+        "descentM": 45,
+        "estTimeS": 508.872988701,
+        "geoCount": 23,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": true,
-        "legDistanceM": 2607.8241822
+        "legDistanceM": 3053.2379322
       }
     },
     "firstTakeoffIndices": [
@@ -4301,8 +4257,8 @@
       ]
     },
     "buildArduMissionInput": {
-      "alt_diff_m": 40,
-      "bndbox_max_lat": -35.3598,
+      "alt_diff_m": 150,
+      "bndbox_max_lat": -35.358,
       "bndbox_max_lon": 149.171,
       "bndbox_min_lat": -35.364,
       "bndbox_min_lon": 149.162,
@@ -4310,65 +4266,65 @@
       "format": "ardupilot",
       "home_lat": -35.363262,
       "home_lon": 149.165237,
-      "max_alt_m": 120,
-      "min_alt_m": 80,
+      "max_alt_m": 150,
+      "min_alt_m": 0,
       "name": "ardu-quadplane.waypoints",
       "notes": null,
       "source_xml": null,
-      "total_distance_m": 1172.66918523,
+      "total_distance_m": 1745.3166848,
       "vehicle_class": "quadplane",
       "waypoints_json": "[{\"command\":84,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":30,\"autocontinue\":true},{\"command\":3000,\"frame\":2,\"param1\":4,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353598000,\"lon\":1491620000,\"alt\":80,\"autocontinue\":true},{\"command\":31,\"frame\":3,\"param1\":1,\"param2\":60,\"param3\":0,\"param4\":0,\"lat\":-353580000,\"lon\":1491660000,\"alt\":150,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353610000,\"lon\":1491710000,\"alt\":120,\"autocontinue\":true},{\"command\":19,\"frame\":3,\"param1\":45,\"param2\":0,\"param3\":70,\"param4\":0,\"lat\":-353640000,\"lon\":1491700000,\"alt\":100,\"autocontinue\":true},{\"command\":3000,\"frame\":2,\"param1\":3,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":85,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353634000,\"lon\":1491654000,\"alt\":0,\"autocontinue\":true}]",
       "wp_count": 8
     },
     "computeArduMissionMetadata": {
-      "altDiffM": 40,
+      "altDiffM": 150,
       "bndbox": {
-        "maxLat": -35.3598,
+        "maxLat": -35.358,
         "maxLon": 149.171,
         "minLat": -35.364,
         "minLon": 149.162
       },
-      "maxAltM": 120,
-      "minAltM": 80,
-      "totalDistanceM": 1172.66918523,
+      "maxAltM": 150,
+      "minAltM": 0,
+      "totalDistanceM": 1745.3166848,
       "wpCount": 8
     },
     "computeArduMissionStats": {
       "none/neither": {
-        "climbM": 40,
-        "descentM": 20,
+        "climbM": 70,
+        "descentM": 150,
         "estTimeS": null,
-        "geoCount": 3,
+        "geoCount": 5,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 1172.66918523
+        "legDistanceM": 1745.3166848
       },
       "none/planned": {
-        "climbM": 40,
-        "descentM": 20,
+        "climbM": 120,
+        "descentM": 150,
         "estTimeS": null,
-        "geoCount": 3,
+        "geoCount": 6,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 1172.66918523
+        "legDistanceM": 2236.45692936
       },
       "plain": {
-        "climbM": 40,
-        "descentM": 20,
+        "climbM": 70,
+        "descentM": 150,
         "estTimeS": null,
-        "geoCount": 3,
+        "geoCount": 5,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 1172.66918523
+        "legDistanceM": 1745.3166848
       },
       "standIn/neither": {
-        "climbM": 40,
-        "descentM": 20,
+        "climbM": 120,
+        "descentM": 150,
         "estTimeS": null,
-        "geoCount": 3,
+        "geoCount": 6,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 1172.66918523
+        "legDistanceM": 2236.86638306
       }
     },
     "firstTakeoffIndices": [
@@ -7856,13 +7812,13 @@
         "legDistanceM": 758.294201455
       },
       "plain": {
-        "climbM": 40,
+        "climbM": 10,
         "descentM": 60,
         "estTimeS": null,
-        "geoCount": 5,
+        "geoCount": 4,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 14950291.2003
+        "legDistanceM": 613.385709284
       },
       "standIn/neither": {
         "climbM": 40,
@@ -9364,74 +9320,74 @@
       ]
     },
     "buildArduMissionInput": {
-      "alt_diff_m": 30,
+      "alt_diff_m": 90,
       "bndbox_max_lat": -35.3587,
       "bndbox_max_lon": 149.169,
-      "bndbox_min_lat": -35.3625,
+      "bndbox_min_lat": -35.3634,
       "bndbox_min_lon": 149.1621,
       "content_hash": "338ee36892fc6b18f0598002d8ab375f6a49e4934115a9a52ef865a6235544eb",
       "format": "px4",
       "home_lat": -35.3632621,
       "home_lon": 149.1652374,
       "max_alt_m": 90,
-      "min_alt_m": 60,
+      "min_alt_m": 0,
       "name": "qgc-px4.plan",
       "notes": null,
       "source_xml": null,
-      "total_distance_m": 1025.71206154,
+      "total_distance_m": 1852.09587481,
       "vehicle_class": "quadplane",
       "waypoints_json": "[{\"command\":84,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353634000,\"lon\":1491655000,\"alt\":40,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353601000,\"lon\":1491621000,\"alt\":80,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353587000,\"lon\":1491641000,\"alt\":90,\"autocontinue\":true},{\"command\":206,\"frame\":2,\"param1\":20,\"param2\":0,\"param3\":1,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353587000,\"lon\":1491679000,\"alt\":90,\"autocontinue\":true},{\"command\":16,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353603000,\"lon\":1491679000,\"alt\":90,\"autocontinue\":true},{\"command\":206,\"frame\":2,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":178,\"frame\":2,\"param1\":0,\"param2\":18,\"param3\":-1,\"param4\":0,\"lat\":0,\"lon\":0,\"alt\":0,\"autocontinue\":true},{\"command\":19,\"frame\":3,\"param1\":30,\"param2\":0,\"param3\":80,\"param4\":0,\"lat\":-353625000,\"lon\":1491690000,\"alt\":60,\"autocontinue\":true},{\"command\":85,\"frame\":3,\"param1\":0,\"param2\":0,\"param3\":0,\"param4\":0,\"lat\":-353633000,\"lon\":1491653000,\"alt\":0,\"autocontinue\":true}]",
       "wp_count": 10
     },
     "computeArduMissionMetadata": {
-      "altDiffM": 30,
+      "altDiffM": 90,
       "bndbox": {
         "maxLat": -35.3587,
         "maxLon": 149.169,
-        "minLat": -35.3625,
+        "minLat": -35.3634,
         "minLon": 149.1621
       },
       "maxAltM": 90,
-      "minAltM": 60,
-      "totalDistanceM": 1025.71206154,
+      "minAltM": 0,
+      "totalDistanceM": 1852.09587481,
       "wpCount": 10
     },
     "computeArduMissionStats": {
       "none/neither": {
-        "climbM": 10,
-        "descentM": 30,
+        "climbM": 50,
+        "descentM": 90,
         "estTimeS": null,
-        "geoCount": 5,
+        "geoCount": 7,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 1025.71206154
+        "legDistanceM": 1852.09587481
       },
       "none/planned": {
-        "climbM": 10,
-        "descentM": 30,
+        "climbM": 50,
+        "descentM": 90,
         "estTimeS": null,
-        "geoCount": 5,
+        "geoCount": 7,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 1025.71206154
+        "legDistanceM": 1831.42560172
       },
       "plain": {
-        "climbM": 10,
-        "descentM": 30,
+        "climbM": 50,
+        "descentM": 90,
         "estTimeS": null,
-        "geoCount": 5,
+        "geoCount": 7,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 1025.71206154
+        "legDistanceM": 1852.09587481
       },
       "standIn/neither": {
-        "climbM": 10,
-        "descentM": 30,
+        "climbM": 50,
+        "descentM": 90,
         "estTimeS": null,
-        "geoCount": 5,
+        "geoCount": 7,
         "hasInfiniteJump": false,
         "hasUnlimitedHold": false,
-        "legDistanceM": 1025.71206154
+        "legDistanceM": 1832.19668179
       }
     },
     "firstTakeoffIndices": [
