@@ -97,7 +97,7 @@ pub fn download(
     }))?;
 
     // 2. Wait for item count
-    let count = wait_for_count(rx, COUNT_TIMEOUT)?;
+    let count = wait_for_count(rx, mission_type, COUNT_TIMEOUT)?;
     log::info!("MAVLink mission download: FC reports {} items", count);
     // Report progress in terms of *real* waypoints: ArduPilot's seq-0 home slot (reserve_home) is
     // dropped from the result, so it's excluded from the count too — keeping "x of n" consistent with
@@ -121,7 +121,7 @@ pub fn download(
             mission_type,
         }))?;
 
-        let wp = wait_for_item(rx, seq, ITEM_TIMEOUT)?;
+        let wp = wait_for_item(rx, seq, mission_type, ITEM_TIMEOUT)?;
         if reserve_home && seq == 0 {
             log::debug!("MAVLink download seq 0 (home slot, dropped): {wp:?}");
         } else {
@@ -178,21 +178,27 @@ pub fn upload(
     // 2. Respond to the FC's item requests (MISSION_REQUEST_INT *or* the deprecated MISSION_REQUEST)
     //    until we receive MISSION_ACK.
     let deadline = Instant::now() + UPLOAD_DEADLINE + UPLOAD_PER_ITEM * waypoints.len() as u32;
+    // An ACCEPTED before the FC asked for the last item is a late ACK of an earlier transfer.
+    let mut last_requested = count == 0;
     loop {
         if Instant::now() > deadline {
             return Err("Upload timed out waiting for FC".into());
         }
-        match rx.recv_timeout(ITEM_TIMEOUT) {
+        match recv_own(rx, mission_type, ITEM_TIMEOUT) {
             Ok(MavMessage::MISSION_REQUEST_INT(req)) => {
                 respond_item(cmd_tx, req.seq, waypoints, fc_sysid, reserve_home, mission_type, px4)?;
+                last_requested |= req.seq + 1 == count;
                 progress((req.seq + 1).saturating_sub(reserve_home as u16), progress_total);
             }
             Ok(MavMessage::MISSION_REQUEST(req)) => {
-                // Deprecated float-coordinate request — still answer with MISSION_ITEM_INT (the FC
-                // accepts it). Without this the upload stalls → MAV_MISSION_OPERATION_CANCELLED.
-                // (ArduPilot SITL uses this variant.)
                 respond_item(cmd_tx, req.seq, waypoints, fc_sysid, reserve_home, mission_type, px4)?;
+                last_requested |= req.seq + 1 == count;
                 progress((req.seq + 1).saturating_sub(reserve_home as u16), progress_total);
+            }
+            Ok(MavMessage::MISSION_ACK(ack))
+                if ack.mavtype == MavMissionResult::MAV_MISSION_ACCEPTED && !last_requested =>
+            {
+                log::debug!("MAVLink upload: ACCEPTED before the last item was requested, ignored");
             }
             Ok(MavMessage::MISSION_ACK(ack)) => {
                 return if ack.mavtype == MavMissionResult::MAV_MISSION_ACCEPTED {
@@ -254,7 +260,7 @@ pub fn clear(target: &MavTarget, mission_type: MavMissionType) -> Result<(), Str
         mission_type,
     }))?;
 
-    match session.rx.recv_timeout(ITEM_TIMEOUT) {
+    match recv_own(&session.rx, mission_type, ITEM_TIMEOUT) {
         Ok(MavMessage::MISSION_ACK(ack)) => {
             if ack.mavtype == MavMissionResult::MAV_MISSION_ACCEPTED {
                 Ok(())
@@ -328,14 +334,48 @@ fn make_ack(target: u8, result: MavMissionResult, mission_type: MavMissionType) 
     })
 }
 
-fn wait_for_count(rx: &mpsc::Receiver<MavMessage>, timeout: Duration) -> Result<u16, String> {
+#[allow(deprecated)]
+fn mission_type_of(msg: &MavMessage) -> Option<MavMissionType> {
+    match msg {
+        MavMessage::MISSION_COUNT(m) => Some(m.mission_type),
+        MavMessage::MISSION_ITEM_INT(m) => Some(m.mission_type),
+        MavMessage::MISSION_ITEM(m) => Some(m.mission_type),
+        MavMessage::MISSION_REQUEST_INT(m) => Some(m.mission_type),
+        MavMessage::MISSION_REQUEST(m) => Some(m.mission_type),
+        MavMessage::MISSION_ACK(m) => Some(m.mission_type),
+        _ => None,
+    }
+}
+
+/// Next message of this transfer within `timeout`. ArduPilot and PX4 stamp every reply with the
+/// transfer's `mission_type`, so another type is a late frame of the previous transfer on this link.
+fn recv_own(
+    rx: &mpsc::Receiver<MavMessage>,
+    mission_type: MavMissionType,
+    timeout: Duration,
+) -> Result<MavMessage, mpsc::RecvTimeoutError> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        let msg = rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))?;
+        match mission_type_of(&msg) {
+            Some(t) if t != mission_type => log::debug!("MAVLink mission: {t:?} frame ignored: {msg:?}"),
+            _ => return Ok(msg),
+        }
+    }
+}
+
+fn wait_for_count(
+    rx: &mpsc::Receiver<MavMessage>,
+    mission_type: MavMissionType,
+    timeout: Duration,
+) -> Result<u16, String> {
     let deadline = Instant::now() + timeout;
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             return Err("Timeout waiting for MISSION_COUNT from FC".into());
         }
-        match rx.recv_timeout(remaining) {
+        match recv_own(rx, mission_type, remaining) {
             Ok(MavMessage::MISSION_COUNT(mc)) => return Ok(mc.count),
             Ok(_) => continue,
             Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -351,6 +391,7 @@ fn wait_for_count(rx: &mpsc::Receiver<MavMessage>, timeout: Duration) -> Result<
 fn wait_for_item(
     rx: &mpsc::Receiver<MavMessage>,
     expected_seq: u16,
+    mission_type: MavMissionType,
     timeout: Duration,
 ) -> Result<ArduWaypoint, String> {
     let deadline = Instant::now() + timeout;
@@ -359,7 +400,7 @@ fn wait_for_item(
         if remaining.is_zero() {
             return Err(format!("Timeout waiting for MISSION_ITEM_INT seq={}", expected_seq));
         }
-        match rx.recv_timeout(remaining) {
+        match recv_own(rx, mission_type, remaining) {
             Ok(MavMessage::MISSION_ITEM_INT(item)) if item.seq == expected_seq => {
                 return Ok(item_to_wp(&item));
             }
@@ -515,6 +556,7 @@ mod fake_link_tests {
     const SYSID: u8 = 1;
     const MISSION: MavMissionType = MavMissionType::MAV_MISSION_TYPE_MISSION;
     const FENCE: MavMissionType = MavMissionType::MAV_MISSION_TYPE_FENCE;
+    const RALLY: MavMissionType = MavMissionType::MAV_MISSION_TYPE_RALLY;
 
     #[derive(Debug, Clone, PartialEq)]
     enum Ev {
@@ -547,6 +589,8 @@ mod fake_link_tests {
         hold: Option<(u32, Arc<AtomicBool>)>,
         /// Set when a mission receiver registers on this link.
         on_register: Option<Arc<AtomicBool>>,
+        /// Forwarded ahead of the answer to the first message with this id (late frames of a transfer).
+        inject: Option<(u32, Vec<MavMessage>)>,
     }
 
     impl Default for Fc {
@@ -562,6 +606,7 @@ mod fake_link_tests {
                 delay: Duration::ZERO,
                 hold: None,
                 on_register: None,
+                inject: None,
             }
         }
     }
@@ -589,7 +634,7 @@ mod fake_link_tests {
     struct Fake {
         fc: Fc,
         slot: MissionSlot,
-        upload: Option<(u32, u16, Vec<MISSION_ITEM_INT_DATA>)>,
+        upload: Option<(MavMissionType, u16, Vec<MISSION_ITEM_INT_DATA>)>,
         log: Arc<Mutex<Vec<Ev>>>,
         gcs: Vec<MavMessage>,
         replaced: usize,
@@ -668,6 +713,11 @@ mod fake_link_tests {
                         if !self.fc.delay.is_zero() {
                             thread::sleep(self.fc.delay);
                         }
+                        if let Some((_, frames)) = self.fc.inject.take_if(|(i, _)| *i == id) {
+                            for f in frames {
+                                self.forward(f);
+                            }
+                        }
                         for answer in self.answer(&msg) {
                             self.forward(answer);
                         }
@@ -709,10 +759,14 @@ mod fake_link_tests {
                     ..Default::default()
                 })],
                 MavMessage::MISSION_REQUEST_INT(r) => self.fc.items(r.mission_type).get(r.seq as usize)
-                    .map(|it| MavMessage::MISSION_ITEM_INT(MISSION_ITEM_INT_DATA { seq: r.seq, ..it.clone() }))
+                    .map(|it| MavMessage::MISSION_ITEM_INT(MISSION_ITEM_INT_DATA {
+                        seq: r.seq,
+                        mission_type: r.mission_type,
+                        ..it.clone()
+                    }))
                     .into_iter().collect(),
                 MavMessage::MISSION_COUNT(c) => {
-                    self.upload = Some((c.mission_type as u32, c.count, Vec::new()));
+                    self.upload = Some((c.mission_type, c.count, Vec::new()));
                     vec![self.request(0, c.mission_type)]
                 }
                 MavMessage::MISSION_ITEM_INT(it) => {
@@ -720,20 +774,23 @@ mod fake_link_tests {
                     got.push(it.clone());
                     if it.seq + 1 < count {
                         self.upload = Some((t, count, got));
-                        vec![self.request(it.seq + 1, it.mission_type)]
+                        vec![self.request(it.seq + 1, t)]
                     } else if self.fc.request_past_end {
                         self.upload = Some((t, count, got));
-                        vec![self.request(count, it.mission_type)]
+                        vec![self.request(count, t)]
                     } else {
                         if self.fc.upload_result == MavMissionResult::MAV_MISSION_ACCEPTED {
-                            self.fc.store.insert(t, got);
+                            self.fc.store.insert(t as u32, got);
                         }
-                        vec![Self::ack(self.fc.upload_result, it.mission_type)]
+                        vec![Self::ack(self.fc.upload_result, t)]
                     }
                 }
                 MavMessage::MISSION_CLEAR_ALL(c) => {
                     if self.fc.clear_unexpected {
-                        return vec![MavMessage::MISSION_COUNT(MISSION_COUNT_DATA::default())];
+                        return vec![MavMessage::MISSION_COUNT(MISSION_COUNT_DATA {
+                            mission_type: c.mission_type,
+                            ..Default::default()
+                        })];
                     }
                     if self.fc.clear_result == MavMissionResult::MAV_MISSION_ACCEPTED {
                         self.fc.store.remove(&(c.mission_type as u32));
@@ -1181,5 +1238,129 @@ mod fake_link_tests {
         assert_eq!((e1.hold_seen, e2.hold_seen), (Some(true), Some(true)), "both transfers were open at once");
         assert_clean(&e1);
         assert_clean(&e2);
+    }
+
+    fn late(id: u32, frames: Vec<MavMessage>) -> Option<(u32, Vec<MavMessage>)> {
+        Some((id, frames))
+    }
+
+    fn upload2(fc: Fc) -> (Result<(), String>, End) {
+        let (t, link) = spawn(fc);
+        let r = upload(&t, &[wp(16, 1, 1, 10.0), wp(16, 2, 2, 20.0)], true, MISSION, false, |_, _| {});
+        (r, link.finish(t))
+    }
+
+    #[test]
+    fn upload_ignores_foreign_frames_ahead_of_the_first_request() {
+        let (r, end) = upload2(Fc {
+            inject: late(MISSION_COUNT_DATA::ID, vec![
+                Fake::ack(MavMissionResult::MAV_MISSION_ACCEPTED, FENCE),
+                Fake::ack(MavMissionResult::MAV_MISSION_DENIED, RALLY),
+                MavMessage::MISSION_REQUEST_INT(REQ_INT { seq: 9, mission_type: FENCE, ..Default::default() }),
+            ]),
+            ..Fc::default()
+        });
+        r.expect("foreign frames do not end the upload");
+        assert_eq!(end.fc.items(MISSION).len(), 3);
+        assert_eq!(count_sent(&end.gcs, MISSION_ITEM_INT_DATA::ID), 3, "no item for the foreign request");
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn upload_ignores_a_same_type_accepted_ahead_of_the_first_request() {
+        let (r, end) = upload2(Fc {
+            inject: late(MISSION_COUNT_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_ACCEPTED, MISSION)]),
+            ..Fc::default()
+        });
+        r.expect("an early ACCEPTED does not end the upload");
+        assert_eq!(end.fc.items(MISSION).len(), 3);
+        assert_eq!(count_sent(&end.gcs, MISSION_ITEM_INT_DATA::ID), 3);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn upload_rejection_ahead_of_the_first_request_fails_at_once() {
+        let (r, end) = upload2(Fc {
+            inject: late(MISSION_COUNT_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_NO_SPACE, MISSION)]),
+            ..Fc::default()
+        });
+        assert_eq!(r.unwrap_err(), "FC rejected upload: MAV_MISSION_NO_SPACE");
+        assert_eq!(count_sent(&end.gcs, MISSION_ITEM_INT_DATA::ID), 0);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn download_ignores_a_foreign_count() {
+        let fc = Fc {
+            inject: late(MISSION_REQUEST_LIST_DATA::ID, vec![MavMessage::MISSION_COUNT(MISSION_COUNT_DATA {
+                count: 7, mission_type: FENCE, ..Default::default()
+            })]),
+            ..mission3(None)
+        };
+        let (t, link) = spawn(fc);
+        let wps = download(&t, true, MISSION, |_, _| {}).expect("download with the real count");
+        let end = link.finish(t);
+
+        assert_eq!(wps.len(), 2);
+        assert_eq!(count_sent(&end.gcs, REQ_INT::ID), 3);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn download_skips_a_foreign_item_with_the_awaited_seq() {
+        let fc = Fc {
+            inject: late(REQ_INT::ID, vec![MavMessage::MISSION_ITEM_INT(MISSION_ITEM_INT_DATA {
+                seq: 0, mission_type: FENCE, ..item(5003, 99, 99, 0.0, 0.0)
+            })]),
+            ..mission3(None)
+        };
+        let (t, link) = spawn(fc);
+        let wps = download(&t, false, MISSION, |_, _| {}).unwrap();
+        let end = link.finish(t);
+
+        assert_eq!(wps.iter().map(|w| w.lat).collect::<Vec<_>>(), vec![0, 1, 2]);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn clear_ignores_a_foreign_ack() {
+        let fc = Fc {
+            inject: late(MISSION_CLEAR_ALL_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_DENIED, MISSION)]),
+            ..Fc::default()
+        }.with(FENCE, fence2());
+        let (t, link) = spawn(fc);
+        clear(&t, FENCE).expect("the foreign rejection is not the clear's answer");
+        let end = link.finish(t);
+
+        assert!(end.fc.items(FENCE).is_empty());
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn clear_is_decided_by_the_matching_ack() {
+        let err = fails_clean(Fc {
+            clear_result: MavMissionResult::MAV_MISSION_DENIED,
+            inject: late(MISSION_CLEAR_ALL_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_ACCEPTED, RALLY)]),
+            ..Fc::default()
+        }, cl);
+        assert_eq!(err, "FC rejected clear: MAV_MISSION_DENIED");
+    }
+
+    #[test]
+    fn fence_and_rally_round_trip_with_their_type() {
+        for (t, cmd) in [(FENCE, 5003u16), (RALLY, 5100)] {
+            let (target, link) = spawn(Fc::default().with(MISSION, vec![item(16, 7, 7, 10.0, 0.0)]));
+            let wps = [wp(cmd, 470000000, 80000000, 0.0), wp(cmd, 470001000, 80001000, 0.0)];
+            upload(&target, &wps, false, t, false, |_, _| {}).unwrap_or_else(|e| panic!("{t:?} upload: {e}"));
+            let back = download(&target, false, t, |_, _| {}).unwrap_or_else(|e| panic!("{t:?} download: {e}"));
+            let end = link.finish(target);
+
+            assert_eq!(back.iter().map(|w| (w.command, w.lat)).collect::<Vec<_>>(),
+                vec![(cmd, 470000000), (cmd, 470001000)], "{t:?}");
+            assert!(end.fc.items(t).iter().all(|i| i.mission_type == t), "{t:?} items carry their type");
+            assert_eq!(end.fc.items(MISSION).len(), 1, "{t:?} leaves the mission alone");
+            assert_addressed(&end.gcs);
+            assert_clean(&end);
+        }
     }
 }
