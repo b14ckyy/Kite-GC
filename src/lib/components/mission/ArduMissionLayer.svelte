@@ -33,7 +33,7 @@
     CMD,
     cmdDef, cmdName, cmdRawName, cmdHasLocation, cmdStandaloneCoordinate, cmdIsLoiter, cmdIsTakeoff,
     cmdDefaultParams, cmdDefaultCoordParams, locationCommandsByCategory, modifierCommandsByCategory,
-    enumLabel,
+    cmdParams, paramValue, enumLabel,
     type ParamSpec, type ParamIndex, type VehicleClass, type Firmware,
   } from '$lib/helpers/arduCommandCatalog';
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
@@ -93,20 +93,18 @@
   // here (not just in the DOM) so a value edit — which rebuilds the popup HTML — keeps them open.
   const expandedAdv = new Set<string>();
 
-  /** Permanent on-map reference label (edit mode): altitude + frame, plus a compact summary of the
-   *  command's key params (loiter radius/time, hold, …) — the ArduPilot/PX4 counterpart to INAV's
-   *  edit-mode alt/speed labels. Speed isn't a per-WP field in ArduPilot (it's DO_CHANGE_SPEED), so
-   *  altitude is the primary reference. */
-  function arduParamLabelHtml(wp: ArduWaypoint): string {
+  /** Edit-mode map label: altitude + frame and up to two basic params. Speed is no per-WP field in
+   *  ArduPilot (DO_CHANGE_SPEED), so altitude leads. */
+  function arduParamLabelHtml(wp: ArduWaypoint, vehicle: VehicleClass): string {
     const lines = [`${wp.alt.toFixed(0)}m ${frameLabel(wp.frame)}`];
-    const def = cmdDef(wp.command);
-    if (def?.params) {
+    const params = cmdParams(wp.command, firmware, vehicle);
+    if (params) {
       const vals = [wp.param1, wp.param2, wp.param3, wp.param4];
       const parts: string[] = [];
       for (const pidx of [1, 2, 3, 4] as const) {
-        const spec = def.params[pidx];
+        const spec = params[pidx];
         if (!spec || spec.advanced) continue;
-        const v = vals[pidx - 1];
+        const v = paramValue(spec, vals[pidx - 1]);
         if (spec.enumStrings && spec.enumValues) parts.push(enumLabel(spec, v));
         else if (v !== 0) parts.push(`${v}${spec.units ?? ''}`);
       }
@@ -145,18 +143,18 @@
     return numInputHtml(dataAttr, value, { step, min: spec.min, max: spec.max, decimals: spec.decimals ?? 0, unit: spec.units });
   }
 
-  function paramRowsHtml(wp: ArduWaypoint, target: 'primary' | 'mod', modIdx = -1): string {
-    const def = cmdDef(wp.command);
-    if (!def?.params) return '';
+  function paramRowsHtml(wp: ArduWaypoint, vehicle: VehicleClass, target: 'primary' | 'mod', modIdx = -1): string {
+    const params = cmdParams(wp.command, firmware, vehicle);
+    if (!params) return '';
     let normal = '';
     let advanced = '';
     for (const pidx of [1, 2, 3, 4, 5, 6, 7] as ParamIndex[]) {
-      const spec = def.params[pidx];
+      const spec = params[pidx];
       if (!spec) continue;
       // params 5/6/7 are stored in x/y/z (lat/lon/alt) — read them raw for non-coordinate commands.
-      const value = pidx <= 4
+      const value = paramValue(spec, pidx <= 4
         ? [wp.param1, wp.param2, wp.param3, wp.param4][pidx - 1]
-        : [wp.lat, wp.lon, wp.alt][pidx - 5];
+        : [wp.lat, wp.lon, wp.alt][pidx - 5]);
       const dataAttr = target === 'primary'
         ? `data-target="primary" data-pidx="${pidx}"`
         : `data-target="mod" data-modidx="${modIdx}" data-pidx="${pidx}"`;
@@ -227,7 +225,7 @@
       }
     }
 
-    html += paramRowsHtml(wp, 'primary');
+    html += paramRowsHtml(wp, vehicle, 'primary');
 
     // Modifiers (non-location commands attached to this waypoint), INAV-style — numbered (ArduPilot
     // numbers every mission item).
@@ -235,7 +233,7 @@
       const def2 = cmdDef(m.wp.command);
       const applies = def2?.appliesTo === 'next' ? ` <span class="wpe-applies">${$t('missionLayer.appliesNext')}</span>` : '';
       const header = `${m.idx + 1} ${canonicalLabel(cmdName(m.wp.command), cmdRawName(m.wp.command))}${applies}`;
-      html += modifierSection(header, paramRowsHtml(m.wp, 'mod', m.idx), `data-modremove="${m.idx}"`, $t('missionLayer.removeModifier'));
+      html += modifierSection(header, paramRowsHtml(m.wp, vehicle, 'mod', m.idx), `data-modremove="${m.idx}"`, $t('missionLayer.removeModifier'));
     }
 
     html += addModSelectHtml(vehicle);
@@ -297,7 +295,7 @@
     (el.querySelector('select[data-field="cmdType"]') as HTMLSelectElement | null)?.addEventListener('change', (e) => {
       const newCmd = Number((e.target as HTMLSelectElement).value);
       const cur = wp(); if (!cur) return;
-      arduUpdateWp(idx, { ...cur, command: newCmd, ...cmdDefaultParams(newCmd) });
+      arduUpdateWp(idx, { ...cur, command: newCmd, ...cmdDefaultParams(newCmd, firmware, currentVehicle) });
     });
 
     (el.querySelector('input[data-field="alt"]') as HTMLInputElement | null)?.addEventListener('change', (e) => {
@@ -347,7 +345,7 @@
       const standalone = cmdStandaloneCoordinate(newCmd);
       const coord = cmdDefaultCoordParams(newCmd); // params 5/6/7 defaults (data-in-x/y/z commands)
       const mod: ArduWaypoint = {
-        command: newCmd, frame: MAV_FRAME_GLOBAL_RELATIVE_ALT, ...cmdDefaultParams(newCmd),
+        command: newCmd, frame: MAV_FRAME_GLOBAL_RELATIVE_ALT, ...cmdDefaultParams(newCmd, firmware, currentVehicle),
         lat: standalone && cur ? cur.lat : (coord.x ?? 0),
         lon: standalone && cur ? cur.lon : (coord.y ?? 0),
         alt: coord.z ?? 0, autocontinue: true,
@@ -549,7 +547,7 @@
 
         if (!editing) {
           // Hover (view mode): list every parameter — shared with the panel footer so they never drift.
-          const detail = arduWpDetailLines(wp, $t).map((l) => `${l.label}: ${l.value}`).join('<br>');
+          const detail = arduWpDetailLines(wp, $t, firmware, vehicle).map((l) => `${l.label}: ${l.value}`).join('<br>');
           marker.bindTooltip(
             `<b>WP${displayNum} ${cmdName(wp.command)}</b>${detail ? '<br>' + detail : ''}`,
             { direction: 'top', offset: L.point(0, -20) },
@@ -559,7 +557,7 @@
         // Edit mode: permanent reference label (alt + key params) on every location WP except the
         // selected one (its editor popup already shows the details). Mirrors the INAV edit labels.
         if (editing && hasLoc && i !== selIdx) {
-          createParamLabel(latLng, arduParamLabelHtml(wp)).addTo(missionGroup);
+          createParamLabel(latLng, arduParamLabelHtml(wp, vehicle)).addTo(missionGroup);
         }
       }
 
@@ -719,7 +717,7 @@
     void activeSurveyPattern.isActive; // re-render (clear / restore) when entering or leaving pattern mode
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
-    void currentWps; void currentSelIdx; void currentEditing; void currentHome; void currentVehicle; void connected; void $arduTempEditWp;
+    void currentWps; void currentSelIdx; void currentEditing; void currentHome; void currentVehicle; void firmware; void connected; void $arduTempEditWp;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, currentHome, currentVehicle, currentActiveWp, connected); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
