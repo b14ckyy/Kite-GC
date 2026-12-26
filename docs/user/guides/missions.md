@@ -221,6 +221,9 @@ the aircraft will fly.
   waypoints only: QGC pattern items (Survey, Corridor Scan, …) can't be expanded outside QGC and are
   refused with a clear message, and a plan's embedded geofence/rally sections are ignored. Saving
   from Kite produces `.waypoints`, which QGC can open. You can also drag a file onto the map.
+  The first line of a `.waypoints` file is the **home position**, as Mission Planner and MAVProxy write
+  it: Kite saves the flight controller's home there (without one, the position of the first waypoint)
+  and does not import that line as a waypoint.
 - **Provenance badges** tell you where the loaded plan came from — **FC** (downloaded), **FILE** (opened
   from disk) or **DB** (from the library) — plus a **Modified** badge once you've edited it. Shown for
   all three stacks.
