@@ -21,7 +21,7 @@
     arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
     arduVehicleClass, setArduVehicleClass,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    serializeWaypoints, parseWaypoints, parsePlanFile, planVehicleClass, loadArduMissionFromFile,
+    serializeWaypointFile, arduFileHome, parseWaypoints, parsePlanFile, planVehicleClass, loadArduMissionFromFile,
     type ArduWaypoint,
     framesForUpload, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
@@ -168,7 +168,10 @@
         title: $t('mission.saveMissionTitle'),
         name: 'mission.waypoints',
         filters: [{ name: 'Waypoints', extensions: ['waypoints'] }],
-        write: (p) => invoke<void>('write_text_file', { path: p, content: serializeWaypoints(get(arduMission)) }),
+        write: (p) => {
+          const wps = get(arduMission);
+          return invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, arduFileHome(wps)) });
+        },
       });
       if (!path) return;
       statusMessage = $t('mission.missionSaved');
