@@ -6,7 +6,7 @@ import { type ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { cmdDef, cmdShort, CMD } from '$lib/helpers/arduCommandCatalog';
 import {
   type WpIconSpec,
-  teardropNumberSpec, teardropArrowSpec, orbitSpec, houseSpec, eyeSpec, genericSpec,
+  teardropNumberSpec, teardropArrowSpec, roundArrowUpSpec, orbitSpec, houseSpec, eyeSpec, genericSpec,
   divIconFromSpec, wpColor,
 } from './missionIconPrimitives';
 
@@ -61,4 +61,9 @@ export function arduWpIconSpec(wp: ArduWaypoint, displayNum: number, selected: b
  *  pulsing-glow class for the FC's current target waypoint (same as INAV). */
 export function iconForArduWp(wp: ArduWaypoint, displayNum: number, selected: boolean, active = false): L.DivIcon {
   return divIconFromSpec(arduWpIconSpec(wp, displayNum, selected), active);
+}
+
+/** The first take-off while a connected, disarmed vehicle stands in for it (2D + 3D). */
+export function arduTakeoffStandInSpec(selected: boolean): WpIconSpec {
+  return roundArrowUpSpec(wpColor('takeoff', selected));
 }

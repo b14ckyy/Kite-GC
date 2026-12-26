@@ -38,6 +38,8 @@
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
+  import { arduTakeoffPositions, arduItemPos } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduTakeoffAnchor } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
@@ -304,11 +306,13 @@
       else focusRowOnMap(i);
     }
   }
-  /** A row without a position of its own (modifier) stands for the waypoint of its group. */
+  /** A row without a position of its own (modifier) stands for the waypoint of its group; an ArduPilot
+   *  take-off is where the map shows it. */
   function focusRowOnMap(i: number, source: 'list' | 'edit' = 'list') {
-    const located = (w: ArduWaypoint | null | undefined) => !!w && cmdHasLocation(w.command) && (w.lat !== 0 || w.lon !== 0);
-    const wp = located(currentMission[i]) ? currentMission[i] : groups.find((g) => g.modifiers.some((m) => m.idx === i))?.anchor;
-    if (located(wp)) focusWaypointOnMap(wp!.lat / 1e7, wp!.lon / 1e7, source);
+    const anchorIdx = groups.find((g) => g.modifiers.some((m) => m.idx === i))?.anchorIdx;
+    const p = arduItemPos(currentMission, i, takeoffPositions)
+      ?? (anchorIdx !== undefined ? arduItemPos(currentMission, anchorIdx, takeoffPositions) : null);
+    if (p) focusWaypointOnMap(p.lat, p.lon, source);
   }
   function onBadgeClick(e: MouseEvent, i: number) {
     e.stopPropagation();
@@ -367,6 +371,8 @@
   // INAV-style grouped list: each location (NAV) command is a primary row; its trailing non-location
   // commands are its modifiers (indented sub-rows, numbered — ArduPilot numbers every item).
   let groups = $derived(groupArduMission(currentMission));
+  // ArduPilot take-offs where the map shows them (stats, list focus); null on PX4.
+  const takeoffPositions = $derived(currentSystem === 'ardupilot' ? arduTakeoffPositions(currentMission, $arduTakeoffAnchor) : null);
 
   function frameLabel(frame: number): string {
     if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
@@ -376,7 +382,7 @@
 
   // Mission stats (distance / climb+descent / flight time) for the footer — same shape + rendering as
   // the INAV panel. Units follow the global settings. Time only when WP speeds are set (see helper).
-  const stats = $derived(computeArduMissionStats(currentMission));
+  const stats = $derived(computeArduMissionStats(currentMission, takeoffPositions));
   function fmtDist(m: number): string {
     return formatConverted(convertDistance(m, $settings.interface.distanceUnit), m >= 1000 ? 2 : 0);
   }

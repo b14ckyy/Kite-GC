@@ -1872,6 +1872,7 @@
     "systemSwitchCancel": "Cancel",
     "systemSwitchDisconnect": "Disconnect",
     "systemSwitchChooseBody": "What should happen to the current {from} mission?",
+    "px4TakeoffHint": "PX4 flies to the take-off position after the climb: check where the take-off marker sits.",
     "switchConvert": "Convert to {to}",
     "switchKeep": "Keep in memory",
     "switchClear": "Clear & Switch"
