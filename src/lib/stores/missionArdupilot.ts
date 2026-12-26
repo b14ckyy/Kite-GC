@@ -273,7 +273,7 @@ function syncArduLaunch(): void {
 function arduResetLaunch(p: LatLon | null): void {
   // Inside another store's notification (vehicle swap) the mission store's subscriber runs late: without this
   // the previous mission's take-off makes this one look moved, and its coordinates replace `p`.
-  if (launchRules) lastTakeoffStored = firstTakeoffStored(get(arduMission));
+  lastTakeoffStored = firstTakeoffStored(get(arduMission));
   arduLaunchPoint.set(p);
   syncArduLaunch();
 }
@@ -420,7 +420,7 @@ async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
   const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId });
   // The active vehicle changed while the transfer ran or waited: the plan belongs to the one it was read from.
   if (vehicleId && get(activeVehicleId) !== vehicleId) {
-    arduSetVehicleMission(vehicleId, wps, true);
+    arduSetVehicleMission(vehicleId, wps, true, true);
     return wps.length;
   }
   // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
@@ -619,9 +619,10 @@ function publishArduMissions(): void {
 }
 arduProvVersion.subscribe(() => publishArduMissions());
 
-/** Record a plan for `vehicleId` (a group upload landed it on that aircraft): the live planner when it
- *  is the active vehicle, else its parked slot. `fcSynced` lights the FC badge for that vehicle. */
-export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fcSynced: boolean): void {
+/** Record a plan for `vehicleId` (a group upload, or a download that ended after a vehicle switch): the live
+ *  planner when it is the active vehicle, else its parked slot. `fcSynced` lights the FC badge for that vehicle.
+ *  `fresh`: another mission than the slot held (a download): no library link, the start point is seeded anew. */
+export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fcSynced: boolean, fresh = false): void {
   if (vehicleId === arduSlotOwner) {
     arduHistory.suspend();
     arduWps.set(cloneWps(wps));
@@ -635,8 +636,8 @@ export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fc
   // The rule of `syncArduLaunch` for a parked plan: a first take-off that moved takes the start point along.
   const tk = launchRules ? firstTakeoffStored(wps) : null;
   const was = prev ? firstTakeoffStored(prev.wps) : null;
-  const launch = tk && (tk.lat !== was?.lat || tk.lon !== was?.lon) ? tk : (prev?.launch ?? null);
-  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: prev?.loadedId ?? null, undo: [], redo: [], launch });
+  const launch = fresh ? null : tk && (tk.lat !== was?.lat || tk.lon !== was?.lon) ? tk : (prev?.launch ?? null);
+  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: fresh ? null : (prev?.loadedId ?? null), undo: [], redo: [], launch });
   publishArduMissions();
 }
 
