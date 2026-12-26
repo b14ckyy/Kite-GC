@@ -124,8 +124,9 @@ connection.subscribe(conn => {
   const current = get(_system);
   if (detected === current) return;
 
-  const hasMission = sourceHasMission(current);
-  if (hasMission) {
+  // ArduPilot and PX4 share the planner: as with the manual switch, a connect between them keeps the
+  // mission without asking.
+  if (!sameFamily(current, detected) && sourceHasMission(current)) {
     _pendingSwitch.set({ from: current, to: detected, trigger: 'connection', hasMission: true });
   } else {
     _applySwitch(detected);
