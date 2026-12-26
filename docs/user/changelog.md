@@ -37,8 +37,14 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     - **Mission transfers could overlap** — a second upload or download could start while one was running,
       and the two got in each other's way. The transfer buttons now stay locked until it ends. [#459]
-    - **Mission summary with an ArduPilot take-off without coordinates** — distance and flight time
-      included a leg from 0° / 0°. [#462]
+    - **ArduPilot mission editor: undo covers the waypoint popup** — moving a waypoint up or down and adding a
+      modifier are undo steps now, and removing a waypoint with its modifiers is one step. [#PRNUM]
+    - **ArduPilot mission editor: a jump tag stays with its waypoint** — moving a waypoint in the popup or in
+      the list left its jump tag behind. [#PRNUM]
+    - **ArduPilot mission editor: items stayed selected** — after loading another mission or removing a
+      waypoint, items you never picked could be drawn selected. [#PRNUM]
+    - **ArduPilot missions: File and DB badges** — a mission shown from a replay, loaded with "Map only" or
+      saved to a file now shows where it is stored, and a replay sets the vehicle type saved with it. [#PRNUM]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
