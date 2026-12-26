@@ -547,11 +547,12 @@
         // Armed or a replay start: the "H" stands for the take-off (the jump block below never applies here).
         if (tkKind === 'home') continue;
 
-        // ArduPilot: only a take-off at its own, planned or estimated spot is draggable. PX4: when it has a
-        // coordinate or while offline. Non-interactive while the pattern generator is open.
-        const draggable = editing && !patternActive && (tkKind !== undefined
-          ? tkKind === 'stored' || tkKind === 'planned' || tkKind === 'centroid'
-          : !isTakeoff || wp.lat !== 0 || wp.lon !== 0 || !conn);
+        // ArduPilot: an offline first take-off is the start point and movable outside edit mode too, like the
+        // launch marker. PX4: when it has a coordinate or while offline. Never while the pattern generator is open.
+        const startPoint = tkKind === 'stored' || tkKind === 'planned' || tkKind === 'centroid';
+        const draggable = !patternActive && (tkKind !== undefined
+          ? startPoint
+          : editing && (!isTakeoff || wp.lat !== 0 || wp.lon !== 0 || !conn));
         const inSel = currentSelSet.has(i); // any selected → red icon (matches the INAV layer)
         const marker = L.marker(latLng, {
           icon: tkKind === 'standIn'
@@ -607,6 +608,8 @@
               selfStart = null;
               return;
             }
+            // ArduPilot does not fly to it: the drag moves the start point, the mission stays as it is.
+            if (startPoint) { arduLaunchPoint.set({ lat: pos.lat, lon: wrapLng(pos.lng) }); return; }
             const cur = get(arduMission)[i];
             if (cur) arduUpdateWp(i, { ...cur, lat: Math.round(pos.lat * 1e7), lon: Math.round(wrapLng(pos.lng) * 1e7) });
           });

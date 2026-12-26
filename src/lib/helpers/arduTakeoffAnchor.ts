@@ -50,9 +50,9 @@ export function anchorChanged(a: ArduTakeoffAnchor | null, b: ArduTakeoffAnchor 
   return a.kind !== b.kind || distanceM(a, b) > deadBandM;
 }
 
-/** Without an anchor the first take-off is `stored` (own coordinates), `planned` (start point, 0/0),
- *  `home` (replay start) or `centroid` (middle of the route). `later`: after another location item, at
- *  that item's position. */
+/** Without an anchor the first take-off is `planned` (the start point), `stored` (own coordinates, no start
+ *  point yet), `home` (replay start) or `centroid` (middle of the route). `later`: after another location
+ *  item, at that item's position. */
 export type TakeoffPosKind = 'stored' | 'planned' | 'centroid' | 'standIn' | 'home' | 'later';
 export interface TakeoffPos extends LatLon { kind: TakeoffPosKind }
 
@@ -86,8 +86,8 @@ export function arduTakeoffPositions(
     let p: TakeoffPos | null;
     if (seenNav) p = prev ? { ...prev, kind: 'later' } : null;
     else if (anchor) p = { lat: anchor.lat, lon: anchor.lon, kind: anchor.kind };
-    else if (own) p = { ...own, kind: 'stored' };
     else if (fallback.planned) p = { ...fallback.planned, kind: 'planned' };
+    else if (own) p = { ...own, kind: 'stored' };
     else if (fallback.replayHome) p = { ...fallback.replayHome, kind: 'home' };
     else {
       if (centroid === undefined) centroid = routeCentroid(wps);
@@ -115,7 +115,7 @@ export function firstTakeoffStored(wps: readonly ArduWaypoint[]): LatLon | null 
 
 /** The start point a library save stores with the mission. */
 export function arduEffectiveStart(wps: readonly ArduWaypoint[], planned: LatLon | null): LatLon | null {
-  return firstTakeoffStored(wps) ?? planned;
+  return planned ?? firstTakeoffStored(wps);
 }
 
 /** An edit that turns `next` into a mission with a first take-off where `prev` had none puts that take-off

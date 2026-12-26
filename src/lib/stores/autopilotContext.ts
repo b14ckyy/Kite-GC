@@ -8,7 +8,7 @@ import {
   mission, missionResetMemory, resetMultiMission, getTotalWpCount,
   selectedWpIndex, MAX_WAYPOINTS_TOTAL,
 } from './mission';
-import { arduMission, arduMissionClear, arduSelectedWpIndex, arduSetLaunchRules } from './missionArdupilot';
+import { arduMission, arduMissionClear, arduSelectedWpIndex, arduSetLaunchSystem } from './missionArdupilot';
 import { inavToArdu, arduToInav } from '../helpers/missionConverter';
 import { exitPatternMode } from './surveyPattern.svelte';
 
@@ -50,7 +50,7 @@ const _pendingSwitch = writable<SystemSwitchRequest | null>(null);
 
 export const autopilotSystem: Readable<AutopilotSystem> = { subscribe: _system.subscribe };
 // The ArduPilot planned start point (rules in missionArdupilot) runs on ArduPilot only, never on PX4.
-_system.subscribe((s) => arduSetLaunchRules(s === 'ardupilot'));
+_system.subscribe(arduSetLaunchSystem);
 export const autopilotLocked: Readable<boolean> = derived(connection, c => c.status === 'connected');
 export const pendingSystemSwitch: Readable<SystemSwitchRequest | null> = { subscribe: _pendingSwitch.subscribe };
 

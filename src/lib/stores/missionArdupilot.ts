@@ -9,7 +9,7 @@ import { activeVehicleId, isActive, vehicles } from './vehicles';
 import { runMissionTransfer } from './missionTransfer';
 import { CMD, cmdDef, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
-import { firstTakeoffStored, placeNewFirstTakeoff, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
+import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { homePosition } from './home';
 
 // ── MAV_CMD constants ─────────────────────────────────────────────────
@@ -380,9 +380,20 @@ export function arduMissionClear(): void {
 // ── Planned start point (ArduPilot only; autopilotContext switches the rules) ──
 
 let launchRules = false;
-export function arduSetLaunchRules(on: boolean): void {
-  launchRules = on;
-  if (on) syncArduLaunch();
+/** The planner system changed. Leaving ArduPilot for PX4, which flies to the take-off, the first take-off
+ *  takes the start point's place (one undo step): on ArduPilot a drag moved only the point. */
+export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void {
+  const leftArduPilot = launchRules;
+  launchRules = system === 'ardupilot';
+  if (launchRules) { syncArduLaunch(); return; }
+  const lp = get(arduLaunchPoint);
+  if (!leftArduPilot || system !== 'px4' || !lp) return;
+  const wps = get(arduMission);
+  const lat = Math.round(lp.lat * 1e7), lon = Math.round(lp.lon * 1e7);
+  const firsts = firstTakeoffIndices(wps).filter((i) => wps[i].lat !== lat || wps[i].lon !== lon);
+  if (firsts.length === 0) return;
+  arduRecordUndo();
+  arduMission.set(wps.map((w, i) => (firsts.includes(i) ? { ...w, lat, lon } : w)));
 }
 
 /** A user edit that leaves the mission with a first take-off it had not before: that take-off goes to the
@@ -392,20 +403,26 @@ export function arduSetEdited(next: ArduWaypoint[]): void {
   arduMission.set(launchRules ? placeNewFirstTakeoff(prev, next, get(arduLaunchPoint)) : next);
 }
 
-/** Follow a first take-off with coordinates, seed an unset point (FC home, else the first located item; not
- *  during a replay, whose start stands in), drop it with the mission. Never writes into the mission. */
+let lastTakeoffStored: LatLon | null = null;
+
+/** The point adopts a first take-off's coordinates when THEY change (a load, an edit, a return from PX4) and
+ *  is seeded when unset (take-off, FC home, first located item; not during a replay, whose start stands in).
+ *  It goes with the mission. A drag of the point changes neither, so the mission stays unmodified. */
 function syncArduLaunch(seed = true): void {
   const wps = get(arduMission);
   const cur = get(arduLaunchPoint);
   const put = (p: LatLon | null) => { if (p?.lat !== cur?.lat || p?.lon !== cur?.lon) arduLaunchPoint.set(p); };
   // Also on PX4: a point left over from a cleared mission must not come back on ArduPilot.
-  if (wps.length === 0) { put(null); return; }
+  if (wps.length === 0) { lastTakeoffStored = null; put(null); return; }
   if (!launchRules) return;
   const tk = firstTakeoffStored(wps);
-  if (tk) { put(tk); return; }
+  const changed = !!tk && (tk.lat !== lastTakeoffStored?.lat || tk.lon !== lastTakeoffStored?.lon);
+  lastTakeoffStored = tk;
+  if (changed) { put(tk); return; }
   if (cur || !seed) return;
   const h = get(homePosition);
   if (h.set && h.source === 'replay') return;
+  if (tk) { put(tk); return; }
   if (h.set && h.source === 'fc') { put({ lat: h.lat, lon: h.lon }); return; }
   const fw = wps.find((w) => cmdHasLocation(w.command) && (w.lat !== 0 || w.lon !== 0));
   if (fw) put({ lat: fw.lat / 1e7, lon: fw.lon / 1e7 });
@@ -452,8 +469,11 @@ export function arduMoveWp(from: number, to: number): void {
  *  a whole-mission move (Ctrl+A, then drag). One undo step. */
 export function arduTranslateWps(indices: ReadonlySet<number>, dLat1e7: number, dLon1e7: number): void {
   if (indices.size === 0 || (dLat1e7 === 0 && dLon1e7 === 0)) return;
+  // A first take-off in the moved group takes the start point along.
+  const lp = launchRules && firstTakeoffIndices(get(arduMission)).some((i) => indices.has(i)) ? get(arduLaunchPoint) : null;
   arduRecordUndo();
   arduMission.update(wps => translateWaypoints(wps, dLat1e7, dLon1e7, indices));
+  if (lp) arduLaunchPoint.set({ lat: lp.lat + dLat1e7 / 1e7, lon: lp.lon + dLon1e7 / 1e7 });
 }
 
 /** Move a whole group (a location command + its trailing modifiers) so that it lands where the group
