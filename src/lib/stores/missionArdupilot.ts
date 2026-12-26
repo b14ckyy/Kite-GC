@@ -77,21 +77,6 @@ export const MAV_CMD_SHORT: Record<number, string> = {
   [MAV_CMD_CONDITION_DELAY]:       'DLY',
 };
 
-/** Commands that carry a lat/lon position */
-const COMMANDS_WITH_LOCATION = new Set([
-  MAV_CMD_NAV_WAYPOINT,
-  MAV_CMD_NAV_LOITER_UNLIM,
-  MAV_CMD_NAV_LOITER_TURNS,
-  MAV_CMD_NAV_LOITER_TIME,
-  MAV_CMD_NAV_LAND,
-  MAV_CMD_NAV_TAKEOFF,
-  MAV_CMD_DO_SET_ROI,
-]);
-
-export function arduHasLocation(cmd: number): boolean {
-  return COMMANDS_WITH_LOCATION.has(cmd);
-}
-
 /** Commands that show a loiter circle on the map */
 export function arduIsLoiter(cmd: number): boolean {
   return cmd === MAV_CMD_NAV_LOITER_UNLIM ||

@@ -14,7 +14,6 @@ import { get } from 'svelte/store';
 import { connection } from '$lib/stores/connection';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import {
-  arduHasLocation,
   arduVehicleClass,
   MAV_CMD_DO_CHANGE_SPEED,
   MAV_CMD_NAV_LOITER_UNLIM,
@@ -22,7 +21,7 @@ import {
 } from '$lib/stores/missionArdupilot';
 import { sha256Hex, type MissionStats } from './missionLibrary';
 import { computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
-import { CMD } from '$lib/helpers/arduCommandCatalog';
+import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
 import type { TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
 
@@ -73,9 +72,9 @@ export interface ArduMissionMetadata {
   };
 }
 
-/** Geometry metadata over the geo (location) commands. ArduPilot altitudes are already metres. */
+/** ArduPilot altitudes are already metres. */
 export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMetadata {
-  const geo = wps.filter((w) => arduHasLocation(w.command) && !(w.lat === 0 && w.lon === 0));
+  const geo = wps.filter((w) => cmdHasLocation(w.command) && !(w.lat === 0 && w.lon === 0));
 
   let totalDistanceM: number | null = null;
   let maxAltM: number | null = null;
@@ -122,9 +121,9 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMeta
   return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
 }
 
-/** Editor-facing mission stats for an ArduPilot/PX4 mission, same shape as INAV's `computeMissionStats`.
- *  Time needs a `DO_CHANGE_SPEED` (else `null`); a `NAV_LOITER_UNLIM` makes it a lower bound. `takeoffs`
- *  (ArduPilot, helpers/arduTakeoffAnchor): take-offs count where the map shows them, never at the centroid. */
+/** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a
+ *  `NAV_LOITER_UNLIM` makes it a lower bound. `takeoffs` (ArduPilot, helpers/arduTakeoffAnchor): take-offs
+ *  count where the map shows them, never at the centroid. Any other item at 0/0 has no position. */
 export function computeArduMissionStats(wps: ArduWaypoint[], takeoffs: ReadonlyMap<number, TakeoffPos | null> | null = null): MissionStats {
   // JUMP_TAG id → its item index, so a DO_JUMP_TAG can resolve to a redirect target.
   const tagIndex = new Map<number, number>();
@@ -148,9 +147,12 @@ export function computeArduMissionStats(wps: ArduWaypoint[], takeoffs: ReadonlyM
     if (w.command === CMD.DO_JUMP_TAG) {
       return { point: null, jump: { targetIndex: tagIndex.get(Math.round(w.param1)) ?? -1, repeats: Math.round(w.param2) } };
     }
-    if (arduHasLocation(w.command)) {
+    if (cmdHasLocation(w.command)) {
       const tk = takeoffs?.get(i); // undefined: not an ArduPilot take-off; null: nowhere to show it
-      if (tk === undefined) return { point: { lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
+      if (tk === undefined) {
+        if (w.lat === 0 && w.lon === 0) return { point: null, jump: null };
+        return { point: { lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
+      }
       if (!tk || tk.kind === 'centroid') return { point: null, jump: null };
       return { point: { lat: tk.lat, lon: tk.lon, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
     }
