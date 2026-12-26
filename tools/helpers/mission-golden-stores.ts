@@ -386,6 +386,16 @@ async function arduVehicleSlots(): Promise<Section[]> {
   await r.step('B to A', () => activeVehicleId.set('A'));
   await r.step('A to B: stashed after the prune, so from its slot', () => activeVehicleId.set('B'));
   await r.step('B to A again', () => activeVehicleId.set('A'));
+  await r.step('fleet record for parked B: its first take-off moved', () =>
+    arduSetVehicleMission('B', [ap(TAKEOFF, 40), ap(WP, 41)], true));
+  await r.step('A to B: the start point went with the take-off', () => activeVehicleId.set('B'));
+  await r.step('B to A: its own start point is back', () => activeVehicleId.set('A'));
+  await r.step('fleet record for parked B: same take-off, other waypoints', () =>
+    arduSetVehicleMission('B', [ap(TAKEOFF, 40), ap(WP, 42)], false));
+  await r.step('move the start point on A, then A to B: B keeps its own', () => {
+    arduLaunchPoint.set({ lat: -35.2, lon: 149.2 });
+    activeVehicleId.set('B');
+  });
   const steps = r.stop();
   dropVehicleSlots();
   return steps;

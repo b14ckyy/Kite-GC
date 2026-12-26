@@ -9966,6 +9966,885 @@
           ]
         },
         "step": "B to A again"
+      },
+      {
+        "events": [
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353579000,1491681000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": true,
+                  "locationCount": 2,
+                  "modified": false
+                }
+              ]
+            ]
+          ]
+        ],
+        "state": {
+          "activeVehicleId": "A",
+          "arduCanRedo": true,
+          "arduCanUndo": true,
+          "arduLaunchPoint": {
+            "lat": -35.31,
+            "lon": 149.11
+          },
+          "arduLoadedMissionId": 11,
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": true
+          },
+          "arduMissionStatusByVehicle": [
+            [
+              "A",
+              {
+                "count": 3,
+                "fcSynced": false,
+                "locationCount": 3,
+                "modified": false
+              }
+            ],
+            [
+              "B",
+              {
+                "count": 2,
+                "fcSynced": true,
+                "locationCount": 2,
+                "modified": false
+              }
+            ]
+          ],
+          "arduMissionsByVehicle": [
+            [
+              "A",
+              [
+                "22/3 0,0,0,0 -353620000,1491640000,50",
+                "16/3 0,0,0,0 -353619000,1491641000,50",
+                "16/3 0,0,0,0 -353618000,1491642000,50"
+              ]
+            ],
+            [
+              "B",
+              [
+                "22/3 0,0,0,0 -353580000,1491680000,50",
+                "16/3 0,0,0,0 -353579000,1491681000,50"
+              ]
+            ]
+          ],
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,50",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ]
+        },
+        "step": "fleet record for parked B: its first take-off moved"
+      },
+      {
+        "events": [
+          [
+            "arduMission",
+            [
+              "22/3 0,0,0,0 -353580000,1491680000,50",
+              "16/3 0,0,0,0 -353579000,1491681000,50"
+            ]
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.358,
+              "lon": 149.168
+            }
+          ],
+          [
+            "arduCanUndo",
+            false
+          ],
+          [
+            "arduCanRedo",
+            false
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353579000,1491681000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": true,
+                  "locationCount": 2,
+                  "modified": false
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353579000,1491681000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": true,
+                  "locationCount": 2,
+                  "modified": false
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353579000,1491681000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": true,
+                  "locationCount": 2,
+                  "modified": false
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionFlags",
+            {
+              "db": false,
+              "fc": true,
+              "file": false
+            }
+          ]
+        ],
+        "state": {
+          "activeVehicleId": "B",
+          "arduCanRedo": false,
+          "arduCanUndo": false,
+          "arduLaunchPoint": {
+            "lat": -35.358,
+            "lon": 149.168
+          },
+          "arduLoadedMissionId": 11,
+          "arduMissionFlags": {
+            "db": false,
+            "fc": true,
+            "file": false
+          },
+          "arduMissionStatusByVehicle": [
+            [
+              "A",
+              {
+                "count": 3,
+                "fcSynced": false,
+                "locationCount": 3,
+                "modified": false
+              }
+            ],
+            [
+              "B",
+              {
+                "count": 2,
+                "fcSynced": true,
+                "locationCount": 2,
+                "modified": false
+              }
+            ]
+          ],
+          "arduMissionsByVehicle": [
+            [
+              "A",
+              [
+                "22/3 0,0,0,0 -353620000,1491640000,50",
+                "16/3 0,0,0,0 -353619000,1491641000,50",
+                "16/3 0,0,0,0 -353618000,1491642000,50"
+              ]
+            ],
+            [
+              "B",
+              [
+                "22/3 0,0,0,0 -353580000,1491680000,50",
+                "16/3 0,0,0,0 -353579000,1491681000,50"
+              ]
+            ]
+          ],
+          "mission": [
+            "22/3 0,0,0,0 -353580000,1491680000,50",
+            "16/3 0,0,0,0 -353579000,1491681000,50"
+          ]
+        },
+        "step": "A to B: the start point went with the take-off"
+      },
+      {
+        "events": [
+          [
+            "arduMission",
+            [
+              "22/3 0,0,0,0 -353620000,1491640000,50",
+              "16/3 0,0,0,0 -353619000,1491641000,50",
+              "16/3 0,0,0,0 -353618000,1491642000,50"
+            ]
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.31,
+              "lon": 149.11
+            }
+          ],
+          [
+            "arduCanUndo",
+            true
+          ],
+          [
+            "arduCanRedo",
+            true
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353579000,1491681000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": true,
+                  "locationCount": 2,
+                  "modified": false
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353579000,1491681000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": true,
+                  "locationCount": 2,
+                  "modified": false
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353579000,1491681000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": true,
+                  "locationCount": 2,
+                  "modified": false
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": true
+            }
+          ]
+        ],
+        "state": {
+          "activeVehicleId": "A",
+          "arduCanRedo": true,
+          "arduCanUndo": true,
+          "arduLaunchPoint": {
+            "lat": -35.31,
+            "lon": 149.11
+          },
+          "arduLoadedMissionId": 11,
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": true
+          },
+          "arduMissionStatusByVehicle": [
+            [
+              "A",
+              {
+                "count": 3,
+                "fcSynced": false,
+                "locationCount": 3,
+                "modified": false
+              }
+            ],
+            [
+              "B",
+              {
+                "count": 2,
+                "fcSynced": true,
+                "locationCount": 2,
+                "modified": false
+              }
+            ]
+          ],
+          "arduMissionsByVehicle": [
+            [
+              "A",
+              [
+                "22/3 0,0,0,0 -353620000,1491640000,50",
+                "16/3 0,0,0,0 -353619000,1491641000,50",
+                "16/3 0,0,0,0 -353618000,1491642000,50"
+              ]
+            ],
+            [
+              "B",
+              [
+                "22/3 0,0,0,0 -353580000,1491680000,50",
+                "16/3 0,0,0,0 -353579000,1491681000,50"
+              ]
+            ]
+          ],
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,50",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ]
+        },
+        "step": "B to A: its own start point is back"
+      },
+      {
+        "events": [
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353578000,1491682000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": false,
+                  "locationCount": 2,
+                  "modified": true
+                }
+              ]
+            ]
+          ]
+        ],
+        "state": {
+          "activeVehicleId": "A",
+          "arduCanRedo": true,
+          "arduCanUndo": true,
+          "arduLaunchPoint": {
+            "lat": -35.31,
+            "lon": 149.11
+          },
+          "arduLoadedMissionId": 11,
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": true
+          },
+          "arduMissionStatusByVehicle": [
+            [
+              "A",
+              {
+                "count": 3,
+                "fcSynced": false,
+                "locationCount": 3,
+                "modified": false
+              }
+            ],
+            [
+              "B",
+              {
+                "count": 2,
+                "fcSynced": false,
+                "locationCount": 2,
+                "modified": true
+              }
+            ]
+          ],
+          "arduMissionsByVehicle": [
+            [
+              "A",
+              [
+                "22/3 0,0,0,0 -353620000,1491640000,50",
+                "16/3 0,0,0,0 -353619000,1491641000,50",
+                "16/3 0,0,0,0 -353618000,1491642000,50"
+              ]
+            ],
+            [
+              "B",
+              [
+                "22/3 0,0,0,0 -353580000,1491680000,50",
+                "16/3 0,0,0,0 -353578000,1491682000,50"
+              ]
+            ]
+          ],
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,50",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ]
+        },
+        "step": "fleet record for parked B: same take-off, other waypoints"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.2,
+              "lon": 149.2
+            }
+          ],
+          [
+            "arduMission",
+            [
+              "22/3 0,0,0,0 -353580000,1491680000,50",
+              "16/3 0,0,0,0 -353578000,1491682000,50"
+            ]
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.358,
+              "lon": 149.168
+            }
+          ],
+          [
+            "arduCanUndo",
+            false
+          ],
+          [
+            "arduCanRedo",
+            false
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353578000,1491682000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": false,
+                  "locationCount": 2,
+                  "modified": true
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353578000,1491682000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": false,
+                  "locationCount": 2,
+                  "modified": true
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionsByVehicle",
+            [
+              [
+                "A",
+                [
+                  "22/3 0,0,0,0 -353620000,1491640000,50",
+                  "16/3 0,0,0,0 -353619000,1491641000,50",
+                  "16/3 0,0,0,0 -353618000,1491642000,50"
+                ]
+              ],
+              [
+                "B",
+                [
+                  "22/3 0,0,0,0 -353580000,1491680000,50",
+                  "16/3 0,0,0,0 -353578000,1491682000,50"
+                ]
+              ]
+            ]
+          ],
+          [
+            "arduMissionStatusByVehicle",
+            [
+              [
+                "A",
+                {
+                  "count": 3,
+                  "fcSynced": false,
+                  "locationCount": 3,
+                  "modified": false
+                }
+              ],
+              [
+                "B",
+                {
+                  "count": 2,
+                  "fcSynced": false,
+                  "locationCount": 2,
+                  "modified": true
+                }
+              ]
+            ]
+          ],
+          [
+            "arduMissionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "state": {
+          "activeVehicleId": "B",
+          "arduCanRedo": false,
+          "arduCanUndo": false,
+          "arduLaunchPoint": {
+            "lat": -35.358,
+            "lon": 149.168
+          },
+          "arduLoadedMissionId": 11,
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduMissionStatusByVehicle": [
+            [
+              "A",
+              {
+                "count": 3,
+                "fcSynced": false,
+                "locationCount": 3,
+                "modified": false
+              }
+            ],
+            [
+              "B",
+              {
+                "count": 2,
+                "fcSynced": false,
+                "locationCount": 2,
+                "modified": true
+              }
+            ]
+          ],
+          "arduMissionsByVehicle": [
+            [
+              "A",
+              [
+                "22/3 0,0,0,0 -353620000,1491640000,50",
+                "16/3 0,0,0,0 -353619000,1491641000,50",
+                "16/3 0,0,0,0 -353618000,1491642000,50"
+              ]
+            ],
+            [
+              "B",
+              [
+                "22/3 0,0,0,0 -353580000,1491680000,50",
+                "16/3 0,0,0,0 -353578000,1491682000,50"
+              ]
+            ]
+          ],
+          "mission": [
+            "22/3 0,0,0,0 -353580000,1491680000,50",
+            "16/3 0,0,0,0 -353578000,1491682000,50"
+          ]
+        },
+        "step": "move the start point on A, then A to B: B keeps its own"
       }
     ]
   },

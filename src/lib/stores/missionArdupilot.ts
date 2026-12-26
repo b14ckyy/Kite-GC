@@ -244,9 +244,9 @@ let lastTakeoffStored: LatLon | null = null;
  *  the end of the replay. */
 let seedHeld = false;
 
-/** The point adopts a first take-off's coordinates when they change (load, edit, slot swap, return from PX4;
- *  not undo / redo) and is seeded when unset (take-off, FC home, first located item; not in a replay, not
- *  while `seedHeld`). It goes with the mission and is never written into it. */
+/** The point adopts a first take-off's coordinates when they change (edit, return from PX4; a load or slot swap
+ *  sets it through `arduResetLaunch`, undo / redo keep it) and is seeded when unset (take-off, FC home, first
+ *  located item; not in a replay, not while `seedHeld`). It goes with the mission and is never written into it. */
 function syncArduLaunch(): void {
   const wps = get(arduMission);
   const cur = get(arduLaunchPoint);
@@ -267,11 +267,11 @@ function syncArduLaunch(): void {
   if (fw) put({ lat: fw.lat / 1e7, lon: fw.lon / 1e7 });
 }
 
-/** After a load: the start point the source carried (library home, `.plan` planned home, `.waypoints` home
- *  line), else a fresh seed unless `seedHeld`. */
+/** After a load or a slot swap: the start point the source or the slot carried (library home, `.plan` planned
+ *  home, `.waypoints` home line), else a fresh seed unless `seedHeld`. */
 function arduResetLaunch(p: LatLon | null): void {
-  // The mission store's own subscriber runs late when this is called inside another store's notification
-  // (vehicle swap): unset, the first take-off's coordinates would replace `p`.
+  // Inside another store's notification (vehicle swap) the mission store's subscriber runs late: without this
+  // the previous mission's take-off makes this one look moved, and its coordinates replace `p`.
   if (launchRules) lastTakeoffStored = firstTakeoffStored(get(arduMission));
   arduLaunchPoint.set(p);
   syncArduLaunch();
@@ -600,7 +600,11 @@ export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fc
   const prev = arduSlots.get(vehicleId);
   const refs: SyncRefs = { ...prev?.syncRefs };
   if (fcSynced) refs.fc = serializeWaypoints(wps); else delete refs.fc;
-  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: prev?.loadedId ?? null, undo: [], redo: [], launch: prev?.launch ?? null });
+  // The rule of `syncArduLaunch` for a parked plan: a first take-off that moved takes the start point along.
+  const tk = launchRules ? firstTakeoffStored(wps) : null;
+  const was = prev ? firstTakeoffStored(prev.wps) : null;
+  const launch = tk && (tk.lat !== was?.lat || tk.lon !== was?.lon) ? tk : (prev?.launch ?? null);
+  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: prev?.loadedId ?? null, undo: [], redo: [], launch });
   publishArduMissions();
 }
 
