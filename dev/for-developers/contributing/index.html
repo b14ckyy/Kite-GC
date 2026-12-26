@@ -1994,13 +1994,13 @@ documentation are all welcome.</p>
 <td><strong><code>release/2.0.x</code></strong></td>
 </tr>
 <tr>
-<td>A fix for the released <strong>Kite 1.0</strong></td>
+<td>A fix for a bug that exists <strong>only</strong> in the released <strong>Kite 1.0</strong></td>
 <td><strong><code>release/1.0.x</code></strong></td>
 </tr>
 </tbody>
 </table>
-<p>A fix goes on the <strong>oldest</strong> line that has the bug; the maintainer merges it forward into the
-newer ones. GitHub proposes <code>master</code> as the base of a new pull request: change it, nothing is
+<p>A fix goes on the <strong>newest</strong> release line that has the bug; the maintainer merges it forward into
+<code>development</code> and back-ports it to an older line. GitHub proposes <code>master</code> as the base of a new pull request: change it, nothing is
 developed on <code>master</code>. The <a href="#branching-model">branching model</a> below has the details.</p>
 </li>
 </ol>
@@ -2039,20 +2039,22 @@ developed on <code>master</code>. The <a href="#branching-model">branching model
 </table>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>feat/my-feature ──▶ development ──▶ master ──▶ release/2.0.x ──▶ v2.0.0-rc1 … v2.0.0 … v2.0.2
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>                         ▲          (snapshot)  (feature freeze)              (tags)
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>                         │                            ▲
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>                         └──────── merge-up ───────────┴──── release/1.0.x
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>                                        fixes flow upwards
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>                         │                            │
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>                         └──────── merge-up ───────────┤
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>                                                      └── back-port ──▶ release/1.0.x
 </code></pre></div>
 <p><strong>Nobody commits to <code>master</code>, <code>development</code> or a release branch directly</strong> — not even the
 maintainer. Every change arrives as a pull request, so there is always a diff, a CI run and a place to
 comment.</p>
 <p><strong>Where your branch lives</strong> depends on your access: maintainers create <code>feat/*</code> branches in the main
 repository, everyone else forks and opens the PR from the fork. The workflow is otherwise identical.</p>
-<p><strong>Fixes for an already-released version</strong> go on the <strong>oldest</strong> release branch that has the bug
-(<code>release/1.0.x</code> for a bug that exists in 1.0) and are merged <strong>upwards</strong> afterwards — into the newer
-release line, if there is one, and into <code>development</code> — so nothing is lost and nothing is fixed twice.
-Base the PR on the release branch, not on <code>development</code>, and say so in the description. The merge
-upwards is done by the maintainers, collected for several fixes; a contributor opens the one PR only.</p>
+<p><strong>Fixes for an already-released version</strong> go on the <strong>newest</strong> release branch that has the bug
+(<code>release/2.0.x</code> for a bug that exists in 2.0, also when 1.0 has it too) and are merged <strong>up</strong> into
+<code>development</code> afterwards, so a newer version never misses a fix. An older line still in maintenance
+gets the fix as a <strong>back-port</strong> in a pull request of its own, which names the original commit. A bug
+that exists only in an older line is fixed there alone. Base the PR on the release branch, not on
+<code>development</code>, and say so in the description. The merge up and the back-port are done by the
+maintainers, collected for several fixes; a contributor opens the one PR only.</p>
 <p>Release lines are maintained for a while: a feature release receives patches until the <strong>second</strong>
 feature release after it has shipped (1.0.x until 2.1.0 — see <a href="../../release-support/">Release support</a>),
 so two lines take fixes side by side. That is why the regression marker below matters: it tells us at
@@ -2060,8 +2062,8 @@ a glance which lines a fix belongs to.</p>
 <p><strong>Documentation follows the same branches.</strong> Each release branch is the source of that version's pages
 on this site — the version dropdown maps one entry to one release line, and <strong>Dev</strong> to <code>development</code>.
 A change to these pages that touches no code — a correction, a clarification, a missing note — therefore
-targets the <strong>release branch of the version it describes</strong> and reaches the newer lines with the same
-merge-up as a code fix. Documentation <em>for a new or changed feature</em> belongs in the same branch as the
+targets the <strong>release branch of the version it describes</strong>; from the newest release line it reaches
+<code>development</code> with the same merge-up as a code fix. Documentation <em>for a new or changed feature</em> belongs in the same branch as the
 feature and reaches a release line together with it. The changelog is kept once for all released
 versions: the newest release line renders it, the older versions' Changelog pages lead there.</p>
 <h2 id="before-you-open-a-pr">Before you open a PR<a class="headerlink" href="#before-you-open-a-pr" title="Permanent link">¶</a></h2>
