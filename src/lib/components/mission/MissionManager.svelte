@@ -20,7 +20,7 @@
     missionExportFileFromJson, missionFileWrite, missionDbGeocode, missionDbSave,
   } from '$lib/stores/flightlog';
   import type { LibraryMission, FlightSummary } from '$lib/stores/flightlogTypes';
-  import { serializeWaypoints } from '$lib/stores/missionArdupilot';
+  import { serializeWaypointFile, wplHome } from '$lib/stores/missionArdupilot';
   import {
     mission, missionModified, missionLoadLibrary, loadedMissionId, markMissionSynced, markAllMissionsSynced,
     missionLoadFile, applyMissionLaunchDefault, missionSetSize, getTotalWpCount, hashWaypoints,
@@ -320,7 +320,7 @@
             await missionFileWrite(p, m.id, dbPath());
           } else if (isMav) {
             const wps = JSON.parse(m.waypoints_json) as ArduWaypoint[];
-            await invoke<void>('write_text_file', { path: p, content: serializeWaypoints(wps) });
+            await invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, wplHome(wps, null)) });
           } else {
             // Library numbering may restart per mission; a `.mission` file numbers through.
             const wps = (JSON.parse(m.waypoints_json) as Waypoint[]).map((w, i) => ({ ...w, number: i + 1 }));

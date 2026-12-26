@@ -158,7 +158,7 @@
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
   import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduResetLaunch, arduLaunchPoint, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduResetLaunch, arduLaunchPoint, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -3845,7 +3845,8 @@
   }
 
   // ArduPilot / PX4 report the size of their mission with the telemetry: offered once per connection, when
-  // it shows, without a request of our own. Held back while the system switch still asks about the map's mission.
+  // it shows, without a request of our own. Held back while the system switch still asks about the map's
+  // mission, and while Kite's own transfer runs: the size shows before the plan counts as FC-synced.
   let fcMissionAsked = false;
   const fcMissionItems = $derived(telem.fcMissionItems);
   $effect(() => {
@@ -3854,7 +3855,7 @@
       return;
     }
     const count = fcMissionItems;
-    if (fcMissionAsked || count === 0 || $hasMsp || $autopilotSystem === 'inav' || $pendingSystemSwitch) return;
+    if (fcMissionAsked || count === 0 || $hasMsp || $autopilotSystem === 'inav' || $pendingSystemSwitch || $arduFcTransferBusy) return;
     fcMissionAsked = true;
     if (!get(arduMissionFlags).fc) void onFcMissionReported(count);
   });
