@@ -1765,6 +1765,8 @@ inside the box of the feature release they belong to, so the notes for one relea
   brings up the panel that takes it: flight logs, missions and map layers (desktop). <a href="https://github.com/b14ckyy/Kite-GC/pull/418">#418</a></li>
 <li><strong>Flight tracks as map layers</strong> — the logbook's <strong>Track</strong> button can put a flight on the map as a
   temporary layer, and several flights or files side by side in it. See <a href="../guides/airspace/#a-flight-track-as-a-layer">A flight track as a layer</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/442">#442</a></li>
+<li><strong>A start point for ArduPilot missions</strong> — a mission without a take-off gets a movable launch marker
+  as its home reference while you plan offline, as on INAV. <a href="https://github.com/b14ckyy/Kite-GC/pull/462">#462</a></li>
 </ul>
 <p><strong>Improved</strong></p>
 <ul>
@@ -1772,11 +1774,15 @@ inside the box of the feature release they belong to, so the notes for one relea
   bar's width free on both sides, so the content stays centred when the bar appears. <a href="https://github.com/b14ckyy/Kite-GC/pull/433">#433</a></li>
 <li><strong>Progress bars where Kite waits</strong> — connecting shows its steps below the Connect button,
   mission transfers and the airspace download show a bar in their panel. <a href="https://github.com/b14ckyy/Kite-GC/pull/455">#455</a></li>
+<li><strong>ArduPilot take-offs are shown where they happen</strong> — ArduPilot ignores a take-off's position, so it
+  marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See <a href="../guides/missions/#take-off-and-start-point-on-ardupilot-and-px4">Take-off and start point on ArduPilot and PX4</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/462">#462</a></li>
 </ul>
 <p><strong>Fixed</strong></p>
 <ul>
 <li><strong>Mission transfers could overlap</strong> — a second upload or download could start while one was running,
   and the two got in each other's way. The transfer buttons now stay locked until it ends. <a href="https://github.com/b14ckyy/Kite-GC/pull/459">#459</a></li>
+<li><strong>Mission summary with an ArduPilot take-off without coordinates</strong> — distance and flight time
+  included a leg from 0° / 0°. <a href="https://github.com/b14ckyy/Kite-GC/pull/462">#462</a></li>
 </ul>
 </details>
 <details class="note">

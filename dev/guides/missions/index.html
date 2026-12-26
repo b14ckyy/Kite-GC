@@ -718,6 +718,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#take-off-and-start-point-on-ardupilot-and-px4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take-off and start point on ArduPilot and PX4
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2013,6 +2024,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#take-off-and-start-point-on-ardupilot-and-px4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take-off and start point on ArduPilot and PX4
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2269,7 +2291,7 @@ shows total distance and climb / descent, and a flight time only when your waypo
 </tr>
 <tr>
 <td><strong>ArduPilot</strong></td>
-<td>item 0 is <strong>Home</strong>: a fixed slot shown as the home marker, <strong>not</strong> an editable waypoint; a take-off is anchored on it</td>
+<td>item 0 is <strong>Home</strong>: a fixed slot shown as the home marker, <strong>not</strong> an editable waypoint; see <a href="#take-off-and-start-point-on-ardupilot-and-px4">Take-off and start point on ArduPilot and PX4</a></td>
 <td>every item, modifiers included, from <strong>1</strong></td>
 </tr>
 <tr>
@@ -2285,6 +2307,40 @@ controller's home, else at the first waypoint, else at the map centre; <strong>d
 REL altitudes, their conversion to and from AGL and the terrain clearance of a REL mission start from
 it; an RTH modifier's dashed line ends at it and a Fly By Home waypoint is placed on it. While the flight controller reports its
 home, the green <strong>H</strong> home marker takes its place.</p>
+<h3 id="take-off-and-start-point-on-ardupilot-and-px4">Take-off and start point on ArduPilot and PX4<a class="headerlink" href="#take-off-and-start-point-on-ardupilot-and-px4" title="Permanent link">¶</a></h3>
+<p>ArduPilot does not fly to a take-off item's position: the aircraft climbs where it stands and then heads
+for the next waypoint. Kite shows the take-off where it will happen:</p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>On the 2D map</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Not connected</strong></td>
+<td>a take-off marker you can <strong>drag to where you plan to launch</strong>, also outside edit mode. The mission does not count as changed by it, and the editor has no coordinate fields: the coordinates are not flown</td>
+</tr>
+<tr>
+<td><strong>Connected, disarmed</strong></td>
+<td>a small round take-off marker under the aircraft</td>
+</tr>
+<tr>
+<td><strong>Armed</strong></td>
+<td>the green <strong>H</strong> home marker stands for the take-off; the path starts there</td>
+</tr>
+</tbody>
+</table>
+<p>A take-off later in the mission, after a landing, is shown at the item before it. In the 3D view a
+take-off is drawn at its climb altitude above that spot.</p>
+<p>A mission <strong>without</strong> a take-off has an orange <strong>L</strong> marker as its start point while you plan offline.
+Kite places it at the flight controller's home, else at the first waypoint; drag it to where you launch.
+Turning a waypoint into the mission's take-off puts it on the start point. Offline, the 3D view and
+<a href="../terrain-analysis/">Terrain Analysis</a> take the take-off or the start point as home for relative altitudes.</p>
+<p><strong>PX4 is different:</strong> a PX4 multicopter flies to the take-off item after the climb, so there the take-off
+stays an ordinary waypoint with coordinates. When the planner goes from ArduPilot to PX4, the take-off
+takes the place of the start point, and Kite reminds you to check where it sits.</p>
 <h2 id="altitudes">Altitudes<a class="headerlink" href="#altitudes" title="Permanent link">¶</a></h2>
 <p>Each waypoint has an altitude against a <strong>reference</strong>:</p>
 <table>
