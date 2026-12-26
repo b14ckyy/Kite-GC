@@ -224,8 +224,6 @@
     void refreshLink(flight.id);
   });
 
-  /** Link the currently map-loaded mission to this flight. DB mission → link directly;
-   *  FILE/FC mission not yet in the library → save it first, then link. */
   async function linkMission() {
     if (linkBusy || !canLink) return;
     linkBusy = true;

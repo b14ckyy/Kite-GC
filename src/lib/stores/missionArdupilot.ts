@@ -24,8 +24,9 @@ export * from './arduVehicleClass';
 // ── Stores ────────────────────────────────────────────────────────────
 
 const arduWps = writable<ArduWaypoint[]>([]);
-/** Written only in this file: loads through `arduAdopt`, edits through the edit functions; undo / redo,
- *  slot swaps and fleet records restore it directly. */
+/** Written only in this file: loads through `arduAdopt`, edits through `arduSetEdited`. Set directly by the
+ *  clears (`arduMissionClear`, `arduWipe`), `arduSetLaunchSystem`, `arduTranslateWps`, undo / redo, slot
+ *  swaps and fleet records. */
 export const arduMission: Readable<ArduWaypoint[]> = arduWps;
 export const arduSelectedWpIndex = writable<number>(-1);
 
@@ -260,7 +261,7 @@ export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void 
 
 /** A user edit, with the start point rules applied in the same undo step: a new first take-off goes to the
  *  start point, a first take-off turned into another item stays there. Loads, undo and redo never pass here. */
-export function arduSetEdited(next: ArduWaypoint[]): void {
+function arduSetEdited(next: ArduWaypoint[]): void {
   const prev = get(arduMission);
   const start = launchRules ? get(arduLaunchPoint) : null;
   seedHeld = false;
@@ -297,7 +298,7 @@ function syncArduLaunch(): void {
 
 /** After a load: the start point the source carried (library home, `.plan` planned home, `.waypoints` home
  *  line), else a fresh seed unless `seedHeld`. */
-export function arduResetLaunch(p: LatLon | null): void {
+function arduResetLaunch(p: LatLon | null): void {
   arduLaunchPoint.set(p);
   syncArduLaunch();
 }

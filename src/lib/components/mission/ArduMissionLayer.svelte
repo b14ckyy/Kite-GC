@@ -339,8 +339,7 @@
     reselect(anchor ? next.indexOf(anchor) : -1);
   }
 
-  /** Re-point the editor after a structural edit, the moved item selected alone. The store drops
-   *  `arduTempEditWp` when the primary changes, so a view-mode editor is re-opened after it. */
+  /** The store drops `arduTempEditWp` when the primary changes, so a view-mode editor is re-opened after it. */
   function reselect(i: number, edit: () => void = () => {}) {
     const temp = get(arduTempEditWp) !== null;
     edit();

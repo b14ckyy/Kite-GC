@@ -738,8 +738,7 @@ async function loadSegments(segments: Waypoint[][], active: number): Promise<Mis
   return m;
 }
 
-/** Put a library mission on the map and mark it DB-synced. A plain mission goes into the active slot,
- *  a set replaces ALL slots. */
+/** A plain mission goes into the active slot, a set replaces ALL slots. */
 export async function missionLoadLibrary(wps: Waypoint[]): Promise<Mission> {
   const segments = splitMultiMission(wps);
   if (segments.length <= 1) {

@@ -3882,8 +3882,7 @@
   });
 
   // ── Mission recording link (deferred commit, ADR-041) ────────────────
-  // Captured at disarm (FC sync still reflects what was flown), linked at commit. INAV links silently when
-  // FC-synced; ArduPilot/PX4 have no provenance flag → linked only on explicit opt-in.
+  // Captured at disarm, linked at commit. INAV links silently when FC-synced; ArduPilot / PX4 only on opt-in (the capture sets no FC flag).
   interface EndedMissionSnapshot {
     system: 'inav' | 'ardupilot' | 'px4';
     inavWps: Waypoint[];
@@ -3915,7 +3914,7 @@
     return snap.system === 'inav' ? snap.inavWps.length > 0 : snap.arduWps.length > 0;
   }
 
-  /** Save the captured mission to the library (dedup) and link it to the committed flight. */
+  /** missionDbSave dedups by content hash: the id may be an existing row. */
   async function linkCapturedMission(flightId: number, snap: EndedMissionSnapshot): Promise<void> {
     let id: number;
     if (snap.system === 'inav') {
