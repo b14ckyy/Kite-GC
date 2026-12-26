@@ -131,10 +131,10 @@ export function placeNewFirstTakeoff(prev: readonly ArduWaypoint[], next: ArduWa
 }
 
 /** A first take-off turned into another location item keeps the place it was shown at, the start point: its
- *  own coordinates may be stale or 0/0. */
+ *  own coordinates may be stale or 0/0. A retype is a new object; an item of `prev` at that index was moved. */
 export function placeFormerFirstTakeoff(prev: readonly ArduWaypoint[], next: ArduWaypoint[], start: LatLon | null): ArduWaypoint[] {
   if (!start || prev.length !== next.length) return next;
-  const changed = firstTakeoffIndices(prev).filter((i) => cmdHasLocation(next[i].command) && !cmdIsTakeoff(next[i].command));
+  const changed = firstTakeoffIndices(prev).filter((i) => !prev.includes(next[i]) && cmdHasLocation(next[i].command) && !cmdIsTakeoff(next[i].command));
   if (changed.length === 0) return next;
   const lat = Math.round(start.lat * 1e7), lon = Math.round(start.lon * 1e7);
   const out = [...next];

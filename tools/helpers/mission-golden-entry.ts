@@ -263,6 +263,7 @@ function arduAnchor(): Section {
   const A = [-353625000, 1491645000] as const;
   const B = [-353618000, 1491652000] as const;
   const C = [-353612000, 1491660000] as const;
+  const tkA = item(22, ...A), wpB = item(16, ...B), wpC = item(16, ...C);
   const placeNew: Record<string, [ArduWaypoint[], ArduWaypoint[], LatLon | null]> = {
     'waypoint made a take-off': [[item(16, ...A), item(16, ...B)], [item(22, ...A), item(16, ...B)], S],
     'take-off inserted on top': [[item(16, ...A), item(16, ...B)], [item(84, 0, 0), item(16, ...A), item(16, ...B)], S],
@@ -274,6 +275,9 @@ function arduAnchor(): Section {
     'take-off made a DO item': [[item(22, ...A), item(16, ...B)], [item(178, 0, 0), item(16, ...B)], S],
     'length changed': [[item(22, ...A), item(16, ...B)], [item(16, ...A)], S],
     'no start point': [[item(22, ...A), item(16, ...B)], [item(16, ...A), item(16, ...B)], null],
+    // A move keeps the item objects, a retype makes a new one.
+    'waypoint moved over the take-off': [[tkA, wpB, wpC], [wpB, tkA, wpC], S],
+    'take-off retyped, the rest kept': [[tkA, wpB, wpC], [{ ...tkA, command: 16 }, wpB, wpC], S],
   };
 
   return {

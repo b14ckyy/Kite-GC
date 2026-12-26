@@ -106,6 +106,82 @@
           "param3": 0,
           "param4": 0
         }
+      ],
+      "take-off retyped, the rest kept": [
+        {
+          "alt": 50,
+          "autocontinue": true,
+          "command": 16,
+          "frame": 3,
+          "lat": -353634000,
+          "lon": 1491651000,
+          "param1": 0,
+          "param2": 0,
+          "param3": 0,
+          "param4": 0
+        },
+        {
+          "alt": 50,
+          "autocontinue": true,
+          "command": 16,
+          "frame": 3,
+          "lat": -353618000,
+          "lon": 1491652000,
+          "param1": 0,
+          "param2": 0,
+          "param3": 0,
+          "param4": 0
+        },
+        {
+          "alt": 50,
+          "autocontinue": true,
+          "command": 16,
+          "frame": 3,
+          "lat": -353612000,
+          "lon": 1491660000,
+          "param1": 0,
+          "param2": 0,
+          "param3": 0,
+          "param4": 0
+        }
+      ],
+      "waypoint moved over the take-off": [
+        {
+          "alt": 50,
+          "autocontinue": true,
+          "command": 16,
+          "frame": 3,
+          "lat": -353618000,
+          "lon": 1491652000,
+          "param1": 0,
+          "param2": 0,
+          "param3": 0,
+          "param4": 0
+        },
+        {
+          "alt": 50,
+          "autocontinue": true,
+          "command": 22,
+          "frame": 3,
+          "lat": -353625000,
+          "lon": 1491645000,
+          "param1": 0,
+          "param2": 0,
+          "param3": 0,
+          "param4": 0
+        },
+        {
+          "alt": 50,
+          "autocontinue": true,
+          "command": 16,
+          "frame": 3,
+          "lat": -353612000,
+          "lon": 1491660000,
+          "param1": 0,
+          "param2": 0,
+          "param3": 0,
+          "param4": 0
+        }
       ]
     },
     "placeNewFirstTakeoff": {
