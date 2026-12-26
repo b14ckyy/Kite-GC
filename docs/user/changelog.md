@@ -931,6 +931,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Terrain Analysis: an ArduPilot take-off without coordinates.** The profile ran from 0° / 0°
       to the first waypoint, and Kite downloaded the terrain data along that way. With a home
       position it now starts there, where the map shows the take-off. [#448]
+    - **`.waypoints` files and Mission Planner.** Kite read the file's home line as waypoint 1 and wrote
+      none itself, so Mission Planner took the first item, usually the take-off, as home. Both are fixed. [#PRNUM]
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
