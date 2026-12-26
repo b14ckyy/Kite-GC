@@ -14,10 +14,10 @@ documentation are all welcome.
     |---|---|
     | A new feature, a refactor, tooling or tests | **`development`** — the default; it becomes the version after 2.0 |
     | A fix for **Kite 2.0** (feature-frozen: betas, release candidates, final, patches) | **`release/2.0.x`** |
-    | A fix for the released **Kite 1.0** | **`release/1.0.x`** |
+    | A fix for a bug that exists **only** in the released **Kite 1.0** | **`release/1.0.x`** |
 
-    A fix goes on the **oldest** line that has the bug; the maintainer merges it forward into the
-    newer ones. GitHub proposes `master` as the base of a new pull request: change it, nothing is
+    A fix goes on the **newest** release line that has the bug; the maintainer merges it forward into
+    `development` and back-ports it to an older line. GitHub proposes `master` as the base of a new pull request: change it, nothing is
     developed on `master`. The [branching model](#branching-model) below has the details.
 
 ## Branching model
@@ -34,9 +34,9 @@ Kite uses three kinds of long-lived branches. Which one you target matters:
 ```
 feat/my-feature ──▶ development ──▶ master ──▶ release/2.0.x ──▶ v2.0.0-rc1 … v2.0.0 … v2.0.2
                          ▲          (snapshot)  (feature freeze)              (tags)
-                         │                            ▲
-                         └──────── merge-up ───────────┴──── release/1.0.x
-                                        fixes flow upwards
+                         │                            │
+                         └──────── merge-up ───────────┤
+                                                      └── back-port ──▶ release/1.0.x
 ```
 
 **Nobody commits to `master`, `development` or a release branch directly** — not even the
@@ -46,10 +46,12 @@ comment.
 **Where your branch lives** depends on your access: maintainers create `feat/*` branches in the main
 repository, everyone else forks and opens the PR from the fork. The workflow is otherwise identical.
 
-**Fixes for an already-released version** go on the **oldest** release branch that has the bug
-(`release/1.0.x` for a bug that exists in 1.0) and are merged **upwards** afterwards — into the newer
-release line, if there is one, and into `development` — so nothing is lost and nothing is fixed twice.
-Base the PR on the release branch, not on `development`, and say so in the description.
+**Fixes for an already-released version** go on the **newest** release branch that has the bug
+(`release/2.0.x` for a bug that exists in 2.0, also when 1.0 has it too) and are merged **up** into
+`development` afterwards, so a newer version never misses a fix. An older line still in maintenance
+gets the fix as a **back-port** in a pull request of its own, which names the original commit. A bug
+that exists only in an older line is fixed there alone. Base the PR on the release branch, not on
+`development`, and say so in the description.
 
 Release lines are maintained for a while: a feature release receives patches until the **second**
 feature release after it has shipped (1.0.x until 2.1.0 — see [Release support](../release-support.md)),
@@ -59,8 +61,8 @@ a glance which lines a fix belongs to.
 **Documentation follows the same branches.** Each release branch is the source of that version's pages
 on this site — the version dropdown maps one entry to one release line, and **Dev** to `development`.
 A change to these pages that touches no code — a correction, a clarification, a missing note — therefore
-targets the **release branch of the version it describes** and reaches the newer lines with the same
-merge-up as a code fix. Documentation *for a new or changed feature* belongs in the same branch as the
+targets the **release branch of the version it describes**; from the newest release line it reaches
+`development` with the same merge-up as a code fix. Documentation *for a new or changed feature* belongs in the same branch as the
 feature and reaches a release line together with it. The changelog is kept once for all released
 versions: the newest release line renders it, the older versions' Changelog pages lead there.
 
