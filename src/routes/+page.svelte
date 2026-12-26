@@ -157,7 +157,7 @@
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
   import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, loadArduMissionFromFile, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduResetLaunch, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -2451,6 +2451,7 @@
       const cls = knownVehicleClass(m.vehicle_class);
       if (cls) setArduVehicleClass(cls);
       arduMission.set(wps);
+      arduResetLaunch(m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null);
       arduSelectedWpIndex.set(-1);
       arduLoadedMissionId.set(m.id);
       arduClearUndoHistory();
@@ -2488,7 +2489,7 @@
           if (get(pendingSystemSwitch)) confirmSystemSwitch('keep');
           if (get(autopilotSystem) === 'inav') return;
         }
-        loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null);
+        loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : null);
       }
       frameMissionOnMap();
     } catch (e) {
@@ -2938,6 +2939,8 @@
             // the active autopilot system).
             switchAutopilotSystemForReplay(linkedSys);
             arduMission.set(JSON.parse(linked.waypoints_json) as ArduWaypoint[]);
+            // The replay start stands in for a missing start point: no fresh seed here.
+            arduResetLaunch(linked.home_lat != null && linked.home_lon != null ? { lat: linked.home_lat, lon: linked.home_lon } : null, false);
             arduSelectedWpIndex.set(-1);
             arduLoadedMissionId.set(linked.id);
           }

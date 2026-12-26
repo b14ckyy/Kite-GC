@@ -10,17 +10,17 @@ import { autopilotSystem } from './autopilotContext';
 import { connection } from './connection';
 import { telemetry } from './telemetry';
 import { homePosition } from './home';
-import { arduMission } from './missionArdupilot';
+import { arduMission, arduLaunchPoint } from './missionArdupilot';
 import { isArmed, isValidGpsCoordinate } from '$lib/helpers/telemetry';
 import {
-  resolveArduTakeoffAnchor, anchorChanged, arduTakeoffPositions, firstTakeoffPos, distanceM,
-  type ArduAnchorInputs, type ArduTakeoffAnchor,
+  resolveArduTakeoffAnchor, anchorChanged, arduTakeoffPositions, firstTakeoffPos, firstTakeoffIndices, distanceM,
+  type ArduAnchorInputs, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon,
 } from '$lib/helpers/arduTakeoffAnchor';
 
 const DEAD_BAND_M = 0.5;
 
 export const arduTakeoffAnchor: Readable<ArduTakeoffAnchor | null> = readable<ArduTakeoffAnchor | null>(null, (set) => {
-  const inp: ArduAnchorInputs = { system: 'inav', connected: false, statusSeen: false, armed: false, fcHome: null, vehicle: null, replayHome: null };
+  const inp: ArduAnchorInputs = { system: 'inav', connected: false, statusSeen: false, armed: false, fcHome: null, vehicle: null };
   let last: ArduTakeoffAnchor | null = null;
   let ready = false;
   const update = () => {
@@ -35,7 +35,6 @@ export const arduTakeoffAnchor: Readable<ArduTakeoffAnchor | null> = readable<Ar
     connection.subscribe((c) => { inp.connected = c.status === 'connected'; update(); }),
     homePosition.subscribe((h) => {
       inp.fcHome = h.set && h.source === 'fc' ? { lat: h.lat, lon: h.lon } : null;
-      inp.replayHome = h.set && h.source === 'replay' ? { lat: h.lat, lon: h.lon } : null;
       update();
     }),
     telemetry.subscribe((t) => {
@@ -50,11 +49,38 @@ export const arduTakeoffAnchor: Readable<ArduTakeoffAnchor | null> = readable<Ar
   return () => { for (const u of unsubs) u(); };
 });
 
+const sameLatLon = (a: LatLon | null, b: LatLon | null) => a === b || (!!a && !!b && a.lat === b.lat && a.lon === b.lon);
+
+/** The no-anchor fallback for `arduTakeoffPositions`; emits only when a point changes (FC home re-sends
+ *  would otherwise re-render every consumer). */
+export const arduTakeoffFallback: Readable<ArduTakeoffFallback> = readable<ArduTakeoffFallback>(
+  { planned: null, replayHome: null },
+  (set) => {
+    let cur: ArduTakeoffFallback = { planned: null, replayHome: null };
+    const put = (next: ArduTakeoffFallback) => {
+      if (sameLatLon(cur.planned, next.planned) && sameLatLon(cur.replayHome, next.replayHome)) return;
+      cur = next;
+      set(next);
+    };
+    const u1 = arduLaunchPoint.subscribe((p) => put({ ...cur, planned: p }));
+    const u2 = homePosition.subscribe((h) => put({ ...cur, replayHome: h.set && h.source === 'replay' ? { lat: h.lat, lon: h.lon } : null }));
+    return () => { u1(); u2(); };
+  },
+);
+
+/** The movable launch marker of a mission without a first take-off: offline only (connected or in a replay
+ *  the "H" / the aircraft is the reference; the point is kept for later). */
+export const arduLaunchMarkerShown: Readable<boolean> = derived(
+  [autopilotSystem, arduMission, connection, homePosition, arduLaunchPoint],
+  ([s, wps, c, h, lp]) => s === 'ardupilot' && !!lp && wps.length > 0 && firstTakeoffIndices(wps).length === 0
+    && c.status !== 'connected' && !(h.set && h.source === 'replay'),
+);
+
 /** A stand-in this close to the FC home sits on the "H". */
 const STAND_IN_ON_HOME_M = 20;
 
-/** The round stand-in marker sits on the green "H": the "H" is hidden in 2D and 3D. A home elsewhere (stale
- *  after a landing away, or moved by command) stays visible next to it. */
+/** The round stand-in marker sits on the green "H": the 2D "H" is hidden. A home elsewhere (stale after a
+ *  landing away, or moved by command) stays visible next to it. */
 export const arduTakeoffStandIn: Readable<boolean> = derived(
   [arduTakeoffAnchor, arduMission, homePosition],
   ([a, wps, h]) => {

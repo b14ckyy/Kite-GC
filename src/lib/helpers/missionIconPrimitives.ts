@@ -187,6 +187,15 @@ export function genericSpec(num: number, label: string, c: WpColor): WpIconSpec 
   };
 }
 
+/** The orange "L" planned launch / home reference (2D). Same look as INAV's launch marker. */
+export function launchMarkerIcon(): L.DivIcon {
+  return L.divIcon({
+    className: 'launch-marker',
+    html: '<div style="background:#f39c12;width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;"><span style="transform:rotate(45deg);color:#fff;font-size:11px;font-weight:bold;line-height:1;">L</span></div>',
+    iconSize: [22, 22], iconAnchor: [11, 22],
+  });
+}
+
 // ── 2D wrapper ──────────────────────────────────────────────────────────────
 
 /** Build a 2D Leaflet divIcon from a spec. The anchor class drives the CSS transform-origin so the

@@ -21,9 +21,9 @@
     arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
     arduVehicleClass, setArduVehicleClass,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    serializeWaypoints, parseWaypoints, parsePlanFile, planVehicleClass, loadArduMissionFromFile,
+    serializeWaypoints, parseWaypoints, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
     type ArduWaypoint,
-    framesForUpload, arduTempEditWp, arduWpListPick,
+    framesForUpload, arduTempEditWp, arduWpListPick, arduLaunchPoint,
   } from '$lib/stores/missionArdupilot';
   import { missionTransfer, runMissionTransfer } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
@@ -38,8 +38,8 @@
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
-  import { arduTakeoffPositions, arduItemPos } from '$lib/helpers/arduTakeoffAnchor';
-  import { arduTakeoffAnchor } from '$lib/stores/arduTakeoffAnchor';
+  import { arduTakeoffPositions, arduItemPos, arduEffectiveStart } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
@@ -195,7 +195,7 @@
       // WPL text never starts with a brace.
       const isPlan = content.trimStart().startsWith('{');
       const wps = isPlan ? parsePlanFile(content) : parseWaypoints(content);
-      loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null);
+      loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : null);
       statusMessage = $t('mission.loaded', { values: { count: wps.length } });
       frameMissionOnMap();
     } catch (e) {
@@ -216,6 +216,11 @@
 
   /** Save the current ArduPilot/PX4 mission to the DB library (dedup by content hash). Mirrors the
    *  INAV panel's save-to-library: NEW vs OVERWRITE driven by `arduLoadedMissionId`. */
+  /** The library row's home: the planned start point (ArduPilot only; PX4 keeps none). */
+  function startHome(fmt: string) {
+    return fmt === 'ardupilot' ? arduEffectiveStart(get(arduMission), get(arduLaunchPoint)) : null;
+  }
+
   async function handleSaveToLibrary() {
     const wps = get(arduMission);
     if (wps.length === 0) return;
@@ -236,7 +241,7 @@
         if (ans == null) return;
         if (ans === 'overwrite') {
           const existing = await missionDbGet(id, dbPath);
-          const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt });
+          const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt, home: startHome(fmt) });
           const collide = await missionDbFindByHash(input.content_hash, dbPath);
           if (collide && collide.id !== id) {
             arduLoadedMissionId.set(collide.id);
@@ -253,7 +258,7 @@
         }
       }
 
-      const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt });
+      const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: startHome(fmt) });
       const collide = await missionDbFindByHash(input.content_hash, dbPath);
       if (collide) {
         arduLoadedMissionId.set(collide.id);
@@ -263,7 +268,7 @@
       }
       const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
       if (!res) return;
-      const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt });
+      const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt, home: startHome(fmt) });
       const newId = await missionDbSave(named, dbPath);
       arduLoadedMissionId.set(newId);
       markArduMissionSynced('db', wps);
@@ -372,7 +377,7 @@
   // commands are its modifiers (indented sub-rows, numbered — ArduPilot numbers every item).
   let groups = $derived(groupArduMission(currentMission));
   // ArduPilot take-offs where the map shows them (stats, list focus); null on PX4.
-  const takeoffPositions = $derived(currentSystem === 'ardupilot' ? arduTakeoffPositions(currentMission, $arduTakeoffAnchor) : null);
+  const takeoffPositions = $derived(currentSystem === 'ardupilot' ? arduTakeoffPositions(currentMission, $arduTakeoffAnchor, $arduTakeoffFallback) : null);
 
   function frameLabel(frame: number): string {
     if (frame === MAV_FRAME_GLOBAL) return 'AMSL';

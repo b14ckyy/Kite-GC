@@ -38,13 +38,13 @@
   } from '$lib/stores/mission';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import {
-    arduMission, arduUpdateWp, arduRecordUndo, arduBeginUndoGroup, arduEndUndoGroup,
+    arduMission, arduUpdateWp, arduRecordUndo, arduBeginUndoGroup, arduEndUndoGroup, arduLaunchPoint,
     MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import { arduToInavIndexed } from '$lib/helpers/missionConverter';
   import { homePosition } from '$lib/stores/home';
-  import { arduTakeoffAnchor } from '$lib/stores/arduTakeoffAnchor';
+  import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduTakeoffPositions, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
   import {
     terrainAnalysis,
@@ -110,7 +110,7 @@
   const arduConv = $derived(isInav ? null : arduToInavIndexed($arduMission));
   // ArduPilot take-offs sit where the map shows them (helpers/arduTakeoffAnchor); the centroid estimate is no
   // place for a profile, so such a take-off stays out of the route.
-  const arduTk = $derived($autopilotSystem === 'ardupilot' ? arduTakeoffPositions($arduMission, $arduTakeoffAnchor) : null);
+  const arduTk = $derived($autopilotSystem === 'ardupilot' ? arduTakeoffPositions($arduMission, $arduTakeoffAnchor, $arduTakeoffFallback) : null);
   const arduTkPos = (j: number) => {
     const p = arduConv && arduTk ? arduTk.get(arduConv.srcIdx[j]) : null;
     return p && p.kind !== 'centroid' ? p : null;
@@ -142,23 +142,31 @@
     if (!h.set || takeoffsInPlace.size === 0) return wps;
     return wps.map((w, j) => (takeoffsInPlace.has(j) ? { ...w, lat: fromDeg(h.lat), lon: fromDeg(h.lon) } : w));
   });
-  // Relative altitudes are home-referenced. ArduPilot without an FC home: the first take-off's position, so a
-  // planned take-off spot gives a terrain analysis without a vehicle.
+  // Relative altitudes are home-referenced. ArduPilot without an FC home: the first take-off, else the planned
+  // start point, so a planned spot gives a terrain analysis without a vehicle. Never the 'manual' home: it
+  // mirrors INAV's launch point.
+  const arduStart = $derived.by<{ lat: number; lng: number } | null>(() => {
+    if (!arduTk) return null;
+    const f = firstTakeoffPos(arduTk);
+    if (f && f.kind !== 'centroid') return { lat: f.lat, lng: f.lon };
+    return $arduLaunchPoint ? { lat: $arduLaunchPoint.lat, lng: $arduLaunchPoint.lon } : null;
+  });
   const effLaunch = $derived.by<{ lat: number; lng: number } | null>(() => {
     if (isInav) return $launchPoint ? { lat: $launchPoint.lat, lng: $launchPoint.lng } : null;
     const h = $homePosition;
-    if (arduTk && !(h.set && h.source === 'fc')) {
-      const f = firstTakeoffPos(arduTk);
-      if (f && f.kind !== 'centroid') return { lat: f.lat, lng: f.lon };
+    if (arduTk) {
+      if (h.set && h.source === 'fc') return { lat: h.lat, lng: h.lon };
+      return arduStart ?? (h.set && h.source === 'replay' ? { lat: h.lat, lng: h.lon } : null);
     }
     return h.set ? { lat: h.lat, lng: h.lon } : null;
   });
 
   // RF obstacle analysis needs a ground origin (the GCS antenna ≈ launch/home). When no FC home is set
-  // (offline ArduPilot planning), fall back to a NAV_TAKEOFF waypoint's location; if neither exists we
+  // (offline planning), fall back to the take-off (ArduPilot: or the planned start point); if neither exists we
   // can't anchor the rays → show a hint instead of guessing (a wrong origin gives misleading shadows).
   const arduTakeoff = $derived.by<{ lat: number; lng: number } | null>(() => {
     if (isInav) return null;
+    if (arduTk) return arduStart;
     const tk = $arduMission.find((w) => w.command === MAV_CMD_NAV_TAKEOFF && (w.lat !== 0 || w.lon !== 0));
     return tk ? { lat: tk.lat / 1e7, lng: tk.lon / 1e7 } : null;
   });

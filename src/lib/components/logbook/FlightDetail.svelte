@@ -11,7 +11,8 @@
   import type { Flight, LibraryMission, BatteryPack, Vehicle } from '$lib/stores/flightlogTypes';
   import type { InterfaceSettings } from '$lib/stores/settings';
   import { mission, missionFlags, loadedMissionId, markMissionSynced, filledMissionCount } from '$lib/stores/mission';
-  import { arduMission, arduLoadedMissionId } from '$lib/stores/missionArdupilot';
+  import { arduMission, arduLoadedMissionId, arduLaunchPoint } from '$lib/stores/missionArdupilot';
+  import { arduEffectiveStart } from '$lib/helpers/arduTakeoffAnchor';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import { batteryManagerOpen, batteryManagerSelectedId, normalizeSerial, normalizeSerialInput, normalizeSerialList, serialTokens } from '$lib/stores/batteryManager';
   import { vehicleManagerOpen, vehicleManagerSelectedId, vehicleManagerCreatePrefill, normalizeCraftName, vehicleLibraryChanged } from '$lib/stores/vehicleManager';
@@ -253,7 +254,8 @@
         const fmt = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
         missionId = get(arduLoadedMissionId);
         if (missionId == null) {
-          const input = await buildArduMissionInput(get(arduMission), { name: defaultMissionName(), format: fmt });
+          const home = fmt === 'ardupilot' ? arduEffectiveStart(get(arduMission), get(arduLaunchPoint)) : null;
+          const input = await buildArduMissionInput(get(arduMission), { name: defaultMissionName(), format: fmt, home });
           const collide = await missionDbFindByHash(input.content_hash, dbPath);
           missionId = collide ? collide.id : await missionDbSave(input, dbPath);
           arduLoadedMissionId.set(missionId);

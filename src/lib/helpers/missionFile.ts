@@ -74,6 +74,7 @@ export async function importMissionFile(
         notes: body.notes ?? null,
         format: body.format,
         vehicleClass: body.vehicle_class ?? null,
+        home: body.home_lat != null && body.home_lon != null ? { lat: body.home_lat, lon: body.home_lon } : null,
       })
     : await buildMissionInput(body.waypoints as Waypoint[], {
         name: body.name,

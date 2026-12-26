@@ -21,7 +21,7 @@
   import {
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduVehicleClass,
     arduSelectWpSingle, arduToggleWpSelection, arduClearWpSelection,
-    arduUpdateWp, arduRemoveWp, arduAddWp, arduRecordUndo, arduTranslateWps,
+    arduUpdateWp, arduRemoveWp, arduAddWp, arduRecordUndo, arduTranslateWps, arduSetEdited, arduLaunchPoint,
     groupArduMission, groupEndIndex, type ArduGroup,
     MAV_CMD_NAV_WAYPOINT,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
@@ -49,8 +49,9 @@
   import { settings } from '$lib/stores/settings';
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
-  import { arduTakeoffAnchor } from '$lib/stores/arduTakeoffAnchor';
-  import { arduTakeoffPositions, type ArduTakeoffAnchor, type TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from '$lib/stores/arduTakeoffAnchor';
+  import { arduTakeoffPositions, type ArduTakeoffAnchor, type ArduTakeoffFallback, type TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
+  import { launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
@@ -123,6 +124,30 @@
     lastAnchorKind = kind;
     anchorKind = kind;
   });
+
+  // Planned start point: places a 0/0 first take-off (via the fallback) and, for a mission without a first
+  // take-off, is the draggable "L" of INAV's layer (offline only). A drag moves the point, not the mission.
+  let currentFallback = $state<ArduTakeoffFallback>(get(arduTakeoffFallback));
+  let currentLaunch = $state(get(arduLaunchPoint));
+  let launchShown = $state(get(arduLaunchMarkerShown));
+  let launchMarker: L.Marker | undefined;
+  function renderLaunchMarker() {
+    const lp = currentLaunch;
+    if (!launchShown || !lp) {
+      if (launchMarker) { map.removeLayer(launchMarker); launchMarker = undefined; }
+      return;
+    }
+    if (launchMarker) { launchMarker.setLatLng([lp.lat, lp.lon]); return; }
+    launchMarker = L.marker([lp.lat, lp.lon], { draggable: true, zIndexOffset: 500, icon: launchMarkerIcon() }).addTo(map);
+    launchMarker.bindTooltip($t('missionLayer.launchReference'), { direction: 'top', offset: [0, -20] });
+    launchMarker.on('dragend', () => {
+      const p = launchMarker?.getLatLng();
+      if (p) arduLaunchPoint.set({ lat: p.lat, lon: wrapLng(p.lng) });
+    });
+  }
+  const unsubFallback = arduTakeoffFallback.subscribe(f => { currentFallback = f; });
+  const unsubLaunch = arduLaunchPoint.subscribe(p => { currentLaunch = p; renderLaunchMarker(); });
+  const unsubLaunchShown = arduLaunchMarkerShown.subscribe(s => { launchShown = s; renderLaunchMarker(); });
 
   /** Permanent on-map reference label (edit mode): altitude + frame, plus a compact summary of the
    *  command's key params (loiter radius/time, hold, …) — the ArduPilot/PX4 counterpart to INAV's
@@ -308,7 +333,7 @@
       if (g.anchor) flat.push(g.anchor);
       for (const m of g.modifiers) flat.push(m.wp);
     }
-    arduMission.set(flat);
+    arduSetEdited(flat);
     reselect(newAnchor);
   }
 
@@ -489,7 +514,7 @@
     markersByIdx.clear();
     anchorBound.markers = []; anchorBound.lines = []; anchorBound.fpSlots = []; anchorBound.popup = false;
     if (wps.length === 0) { closeEditorPopup(map, popupState); return; }
-    const tk = currentSystem === 'ardupilot' ? arduTakeoffPositions(wps, anchor) : null;
+    const tk = currentSystem === 'ardupilot' ? arduTakeoffPositions(wps, anchor, currentFallback) : null;
     const anchored = (idx: number) => {
       const k = tk?.get(idx)?.kind;
       return k === 'standIn' || k === 'home';
@@ -520,13 +545,13 @@
           if (anchored(i)) anchorBound.fpSlots.push(fpPositions.length);
           fpPositions.push(latLng); fpWpIndices.push(i);
         }
-        // Armed: the "H" marker stands for the take-off (the jump block below never applies to a location item).
+        // Armed or a replay start: the "H" stands for the take-off (the jump block below never applies here).
         if (tkKind === 'home') continue;
 
-        // ArduPilot: only a take-off at its own (or estimated) spot is draggable. PX4: when it has a
+        // ArduPilot: only a take-off at its own, planned or estimated spot is draggable. PX4: when it has a
         // coordinate or while offline. Non-interactive while the pattern generator is open.
         const draggable = editing && !patternActive && (tkKind !== undefined
-          ? tkKind === 'stored' || tkKind === 'centroid'
+          ? tkKind === 'stored' || tkKind === 'planned' || tkKind === 'centroid'
           : !isTakeoff || wp.lat !== 0 || wp.lon !== 0 || !conn);
         const inSel = currentSelSet.has(i); // any selected → red icon (matches the INAV layer)
         const marker = L.marker(latLng, {
@@ -683,6 +708,11 @@
       }
     }
     anchorBound.fp = fpPositions;
+    // Planned start → first location (orange dashed, as on INAV).
+    if (launchShown && currentLaunch && fpPositions.length > 0) {
+      L.polyline([[currentLaunch.lat, currentLaunch.lon], fpPositions[0]], { color: '#f39c12', weight: 2, opacity: 0.7, dashArray: '6 5' })
+        .addTo(missionGroup);
+    }
 
     // Editor popup for the selected group, anchored on its primary waypoint; in view mode only after the
     // panel's pencil.
@@ -778,7 +808,7 @@
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void connected; void $arduTempEditWp;
-    void currentSystem; void anchorKind;
+    void currentSystem; void anchorKind; void currentFallback; void launchShown; void currentLaunch;
     // Home places only PX4 take-offs; on ArduPilot the anchor carries it and moves in place.
     if (currentSystem !== 'ardupilot') void currentHome;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, connected, currentAnchor); syncBatchPopup(); };
@@ -786,7 +816,8 @@
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubSystem(); unsubConn(); unsubAnchor();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubSystem(); unsubConn(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubLaunchShown();
+    if (launchMarker) map.removeLayer(launchMarker);
     map.off('click', onMapClick);
     map.off('move zoomend', placeBatchPopup);
     closeEditorPopup(map, popupState);

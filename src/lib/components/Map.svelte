@@ -51,11 +51,11 @@
   import CustomMapCoverageLayer from "./CustomMapCoverageLayer.svelte";
   import CustomShapesLayer, { type CustomHit } from "./CustomShapesLayer.svelte";
   import { homePosition, homeMarkerShown, vehicleHomes, type VehicleHome } from "$lib/stores/home";
-  import { arduTakeoffStandIn, arduTakeoffAnchor } from "$lib/stores/arduTakeoffAnchor";
+  import { arduTakeoffStandIn, arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from "$lib/stores/arduTakeoffAnchor";
   import { arduTakeoffPositions, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
   import { editMode, geoWaypoints, launchPoint, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
   import { autopilotSystem } from "$lib/stores/autopilotContext";
-  import { arduMission, arduVehicleClass, arduEditMode, detectVehicleClass, arduMissionsByVehicle, arduSetWpSelection, arduSelectedWpIndex, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduVehicleClass, arduEditMode, detectVehicleClass, arduMissionsByVehicle, arduSetWpSelection, arduSelectedWpIndex, arduLaunchPoint, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { activeSurveyPattern } from "$lib/stores/surveyPattern.svelte";
   import { guidedActive, guidedTarget, guidedTargets, activeMode, guidedParams, fcLoiterRadius, type GuidedParams } from "$lib/controllers/vehicleControl";
   import { guidedClickArmed, mapClickOwnedByEditor, guidedTargetMultirotor, sendGuidedTarget } from "$lib/controllers/guidedClick";
@@ -2374,8 +2374,10 @@
     } else {
       // ArduPilot take-offs where the map shows them, not at their stored coordinates.
       const wps = get(arduMission);
-      const tk = get(autopilotSystem) === 'ardupilot' ? arduTakeoffPositions(wps, get(arduTakeoffAnchor)) : null;
+      const tk = get(autopilotSystem) === 'ardupilot' ? arduTakeoffPositions(wps, get(arduTakeoffAnchor), get(arduTakeoffFallback)) : null;
       for (const p of arduMissionPoints(wps, tk)) pts.push(L.latLng(p.lat, p.lon));
+      const lp = get(arduLaunchPoint);
+      if (lp && get(arduLaunchMarkerShown)) pts.push(L.latLng(lp.lat, lp.lon));
     }
     // Only the authoritative FC home (source 'fc'). The 'manual' home mirrors the INAV launchPoint
     // (already folded in above for INAV) — including it for ArduPilot dragged a stale INAV-planning

@@ -93,13 +93,13 @@
   } from "$lib/stores/mission";
   import { wpIconSpec, type WpIconSpec } from "$lib/helpers/missionIcons";
   import {
-    arduMission, arduTempEditWp, type ArduWaypoint,
+    arduMission, arduTempEditWp, arduLaunchPoint, type ArduWaypoint,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT, MAV_CMD_DO_JUMP,
   } from "$lib/stores/missionArdupilot";
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
   import { arduWpIconSpec, arduTakeoffStandInSpec } from "$lib/helpers/missionIconsArdupilot";
-  import { arduTakeoffAnchor, arduTakeoffStandIn } from "$lib/stores/arduTakeoffAnchor";
-  import { arduTakeoffPositions, arduMissionPoints, firstTakeoffPos, anchorChanged, type ArduTakeoffAnchor, type TakeoffPos } from "$lib/helpers/arduTakeoffAnchor";
+  import { arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from "$lib/stores/arduTakeoffAnchor";
+  import { arduTakeoffPositions, arduMissionPoints, firstTakeoffPos, anchorChanged, type ArduTakeoffAnchor, type ArduTakeoffFallback, type TakeoffPos } from "$lib/helpers/arduTakeoffAnchor";
   import { MISSION_PATH_COLOR } from "$lib/helpers/missionIconPrimitives";
   import { autopilotSystem, type AutopilotSystem } from "$lib/stores/autopilotContext";
   import { frameMissionSignal, frameFleetSignal, onWaypointFocus, type WaypointFocus } from "$lib/stores/mapCamera";
@@ -336,9 +336,11 @@
   // ArduPilot take-off anchor: acted on past the same ~1 m as home, for the same flicker.
   let curArduAnchor3d: ArduTakeoffAnchor | null = null;
   let actedArduAnchor3d: ArduTakeoffAnchor | null = null;
-  let curStandIn3d = false;
+  let curArduFallback3d: ArduTakeoffFallback = { planned: null, replayHome: null };
+  let curLaunchShown3d = false;
   let unsubArduAnchor3d: (() => void) | undefined;
-  let unsubStandIn3d: (() => void) | undefined;
+  let unsubArduFallback3d: (() => void) | undefined;
+  let unsubLaunchShown3d: (() => void) | undefined;
 
   // Live trail — driven entirely by `liveTrack` (full history since arm), so it renders whenever 3D opens, at
   // the right height once the geoid offset is known. Finalized runs are static polylines; the growing run
@@ -914,8 +916,10 @@
     } else {
       // ArduPilot take-offs where the map shows them, not at their stored coordinates.
       const wps = get(arduMission);
-      const tk = get(autopilotSystem) === 'ardupilot' ? arduTakeoffPositions(wps, get(arduTakeoffAnchor)) : null;
+      const tk = get(autopilotSystem) === 'ardupilot' ? arduTakeoffPositions(wps, get(arduTakeoffAnchor), get(arduTakeoffFallback)) : null;
       for (const p of arduMissionPoints(wps, tk)) carts.push(Cesium.Cartesian3.fromDegrees(p.lon, p.lat));
+      const lp = get(arduLaunchPoint);
+      if (lp && get(arduLaunchMarkerShown)) carts.push(Cesium.Cartesian3.fromDegrees(lp.lon, lp.lat));
     }
     // Only the authoritative FC home (source 'fc'); the 'manual' home mirrors the INAV launchPoint
     // (handled above for INAV) and would drag a stale INAV-planning launch into an ArduPilot fit.
@@ -1738,11 +1742,8 @@
       actedArduAnchor3d = a;
       if (curArduMission.length) scheduleMissionRender();
     });
-    // One icon per spot: the take-off stand-in replaces the "H".
-    unsubStandIn3d = arduTakeoffStandIn.subscribe((s) => {
-      curStandIn3d = s;
-      if (homeEntity) { homeEntity.show = !s; viewer?.scene.requestRender(); }
-    });
+    unsubArduFallback3d = arduTakeoffFallback.subscribe((f) => { curArduFallback3d = f; if (curArduMission.length) scheduleMissionRender(); });
+    unsubLaunchShown3d = arduLaunchMarkerShown.subscribe((s) => { curLaunchShown3d = s; if (curArduMission.length) scheduleMissionRender(); });
 
     // Foreign-vehicle contacts: click to select (sync with list/2D), hover → pointer cursor.
     radar3dPickHandler = new Cesium.ScreenSpaceEventHandler(viewer.canvas);
@@ -1915,7 +1916,8 @@
     unsubArduMission?.();
     unsubAutopilot?.();
     unsubArduAnchor3d?.();
-    unsubStandIn3d?.();
+    unsubArduFallback3d?.();
+    unsubLaunchShown3d?.();
     unsubLiveTrack?.();
     unsubConnection?.();
     unsubFrameMission3d?.();
@@ -4210,7 +4212,6 @@
       // resolution), and a label is not clamped with it.
       homeEntity = viewer.entities.add({
         position,
-        show: !curStandIn3d,
         billboard: {
           image: fleet3dHomeBadge('#27ae60', HOME3D_PX),
           width: HOME3D_PX,
@@ -5283,11 +5284,13 @@
   }
 
   /** Signature of the inputs that drive the ArduPilot altitude resolution (positions + frames + home + link + anchor). */
-  function arduAltInputSig(wps: ArduWaypoint[], anchor: ArduTakeoffAnchor | null): string {
+  function arduAltInputSig(wps: ArduWaypoint[], anchor: ArduTakeoffAnchor | null, fb: ArduTakeoffFallback | null): string {
     const h = curHome3d;
     const conn = get(connection).status === 'connected' ? 1 : 0;
     const parts: string[] = [`H${h.set ? 1 : 0},${h.source},${h.lat.toFixed(7)},${h.lon.toFixed(7)},${h.alt},${homeShift3d}`, `C${conn}`];
     if (anchor) parts.push(`A${anchor.kind},${anchor.lat.toFixed(7)},${anchor.lon.toFixed(7)}`);
+    if (fb?.planned) parts.push(`P${fb.planned.lat.toFixed(7)},${fb.planned.lon.toFixed(7)}`);
+    if (fb?.replayHome) parts.push(`R${fb.replayHome.lat.toFixed(7)},${fb.replayHome.lon.toFixed(7)}`);
     for (let i = 0; i < wps.length; i++) {
       const w = wps[i];
       parts.push(`${i}:${w.command},${w.frame},${w.lat},${w.lon},${w.alt}`);
@@ -5304,23 +5307,25 @@
     const geoidRef = g ? { lat: g.lat / 1e7, lon: g.lon / 1e7 } : (curHome3d.set ? { lat: curHome3d.lat, lon: curHome3d.lon } : null);
 
     // ArduPilot take-off positions (helpers/arduTakeoffAnchor); PX4 keeps its own rule below.
-    const anchor = curAutopilotSystem === 'ardupilot' ? curArduAnchor3d : null;
-    const tk = curAutopilotSystem === 'ardupilot' ? arduTakeoffPositions(wps, anchor) : null;
+    const ardu = curAutopilotSystem === 'ardupilot';
+    const anchor = ardu ? curArduAnchor3d : null;
+    const fb = ardu ? curArduFallback3d : null;
+    const tk = fb ? arduTakeoffPositions(wps, anchor, fb) : null;
 
     // Reuse the cached terrain resolution (home-ref + per-WP grounds) when the altitude-relevant inputs
     // are unchanged (e.g. a 3D re-open); only the cheap model build re-runs. Otherwise resolve.
-    const altSig = arduAltInputSig(wps, anchor);
+    const altSig = arduAltInputSig(wps, anchor, fb);
     let alts: Map<number, ArduWpAlt>;
     let homeRefMsl: number | null;
     if (arduAltCache && arduAltCache.sig === altSig) {
       ({ alts, homeRefMsl } = arduAltCache);
     } else {
       // REL reference: the FC home MSL only when it's the authoritative FC home — a 'manual' home (stale
-      // INAV-launch mirror, alt ≈ 0) anchors REL altitudes at sea level → WPs sink. Without one we
-      // sample the terrain under the first take-off (ArduPilot) / a positioned take-off or the centroid.
+      // INAV-launch mirror, alt ≈ 0) anchors REL altitudes at sea level → WPs sink. Without one: the terrain
+      // under the first take-off or the planned start (ArduPilot), else a positioned take-off or the centroid.
       homeRefMsl = (curHome3d.set && curHome3d.source === 'fc') ? curHome3d.alt + homeShift3d : null;
       if (homeRefMsl == null) {
-        const ref = (tk && firstTakeoffPos(tk)) || arduTakeoffLatLon3d(wps);
+        const ref = (tk && firstTakeoffPos(tk)) || fb?.planned || arduTakeoffLatLon3d(wps);
         if (ref) {
           homeRefMsl = await invoke<number | null>('terrain_elevation', { lat: ref.lat, lon: ref.lon });
           if (token !== missionRenderToken) return null;
@@ -5349,15 +5354,15 @@
           if (cmdHasLocation(wp.command)) { fp.push(p); fpIdx.push(i); }
           const displayNum = i + 1;
           const tkKind = tk?.get(i)?.kind;
-          // Armed: the "H" stands for the take-off; the path still starts there.
-          if (tkKind !== 'home') {
-            model.wps.push({
-              lat: p.lat, lon: p.lon, altMsl: p.altMsl, ground: a.ground,
-              spec: tkKind === 'standIn' ? arduTakeoffStandInSpec(false) : arduWpIconSpec(wp, displayNum, false),
-              active: curActiveWp3d > 0 && displayNum === curActiveWp3d,
-              greyed: false,
-            });
-          }
+          // Unlike 2D the take-off stays visible: it floats at its climb height above its anchor, the "H" stays on
+          // the ground. Anchored, it is the round marker (a teardrop would suggest it can be moved).
+          const anchoredTk = tkKind === 'standIn' || tkKind === 'home';
+          model.wps.push({
+            lat: p.lat, lon: p.lon, altMsl: p.altMsl, ground: a.ground,
+            spec: anchoredTk ? arduTakeoffStandInSpec(false) : arduWpIconSpec(wp, displayNum, false),
+            active: curActiveWp3d > 0 && displayNum === curActiveWp3d,
+            greyed: false,
+          });
         }
       }
 
@@ -5376,6 +5381,13 @@
     for (let s = 0; s < fp.length - 1; s++) {
       const loose = cmdIsTakeoff(wps[fpIdx[s]]?.command) || cmdIsTakeoff(wps[fpIdx[s + 1]]?.command);
       model.lines.push({ positions: [fp[s], fp[s + 1]], color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: loose });
+    }
+
+    // Planned start of a mission without a take-off: the "L" and its connector, as on INAV.
+    const lp = fb?.planned;
+    if (curLaunchShown3d && lp && fp.length > 0) {
+      model.launch = { lat: lp.lat, lon: lp.lon, groundMsl: homeRefMsl ?? 0 };
+      model.lines.push({ positions: [{ lat: lp.lat, lon: lp.lon, altMsl: homeRefMsl ?? 0 }, fp[0]], color: '#f39c12', alpha: 0.7, width: 2, dashed: true });
     }
 
     return model;

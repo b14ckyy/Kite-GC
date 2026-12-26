@@ -178,10 +178,12 @@ export interface BuildArduMissionOpts {
   /** Left out = the editor's class (PX4: only while connected — offline it has no class selector, the
    *  store holds ArduPilot's choice); null = unknown (a file that does not say). */
   vehicleClass?: string | null;
+  /** The planned start point (degrees); outside the identity hash. */
+  home?: { lat: number; lon: number } | null;
 }
 
-/** Build the DB save payload for an ArduPilot/PX4 mission (identity hash + canonical items +
- *  computed metadata). `home_lat/lon` are null — ArduPilot home lives FC-side, not in the mission. */
+/** Build the DB save payload for an ArduPilot/PX4 mission (identity hash + canonical items + computed
+ *  metadata). `home_lat/lon` carry the planned start point, never the FC home. */
 export async function buildArduMissionInput(
   wps: ArduWaypoint[],
   opts: BuildArduMissionOpts = {},
@@ -203,8 +205,8 @@ export async function buildArduMissionInput(
     bndbox_max_lat: m.bndbox.maxLat,
     bndbox_max_lon: m.bndbox.maxLon,
     notes: opts.notes ?? null,
-    home_lat: null,
-    home_lon: null,
+    home_lat: opts.home?.lat ?? null,
+    home_lon: opts.home?.lon ?? null,
     vehicle_class: opts.vehicleClass !== undefined
       ? opts.vehicleClass
       : opts.format === 'px4' && get(connection).status !== 'connected' ? null : get(arduVehicleClass),
