@@ -10,6 +10,8 @@ import { hashWaypoints, hasLocation, toDeg, altToM, WpAction, WP_FLAG_LAST, ALT_
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import { missionDbFindByHash, missionDbList, missionDbSetHash } from '$lib/stores/flightlog';
 import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionStats';
+import { arduMissionKey, arduPlannerKey } from '$lib/helpers/arduStoredForm';
+import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
 
 const EARTH_R = 6371000;
 const D2R = Math.PI / 180;
@@ -33,7 +35,7 @@ export async function sha256Hex(s: string): Promise<string> {
 
 const hasAgl = (wps: Waypoint[]) => wps.some((w) => (w.alt_mode ?? 0) === ALT_MODE_AGL);
 
-/** SHA-256 over the FC form (AGL resolved). Without terrain the AGL form is hashed; `rehashAglMissions`
+/** SHA-256 over the FC form (AGL resolved). Without terrain the AGL form is hashed; `rehashLibraryMissions`
  *  fixes it later. */
 export async function missionContentHash(wps: Waypoint[]): Promise<string> {
   let resolved = wps;
@@ -48,27 +50,40 @@ export async function missionContentHash(wps: Waypoint[]): Promise<string> {
   return sha256Hex(hashWaypoints(resolved));
 }
 
-/** Entries saved before the hash was taken over the resolved form still carry the hash of their AGL
- *  form. They are found by exactly that and re-hashed; one whose terrain is not available stays for
- *  the next run. */
-export async function rehashAglMissions(dbPath: string): Promise<void> {
+/** Entries hashed by an older rule (INAV: the AGL form; ArduPilot: the planner's values instead of the
+ *  stored form) are found by exactly that hash and re-hashed. One that cannot be (no terrain, or another
+ *  entry already holds the new hash) keeps its old hash and is tried again on the next run. */
+export async function rehashLibraryMissions(dbPath: string): Promise<void> {
   for (const m of await missionDbList(dbPath)) {
-    if (m.format !== 'inav') continue;
-    let wps: Waypoint[];
+    if (m.format !== 'inav' && m.format !== 'ardupilot') continue;
+    let wps: unknown;
     try {
       wps = JSON.parse(m.waypoints_json);
     } catch {
       continue;
     }
-    if (!Array.isArray(wps) || !hasAgl(wps)) continue;
-    if (m.content_hash !== (await sha256Hex(hashWaypoints(wps)))) continue;
+    if (!Array.isArray(wps)) continue;
     try {
-      const hash = await missionContentHash(wps);
-      if (hash !== m.content_hash) await missionDbSetHash(m.id, hash, m.content_hash, dbPath);
+      const hash = m.format === 'inav' ? await inavRehash(wps, m.content_hash) : await arduRehash(wps, m.content_hash, m.vehicle_class);
+      if (hash && !(await missionDbSetHash(m.id, hash, m.content_hash, dbPath))) {
+        console.warn(`[mission] library entry ${m.id} keeps its old hash: another entry holds the new one`);
+      }
     } catch (e) {
       console.warn(`[mission] library entry ${m.id} keeps its old hash`, e);
     }
   }
+}
+
+async function inavRehash(wps: Waypoint[], current: string): Promise<string | null> {
+  if (!hasAgl(wps) || current !== (await sha256Hex(hashWaypoints(wps)))) return null;
+  const hash = await missionContentHash(wps);
+  return hash !== current ? hash : null;
+}
+
+async function arduRehash(wps: ArduWaypoint[], current: string, cls: string | null): Promise<string | null> {
+  if (current !== (await sha256Hex(arduPlannerKey(wps)))) return null;
+  const hash = await sha256Hex(arduMissionKey(wps, 'ardupilot', cls));
+  return hash !== current ? hash : null;
 }
 
 /** The library mission id matching these waypoints by content hash, or null (no match).

@@ -23,7 +23,7 @@
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     serializeWaypointFile, arduFileHome, parseWaypoints, parsePlanFile, planVehicleClass, loadArduMissionFromFile,
     type ArduWaypoint,
-    framesForUpload, arduTempEditWp, arduWpListPick, withArduFcTransfer,
+    missionForUpload, arduFcVehicleClass, arduTempEditWp, arduWpListPick, withArduFcTransfer,
   } from '$lib/stores/missionArdupilot';
   import { onMissionDownloadProgress, onMissionUploadProgress } from '$lib/stores/mission';
   import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
@@ -359,11 +359,11 @@
         : $t('arduMission.uploading');
     });
     const vehicleId = get(activeVehicleId);
+    const waypoints = missionForUpload(wps, get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot', arduFcVehicleClass());
     try {
       await withArduFcTransfer(async () => {
         try {
-          // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
-          await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId });
+          await invoke<void>('ardu_mission_upload', { waypoints, vehicleId });
         } catch (e) {
           // What the FC holds after a broken upload is unknown. The flag is the active vehicle's: leave
           // it when another one became active meanwhile.
