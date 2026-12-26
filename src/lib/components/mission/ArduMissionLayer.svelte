@@ -81,6 +81,8 @@
   const unsubConn     = connection.subscribe(c => { connected = c.status === 'connected'; });
   const unsubShowMission  = showMission.subscribe(v => { currentShowMission = v; });
   const unsubReplayActive = replayActive.subscribe(v => { currentReplayActive = v; });
+  /** In a replay the mission follows the player's "Mission" toggle; outside one it is always shown. */
+  const missionHidden = () => currentReplayActive && !currentShowMission;
 
   // svelte-ignore state_referenced_locally
   const missionGroup = L.layerGroup().addTo(map);
@@ -511,8 +513,7 @@
     missionGroup.clearLayers(); // markers/lines only — the editor popup is a separate map layer
     markersByIdx.clear();
     anchorBound.markers = []; anchorBound.lines = []; anchorBound.fpSlots = []; anchorBound.popup = false;
-    // In a replay the mission follows the player's "Mission" toggle; outside one it is always shown.
-    if (wps.length === 0 || (currentReplayActive && !currentShowMission)) { closeEditorPopup(map, popupState); return; }
+    if (wps.length === 0 || missionHidden()) { closeEditorPopup(map, popupState); return; }
     const tk = currentSystem === 'ardupilot' ? arduTakeoffPositions(wps, anchor, currentFallback) : null;
     const anchored = (idx: number) => {
       const k = tk?.get(idx)?.kind;
@@ -767,7 +768,7 @@
     const sel = [...currentSelSet];
     // The 2D map stays mounted but hidden under the 3D view, which has no batch edit.
     const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
-    if (!currentEditing || hidden || activeSurveyPattern.isActive || sel.length < 2) {
+    if (!currentEditing || hidden || missionHidden() || activeSurveyPattern.isActive || sel.length < 2) {
       batchSelKey = '';
       if (get(arduBatchEdit)) closeArduBatchEdit();
       return;
@@ -784,6 +785,7 @@
   }
 
   function onMapClick(e: L.LeafletMouseEvent) {
+    if (missionHidden()) return;
     if (!currentEditing) {
       // Outside edit mode a tap on empty map deselects the current waypoint.
       if (currentSelIdx >= 0 || currentSelSet.size > 0) arduClearWpSelection();
