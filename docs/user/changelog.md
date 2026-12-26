@@ -862,6 +862,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       heights above mean sea level now. [#421] · [#422]
     - **Track export: the track began late after a reconnect.** In a flight continued after a lost
       link, the first seconds after each reconnect were missing from the exported track. [#441]
+    - **A failed mission upload left the FC badge lit** — the plan looked in sync with the flight
+      controller although the upload had broken off. The badge now goes out. [#460]
     - **Replay: the 3D track drifted off the real height** on long climbs and fast flights, and a
       vertical climb was drawn at one height. The 3D replay and Terrain Analysis use the same
       sea-level heights as the track export now. [#423]
@@ -1332,3 +1334,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#448]: https://github.com/b14ckyy/Kite-GC/pull/448
 [#449]: https://github.com/b14ckyy/Kite-GC/pull/449
 [#452]: https://github.com/b14ckyy/Kite-GC/pull/452
+[#460]: https://github.com/b14ckyy/Kite-GC/pull/460

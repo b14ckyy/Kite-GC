@@ -294,7 +294,7 @@ export function markAllMissionsSynced(flag: MissionFlag): void {
   bumpProv();
 }
 
-/** Drop the FC flag from all slots (FC link gone). */
+/** Drop the FC flag from all slots: the FC's mission is unknown (link gone, upload broken off). */
 export function clearFcFlags(): void {
   for (const refs of syncRefs.values()) delete refs.fc;
   bumpProv();
@@ -964,7 +964,13 @@ export async function missionUpload(saveEeprom = false): Promise<Mission> {
   for (let i = 1; i <= count; i++) {
     missions.push(i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []));
   }
-  const m = await invoke<Mission>('mission_upload_multi', { missions, saveEeprom });
+  let m: Mission;
+  try {
+    m = await invoke<Mission>('mission_upload_multi', { missions, saveEeprom });
+  } catch (e) {
+    clearFcFlags(); // what the FC holds after a broken upload is unknown
+    throw e;
+  }
   mission.set(m);
   markAllMissionsSynced('fc');
   return m;

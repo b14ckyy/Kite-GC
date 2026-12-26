@@ -16,7 +16,7 @@
   import {
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduLoadedMissionId,
     arduMissionClear, arduSelectWpSingle, arduToggleWpSelection, arduSelectWpRange,
-    arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced,
+    arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced, clearArduFcFlag,
     arduMissionFlags, arduMissionModified, downloadArduMissionFromFc,
     arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
     arduVehicleClass, setArduVehicleClass,
@@ -356,9 +356,17 @@
         ? $t('mission.uploadingProgress', { values: { current, total } })
         : $t('arduMission.uploading');
     });
+    const vehicleId = get(activeVehicleId);
     try {
-      // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
-      await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId: get(activeVehicleId) });
+      try {
+        // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
+        await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId });
+      } catch (e) {
+        // What the FC holds after a broken upload is unknown. The flag is the active vehicle's: leave
+        // it when another one became active meanwhile.
+        if (get(activeVehicleId) === vehicleId) clearArduFcFlag();
+        throw e;
+      }
       markArduMissionSynced('fc', wps); // FC now holds exactly this mission
       statusMessage = $t('mission.uploaded', { values: { count: wps.length } });
     } catch (e) {
