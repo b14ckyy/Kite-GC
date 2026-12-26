@@ -63,6 +63,12 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Edit mode after switching between INAV and ArduPilot / PX4** — the edit mode of the editor you left
       stayed on unseen: Fly Here clicks on the map did nothing and geofence and rally points showed with
       their layer off. The switch ends it now. [#PRNUM]
+    - **PX4: a take-off without a position** — Kite drew it at home, but PX4 flies to 0°/0° after the climb.
+      It is shown there now, with a warning in the mission panel, and its coordinates can always be edited. [#PRNUM]
+    - **INAV: a point of interest counted as a flown waypoint** — the mission's distance, time and altitude
+      figures, in the panel and in the library, leave a POI out now. [#PRNUM]
+    - **Selection box (ArduPilot / PX4)** — Ctrl+drag skipped a take-off without coordinates of its own. The
+      box picks every item where the map shows it. [#PRNUM]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433

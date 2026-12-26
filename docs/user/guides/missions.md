@@ -85,7 +85,9 @@ Turning a waypoint into the mission's take-off puts it on the start point. Offli
 
 **PX4 is different:** a PX4 multicopter flies to the take-off item after the climb, so there the take-off
 stays an ordinary waypoint with coordinates. When the planner goes from ArduPilot to PX4, the take-off
-takes the place of the start point, and Kite reminds you to check where it sits.
+takes the place of the start point, and Kite reminds you to check where it sits. A take-off **without a
+position** (0°/0°, as some ground stations save it) is shown at 0°/0° and the mission panel warns about it:
+PX4 would fly there after the climb. Give it coordinates in the waypoint editor.
 
 ## Altitudes
 
