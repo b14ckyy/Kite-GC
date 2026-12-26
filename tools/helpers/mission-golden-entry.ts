@@ -301,6 +301,8 @@ function arduGroupMove(): Section {
   const mission = [named(S, 1), named(W, 2), named(X, 3), named(T, 4), named(W, 5), named(X, 6), named(X, 7), named(W, 8), named(T, 9), named(W, 10), named(J, 11)];
   // A tag followed by a modifier: the modifier belongs to the waypoint before the tag.
   const interleaved = [named(W, 1), named(X, 2), named(T, 3), named(X, 4), named(W, 5), named(W, 6)];
+  // A tag after the last waypoint stays at the end: in front of a waypoint it would mark that one.
+  const trailingTag = [named(W, 1), named(W, 2), named(X, 3), named(W, 4), named(T, 5)];
   const cases: Record<string, [ArduWaypoint[], number, number]> = {
     'leading tag, up by one': [mission, 2, 1],
     'leading tag, down by one': [mission, 2, 4],
@@ -314,6 +316,8 @@ function arduGroupMove(): Section {
     'interleaved, second group up': [interleaved, 1, 0],
     'interleaved, first group to the end': [interleaved, 0, 3],
     'interleaved, in front of the next group': [interleaved, 0, 1],
+    'trailing tag, last group up': [trailingTag, 2, 1],
+    'trailing tag, first group to the end': [trailingTag, 0, 3],
   };
   return Object.fromEntries(Object.entries(cases).map(([k, [wps, from, before]]) => {
     const out = moveArduGroup(wps, from, before);

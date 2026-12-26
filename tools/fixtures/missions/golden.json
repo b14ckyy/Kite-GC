@@ -1408,6 +1408,26 @@
         3
       ],
       "unchanged": false
+    },
+    "trailing tag, first group to the end": {
+      "order": [
+        2,
+        3,
+        4,
+        1,
+        5
+      ],
+      "unchanged": false
+    },
+    "trailing tag, last group up": {
+      "order": [
+        1,
+        4,
+        2,
+        3,
+        5
+      ],
+      "unchanged": false
     }
   },
   "(ardu-plan-edges)": {

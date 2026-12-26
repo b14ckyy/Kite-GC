@@ -351,18 +351,22 @@ export function arduTranslateWps(indices: ReadonlySet<number>, dLat1e7: number, 
   if (lp) arduLaunchPoint.set({ lat: lp.lat + dLat1e7 / 1e7, lon: wrapLng(lp.lon + dLon1e7 / 1e7) });
 }
 
-/** Moves group `from` with all its items (leading tags included, internal order kept) in front of the first item
- *  of group `before` (`groups.length` = to the end); every other item keeps its order. A group's items need not
- *  be contiguous (a tag followed by a modifier). Returns `wps` itself when the group keeps its place. */
+/** Moves group `from` with its items (leading tags included, order kept) in front of the first item of group
+ *  `before` (`groups.length`: to the end, in front of tags after the last waypoint, which stay); other items
+ *  keep their order, a group need not be contiguous. Returns `wps` itself when the group keeps its place. */
 export function moveArduGroup(wps: ArduWaypoint[], from: number, before: number): ArduWaypoint[] {
   const groups = groupArduMission(wps);
   if (from < 0 || from >= groups.length || before < 0 || before > groups.length) return wps;
   if (before === from || before === from + 1) return wps;
   const g = groups[from];
-  const moved = new Set(g.modifiers.map((m) => m.idx));
+  let lastLoc = -1;
+  wps.forEach((w, i) => { if (cmdHasLocation(w.command)) lastLoc = i; });
+  const trailingTag = (i: number) => i > lastLoc && wps[i].command === CMD.JUMP_TAG;
+  const moved = new Set(g.modifiers.map((m) => m.idx).filter((i) => !trailingTag(i)));
   if (g.anchorIdx >= 0) moved.add(g.anchorIdx);
   const t = groups[before];
-  const first = t ? Math.min(t.anchorIdx < 0 ? Infinity : t.anchorIdx, ...t.modifiers.map((m) => m.idx)) : wps.length;
+  const end = wps.findIndex((_, i) => trailingTag(i));
+  const first = t ? Math.min(t.anchorIdx < 0 ? Infinity : t.anchorIdx, ...t.modifiers.map((m) => m.idx)) : end < 0 ? wps.length : end;
   const block = wps.filter((_, i) => moved.has(i));
   const head = wps.filter((_, i) => !moved.has(i) && i < first);
   const tail = wps.filter((_, i) => !moved.has(i) && i >= first);
