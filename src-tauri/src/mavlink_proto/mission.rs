@@ -4,6 +4,7 @@
 // MAVLink mission microprotocol (upload / download / clear), https://mavlink.io/en/services/mission.html
 // Runs over the handler's command channel and never holds the AppState mutex, so a disconnect can proceed.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -85,7 +86,8 @@ pub fn download(
     mut progress: impl FnMut(u16, u16),
 ) -> Result<Vec<ArduWaypoint>, String> {
     let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
-    let rx = register(cmd_tx, fc_sysid)?;
+    let session = Session::open(target)?;
+    let rx = &session.rx;
 
     // 1. Request mission list
     send(cmd_tx, MavMessage::MISSION_REQUEST_LIST(MISSION_REQUEST_LIST_DATA {
@@ -95,10 +97,7 @@ pub fn download(
     }))?;
 
     // 2. Wait for item count
-    let count = match wait_for_count(&rx, COUNT_TIMEOUT) {
-        Ok(c) => c,
-        Err(e) => { unregister(cmd_tx); return Err(e); }
-    };
+    let count = wait_for_count(rx, COUNT_TIMEOUT)?;
     log::info!("MAVLink mission download: FC reports {} items", count);
     // Report progress in terms of *real* waypoints: ArduPilot's seq-0 home slot (reserve_home) is
     // dropped from the result, so it's excluded from the count too — keeping "x of n" consistent with
@@ -108,7 +107,6 @@ pub fn download(
 
     if count == 0 {
         let _ = send(cmd_tx, make_ack(fc_sysid, MavMissionResult::MAV_MISSION_ACCEPTED, mission_type));
-        unregister(cmd_tx);
         return Ok(vec![]);
     }
 
@@ -116,26 +114,19 @@ pub fn download(
     // answers in order) and dropped; `upload` puts a home placeholder back at seq 0.
     let mut items = Vec::with_capacity(count.saturating_sub(reserve_home as u16) as usize);
     for seq in 0..count {
-        if let Err(e) = send(cmd_tx, MavMessage::MISSION_REQUEST_INT(MISSION_REQUEST_INT_DATA {
+        send(cmd_tx, MavMessage::MISSION_REQUEST_INT(MISSION_REQUEST_INT_DATA {
             target_system: fc_sysid,
             target_component: AUTOPILOT_COMPONENT,
             seq,
             mission_type,
-        })) {
-            unregister(cmd_tx);
-            return Err(e);
-        }
+        }))?;
 
-        match wait_for_item(&rx, seq, ITEM_TIMEOUT) {
-            Ok(wp) => {
-                if reserve_home && seq == 0 {
-                    log::debug!("MAVLink download seq 0 (home slot, dropped): {wp:?}");
-                } else {
-                    log::debug!("MAVLink download item seq {seq}: {wp:?}");
-                    items.push(wp);
-                }
-            }
-            Err(e) => { unregister(cmd_tx); return Err(e); }
+        let wp = wait_for_item(rx, seq, ITEM_TIMEOUT)?;
+        if reserve_home && seq == 0 {
+            log::debug!("MAVLink download seq 0 (home slot, dropped): {wp:?}");
+        } else {
+            log::debug!("MAVLink download item seq {seq}: {wp:?}");
+            items.push(wp);
         }
         // seq 0 with reserve_home is the home slot → stays "0 of n"; real WPs count from 1.
         progress((seq + 1).saturating_sub(reserve_home as u16), total);
@@ -143,7 +134,6 @@ pub fn download(
 
     // 4. Acknowledge
     let _ = send(cmd_tx, make_ack(fc_sysid, MavMissionResult::MAV_MISSION_ACCEPTED, mission_type));
-    unregister(cmd_tx);
     log::info!("MAVLink mission download complete: {} items", items.len());
     Ok(items)
 }
@@ -161,7 +151,8 @@ pub fn upload(
     mut progress: impl FnMut(u16, u16),
 ) -> Result<(), String> {
     let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
-    let rx = register(cmd_tx, fc_sysid)?;
+    let session = Session::open(target)?;
+    let rx = &session.rx;
     // Progress is reported in real-waypoint terms (the home slot, seq 0 when reserve_home, is excluded),
     // mirroring `download`. `|_, _| {}` is passed when no reporting is wanted (fence/rally).
     let progress_total = waypoints.len() as u16;
@@ -176,45 +167,34 @@ pub fn upload(
         "MAVLink mission upload start: announcing {} items ({} waypoints{})",
         count, waypoints.len(), if reserve_home { " + home slot" } else { "" }
     );
-    if let Err(e) = send(cmd_tx, MavMessage::MISSION_COUNT(MISSION_COUNT_DATA {
+    send(cmd_tx, MavMessage::MISSION_COUNT(MISSION_COUNT_DATA {
         target_system: fc_sysid,
         target_component: AUTOPILOT_COMPONENT,
         count,
         mission_type,
         opaque_id: 0,
-    })) {
-        unregister(cmd_tx);
-        return Err(e);
-    }
+    }))?;
 
     // 2. Respond to the FC's item requests (MISSION_REQUEST_INT *or* the deprecated MISSION_REQUEST)
     //    until we receive MISSION_ACK.
     let deadline = Instant::now() + UPLOAD_DEADLINE + UPLOAD_PER_ITEM * waypoints.len() as u32;
     loop {
         if Instant::now() > deadline {
-            unregister(cmd_tx);
             return Err("Upload timed out waiting for FC".into());
         }
         match rx.recv_timeout(ITEM_TIMEOUT) {
             Ok(MavMessage::MISSION_REQUEST_INT(req)) => {
-                if let Err(e) = respond_item(cmd_tx, req.seq, waypoints, fc_sysid, reserve_home, mission_type, px4) {
-                    unregister(cmd_tx);
-                    return Err(e);
-                }
+                respond_item(cmd_tx, req.seq, waypoints, fc_sysid, reserve_home, mission_type, px4)?;
                 progress((req.seq + 1).saturating_sub(reserve_home as u16), progress_total);
             }
             Ok(MavMessage::MISSION_REQUEST(req)) => {
                 // Deprecated float-coordinate request — still answer with MISSION_ITEM_INT (the FC
                 // accepts it). Without this the upload stalls → MAV_MISSION_OPERATION_CANCELLED.
                 // (ArduPilot SITL uses this variant.)
-                if let Err(e) = respond_item(cmd_tx, req.seq, waypoints, fc_sysid, reserve_home, mission_type, px4) {
-                    unregister(cmd_tx);
-                    return Err(e);
-                }
+                respond_item(cmd_tx, req.seq, waypoints, fc_sysid, reserve_home, mission_type, px4)?;
                 progress((req.seq + 1).saturating_sub(reserve_home as u16), progress_total);
             }
             Ok(MavMessage::MISSION_ACK(ack)) => {
-                unregister(cmd_tx);
                 return if ack.mavtype == MavMissionResult::MAV_MISSION_ACCEPTED {
                     log::info!("MAVLink mission upload complete: {} items accepted", count);
                     Ok(())
@@ -228,7 +208,6 @@ pub fn upload(
                 log::warn!("MAVLink upload: unexpected mission msg during upload: {other:?}");
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                unregister(cmd_tx);
                 return Err("FC stopped responding during upload".into());
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -267,45 +246,55 @@ fn respond_item(
 /// Clear all missions stored on the FC.
 pub fn clear(target: &MavTarget, mission_type: MavMissionType) -> Result<(), String> {
     let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
-    let rx = register(cmd_tx, fc_sysid)?;
+    let session = Session::open(target)?;
 
-    if let Err(e) = send(cmd_tx, MavMessage::MISSION_CLEAR_ALL(MISSION_CLEAR_ALL_DATA {
+    send(cmd_tx, MavMessage::MISSION_CLEAR_ALL(MISSION_CLEAR_ALL_DATA {
         target_system: fc_sysid,
         target_component: AUTOPILOT_COMPONENT,
         mission_type,
-    })) {
-        unregister(cmd_tx);
-        return Err(e);
-    }
+    }))?;
 
-    match rx.recv_timeout(ITEM_TIMEOUT) {
+    match session.rx.recv_timeout(ITEM_TIMEOUT) {
         Ok(MavMessage::MISSION_ACK(ack)) => {
-            unregister(cmd_tx);
             if ack.mavtype == MavMissionResult::MAV_MISSION_ACCEPTED {
                 Ok(())
             } else {
                 Err(format!("FC rejected clear: {:?}", ack.mavtype))
             }
         }
-        Ok(_) => { unregister(cmd_tx); Err("Unexpected response during clear".into()) }
-        Err(e) => { unregister(cmd_tx); Err(format!("Clear failed: {}", e)) }
+        Ok(_) => Err("Unexpected response during clear".into()),
+        Err(e) => Err(format!("Clear failed: {}", e)),
     }
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
-fn register(cmd_tx: &mpsc::Sender<MavlinkCommand>, sysid: u8) -> Result<mpsc::Receiver<MavMessage>, String> {
-    let (tx, rx) = mpsc::channel();
-    cmd_tx.send(MavlinkCommand::RegisterMissionReceiver { sysid, tx })
-        .map_err(|_| "MAVLink handler stopped".to_string())?;
-    // Small sleep to ensure handler loop picks up the registration before we send the first message.
-    // Without this there is a tiny race where the first FC response arrives before registration.
-    std::thread::sleep(Duration::from_millis(10));
-    Ok(rx)
+static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
+
+/// One operation's hold on the link's mission receiver: registered on open, unregistered with its own
+/// token on drop, on every return path.
+struct Session<'a> {
+    cmd_tx: &'a mpsc::Sender<MavlinkCommand>,
+    token: u64,
+    rx: mpsc::Receiver<MavMessage>,
 }
 
-fn unregister(cmd_tx: &mpsc::Sender<MavlinkCommand>) {
-    let _ = cmd_tx.send(MavlinkCommand::UnregisterMissionReceiver);
+impl<'a> Session<'a> {
+    fn open(target: &'a MavTarget) -> Result<Self, String> {
+        let token = NEXT_TOKEN.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = mpsc::channel();
+        target.cmd_tx.send(MavlinkCommand::RegisterMissionReceiver { sysid: target.sysid, token, tx })
+            .map_err(|_| "MAVLink handler stopped".to_string())?;
+        // Let the handler loop pick up the registration before the first FC answer can arrive.
+        std::thread::sleep(Duration::from_millis(10));
+        Ok(Self { cmd_tx: &target.cmd_tx, token, rx })
+    }
+}
+
+impl Drop for Session<'_> {
+    fn drop(&mut self) {
+        let _ = self.cmd_tx.send(MavlinkCommand::UnregisterMissionReceiver { token: self.token });
+    }
 }
 
 fn send(cmd_tx: &mpsc::Sender<MavlinkCommand>, msg: MavMessage) -> Result<(), String> {
@@ -502,6 +491,7 @@ mod param4_tests {
 #[allow(deprecated)] // the scripted FC requests items with the deprecated MISSION_REQUEST as well
 mod fake_link_tests {
     use super::*;
+    use super::super::handler::MissionSlot;
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
     use std::thread;
@@ -515,9 +505,19 @@ mod fake_link_tests {
 
     #[derive(Debug, Clone, PartialEq)]
     enum Ev {
-        Register,
-        Unregister,
+        Register(u64),
+        Unregister(u64),
         Sent(u32),
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum Fault {
+        /// The handler fails the send of this message id.
+        SendFails(u32),
+        /// The FC never answers this message id.
+        Ignore(u32),
+        /// The handler drops the mission receiver instead of answering this message id.
+        DropReceiver(u32),
     }
 
     #[derive(Clone)]
@@ -528,6 +528,7 @@ mod fake_link_tests {
         clear_result: MavMissionResult,
         clear_unexpected: bool,
         request_past_end: bool,
+        fault: Option<Fault>,
         delay: Duration,
     }
 
@@ -540,6 +541,7 @@ mod fake_link_tests {
                 clear_result: MavMissionResult::MAV_MISSION_ACCEPTED,
                 clear_unexpected: false,
                 request_past_end: false,
+                fault: None,
                 delay: Duration::ZERO,
             }
         }
@@ -565,7 +567,7 @@ mod fake_link_tests {
 
     struct Fake {
         fc: Fc,
-        slot: Option<(u8, mpsc::Sender<MavMessage>)>,
+        slot: MissionSlot,
         upload: Option<(u32, u16, Vec<MISSION_ITEM_INT_DATA>)>,
         log: Arc<Mutex<Vec<Ev>>>,
         gcs: Vec<MavMessage>,
@@ -587,7 +589,7 @@ mod fake_link_tests {
     fn spawn(fc: Fc) -> (MavTarget, FakeLink) {
         let (tx, rx) = mpsc::channel();
         let log = Arc::new(Mutex::new(Vec::new()));
-        let fake = Fake { fc, slot: None, upload: None, log, gcs: Vec::new(), replaced: 0 };
+        let fake = Fake { fc, slot: MissionSlot::default(), upload: None, log, gcs: Vec::new(), replaced: 0 };
         let target = MavTarget { cmd_tx: tx, sysid: SYSID, fc_variant: "ArduCopter".into() };
         (target, FakeLink { join: thread::spawn(move || fake.run(rx)) })
     }
@@ -600,21 +602,34 @@ mod fake_link_tests {
         fn run(mut self, rx: mpsc::Receiver<MavlinkCommand>) -> End {
             while let Ok(cmd) = rx.recv() {
                 match cmd {
-                    MavlinkCommand::RegisterMissionReceiver { sysid, tx } => {
-                        self.note(Ev::Register);
-                        if self.slot.replace((sysid, tx)).is_some() {
+                    MavlinkCommand::RegisterMissionReceiver { sysid, token, tx } => {
+                        self.note(Ev::Register(token));
+                        if self.slot.is_active() {
                             self.replaced += 1;
                         }
+                        self.slot.register(sysid, token, tx);
                     }
-                    MavlinkCommand::UnregisterMissionReceiver => {
-                        self.note(Ev::Unregister);
-                        self.slot = None;
+                    MavlinkCommand::UnregisterMissionReceiver { token } => {
+                        self.note(Ev::Unregister(token));
+                        self.slot.unregister(token);
                     }
                     MavlinkCommand::SendMessage { msg, reply } => {
                         let id = msg.message_id();
                         self.note(Ev::Sent(id));
                         self.gcs.push(msg.clone());
+                        if self.fc.fault == Some(Fault::SendFails(id)) {
+                            let _ = reply.send(Err("MAVLink send failed: fake".into()));
+                            continue;
+                        }
                         let _ = reply.send(Ok(()));
+                        match self.fc.fault {
+                            Some(Fault::Ignore(f)) if f == id => continue,
+                            Some(Fault::DropReceiver(f)) if f == id => {
+                                self.slot = MissionSlot::default();
+                                continue;
+                            }
+                            _ => {}
+                        }
                         if !self.fc.delay.is_zero() {
                             thread::sleep(self.fc.delay);
                         }
@@ -626,7 +641,7 @@ mod fake_link_tests {
                 }
             }
             End {
-                slot_empty: self.slot.is_none(),
+                slot_empty: !self.slot.is_active(),
                 fc: self.fc,
                 gcs: self.gcs,
                 replaced: self.replaced,
@@ -635,11 +650,7 @@ mod fake_link_tests {
         }
 
         fn forward(&mut self, msg: MavMessage) {
-            if let Some((target, tx)) = &self.slot {
-                if *target == SYSID && tx.send(msg).is_err() {
-                    self.slot = None;
-                }
-            }
+            self.slot.forward(SYSID, &msg);
         }
 
         fn request(&self, seq: u16, mission_type: MavMissionType) -> MavMessage {
@@ -748,9 +759,9 @@ mod fake_link_tests {
     fn assert_clean(end: &End) {
         assert!(end.slot_empty, "mission receiver left registered: {:?}", end.log);
         assert_eq!(end.replaced, 0, "a register replaced another receiver");
-        let regs = end.log.iter().filter(|e| **e == Ev::Register).count();
-        let unregs = end.log.iter().filter(|e| **e == Ev::Unregister).count();
-        assert_eq!(regs, unregs, "every register is matched by an unregister: {:?}", end.log);
+        let regs: Vec<u64> = end.log.iter().filter_map(|e| match e { Ev::Register(t) => Some(*t), _ => None }).collect();
+        let unregs: Vec<u64> = end.log.iter().filter_map(|e| match e { Ev::Unregister(t) => Some(*t), _ => None }).collect();
+        assert_eq!(regs, unregs, "every register is matched by its own unregister: {:?}", end.log);
     }
 
     #[test]
@@ -876,6 +887,141 @@ mod fake_link_tests {
 
         assert_eq!(err, "FC rejected upload: MAV_MISSION_NO_SPACE");
         assert_eq!(end.fc.items(MISSION).len(), 1, "FC keeps its mission");
+        assert_clean(&end);
+    }
+
+    // ── Error paths: each one leaves the slot empty and unregisters its own token ──
+
+    fn mission3(fault: Option<Fault>) -> Fc {
+        Fc { fault, ..Fc::default() }.with(MISSION, vec![
+            item(16, 0, 0, 0.0, 0.0), item(16, 1, 1, 10.0, 0.0), item(16, 2, 2, 20.0, 0.0),
+        ])
+    }
+
+    fn fails_clean(fc: Fc, op: impl FnOnce(&MavTarget) -> Result<(), String>) -> String {
+        let (t, link) = spawn(fc);
+        let err = op(&t).expect_err("operation must fail");
+        let end = link.finish(t);
+        assert_clean(&end);
+        err
+    }
+
+    fn dl(t: &MavTarget) -> Result<(), String> {
+        download(t, true, MISSION, |_, _| {}).map(|_| ())
+    }
+
+    fn ul(t: &MavTarget) -> Result<(), String> {
+        upload(t, &[wp(16, 1, 1, 10.0), wp(16, 2, 2, 20.0)], true, MISSION, false, |_, _| {})
+    }
+
+    fn cl(t: &MavTarget) -> Result<(), String> {
+        clear(t, FENCE)
+    }
+
+    #[test]
+    fn download_list_send_failure_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::SendFails(MISSION_REQUEST_LIST_DATA::ID))), dl);
+        assert_eq!(err, "MAVLink send failed: fake");
+    }
+
+    #[test]
+    fn download_item_send_failure_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::SendFails(REQ_INT::ID))), dl);
+        assert_eq!(err, "MAVLink send failed: fake");
+    }
+
+    #[test]
+    fn download_receiver_gone_before_count_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::DropReceiver(MISSION_REQUEST_LIST_DATA::ID))), dl);
+        assert_eq!(err, "MAVLink handler stopped");
+    }
+
+    #[test]
+    fn download_receiver_gone_before_item_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::DropReceiver(REQ_INT::ID))), dl);
+        assert_eq!(err, "MAVLink handler stopped");
+    }
+
+    #[test]
+    fn download_count_timeout_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::Ignore(MISSION_REQUEST_LIST_DATA::ID))), dl);
+        assert_eq!(err, "Timeout waiting for MISSION_COUNT from FC");
+    }
+
+    #[test]
+    fn download_item_timeout_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::Ignore(REQ_INT::ID))), dl);
+        assert_eq!(err, "Timeout for MISSION_ITEM_INT seq=0");
+    }
+
+    #[test]
+    fn upload_count_send_failure_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::SendFails(MISSION_COUNT_DATA::ID))), ul);
+        assert_eq!(err, "MAVLink send failed: fake");
+    }
+
+    #[test]
+    fn upload_item_send_failure_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::SendFails(MISSION_ITEM_INT_DATA::ID))), ul);
+        assert_eq!(err, "MAVLink send failed: fake");
+    }
+
+    #[test]
+    fn upload_receiver_gone_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::DropReceiver(MISSION_COUNT_DATA::ID))), ul);
+        assert_eq!(err, "MAVLink handler stopped");
+    }
+
+    #[test]
+    fn upload_silent_fc_unregisters() {
+        let err = fails_clean(mission3(Some(Fault::Ignore(MISSION_COUNT_DATA::ID))), ul);
+        assert_eq!(err, "FC stopped responding during upload");
+    }
+
+    #[test]
+    fn upload_request_past_the_end_unregisters() {
+        let err = fails_clean(Fc { request_past_end: true, ..Fc::default() }, ul);
+        assert_eq!(err, "FC requested WP 3 but mission has only 2");
+    }
+
+    #[test]
+    fn clear_send_failure_unregisters() {
+        let err = fails_clean(Fc { fault: Some(Fault::SendFails(MISSION_CLEAR_ALL_DATA::ID)), ..Fc::default() }, cl);
+        assert_eq!(err, "MAVLink send failed: fake");
+    }
+
+    #[test]
+    fn clear_rejected_unregisters() {
+        let err = fails_clean(Fc { clear_result: MavMissionResult::MAV_MISSION_DENIED, ..Fc::default() }, cl);
+        assert_eq!(err, "FC rejected clear: MAV_MISSION_DENIED");
+    }
+
+    #[test]
+    fn clear_unexpected_reply_unregisters() {
+        let err = fails_clean(Fc { clear_unexpected: true, ..Fc::default() }, cl);
+        assert_eq!(err, "Unexpected response during clear");
+    }
+
+    #[test]
+    fn clear_receiver_gone_unregisters() {
+        let err = fails_clean(Fc { fault: Some(Fault::DropReceiver(MISSION_CLEAR_ALL_DATA::ID)), ..Fc::default() }, cl);
+        assert!(err.starts_with("Clear failed: "), "{err}");
+    }
+
+    #[test]
+    fn clear_timeout_unregisters() {
+        let err = fails_clean(Fc { fault: Some(Fault::Ignore(MISSION_CLEAR_ALL_DATA::ID)), ..Fc::default() }, cl);
+        assert!(err.starts_with("Clear failed: "), "{err}");
+    }
+
+    #[test]
+    fn a_panic_during_the_transfer_still_unregisters() {
+        let (t, link) = spawn(mission3(None));
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            download(&t, true, MISSION, |c, _| assert!(c < 1, "progress callback panics"))
+        }));
+        assert!(r.is_err());
+        let end = link.finish(t);
         assert_clean(&end);
     }
 }
