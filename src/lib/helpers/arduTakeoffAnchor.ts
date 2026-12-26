@@ -199,6 +199,18 @@ export function outOfFit(w: ArduWaypoint, ctx: ArduPosContext): boolean {
   return ctx.system === 'px4' && takeoffAtZero(w);
 }
 
+export interface ArduRoutePoint extends LatLon { altM: number; inFit: boolean }
+
+/** The route in item order, jumps not followed (library preview and metadata). */
+export function arduRoutePath(wps: readonly ArduWaypoint[], ctx: ArduPosContext): ArduRoutePoint[] {
+  const out: ArduRoutePoint[] = [];
+  for (let i = 0; i < wps.length; i++) {
+    const p = arduRoutePos(wps, i, ctx);
+    if (p) out.push({ ...p, altM: wps[i].alt, inFit: !outOfFit(wps[i], ctx) });
+  }
+  return out;
+}
+
 /** Every location item where it is, for a camera fit. */
 export function arduMissionPoints(wps: readonly ArduWaypoint[], ctx: ArduPosContext): LatLon[] {
   const out: LatLon[] = [];

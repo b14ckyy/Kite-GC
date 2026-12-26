@@ -577,6 +577,11 @@ interface ArduMissionSlot {
 const arduSlots = new Map<string, ArduMissionSlot>();
 let arduSlotOwner: string | null = null;
 
+/** The planned start point parked with another vehicle's plan. */
+export function arduParkedLaunch(vehicleId: string): LatLon | null {
+  return arduSlots.get(vehicleId)?.launch ?? null;
+}
+
 /** Every vehicle's mission (the active one live, the others as parked), for the fleet map layers. */
 export const arduMissionsByVehicle = writable<ReadonlyMap<string, ArduWaypoint[]>>(new Map());
 

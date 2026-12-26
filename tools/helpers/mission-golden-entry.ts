@@ -22,7 +22,7 @@ import {
 import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm } from '$lib/helpers/arduStoredForm';
 import {
   NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduMarkerPos, arduMissionPoints, arduPosContext,
-  arduRoutePos, arduTakeoffPositions, distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, outOfFit,
+  arduRoutePath, arduRoutePos, arduTakeoffPositions, distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, outOfFit,
   placeFormerFirstTakeoff, placeNewFirstTakeoff, resolveArduTakeoffAnchor,
   type ArduAnchorInputs, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon, type TakeoffPos,
 } from '$lib/helpers/arduTakeoffAnchor';
@@ -397,6 +397,7 @@ function arduRoute(): Section {
       arduRoutePos: each((c) => range(wps.length).map((i) => arduRoutePos(wps, i, c))),
       outOfFit: each((c) => wps.map((w) => outOfFit(w, c))),
       arduMissionPoints: each((c) => arduMissionPoints(wps, c)),
+      arduRoutePath: each((c) => arduRoutePath(wps, c)),
       computeArduMissionStats: each((c) => computeArduMissionStats(wps, c)),
       computeArduMissionMetadata: computeArduMissionMetadata(wps),
     };

@@ -595,7 +595,7 @@
       {#if m.bndbox_min_lat != null}
         <div class="preview-wrap" style="aspect-ratio: {previewAspect};">
           {#key m.id}
-            <MissionPreviewMap waypointsJson={m.waypoints_json} format={m.format} />
+            <MissionPreviewMap waypointsJson={m.waypoints_json} format={m.format} homeLat={m.home_lat} homeLon={m.home_lon} />
           {/key}
         </div>
       {/if}

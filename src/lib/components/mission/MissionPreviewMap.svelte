@@ -17,9 +17,12 @@
   import { ensureCustomMapsLoaded } from '$lib/stores/customMaps';
   import { hasLocation, toDeg, splitMultiMission, type Waypoint } from '$lib/stores/mission';
   import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
-  import { cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
+  import { arduPosContext, arduRoutePath } from '$lib/helpers/arduTakeoffAnchor';
 
-  let { waypointsJson, format = 'inav' }: { waypointsJson: string; format?: string } = $props();
+  // `homeLat` / `homeLon`: the row's planned start point, where an ArduPilot take-off is shown.
+  let { waypointsJson, format = 'inav', homeLat = null, homeLon = null }: {
+    waypointsJson: string; format?: string; homeLat?: number | null; homeLon?: number | null;
+  } = $props();
 
   // The preview box aspect mirrors the mission's bbox aspect (set by the Manager), so a tight, even
   // ~10px border fills it nicely. maxZoom is generous so small missions still fill to the border
@@ -40,23 +43,27 @@
   let page = $state(0);
   function step(d: number) { page = (page + d + missionCount + 1) % (missionCount + 1); }
 
+  interface PreviewPath { path: [number, number][]; fit: [number, number][] }
+
   /** One path per mission (index = mission slot, empty when it has no position): an INAV entry can be a
-   *  set, drawn without a line between its missions. */
-  function geoPaths(json: string): [number, number][][] {
+   *  set, drawn without a line between its missions. `fit`: the points the frame takes. */
+  function geoPaths(json: string): PreviewPath[] {
     if (format === 'ardupilot' || format === 'px4') {
       let wps: ArduWaypoint[];
       try { wps = JSON.parse(json); } catch { return []; }
-      const path = wps
-        .filter((w) => cmdHasLocation(w.command) && !(w.lat === 0 && w.lon === 0))
-        .map((w) => [w.lat / 1e7, w.lon / 1e7] as [number, number]);
-      return [path];
+      const planned = homeLat != null && homeLon != null ? { lat: homeLat, lon: homeLon } : null;
+      const route = arduRoutePath(wps, arduPosContext(format, wps, null, { planned, replayHome: null }));
+      const ll = (p: { lat: number; lon: number }) => [p.lat, p.lon] as [number, number];
+      return [{ path: route.map(ll), fit: route.filter((p) => p.inFit).map(ll) }];
     }
     let wps: Waypoint[];
     try { wps = JSON.parse(json); } catch { return []; }
-    return splitMultiMission(wps)
-      .map((seg) => seg
+    return splitMultiMission(wps).map((seg) => {
+      const path = seg
         .filter((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0))
-        .map((w) => [toDeg(w.lat), toDeg(w.lon)] as [number, number]));
+        .map((w) => [toDeg(w.lat), toDeg(w.lon)] as [number, number]);
+      return { path, fit: path };
+    });
   }
 
   function draw(json: string, only: number) {
@@ -66,12 +73,12 @@
     missionCount = Math.max(1, paths.length);
     const g = L.layerGroup();
     const shown = L.latLngBounds([]);
-    paths.forEach((path, i) => {
+    paths.forEach(({ path, fit }, i) => {
       if (path.length === 0 || (only > 0 && only !== i + 1)) return;
       const color = COLORS[i % COLORS.length];
       g.addLayer(L.polyline(path, { color, weight: 2.5, opacity: 0.95 }));
       g.addLayer(L.circleMarker(path[0], { radius: 3, color: '#fff', fillColor: color, fillOpacity: 1, weight: 1 }));
-      shown.extend(path);
+      if (fit.length > 0) shown.extend(fit);
     });
     g.addTo(map);
     overlay = g;
@@ -134,6 +141,7 @@
   $effect(() => {
     void waypointsJson;
     void format;
+    void homeLat; void homeLon;
     if (map) draw(waypointsJson, page);
   });
 
