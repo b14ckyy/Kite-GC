@@ -392,7 +392,6 @@ interface MissionSnapshot {
 
 const undoHistory = createUndoHistory<MissionSnapshot>(captureState);
 
-/** Reactive flags for the toolbar buttons / shortcut availability. */
 export const canUndo = undoHistory.canUndo;
 export const canRedo = undoHistory.canRedo;
 

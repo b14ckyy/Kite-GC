@@ -22,7 +22,7 @@ export function isModified(count: number, f: SyncFlags): boolean {
   return count > 0 && !f.fc && !f.file && !f.db;
 }
 
-/** Nothing here publishes: the caller bumps `version` once its change is complete. */
+/** Only `bump` publishes: the caller bumps once its change is complete. */
 export interface Provenance<K, W> {
   /** The flags are derived from it, the refs themselves are not reactive. */
   version: Readable<number>;

@@ -25,7 +25,7 @@ export interface UndoHistory<S> {
   suspend(): void;
   resume(): void;
   refresh(): void;
-  /** The live arrays, not copies: a parked slot holding them keeps growing with the history. */
+  /** The live arrays, not copies: a parked slot shares them until the next `clear` or `attach` (`record` replaces redo). */
   stacks(): UndoStacks<S>;
   attach(stacks: UndoStacks<S>): void;
 }
