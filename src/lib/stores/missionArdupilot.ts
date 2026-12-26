@@ -417,6 +417,11 @@ export function downloadArduMissionFromFc(): Promise<number> {
 
 async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
   const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId });
+  // The active vehicle changed while the transfer ran or waited: the plan belongs to the one it was read from.
+  if (vehicleId && get(activeVehicleId) !== vehicleId) {
+    arduSetVehicleMission(vehicleId, wps, true);
+    return wps.length;
+  }
   arduAdopt(wps, { source: 'fc' });
   await linkDownloadToLibrary(wps);
   return wps.length;
