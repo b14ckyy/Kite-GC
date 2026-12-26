@@ -23,7 +23,7 @@
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     serializeWaypointFile, arduFileHome, parseWaypoints, waypointsHomePosition, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
     type ArduWaypoint,
-    framesForUpload, arduTempEditWp, arduWpListPick, arduLaunchPoint, withArduFcTransfer,
+    framesForUpload, arduTempEditWp, arduWpListPick, arduLibraryHome, withArduFcTransfer,
   } from '$lib/stores/missionArdupilot';
   import { missionTransfer, runMissionTransfer } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
@@ -38,7 +38,8 @@
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
-  import { arduTakeoffPositions, arduItemPos, arduEffectiveStart } from '$lib/helpers/arduTakeoffAnchor';
+  import { autoMissionName } from '$lib/helpers/missionLibrary';
+  import { arduTakeoffPositions, arduItemPos } from '$lib/helpers/arduTakeoffAnchor';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
@@ -210,18 +211,6 @@
   // events — file drops arrive as the native `tauri://drag-drop` event, routed in +page.svelte
   // (mission files import from anywhere over the app).
 
-  /** Auto-name for fresh missions: "New Mission - YYYY-MM-DD HH:MM". */
-  function autoMissionName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
-
-  /** The library row's home: the planned start point (ArduPilot only; PX4 keeps none). */
-  function startHome(fmt: string, wps: ArduWaypoint[]) {
-    return fmt === 'ardupilot' ? arduEffectiveStart(wps, get(arduLaunchPoint)) : null;
-  }
-
   /** Save the current ArduPilot/PX4 mission to the DB library (dedup by content hash). Mirrors the
    *  INAV panel's save-to-library: NEW vs OVERWRITE driven by `arduLoadedMissionId`. */
   async function handleSaveToLibrary() {
@@ -244,7 +233,7 @@
         if (ans == null) return;
         if (ans === 'overwrite') {
           const existing = await missionDbGet(id, dbPath);
-          const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt, home: startHome(fmt, wps) });
+          const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt, home: arduLibraryHome(fmt, wps) });
           const collide = await missionDbFindByHash(input.content_hash, dbPath);
           if (collide && collide.id !== id) {
             arduLoadedMissionId.set(collide.id);
@@ -261,7 +250,7 @@
         }
       }
 
-      const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: startHome(fmt, wps) });
+      const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: arduLibraryHome(fmt, wps) });
       const collide = await missionDbFindByHash(input.content_hash, dbPath);
       if (collide) {
         arduLoadedMissionId.set(collide.id);
@@ -271,7 +260,7 @@
       }
       const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
       if (!res) return;
-      const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt, home: startHome(fmt, wps) });
+      const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt, home: arduLibraryHome(fmt, wps) });
       const newId = await missionDbSave(named, dbPath);
       arduLoadedMissionId.set(newId);
       markArduMissionSynced('db', wps);

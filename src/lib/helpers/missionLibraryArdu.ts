@@ -20,23 +20,10 @@ import {
   type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
 import { sha256Hex, type MissionStats } from './missionLibrary';
-import { computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
+import { computeRouteStats, haversineM, simulateRoute, type RouteCommand } from './missionStats';
 import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
 import type { TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
-
-const EARTH_R = 6371000;
-const D2R = Math.PI / 180;
-
-/** Great-circle distance in metres (matches the Rust haversine_m). */
-function haversineM(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const dLat = (bLat - aLat) * D2R;
-  const dLon = (bLon - aLon) * D2R;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(aLat * D2R) * Math.cos(bLat * D2R) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 
 /** Stable content-hash identity of an ArduPilot mission (the WP `seq` is positional → not stored;
  *  home is not in the array → naturally excluded). */

@@ -36,7 +36,7 @@
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { aglTerrainGaps, aglTerrainGapsActive } from '$lib/stores/missionTerrain';
   import { jumpErrors, jumpErrorsActive } from '$lib/stores/missionJumps';
-  import { buildMissionInput, missionContentHash, computeMissionStats } from '$lib/helpers/missionLibrary';
+  import { buildMissionInput, missionContentHash, computeMissionStats, autoMissionName } from '$lib/helpers/missionLibrary';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import { locale } from 'svelte-i18n';
   import { isFlyByHome, findPreviousGeoWp, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
@@ -213,13 +213,6 @@
     } catch (e) {
       statusMessage = $t('mission.saveFailed', { values: { error: String(e) } });
     }
-  }
-
-  /** Auto-name for fresh missions: "New Mission - YYYY-MM-DD HH:MM". */
-  function autoMissionName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
   async function saveSetToLibrary(loadedSetId: number | null) {

@@ -11,8 +11,7 @@
   import type { Flight, LibraryMission, BatteryPack, Vehicle } from '$lib/stores/flightlogTypes';
   import type { InterfaceSettings } from '$lib/stores/settings';
   import { mission, missionFlags, loadedMissionId, markMissionSynced, filledMissionCount } from '$lib/stores/mission';
-  import { arduMission, arduLoadedMissionId, arduLaunchPoint } from '$lib/stores/missionArdupilot';
-  import { arduEffectiveStart } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduMission, arduLoadedMissionId, arduLibraryHome } from '$lib/stores/missionArdupilot';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import { batteryManagerOpen, batteryManagerSelectedId, normalizeSerial, normalizeSerialInput, normalizeSerialList, serialTokens } from '$lib/stores/batteryManager';
   import { vehicleManagerOpen, vehicleManagerSelectedId, vehicleManagerCreatePrefill, normalizeCraftName, vehicleLibraryChanged } from '$lib/stores/vehicleManager';
@@ -20,7 +19,7 @@
   import { vehiclePickLabel } from '$lib/controllers/vehicleLinkController';
   import { requestOpenMissionId } from '$lib/stores/missionManager';
   import { replayWpTotal } from '$lib/stores/navStatus';
-  import { buildMissionInput } from '$lib/helpers/missionLibrary';
+  import { buildMissionInput, autoMissionName } from '$lib/helpers/missionLibrary';
   import { buildArduMissionInput } from '$lib/helpers/missionLibraryArdu';
   import { compassPointKey } from '$lib/helpers/compassPoint';
   import { flightFirmware } from '$lib/helpers/flightlogHelpers';
@@ -225,12 +224,6 @@
     void refreshLink(flight.id);
   });
 
-  function defaultMissionName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
-
   /** Link the currently map-loaded mission to this flight. DB mission → link directly;
    *  FILE/FC mission not yet in the library → save it first, then link. */
   async function linkMission() {
@@ -244,7 +237,7 @@
         missionId = get(loadedMissionId);
         // With several tabs in use the loaded entry can be a set: a flight links the mission of the open tab.
         if (!(flags.db && missionId != null) || filledMissionCount() > 1) {
-          const input = await buildMissionInput(get(mission).waypoints, { name: defaultMissionName() });
+          const input = await buildMissionInput(get(mission).waypoints, { name: autoMissionName() });
           missionId = await missionDbSave(input, dbPath);
           loadedMissionId.set(missionId);
           markMissionSynced('db');
@@ -254,8 +247,8 @@
         const fmt = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
         missionId = get(arduLoadedMissionId);
         if (missionId == null) {
-          const home = fmt === 'ardupilot' ? arduEffectiveStart(get(arduMission), get(arduLaunchPoint)) : null;
-          const input = await buildArduMissionInput(get(arduMission), { name: defaultMissionName(), format: fmt, home });
+          const home = arduLibraryHome(fmt, get(arduMission));
+          const input = await buildArduMissionInput(get(arduMission), { name: autoMissionName(), format: fmt, home });
           const collide = await missionDbFindByHash(input.content_hash, dbPath);
           missionId = collide ? collide.id : await missionDbSave(input, dbPath);
           arduLoadedMissionId.set(missionId);

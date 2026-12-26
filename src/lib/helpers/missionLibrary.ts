@@ -9,26 +9,20 @@ import { invoke } from '@tauri-apps/api/core';
 import { hashWaypoints, hasLocation, toDeg, altToM, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import { missionDbFindByHash, missionDbList, missionDbSetHash } from '$lib/stores/flightlog';
-import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionStats';
-
-const EARTH_R = 6371000;
-const D2R = Math.PI / 180;
-
-/** Great-circle distance in metres (matches the Rust haversine_m). */
-function haversineM(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const dLat = (bLat - aLat) * D2R;
-  const dLon = (bLon - aLon) * D2R;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(aLat * D2R) * Math.cos(bLat * D2R) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(h)));
-}
+import { computeRouteStats, haversineM, simulateRoute, type RouteCommand } from '$lib/helpers/missionStats';
 
 /** SHA-256 hex of a string. Shared with the ArduPilot library builder so both protocols derive
  *  their DB `content_hash` the same way. */
 export async function sha256Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Auto-name for fresh missions: "New Mission - YYYY-MM-DD HH:MM". */
+export function autoMissionName(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 const hasAgl = (wps: Waypoint[]) => wps.some((w) => (w.alt_mode ?? 0) === ALT_MODE_AGL);

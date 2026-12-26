@@ -39,7 +39,7 @@
     pendingSystemSwitch, type AutopilotSystem,
   } from '$lib/stores/autopilotContext';
   import { missionManagerSelectedId, requestOpenFlightId, missionLibraryRevision } from '$lib/stores/missionManager';
-  import { buildMissionInput, findLibraryMission } from '$lib/helpers/missionLibrary';
+  import { buildMissionInput, findLibraryMission, autoMissionName } from '$lib/helpers/missionLibrary';
   import { importMissionFile } from '$lib/helpers/missionFile';
   import { exportFile, fileSafeName } from '$lib/helpers/exportFile';
   import type { VehicleClass } from '$lib/helpers/arduCommandCatalog';
@@ -459,23 +459,17 @@
         // The plan names its firmware: a PX4 plan must not be forced onto the ArduPilot tab (locked while a
         // PX4 vehicle is connected).
         const text = await readText();
-        await importArduMission(parsePlanFile(text), stem || autoName(), planFirmwareTarget(text), planVehicleClass(text), planHomePosition(text));
+        await importArduMission(parsePlanFile(text), stem || autoMissionName(), planFirmwareTarget(text), planVehicleClass(text), planHomePosition(text));
       } else if (kind === 'waypoints') {
         const text = await readText();
-        await importArduMission(parseWaypoints(text), stem || autoName(), 'ardupilot', null, waypointsHomePosition(text));
+        await importArduMission(parseWaypoints(text), stem || autoMissionName(), 'ardupilot', null, waypointsHomePosition(text));
       } else {
         const wps = await missionLoadFile(path, confirmReplaceAll);
-        if (wps) await importMission(wps, stem || autoName());
+        if (wps) await importMission(wps, stem || autoMissionName());
       }
     } catch (e) {
       statusMessage = $t('missionMgr.importFailed', { values: { error: String(e) } });
     }
-  }
-
-  function autoName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
   // No DOM drop zone: with Tauri's dragDropEnabled file drops arrive as the native `tauri://drag-drop`
