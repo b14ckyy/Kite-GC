@@ -5,7 +5,7 @@
 // Runs over the handler's command channel and never holds the AppState mutex, so a disconnect can proceed.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use ::mavlink::ardupilotmega::{
@@ -269,25 +269,38 @@ pub fn clear(target: &MavTarget, mission_type: MavMissionType) -> Result<(), Str
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
+/// One link's mission-operation gate (the handler has one receiver slot): a second operation waits,
+/// nothing is rejected, every holder ends by its own timeouts. Never held with `params_rt::PARAM_SLOT`.
+#[derive(Clone, Default)]
+pub struct MissionGate(Arc<Mutex<()>>);
+
+impl MissionGate {
+    fn acquire(&self) -> MutexGuard<'_, ()> {
+        self.0.lock().unwrap_or_else(|p| p.into_inner())
+    }
+}
+
 static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
 
-/// One operation's hold on the link's mission receiver: registered on open, unregistered with its own
-/// token on drop, on every return path.
+/// One operation's hold on the link's mission receiver: the gate, then the registration; on drop the
+/// unregister with its own token goes out before the gate is released, on every return path.
 struct Session<'a> {
     cmd_tx: &'a mpsc::Sender<MavlinkCommand>,
     token: u64,
     rx: mpsc::Receiver<MavMessage>,
+    _gate: MutexGuard<'a, ()>,
 }
 
 impl<'a> Session<'a> {
     fn open(target: &'a MavTarget) -> Result<Self, String> {
+        let gate = target.mission_gate.acquire();
         let token = NEXT_TOKEN.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = mpsc::channel();
         target.cmd_tx.send(MavlinkCommand::RegisterMissionReceiver { sysid: target.sysid, token, tx })
             .map_err(|_| "MAVLink handler stopped".to_string())?;
         // Let the handler loop pick up the registration before the first FC answer can arrive.
         std::thread::sleep(Duration::from_millis(10));
-        Ok(Self { cmd_tx: &target.cmd_tx, token, rx })
+        Ok(Self { cmd_tx: &target.cmd_tx, token, rx, _gate: gate })
     }
 }
 
@@ -493,7 +506,7 @@ mod fake_link_tests {
     use super::*;
     use super::super::handler::MissionSlot;
     use std::collections::HashMap;
-    use std::sync::{Arc, Mutex};
+    use std::sync::atomic::AtomicBool;
     use std::thread;
 
     use ::mavlink::ardupilotmega::{MISSION_REQUEST_DATA, MISSION_REQUEST_INT_DATA as REQ_INT};
@@ -530,6 +543,10 @@ mod fake_link_tests {
         request_past_end: bool,
         fault: Option<Fault>,
         delay: Duration,
+        /// Before answering the first message with this id, wait (up to 2 s) for the flag, then 50 ms.
+        hold: Option<(u32, Arc<AtomicBool>)>,
+        /// Set when a mission receiver registers on this link.
+        on_register: Option<Arc<AtomicBool>>,
     }
 
     impl Default for Fc {
@@ -543,6 +560,8 @@ mod fake_link_tests {
                 request_past_end: false,
                 fault: None,
                 delay: Duration::ZERO,
+                hold: None,
+                on_register: None,
             }
         }
     }
@@ -563,6 +582,8 @@ mod fake_link_tests {
         slot_empty: bool,
         replaced: usize,
         log: Vec<Ev>,
+        /// Whether the hold's flag was set in time (`None` without a hold or before it came up).
+        hold_seen: Option<bool>,
     }
 
     struct Fake {
@@ -572,6 +593,7 @@ mod fake_link_tests {
         log: Arc<Mutex<Vec<Ev>>>,
         gcs: Vec<MavMessage>,
         replaced: usize,
+        hold_seen: Option<bool>,
     }
 
     struct FakeLink {
@@ -589,8 +611,10 @@ mod fake_link_tests {
     fn spawn(fc: Fc) -> (MavTarget, FakeLink) {
         let (tx, rx) = mpsc::channel();
         let log = Arc::new(Mutex::new(Vec::new()));
-        let fake = Fake { fc, slot: MissionSlot::default(), upload: None, log, gcs: Vec::new(), replaced: 0 };
-        let target = MavTarget { cmd_tx: tx, sysid: SYSID, fc_variant: "ArduCopter".into() };
+        let fake = Fake { fc, slot: MissionSlot::default(), upload: None, log, gcs: Vec::new(), replaced: 0, hold_seen: None };
+        let target = MavTarget {
+            cmd_tx: tx, sysid: SYSID, fc_variant: "ArduCopter".into(), mission_gate: MissionGate::default(),
+        };
         (target, FakeLink { join: thread::spawn(move || fake.run(rx)) })
     }
 
@@ -604,6 +628,9 @@ mod fake_link_tests {
                 match cmd {
                     MavlinkCommand::RegisterMissionReceiver { sysid, token, tx } => {
                         self.note(Ev::Register(token));
+                        if let Some(f) = &self.fc.on_register {
+                            f.store(true, Ordering::SeqCst);
+                        }
                         if self.slot.is_active() {
                             self.replaced += 1;
                         }
@@ -630,6 +657,14 @@ mod fake_link_tests {
                             }
                             _ => {}
                         }
+                        if let Some((_, flag)) = self.fc.hold.take_if(|(h, _)| *h == id) {
+                            let deadline = Instant::now() + Duration::from_secs(2);
+                            while !flag.load(Ordering::SeqCst) && Instant::now() < deadline {
+                                thread::sleep(Duration::from_millis(1));
+                            }
+                            self.hold_seen = Some(flag.load(Ordering::SeqCst));
+                            thread::sleep(Duration::from_millis(50));
+                        }
                         if !self.fc.delay.is_zero() {
                             thread::sleep(self.fc.delay);
                         }
@@ -646,6 +681,7 @@ mod fake_link_tests {
                 gcs: self.gcs,
                 replaced: self.replaced,
                 log: self.log.lock().unwrap().clone(),
+                hold_seen: self.hold_seen,
             }
         }
 
@@ -1014,14 +1050,136 @@ mod fake_link_tests {
         assert!(err.starts_with("Clear failed: "), "{err}");
     }
 
+    // ── The gate ──
+
+    /// Registrations on one link never overlap, and each is closed by its own token.
+    fn assert_serialised(log: &[Ev]) {
+        let mut open: Option<u64> = None;
+        for e in log {
+            match e {
+                Ev::Register(t) => {
+                    assert_eq!(open, None, "register {t} while another holds the slot: {log:?}");
+                    open = Some(*t);
+                }
+                Ev::Unregister(t) => {
+                    assert_eq!(open, Some(*t), "unregister {t} out of turn: {log:?}");
+                    open = None;
+                }
+                Ev::Sent(_) => {}
+            }
+        }
+    }
+
+    /// Returns once another thread holds the gate (after 2 s regardless, so a broken gate fails, not hangs).
+    fn wait_until_held(gate: &MissionGate) {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while gate.0.try_lock().is_ok() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn fence2() -> Vec<MISSION_ITEM_INT_DATA> {
+        vec![item(5003, 470000000, 80000000, 0.0, 0.0), item(5000, 470001000, 80001000, 0.0, 0.0)]
+    }
+
     #[test]
-    fn a_panic_during_the_transfer_still_unregisters() {
+    fn a_second_operation_on_one_link_waits_and_completes() {
+        let b_called = Arc::new(AtomicBool::new(false));
+        let fc = Fc {
+            delay: Duration::from_millis(10),
+            hold: Some((MISSION_REQUEST_LIST_DATA::ID, b_called.clone())),
+            ..mission3(None)
+        }.with(FENCE, fence2());
+        let (t, link) = spawn(fc);
+        let (a, b) = thread::scope(|s| {
+            let a = s.spawn(|| download(&t, true, MISSION, |_, _| {}));
+            let b = s.spawn(|| {
+                wait_until_held(&t.mission_gate);
+                b_called.store(true, Ordering::SeqCst);
+                download(&t, false, FENCE, |_, _| {})
+            });
+            (a.join().unwrap(), b.join().unwrap())
+        });
+        let end = link.finish(t);
+
+        assert_eq!(a.unwrap().iter().map(|w| w.lat).collect::<Vec<_>>(), vec![1, 2], "first transfer intact");
+        assert_eq!(b.unwrap().iter().map(|w| w.command).collect::<Vec<_>>(), vec![5003, 5000], "second complete");
+        assert_eq!(end.hold_seen, Some(true), "the second call started while the first ran");
+        assert_serialised(&end.log);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn an_error_in_the_holder_frees_the_gate() {
+        let b_called = Arc::new(AtomicBool::new(false));
+        let fc = Fc {
+            clear_result: MavMissionResult::MAV_MISSION_DENIED,
+            hold: Some((MISSION_CLEAR_ALL_DATA::ID, b_called.clone())),
+            ..mission3(None)
+        };
+        let (t, link) = spawn(fc);
+        let (a, b) = thread::scope(|s| {
+            let a = s.spawn(|| clear(&t, FENCE));
+            let b = s.spawn(|| {
+                wait_until_held(&t.mission_gate);
+                b_called.store(true, Ordering::SeqCst);
+                upload(&t, &[wp(16, 5, 5, 15.0)], true, MISSION, false, |_, _| {})
+            });
+            (a.join().unwrap(), b.join().unwrap())
+        });
+        let end = link.finish(t);
+
+        assert_eq!(a.unwrap_err(), "FC rejected clear: MAV_MISSION_DENIED");
+        b.expect("the waiting upload runs once the failed clear let go");
+        assert_eq!(end.fc.items(MISSION).len(), 2);
+        assert_eq!(end.hold_seen, Some(true));
+        assert_serialised(&end.log);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn a_panic_in_the_holder_leaves_the_gate_usable() {
         let (t, link) = spawn(mission3(None));
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             download(&t, true, MISSION, |c, _| assert!(c < 1, "progress callback panics"))
         }));
         assert!(r.is_err());
+        assert!(t.mission_gate.0.is_poisoned());
+        let wps = download(&t, true, MISSION, |_, _| {}).expect("a poisoned gate still opens");
+        assert_eq!(wps.len(), 2);
         let end = link.finish(t);
+        assert_serialised(&end.log);
         assert_clean(&end);
+    }
+
+    #[test]
+    fn two_links_run_in_parallel() {
+        let reg1 = Arc::new(AtomicBool::new(false));
+        let reg2 = Arc::new(AtomicBool::new(false));
+        // Each FC answers its count only once the OTHER link has registered too.
+        let fc1 = Fc {
+            on_register: Some(reg1.clone()),
+            hold: Some((MISSION_REQUEST_LIST_DATA::ID, reg2.clone())),
+            ..mission3(None)
+        };
+        let fc2 = Fc {
+            on_register: Some(reg2),
+            hold: Some((MISSION_REQUEST_LIST_DATA::ID, reg1)),
+            ..mission3(None)
+        };
+        let (t1, l1) = spawn(fc1);
+        let (t2, l2) = spawn(fc2);
+        let (a, b) = thread::scope(|s| {
+            let a = s.spawn(|| download(&t1, true, MISSION, |_, _| {}));
+            let b = s.spawn(|| download(&t2, true, MISSION, |_, _| {}));
+            (a.join().unwrap(), b.join().unwrap())
+        });
+        let (e1, e2) = (l1.finish(t1), l2.finish(t2));
+
+        assert_eq!(a.unwrap().len(), 2);
+        assert_eq!(b.unwrap().len(), 2);
+        assert_eq!((e1.hold_seen, e2.hold_seen), (Some(true), Some(true)), "both transfers were open at once");
+        assert_clean(&e1);
+        assert_clean(&e2);
     }
 }

@@ -15,6 +15,7 @@ use crate::aero::AeroStore;
 use crate::flightlog::group::GroupCoordinator;
 use crate::flightlog::recorder::{FlightRecorderHandle, SessionSlotsHandle, SystemClock};
 use crate::mavlink_proto::handler::MavlinkCommand;
+use crate::mavlink_proto::mission::MissionGate;
 use crate::mavlink_proto::MavlinkHandle;
 use crate::msp::FcInfo;
 use crate::passive_telemetry::PassiveHandle;
@@ -40,6 +41,7 @@ pub struct MavTarget {
     pub sysid: u8,
     /// FC variant of the link's primary vehicle ("ArduPlane"/"ArduCopter"/"PX4"/…).
     pub fc_variant: String,
+    pub mission_gate: MissionGate,
 }
 
 impl MavTarget {
@@ -174,6 +176,7 @@ impl AppState {
                 cmd_tx: h.cmd_tx_clone(),
                 sysid,
                 fc_variant: h.fc_variant.clone(),
+                mission_gate: h.mission_gate(),
             }),
             _ => Err("FC is not running MAVLink".into()),
         }

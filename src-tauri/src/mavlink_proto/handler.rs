@@ -111,6 +111,7 @@ pub struct MavlinkHandle {
     /// decodes the few INAV-specific MAVLink conventions with it (MISSION_CURRENT numbering) — not with
     /// the heartbeat variant, which INAV reports as Generic / ArduPilot.
     pub inav_tunnel: Arc<AtomicBool>,
+    mission_gate: super::mission::MissionGate,
 }
 
 impl MavlinkHandle {
@@ -130,6 +131,11 @@ impl MavlinkHandle {
     /// without holding the AppState mutex for the duration of the operation.
     pub fn cmd_tx_clone(&self) -> mpsc::Sender<MavlinkCommand> {
         self.cmd_tx.clone()
+    }
+
+    /// The gate every mission / fence / rally transfer on this link takes (see `mission::MissionGate`).
+    pub fn mission_gate(&self) -> super::mission::MissionGate {
+        self.mission_gate.clone()
     }
 
     /// Ask the handler to re-emit `vehicle-discovered` for every vehicle it knows.
@@ -380,6 +386,7 @@ pub fn start(
         fc_variant: handle_variant,
         msp: None,
         inav_tunnel,
+        mission_gate: super::mission::MissionGate::default(),
     }
 }
 
