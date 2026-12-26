@@ -359,7 +359,8 @@ off) opens the **Mission Manager**:
 | **`.mission` / `.waypoints`** | the waypoints (a `.waypoints` also the start point as its home line) | other tools |
 
 **Import** takes both kinds and QGroundControl `.plan` files. For a `.mission`, `.waypoints` or `.plan`
-file it asks whether to **Load to map only** or **Import to library** (an INAV `.mission` is put on the map too).
+file it asks whether to **Load to map only** or **Import to library**; importing saves the mission and
+leaves the map as it is. Only an INAV file with several missions is also put on the map when you import it.
 Importing a mission the library already has adds nothing.
 
 **Dropping files onto the window:** `.kmission` files are always imported into the library, several at

@@ -51,6 +51,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       mission came back with the next waypoint you added, an ArduPilot mission with Ctrl+Z. [#PRNUM]
     - **Undo after loading a library mission (INAV)** — Ctrl+Z after "Load to map" brought back the mission
       that was replaced. Loading a mission starts a fresh undo history now. [#PRNUM]
+    - **Mission Manager: importing an INAV file** — the file went onto the map before Kite asked, and with
+      ArduPilot selected into the hidden INAV editor. It asks first now, and **Import to library** leaves the map alone. [#PRNUM]
     - **Replay: the "Mission" switch for ArduPilot / PX4 flights** — the button was missing in the player, and
       the 2D map ignored it. [#PRNUM]
 
