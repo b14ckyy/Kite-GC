@@ -2430,7 +2430,10 @@ the aircraft will fly.</p>
   files</strong> (the only format modern QGC saves, so the usual hand-off in PX4 workflows) — mission
   waypoints only: QGC pattern items (Survey, Corridor Scan, …) can't be expanded outside QGC and are
   refused with a clear message, and a plan's embedded geofence/rally sections are ignored. Saving
-  from Kite produces <code>.waypoints</code>, which QGC can open. You can also drag a file onto the map.</li>
+  from Kite produces <code>.waypoints</code>, which QGC can open. You can also drag a file onto the map.
+  The first line of a <code>.waypoints</code> file is the <strong>home position</strong>, as Mission Planner and MAVProxy write
+  it: Kite saves the flight controller's home there (without one, the position of the first waypoint)
+  and does not import that line as a waypoint.</li>
 <li><strong>Provenance badges</strong> tell you where the loaded plan came from — <strong>FC</strong> (downloaded), <strong>FILE</strong> (opened
   from disk) or <strong>DB</strong> (from the library) — plus a <strong>Modified</strong> badge once you've edited it. Shown for
   all three stacks.</li>
