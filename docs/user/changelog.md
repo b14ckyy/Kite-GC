@@ -880,9 +880,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
       [#412]
-    - **ArduPilot Rover / Boat: "Set Reverse" went out as a wrong command.** Kite used an id that is no
-      MAVLink command, and the upload turned the item into a waypoint at 0°/0°. It is sent as
-      `DO_SET_REVERSE` now; a mission saved with the old id opens and uploads correctly. [#PRNUM]
+    - **ArduPilot Rover / Boat: "Set Reverse" was uploaded as a waypoint at 0°/0°** — Kite used a command
+      id that does not exist. It is `DO_SET_REVERSE` now, also for missions saved with the old id. [#PRNUM]
 
     **Removed**
 
