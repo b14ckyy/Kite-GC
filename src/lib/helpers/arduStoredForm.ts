@@ -5,6 +5,7 @@
 // over it; the planner keeps its own values. Dev-Docs active/MISSION_EDITOR_UNIFICATION.md, appendix.
 
 import type { ArduWaypoint, MavFrame } from '$lib/stores/missionArdupilot';
+import { wireCommandId } from './arduCommandCatalog';
 
 /** How AP_Mission stores one param. Casts from float are undefined in C++ out of range: saturated here. */
 type ParamRule =
@@ -203,8 +204,10 @@ function storedFrame(frame: number): MavFrame {
 }
 
 function storeItem(w: ArduWaypoint, cls: string | null | undefined, wire: boolean): ArduWaypoint {
-  const located = LOCATED.has(w.command);
-  const entry = TABLE.get(w.command);
+  // A legacy id is the command it stands for: the FC returns that one.
+  const command = wireCommandId(w.command);
+  const located = LOCATED.has(command);
+  const entry = TABLE.get(command);
   const rule = entry ? resolveRule(entry, cls) : null;
   const p = [w.param1, w.param2, w.param3, w.param4].map((v, i) =>
     rule ? storeParam(rule.p[i], v, wire) : storeParam('keep', v, wire));
@@ -220,7 +223,7 @@ function storeItem(w: ArduWaypoint, cls: string | null | undefined, wire: boolea
     alt = Number.isFinite(alt) ? f32(alt) : 0;
   }
   return {
-    command: w.command,
+    command,
     // Unlisted commands keep their frame on the wire: a newer firmware may store a location there.
     frame: located ? storedFrame(w.frame) : wire && !entry ? w.frame : 0,
     param1: p[0], param2: p[1], param3: p[2], param4: p[3],
