@@ -2,10 +2,13 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 import { writable, derived, get, type Readable } from 'svelte/store';
+import { t } from 'svelte-i18n';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
-import { missionWipe, getTotalWpCount, editMode } from './mission';
-import { arduMission, arduWipe, arduEditMode } from './missionArdupilot';
+import { missionWipe, getTotalWpCount, editMode, tempEditWp } from './mission';
+import { arduMission, arduWipe, arduEditMode, arduTempEditWp } from './missionArdupilot';
+import { pushLocalStatus } from './statusText';
+import { arduTakeoffPositions, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { exitPatternMode } from './surveyPattern.svelte';
 import { autopilotSystem, writeAutopilotSystem, type AutopilotSystem } from './autopilotSystem';
 
@@ -75,16 +78,29 @@ export function cancelSystemSwitch(): void {
 }
 
 function _applySwitch(system: AutopilotSystem): void {
-  // Survey pattern and edit mode belong to the editor being left: kept, they block map clicks (Fly Here)
-  // and come back with it. Off before the set, so no subscriber of the system sees a stale flag.
-  // ArduPilot and PX4 share one editor, which stays in edit mode.
+  // Edit mode and an open view-mode editor belong to the editor being left: kept, they block map clicks
+  // (Fly Here) and come back with it. Off before the set, so no system subscriber sees a stale flag;
+  // ArduPilot and PX4 share one editor, which keeps them. The survey pattern ends at every switch.
   exitPatternMode();
   if (!sameFamily(get(autopilotSystem), system)) {
     editMode.set(false);
     arduEditMode.set(false);
+    tempEditWp.set(null);
+    arduTempEditWp.set(null);
   }
   writeAutopilotSystem(system);
   settings.patch({ lastAutopilotSystem: system });
+}
+
+/** STATUSTEXT warning severity: passes the default toast filter. */
+const SEVERITY_WARNING = 4;
+
+/** After a switch from ArduPilot to PX4 that kept the mission: a take-off placed for ArduPilot, which ignores
+ *  its position, is flown to on PX4. */
+export function hintPx4Takeoff(): void {
+  if (firstTakeoffPos(arduTakeoffPositions(get(arduMission), null))?.kind === 'stored') {
+    pushLocalStatus(SEVERITY_WARNING, get(t)('mission.px4TakeoffHint'));
+  }
 }
 
 function _clearSourceMission(from: AutopilotSystem): void {
@@ -115,14 +131,17 @@ connection.subscribe(conn => {
   const detected = mspLink ? 'inav' : variantToSystem(conn.fcInfo.fc_variant);
   if (!detected) return;
 
+  // The connect decides the system: a manual question still open would switch away from the FC.
+  if (get(_pendingSwitch)?.trigger === 'manual') _pendingSwitch.set(null);
   const current = get(autopilotSystem);
   if (detected === current) return;
 
   // ArduPilot and PX4 share the planner: as with the manual switch, a connect between them keeps the
-  // mission without asking.
+  // mission without asking, with the same take-off hint.
   if (!sameFamily(current, detected) && sourceHasMission(current)) {
     _pendingSwitch.set({ from: current, to: detected, trigger: 'connection', hasMission: true });
   } else {
     _applySwitch(detected);
+    if (current === 'ardupilot' && detected === 'px4') hintPx4Takeoff();
   }
 });

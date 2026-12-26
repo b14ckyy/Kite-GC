@@ -2561,9 +2561,11 @@
     logbookMinimized = s.logbookMinimized;
     settings.patch({ activeTab, navPanelOpen });
     if (s.terrainOpen) patchTerrainAnalysis({ open: true });
-    // Leaving the mission tab ended them; activeTab is already back, so they stay on.
-    if (s.editMode) editMode.set(true);
-    if (s.arduEditMode) arduEditMode.set(true);
+    // Leaving the mission tab ended them; activeTab is already back, so they stay on. Only the editor on screen:
+    // the system may have changed during the drag (a connect).
+    const inavNow = get(autopilotSystem) === 'inav';
+    if (s.editMode && inavNow) editMode.set(true);
+    if (s.arduEditMode && !inavNow) arduEditMode.set(true);
     if (resize) setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
   }
 
