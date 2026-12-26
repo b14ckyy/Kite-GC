@@ -2487,8 +2487,8 @@
           if (get(autopilotSystem) === 'inav') return;
         }
         loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : waypointsHomePosition(content));
+        frameMissionOnMap(); // the INAV import frames in the store
       }
-      frameMissionOnMap();
     } catch (e) {
       errorMsg = $t('mission.importFailed', { values: { error: String(e) } });
     }
@@ -3868,6 +3868,7 @@
     if (ans !== 'download') return;
     try {
       await downloadArduMissionFromFc();
+      frameMissionOnMap();
     } catch (e) {
       await showInfo($t('mission.connTitle'), String(e));
     }

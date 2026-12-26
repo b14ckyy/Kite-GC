@@ -420,6 +420,7 @@
       arduAdopt(wps, { source: 'file', libraryId: existingId, home, vehicleClass });
       if (existingId != null) markArduMissionSynced('db', wps);
       statusMessage = $t('missionMgr.loadedToMap');
+      frameMissionOnMap();
     }
   }
 
