@@ -3925,9 +3925,11 @@
     } else {
       const fmt = snap.system === 'px4' ? 'px4' : 'ardupilot';
       id = await missionDbSave(await buildArduMissionInput(snap.arduWps, { format: fmt, vehicleClass: snap.cls, home: snap.home }), flightLogDbPath);
-      arduLoadedMissionId.set(id);
-      // The prompt may be answered long after the capture: only the mission that was saved gets the mark.
-      if (serializeWaypoints(get(arduMission)) === serializeWaypoints(snap.arduWps)) markArduMissionSynced('db', snap.arduWps);
+      // The prompt may be answered long after the capture: only the mission that was saved takes the id and mark.
+      if (serializeWaypoints(get(arduMission)) === serializeWaypoints(snap.arduWps)) {
+        arduLoadedMissionId.set(id);
+        markArduMissionSynced('db', snap.arduWps);
+      }
     }
     await flightLinkMission(flightId, id, flightLogDbPath);
     void missionDbGeocode(id, $locale ?? 'en', flightLogDbPath).catch(() => {});

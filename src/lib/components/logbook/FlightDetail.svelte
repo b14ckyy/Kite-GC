@@ -251,9 +251,11 @@
           const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: arduLibraryHome(fmt, wps) });
           const collide = await missionDbFindByHash(input.content_hash, dbPath);
           missionId = collide ? collide.id : await missionDbSave(input, dbPath);
-          arduLoadedMissionId.set(missionId);
           // An edit during the awaits makes the mission on screen another one than was saved.
-          if (serializeWaypoints(get(arduMission)) === serializeWaypoints(wps)) markArduMissionSynced('db', wps);
+          if (serializeWaypoints(get(arduMission)) === serializeWaypoints(wps)) {
+            arduLoadedMissionId.set(missionId);
+            markArduMissionSynced('db', wps);
+          }
           if (!collide) void missionDbGeocode(missionId, lang, dbPath).catch(() => {});
         }
       }
