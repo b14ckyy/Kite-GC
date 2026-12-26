@@ -25,6 +25,7 @@ import { loadSafehomeConfig, clearSafehome } from '$lib/stores/safehome';
 import { loadGeozoneConfig, clearGeozones } from '$lib/stores/geozone';
 import { loadFenceConfig, clearFence } from '$lib/stores/fence';
 import { loadRallyConfig, clearRally } from '$lib/stores/rally';
+import { refreshFcLoiterRadius } from './vehicleControl';
 import { loadPx4RcInMode, px4RcInMode, px4RcInModeError } from '$lib/stores/rcFcConfig';
 import { rcPlatform } from '$lib/stores/rcPlatform';
 
@@ -278,13 +279,14 @@ export async function connectFC(params: ConnectParams): Promise<FcInfo> {
     void loadGeozoneConfig();
   }
   // ArduPilot/PX4 geofence + rally over MAVLink (docs/active/GEOFENCE.md) ride the mission microprotocol, so
-  // they run SEQUENTIALLY, then PX4's COM_RC_IN_MODE (same single param-receiver slot). Not on an
+  // they run SEQUENTIALLY, then the loiter radius and PX4's COM_RC_IN_MODE (one param-receiver slot). Not on an
   // MSP-over-MAVLink link: that FC is INAV (geozones).
   if (get(isArduPilotLink)) {
     const px4 = get(rcPlatform) === 'px4';
     void (async () => {
       await loadFenceConfig();
       await loadRallyConfig();
+      await refreshFcLoiterRadius();
       if (px4) await loadPx4RcInMode();
     })();
   }
@@ -439,6 +441,7 @@ async function applyActiveVehicle(vehicleId: string, linkList: LinkSummary[] = g
     void (async () => {
       await loadFenceConfig();
       await loadRallyConfig();
+      await refreshFcLoiterRadius();
       if (px4) await loadPx4RcInMode();
     })();
   }

@@ -12,7 +12,7 @@
   import { t } from 'svelte-i18n';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import {
-    CMD, cmdDef, cmdName, cmdDefaultParams, cmdSupportedByPx4, type ParamSpec,
+    CMD, cmdName, cmdParams, cmdDefaultParams, cmdSupportedByPx4, type ParamSpec,
   } from '$lib/helpers/arduCommandCatalog';
   import type { ArduAction } from '$lib/stores/surveyPattern.svelte';
 
@@ -41,16 +41,17 @@
     params = value ? [value.param1, value.param2, value.param3, value.param4] : [0, 0, 0, 0];
   });
 
-  const def = $derived(cmd ? cmdDef(cmd) : undefined);
-  const paramIdx = $derived(def?.params ? ([1, 2, 3, 4] as const).filter((i) => def!.params![i]) : []);
-  const spec = (i: number): ParamSpec | undefined => def?.params?.[i as 1 | 2 | 3 | 4];
+  // Action commands keep the same params on every ArduPilot vehicle class.
+  const def = $derived(cmd ? cmdParams(cmd, firmware, null) : undefined);
+  const paramIdx = $derived(def ? ([1, 2, 3, 4] as const).filter((i) => def[i]) : []);
+  const spec = (i: number): ParamSpec | undefined => def?.[i as 1 | 2 | 3 | 4];
 
   function emit() {
     onchange(cmd ? { command: cmd, param1: params[0], param2: params[1], param3: params[2], param4: params[3] } : null);
   }
   function selectCmd(id: number) {
     if (!id) { onchange(null); return; }
-    const d = cmdDefaultParams(id);
+    const d = cmdDefaultParams(id, firmware, null);
     onchange({ command: id, param1: d.param1, param2: d.param2, param3: d.param3, param4: d.param4 });
   }
 </script>
