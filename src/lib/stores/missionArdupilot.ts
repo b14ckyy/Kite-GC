@@ -12,6 +12,7 @@ import { translateWaypoints } from '$lib/helpers/missionGeo';
 import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, arduEffectiveStart, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { wrapLng } from '$lib/utils/geo';
 import { homePosition } from './home';
+import { replayActive } from './missionView';
 import { MAV_FRAME_MISSION, type ArduWaypoint } from '$lib/helpers/arduMissionTypes';
 import { serializeWaypoints, wplHome, type WplHome } from '$lib/helpers/missionFileArdu';
 import { setArduVehicleClass } from './arduVehicleClass';
@@ -267,7 +268,8 @@ export function arduSetEdited(next: ArduWaypoint[]): void {
 }
 
 let lastTakeoffStored: LatLon | null = null;
-/** Set by a load with `seedStart: false`; dropped by the next load, a clear, a user edit or a vehicle swap. */
+/** Set by a load with `seedStart: false`; dropped by the next load, a clear, a user edit, a vehicle swap or
+ *  the end of the replay. */
 let seedHeld = false;
 
 /** The point adopts a first take-off's coordinates when they change (load, edit, slot swap, return from PX4;
@@ -301,6 +303,11 @@ export function arduResetLaunch(p: LatLon | null): void {
 }
 arduMission.subscribe(() => syncArduLaunch());
 homePosition.subscribe(() => syncArduLaunch());
+replayActive.subscribe((on) => {
+  if (on || !seedHeld) return;
+  seedHeld = false;
+  syncArduLaunch();
+});
 
 export function arduAddWp(wp: ArduWaypoint): void {
   arduRecordUndo();
