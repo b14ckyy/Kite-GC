@@ -52,7 +52,7 @@
   import CustomShapesLayer, { type CustomHit } from "./CustomShapesLayer.svelte";
   import { homePosition, homeMarkerShown, vehicleHomes, type VehicleHome } from "$lib/stores/home";
   import { arduTakeoffStandIn, arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from "$lib/stores/arduTakeoffAnchor";
-  import { arduTakeoffPositions, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
+  import { arduPosContext, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
   import { editMode, geoWaypoints, launchPoint, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
   import { autopilotSystem } from "$lib/stores/autopilotContext";
   import { arduMission, arduVehicleClass, arduEditMode, detectVehicleClass, arduMissionsByVehicle, arduSetWpSelection, arduSelectedWpIndex, arduLaunchPoint, type ArduWaypoint } from "$lib/stores/missionArdupilot";
@@ -2373,8 +2373,8 @@
     } else {
       // ArduPilot take-offs where the map shows them, not at their stored coordinates.
       const wps = get(arduMission);
-      const tk = get(autopilotSystem) === 'ardupilot' ? arduTakeoffPositions(wps, get(arduTakeoffAnchor), get(arduTakeoffFallback)) : null;
-      for (const p of arduMissionPoints(wps, tk)) pts.push(L.latLng(p.lat, p.lon));
+      const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback));
+      for (const p of arduMissionPoints(wps, ctx)) pts.push(L.latLng(p.lat, p.lon));
       const lp = get(arduLaunchPoint);
       if (lp && get(arduLaunchMarkerShown)) pts.push(L.latLng(lp.lat, lp.lon));
     }

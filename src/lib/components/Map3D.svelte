@@ -99,7 +99,7 @@
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
   import { arduWpIconSpec, arduTakeoffStandInSpec } from "$lib/helpers/missionIconsArdupilot";
   import { arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from "$lib/stores/arduTakeoffAnchor";
-  import { arduTakeoffPositions, arduMissionPoints, firstTakeoffPos, anchorChanged, type ArduTakeoffAnchor, type ArduTakeoffFallback, type TakeoffPos } from "$lib/helpers/arduTakeoffAnchor";
+  import { arduPosContext, arduMarkerPos, arduMissionPoints, firstTakeoffPos, anchorChanged, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback } from "$lib/helpers/arduTakeoffAnchor";
   import { MISSION_PATH_COLOR } from "$lib/helpers/missionIconPrimitives";
   import { autopilotSystem, type AutopilotSystem } from "$lib/stores/autopilotContext";
   import { frameMissionSignal, frameFleetSignal, onWaypointFocus, type WaypointFocus } from "$lib/stores/mapCamera";
@@ -917,8 +917,8 @@
     } else {
       // ArduPilot take-offs where the map shows them, not at their stored coordinates.
       const wps = get(arduMission);
-      const tk = get(autopilotSystem) === 'ardupilot' ? arduTakeoffPositions(wps, get(arduTakeoffAnchor), get(arduTakeoffFallback)) : null;
-      for (const p of arduMissionPoints(wps, tk)) carts.push(Cesium.Cartesian3.fromDegrees(p.lon, p.lat));
+      const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback));
+      for (const p of arduMissionPoints(wps, ctx)) carts.push(Cesium.Cartesian3.fromDegrees(p.lon, p.lat));
       const lp = get(arduLaunchPoint);
       if (lp && get(arduLaunchMarkerShown)) carts.push(Cesium.Cartesian3.fromDegrees(lp.lon, lp.lat));
     }
@@ -5233,34 +5233,18 @@
     return n > 0 ? { lat: sLat / n, lon: sLon / n } : null;
   }
 
-  /** `tk`: the ArduPilot take-off positions, null on PX4 (a take-off there is at its own coordinates, 0/0 too). */
-  function arduWpLatLon3d(i: number, wps: ArduWaypoint[], tk: Map<number, TakeoffPos | null> | null): { lat: number; lon: number } | null {
-    const wp = wps[i];
-    if (cmdIsTakeoff(wp.command)) {
-      if (tk) {
-        const p = tk.get(i);
-        return p ? { lat: p.lat, lon: p.lon } : null;
-      }
-      return { lat: wp.lat / 1e7, lon: wp.lon / 1e7 };
-    }
-    if (wp.lat === 0 && wp.lon === 0) return null;
-    return { lat: wp.lat / 1e7, lon: wp.lon / 1e7 };
-  }
-
   interface ArduWpAlt { altMsl: number; ground: number | null; lat: number; lon: number; }
 
   /** Resolve each ArduPilot waypoint to MSL using its altitude frame (AMSL = value, REL = home-MSL +
    *  value, TERRAIN = terrain + value) and sample the terrain ground beneath it for the drop-line. */
-  async function resolveArduAltitudes3d(wps: ArduWaypoint[], homeRefMsl: number | null, tk: Map<number, TakeoffPos | null> | null): Promise<Map<number, ArduWpAlt>> {
+  async function resolveArduAltitudes3d(wps: ArduWaypoint[], homeRefMsl: number | null, ctx: ArduPosContext): Promise<Map<number, ArduWpAlt>> {
     const out = new Map<number, ArduWpAlt>();
 
     // Collect every locatable waypoint, then sample all terrain grounds in one batched IPC call instead
     // of one round-trip per waypoint (the dominant 3D-overlay cost).
     const located: { i: number; lat: number; lon: number }[] = [];
     for (let i = 0; i < wps.length; i++) {
-      const wp = wps[i];
-      if (!cmdHasLocation(wp.command) && !cmdStandaloneCoordinate(wp.command)) continue;
-      const ll = arduWpLatLon3d(i, wps, tk);
+      const ll = arduMarkerPos(wps, i, ctx);
       if (!ll) continue;
       located.push({ i, lat: ll.lat, lon: ll.lon });
     }
@@ -5305,11 +5289,12 @@
     const g = wps.find((w) => cmdHasLocation(w.command) && !cmdIsTakeoff(w.command) && !(w.lat === 0 && w.lon === 0));
     const geoidRef = g ? { lat: g.lat / 1e7, lon: g.lon / 1e7 } : (curHome3d.set ? { lat: curHome3d.lat, lon: curHome3d.lon } : null);
 
-    // ArduPilot take-off positions (helpers/arduTakeoffAnchor); PX4 keeps its own rule below.
+    // `anchor` and `fb` exist on ArduPilot only.
     const ardu = curAutopilotSystem === 'ardupilot';
     const anchor = ardu ? curArduAnchor3d : null;
     const fb = ardu ? curArduFallback3d : null;
-    const tk = fb ? arduTakeoffPositions(wps, anchor, fb) : null;
+    const ctx = arduPosContext(curAutopilotSystem, wps, anchor, curArduFallback3d);
+    const tk = ctx.takeoffs;
 
     // Reuse the cached terrain resolution (home-ref + per-WP grounds) when the altitude-relevant inputs
     // are unchanged (e.g. a 3D re-open); only the cheap model build re-runs. Otherwise resolve.
@@ -5319,10 +5304,9 @@
     if (arduAltCache && arduAltCache.sig === altSig) {
       ({ alts, homeRefMsl } = arduAltCache);
     } else {
-      // REL reference: the FC home MSL only when it's the authoritative FC home — a 'manual' home (stale
-      // INAV-launch mirror, alt ≈ 0) anchors REL altitudes at sea level → WPs sink. Without one: the terrain
-      // at a replay's start, under the first take-off or the planned start (ArduPilot), else a positioned
-      // take-off or the centroid.
+      // REL base: the FC home's MSL only ('manual' mirrors a stale INAV launch at alt ≈ 0: WPs would sink).
+      // Else the terrain at a replay's start, under the first take-off or the planned start (ArduPilot), else
+      // under a positioned take-off or the centroid.
       homeRefMsl = (curHome3d.set && curHome3d.source === 'fc') ? curHome3d.alt + homeShift3d : null;
       if (homeRefMsl == null) {
         const ref = fb?.replayHome || (tk && firstTakeoffPos(tk)) || fb?.planned || arduTakeoffLatLon3d(wps);
@@ -5331,7 +5315,7 @@
           if (token !== missionRenderToken) return null;
         }
       }
-      alts = await resolveArduAltitudes3d(wps, homeRefMsl, tk);
+      alts = await resolveArduAltitudes3d(wps, homeRefMsl, ctx);
       if (token !== missionRenderToken) return null;
       arduAltCache = { sig: altSig, alts, homeRefMsl };
     }

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Where the planner shows an ArduPilot take-off: the FC ignores lat / lon of NAV_TAKEOFF and
-// NAV_VTOL_TAKEOFF and climbs where it stands. Live anchors are display only, never written into the
-// mission. PX4 flies to the take-off item, so none of this applies there.
+// Where an ArduPilot / PX4 mission item is on the map. ArduPilot ignores lat / lon of NAV_TAKEOFF and
+// NAV_VTOL_TAKEOFF and climbs where it stands; PX4 flies to them. Live anchors are display only, never
+// written into the mission.
 
-import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
+import type { ArduWaypoint } from './arduMissionTypes';
 import type { AutopilotSystem } from '$lib/stores/autopilotContext';
-import { cmdHasLocation, cmdIsTakeoff } from './arduCommandCatalog';
+import { cmdHasLocation, cmdIsTakeoff, cmdStandaloneCoordinate } from './arduCommandCatalog';
 
 export interface LatLon { lat: number; lon: number }
 
@@ -147,24 +147,64 @@ export function takeoffAtZero(w: ArduWaypoint): boolean {
   return cmdIsTakeoff(w.command) && w.lat === 0 && w.lon === 0;
 }
 
-/** Where location item `i` is shown: a take-off from `tk` (ArduPilot; null on PX4, where a take-off is at its
- *  own coordinates, 0/0 too), anything else at its own coordinates. null: not a location item, or none. */
-export function arduItemPos(wps: readonly ArduWaypoint[], i: number, tk: ReadonlyMap<number, TakeoffPos | null> | null): LatLon | null {
-  const w = wps[i];
-  if (!w || !cmdHasLocation(w.command)) return null;
-  if (tk?.has(i)) {
-    const p = tk.get(i);
-    return p ? { lat: p.lat, lon: p.lon } : null;
-  }
-  return w.lat !== 0 || w.lon !== 0 || (!tk && cmdIsTakeoff(w.command)) ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null;
+/** What places a mission item: the system and, on ArduPilot, its take-offs (`arduTakeoffPositions`). */
+export interface ArduPosContext {
+  system: 'ardupilot' | 'px4';
+  takeoffs: ReadonlyMap<number, TakeoffPos | null> | null;
 }
 
-/** Every location item where the map shows it, for a camera fit; a PX4 take-off at 0/0 stays out. */
-export function arduMissionPoints(wps: readonly ArduWaypoint[], tk: ReadonlyMap<number, TakeoffPos | null> | null): LatLon[] {
+/** Any system but ArduPilot gets PX4's rule. */
+export function arduPosContext(
+  system: AutopilotSystem,
+  wps: readonly ArduWaypoint[],
+  anchor: ArduTakeoffAnchor | null,
+  fallback: ArduTakeoffFallback = NO_TAKEOFF_FALLBACK,
+): ArduPosContext {
+  return system === 'ardupilot'
+    ? { system, takeoffs: arduTakeoffPositions(wps, anchor, fallback) }
+    : { system: 'px4', takeoffs: null };
+}
+
+const ownPos = (w: ArduWaypoint): LatLon | null => (w.lat !== 0 || w.lon !== 0 ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null);
+
+/** Where location item `i` is: an ArduPilot take-off from `ctx.takeoffs`, a PX4 take-off at its own
+ *  coordinates (0/0 too), anything else at its own. null: not a location item, or no position. */
+export function arduItemPos(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): LatLon | null {
+  const w = wps[i];
+  if (!w || !cmdHasLocation(w.command)) return null;
+  if (cmdIsTakeoff(w.command)) {
+    if (ctx.system === 'px4') return { lat: w.lat / 1e7, lon: w.lon / 1e7 };
+    if (ctx.takeoffs) {
+      const p = ctx.takeoffs.get(i);
+      return p ? { lat: p.lat, lon: p.lon } : null;
+    }
+  }
+  return ownPos(w);
+}
+
+/** `arduItemPos`, plus a coordinate off the route (ROI, Set Home, Landing Start) at its own. */
+export function arduMarkerPos(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): LatLon | null {
+  const w = wps[i];
+  if (w && cmdStandaloneCoordinate(w.command)) return ownPos(w);
+  return arduItemPos(wps, i, ctx);
+}
+
+/** A route point for measuring: `arduItemPos`, never the centroid estimate of an ArduPilot take-off. */
+export function arduRoutePos(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): LatLon | null {
+  return ctx.takeoffs?.get(i)?.kind === 'centroid' ? null : arduItemPos(wps, i, ctx);
+}
+
+/** A point no camera fit or bounding box takes: a PX4 take-off at 0/0 would frame half the globe. */
+export function outOfFit(w: ArduWaypoint, ctx: ArduPosContext): boolean {
+  return ctx.system === 'px4' && takeoffAtZero(w);
+}
+
+/** Every location item where it is, for a camera fit. */
+export function arduMissionPoints(wps: readonly ArduWaypoint[], ctx: ArduPosContext): LatLon[] {
   const out: LatLon[] = [];
   for (let i = 0; i < wps.length; i++) {
-    if (!tk && takeoffAtZero(wps[i])) continue;
-    const p = arduItemPos(wps, i, tk);
+    if (outOfFit(wps[i], ctx)) continue;
+    const p = arduItemPos(wps, i, ctx);
     if (p) out.push(p);
   }
   return out;

@@ -39,7 +39,7 @@
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
   import { autoMissionName } from '$lib/helpers/missionLibrary';
-  import { arduTakeoffPositions, arduItemPos, takeoffAtZero } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduPosContext, arduItemPos, takeoffAtZero } from '$lib/helpers/arduTakeoffAnchor';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
@@ -311,8 +311,8 @@
    *  take-off is where the map shows it. */
   function focusRowOnMap(i: number, source: 'list' | 'edit' = 'list') {
     const anchorIdx = groups.find((g) => g.modifiers.some((m) => m.idx === i))?.anchorIdx;
-    const p = arduItemPos(currentMission, i, takeoffPositions)
-      ?? (anchorIdx !== undefined ? arduItemPos(currentMission, anchorIdx, takeoffPositions) : null);
+    const p = arduItemPos(currentMission, i, posCtx)
+      ?? (anchorIdx !== undefined ? arduItemPos(currentMission, anchorIdx, posCtx) : null);
     if (p) focusWaypointOnMap(p.lat, p.lon, source);
   }
   function onBadgeClick(e: MouseEvent, i: number) {
@@ -362,8 +362,8 @@
   // INAV-style grouped list: each location (NAV) command is a primary row; its trailing non-location
   // commands are its modifiers (indented sub-rows, numbered — ArduPilot numbers every item).
   let groups = $derived(groupArduMission(currentMission));
-  // ArduPilot take-offs where the map shows them (stats, list focus); null on PX4.
-  const takeoffPositions = $derived(currentSystem === 'ardupilot' ? arduTakeoffPositions(currentMission, $arduTakeoffAnchor, $arduTakeoffFallback) : null);
+  // Where the map shows each item (stats, list focus).
+  const posCtx = $derived(arduPosContext(currentSystem, currentMission, $arduTakeoffAnchor, $arduTakeoffFallback));
 
   function frameLabel(frame: number): string {
     if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
@@ -372,7 +372,7 @@
   }
 
   // Time only when WP speeds are set (see helper).
-  const stats = $derived(computeArduMissionStats(currentMission, takeoffPositions));
+  const stats = $derived(computeArduMissionStats(currentMission, posCtx));
   function fmtDist(m: number): string {
     return formatConverted(convertDistance(m, $settings.interface.distanceUnit), m >= 1000 ? 2 : 0);
   }

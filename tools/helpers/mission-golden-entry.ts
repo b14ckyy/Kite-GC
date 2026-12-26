@@ -21,10 +21,10 @@ import {
 } from '$lib/helpers/missionLibraryArdu';
 import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm } from '$lib/helpers/arduStoredForm';
 import {
-  NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduMissionPoints, arduTakeoffPositions,
-  distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, placeFormerFirstTakeoff, placeNewFirstTakeoff,
-  resolveArduTakeoffAnchor,
-  type ArduAnchorInputs, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon, type TakeoffPos,
+  NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduMarkerPos, arduMissionPoints, arduPosContext,
+  arduRoutePos, arduTakeoffPositions, distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, outOfFit,
+  placeFormerFirstTakeoff, placeNewFirstTakeoff, resolveArduTakeoffAnchor,
+  type ArduAnchorInputs, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon, type TakeoffPos,
 } from '$lib/helpers/arduTakeoffAnchor';
 import {
   CMD, cmdDefaultParams, cmdHasLocation, cmdIsLoiter, cmdIsTakeoff, cmdName, cmdParams, cmdRawName,
@@ -74,6 +74,8 @@ const FALLBACKS: Record<string, ArduTakeoffFallback> = {
   replayHome: { planned: null, replayHome: REPLAY_HOME },
   neither: NO_TAKEOFF_FALLBACK,
 };
+
+const PX4_POS: ArduPosContext = { system: 'px4', takeoffs: null };
 
 const UNITS: Record<string, Parameters<typeof inavWpDetailLines>[2]> = {
   metric: { altitudeUnit: 'm', speedUnit: 'kmh' },
@@ -166,22 +168,23 @@ async function arduCase(name: string, text: string, fx: ArduFixture): Promise<Se
     planned: arduEffectiveStart(wps, PLANNED),
     file: arduEffectiveStart(wps, start),
   };
-  const tk = maps['none/neither'];
+  const ardu = (key: string): ArduPosContext => ({ system: 'ardupilot', takeoffs: maps[key] });
+  const tk = ardu('none/neither');
   out.arduItemPos = {
     takeoffs: [...range(wps.length), wps.length].map((i) => arduItemPos(wps, i, tk)),
-    noTakeoffs: range(wps.length).map((i) => arduItemPos(wps, i, null)),
+    noTakeoffs: range(wps.length).map((i) => arduItemPos(wps, i, PX4_POS)),
   };
   out.arduMissionPoints = {
-    noTakeoffs: arduMissionPoints(wps, null),
+    noTakeoffs: arduMissionPoints(wps, PX4_POS),
     'none/neither': arduMissionPoints(wps, tk),
-    'none/planned': arduMissionPoints(wps, maps['none/planned']),
-    'standIn/planned': arduMissionPoints(wps, maps['standIn/planned']),
+    'none/planned': arduMissionPoints(wps, ardu('none/planned')),
+    'standIn/planned': arduMissionPoints(wps, ardu('standIn/planned')),
   };
   out.computeArduMissionStats = {
-    plain: computeArduMissionStats(wps),
-    'none/planned': computeArduMissionStats(wps, maps['none/planned']),
+    plain: computeArduMissionStats(wps, PX4_POS),
+    'none/planned': computeArduMissionStats(wps, ardu('none/planned')),
     'none/neither': computeArduMissionStats(wps, tk),
-    'standIn/neither': computeArduMissionStats(wps, maps['standIn/neither']),
+    'standIn/neither': computeArduMissionStats(wps, ardu('standIn/neither')),
   };
   out.buildArduMissionInput = await buildArduMissionInput(wps, {
     name,
@@ -381,24 +384,20 @@ const ROUTE_CASES: Record<string, ArduWaypoint[]> = {
 function arduRoute(): Section {
   const out: Section = {};
   for (const [k, wps] of Object.entries(ROUTE_CASES)) {
-    const tk = {
-      planned: arduTakeoffPositions(wps, null, FALLBACKS.planned),
-      neither: arduTakeoffPositions(wps, null, NO_TAKEOFF_FALLBACK),
-      standIn: arduTakeoffPositions(wps, ANCHORS.standIn, NO_TAKEOFF_FALLBACK),
+    const ctx: Record<string, ArduPosContext> = {
+      px4: arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned),
+      'ardupilot/planned': arduPosContext('ardupilot', wps, null, FALLBACKS.planned),
+      'ardupilot/neither': arduPosContext('ardupilot', wps, null),
+      'ardupilot/standIn': arduPosContext('ardupilot', wps, ANCHORS.standIn),
     };
+    const each = <T>(fn: (c: ArduPosContext) => T) => Object.fromEntries(Object.entries(ctx).map(([n, c]) => [n, fn(c)]));
     out[k] = {
-      arduItemPos: {
-        px4: range(wps.length).map((i) => arduItemPos(wps, i, null)),
-        ...Object.fromEntries(Object.entries(tk).map(([n, m]) => [`ardupilot/${n}`, range(wps.length).map((i) => arduItemPos(wps, i, m))])),
-      },
-      arduMissionPoints: {
-        px4: arduMissionPoints(wps, null),
-        ...Object.fromEntries(Object.entries(tk).map(([n, m]) => [`ardupilot/${n}`, arduMissionPoints(wps, m)])),
-      },
-      computeArduMissionStats: {
-        px4: computeArduMissionStats(wps, null),
-        ...Object.fromEntries(Object.entries(tk).map(([n, m]) => [`ardupilot/${n}`, computeArduMissionStats(wps, m)])),
-      },
+      arduItemPos: each((c) => range(wps.length).map((i) => arduItemPos(wps, i, c))),
+      arduMarkerPos: each((c) => range(wps.length).map((i) => arduMarkerPos(wps, i, c))),
+      arduRoutePos: each((c) => range(wps.length).map((i) => arduRoutePos(wps, i, c))),
+      outOfFit: each((c) => wps.map((w) => outOfFit(w, c))),
+      arduMissionPoints: each((c) => arduMissionPoints(wps, c)),
+      computeArduMissionStats: each((c) => computeArduMissionStats(wps, c)),
       computeArduMissionMetadata: computeArduMissionMetadata(wps),
     };
   }

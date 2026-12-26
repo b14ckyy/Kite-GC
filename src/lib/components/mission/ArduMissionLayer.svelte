@@ -52,7 +52,7 @@
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from '$lib/stores/arduTakeoffAnchor';
-  import { arduTakeoffPositions, type ArduTakeoffAnchor, type ArduTakeoffFallback, type TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduPosContext, arduMarkerPos, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
@@ -444,14 +444,12 @@
     disablePopupPropagation(el);
   }
 
-  /** `tk`: the ArduPilot take-off positions, null on PX4 (a take-off there is at its own coordinates, 0/0 too). */
-  function wpDisplayLatLng(i: number, wps: ArduWaypoint[], tk: Map<number, TakeoffPos | null> | null): L.LatLng | null {
-    const wp = wps[i];
-    if (tk && cmdIsTakeoff(wp.command)) {
-      const p = tk.get(i);
-      return p ? L.latLng(p.lat, p.lon) : null;
-    }
-    return L.latLng(wp.lat / 1e7, wp.lon / 1e7);
+  /** `arduMarkerPos`. An item at 0/0 has no position, but anything except a take-off keeps a marker at 0°/0°:
+   *  its editor opens there. */
+  function wpDisplayLatLng(i: number, wps: ArduWaypoint[], ctx: ArduPosContext): L.LatLng | null {
+    const p = arduMarkerPos(wps, i, ctx);
+    if (p) return L.latLng(p.lat, p.lon);
+    return cmdIsTakeoff(wps[i].command) ? null : L.latLng(0, 0);
   }
 
   function findPrevLocationIdx(wps: ArduWaypoint[], fromIndex: number): number {
@@ -491,7 +489,8 @@
     markersByIdx.clear();
     anchorBound.markers = []; anchorBound.lines = []; anchorBound.fpSlots = []; anchorBound.popup = false;
     if (wps.length === 0 || missionHidden()) { closeEditorPopup(map, popupState); return; }
-    const tk = currentSystem === 'ardupilot' ? arduTakeoffPositions(wps, anchor, currentFallback) : null;
+    const ctx = arduPosContext(currentSystem, wps, anchor, currentFallback);
+    const tk = ctx.takeoffs;
     const anchored = (idx: number) => {
       const k = tk?.get(idx)?.kind;
       return k === 'standIn' || k === 'home';
@@ -514,7 +513,7 @@
 
       if (hasLoc || standalone) {
         const isTakeoff = cmdIsTakeoff(wp.command);
-        const latLng = wpDisplayLatLng(i, wps, tk);
+        const latLng = wpDisplayLatLng(i, wps, ctx);
         if (!latLng) continue;
         const tkKind = tk && isTakeoff ? tk.get(i)?.kind : undefined;
 
@@ -625,8 +624,8 @@
         const targetIdx = jumpTargetIdx(wps, wp);
         const targetLocIdx = targetIdx >= 0 ? findNextLocationIdx(wps, targetIdx) : -1;
         const prevLocIdx = findPrevLocationIdx(wps, i);
-        const src = prevLocIdx >= 0 ? wpDisplayLatLng(prevLocIdx, wps, tk) : null;
-        const dst = targetLocIdx >= 0 ? wpDisplayLatLng(targetLocIdx, wps, tk) : null;
+        const src = prevLocIdx >= 0 ? wpDisplayLatLng(prevLocIdx, wps, ctx) : null;
+        const dst = targetLocIdx >= 0 ? wpDisplayLatLng(targetLocIdx, wps, ctx) : null;
         if (src && dst) {
           const repeat = wp.param2 < 0 ? '∞' : wp.param2;
           const label = wp.command === CMD.DO_JUMP
@@ -694,7 +693,7 @@
     // Editor popup for the selected group, anchored on its primary waypoint; in view mode only after the
     // panel's pencil.
     const popupOn = editing || (selIdx >= 0 && $arduTempEditWp === selIdx);
-    const anchorLatLng = popupOn && selGroup?.anchor ? wpDisplayLatLng(selGroup.anchorIdx, wps, tk) : null;
+    const anchorLatLng = popupOn && selGroup?.anchor ? wpDisplayLatLng(selGroup.anchorIdx, wps, ctx) : null;
     if (popupOn && !patternActive && selGroup?.anchor && anchorLatLng) {
       const g = selGroup;
       anchorBound.popup = anchored(g.anchorIdx);
