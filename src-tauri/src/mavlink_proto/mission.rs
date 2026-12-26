@@ -143,6 +143,12 @@ pub fn upload(
     mission_type: MavMissionType,
     mut progress: impl FnMut(u16, u16),
 ) -> Result<(), String> {
+    if let Some((i, id)) = unknown_command(waypoints) {
+        return Err(format!(
+            "Item {} uses mission command {}, which this version of Kite cannot send. Nothing was uploaded.",
+            i + 1, id
+        ));
+    }
     let rx = register(cmd_tx)?;
     // Progress is reported in real-waypoint terms (the home slot, seq 0 when reserve_home, is excluded),
     // mirroring `download`. `|_, _| {}` is passed when no reporting is wanted (fence/rally).
@@ -424,4 +430,43 @@ fn u8_to_frame(v: u8) -> MavFrame {
 
 fn u16_to_cmd(v: u16) -> MavCmd {
     MavCmd::from_u16(v).unwrap_or(MavCmd::MAV_CMD_NAV_WAYPOINT)
+}
+
+/// The first item whose command the MAVLink dialect does not define (a newer firmware's command, a file
+/// from another ground station): `u16_to_cmd` could only send it as a waypoint.
+fn unknown_command(waypoints: &[ArduWaypoint]) -> Option<(usize, u16)> {
+    waypoints.iter().enumerate().find(|(_, w)| MavCmd::from_u16(w.command).is_none()).map(|(i, w)| (i, w.command))
+}
+
+#[cfg(test)]
+mod unknown_command_tests {
+    use super::*;
+
+    fn wp(command: u16) -> ArduWaypoint {
+        ArduWaypoint {
+            command, frame: 3, param1: 0.0, param2: 0.0, param3: 0.0, param4: 0.0,
+            lat: 0, lon: 0, alt: 0.0, autocontinue: true,
+        }
+    }
+
+    #[test]
+    fn commands_of_the_dialect_pass() {
+        // Mission, fence and rally items as Kite sends them, DO_SET_REVERSE (194) among them.
+        let known = [16, 19, 22, 177, 178, 194, 600, 3000, 5001, 5003, 5100];
+        assert_eq!(unknown_command(&known.map(wp)), None);
+    }
+
+    #[test]
+    fn an_id_outside_the_dialect_is_named_with_its_position() {
+        assert_eq!(unknown_command(&[wp(16), wp(594), wp(65000)]), Some((1, 594)));
+    }
+
+    #[test]
+    fn an_upload_with_an_unknown_command_sends_nothing() {
+        let (tx, rx) = mpsc::channel();
+        let err = upload(&tx, 1, &[wp(16), wp(594)], true, MavMissionType::MAV_MISSION_TYPE_MISSION, |_, _| {})
+            .unwrap_err();
+        assert!(err.contains("Item 2") && err.contains("594"), "{err}");
+        assert!(rx.try_recv().is_err(), "nothing may reach the handler");
+    }
 }
