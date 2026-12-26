@@ -42,7 +42,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **ArduPilot mission editor: undo covers the waypoint popup** — moving a waypoint up or down and adding a
       modifier are undo steps now, and removing a waypoint with its modifiers is one step. [#PRNUM]
     - **ArduPilot mission editor: a jump tag stays with its waypoint** — moving a waypoint in the popup or in
-      the list left its jump tag behind. [#PRNUM]
+      the list left its jump tag behind, or took a tag at the end of the mission along. [#PRNUM]
     - **ArduPilot mission editor: items stayed selected** — after loading another mission, or after moving or
       removing a waypoint in its popup, items you never picked could be drawn selected. [#PRNUM]
     - **ArduPilot missions: File and DB badges** — a mission shown from a replay, loaded with "Map only" or
