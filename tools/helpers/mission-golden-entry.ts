@@ -37,7 +37,7 @@ import {
   buildDisplayNumbers, findMissionEndIndex, findPreviousGeoWp, getModifiersForWp, isFlightPathWp, isFlyByHome,
   jumpTargetDisplayNum, jumpTargetFromDisplayNum,
 } from '$lib/helpers/missionGeometry';
-import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionStats';
+import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionRoute';
 import { storeSequences } from './mission-golden-stores';
 
 type Section = Record<string, unknown>;

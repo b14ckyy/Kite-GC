@@ -9,7 +9,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { hashWaypoints, hasLocation, toDeg, altToM, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import { missionDbFindByHash, missionDbList, missionDbSetHash } from '$lib/stores/flightlog';
-import { computeRouteStats, haversineM, simulateRoute, type RouteCommand } from '$lib/helpers/missionStats';
+import {
+  computeRouteMetadata, computeRouteStats, metadataColumns, simulateRoute,
+  type MetadataPoint, type MissionMetadata, type RouteCommand,
+} from '$lib/helpers/missionRoute';
+
+export type { MissionMetadata };
 
 /** SHA-256 hex of a string. Shared with the ArduPilot library builder so both protocols derive
  *  their DB `content_hash` the same way. */
@@ -77,74 +82,17 @@ export async function findLibraryMission(
   return { id: m.id, waypoints, sameForm: hashWaypoints(waypoints) === hashWaypoints(wps) };
 }
 
-export interface MissionMetadata {
-  wpCount: number;
-  totalDistanceM: number | null;
-  altDiffM: number | null;
-  maxAltM: number | null;
-  minAltM: number | null;
-  bndbox: {
-    minLat: number | null;
-    minLon: number | null;
-    maxLat: number | null;
-    maxLon: number | null;
-  };
-}
-
 /** Geometry metadata over the geo-waypoints (legs only; launch→WP1 not included). */
 export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
-  const geo = wps.filter((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
-
-  let totalDistanceM: number | null = null;
-  let maxAltM: number | null = null;
-  let minAltM: number | null = null;
-  const bndbox = { minLat: null, minLon: null, maxLat: null, maxLon: null } as MissionMetadata['bndbox'];
-
-  if (geo.length > 0) {
-    let dist = 0;
-    let prevLat: number | null = null;
-    let prevLon: number | null = null;
-    let maxA = -Infinity;
-    let minA = Infinity;
-    let minLat = Infinity;
-    let minLon = Infinity;
-    let maxLat = -Infinity;
-    let maxLon = -Infinity;
-
-    for (const w of wps) {
-      // A mission set: no leg from the end of one mission to the start of the next.
-      const ends = w.flag === WP_FLAG_LAST;
-      if (!hasLocation(w.action) || (w.lat === 0 && w.lon === 0)) {
-        if (ends) prevLat = prevLon = null;
-        continue;
-      }
-      const lat = toDeg(w.lat);
-      const lon = toDeg(w.lon);
-      const altM = altToM(w.altitude);
-      if (prevLat !== null && prevLon !== null) dist += haversineM(prevLat, prevLon, lat, lon);
-      prevLat = lat;
-      prevLon = lon;
-      maxA = Math.max(maxA, altM);
-      minA = Math.min(minA, altM);
-      minLat = Math.min(minLat, lat);
-      maxLat = Math.max(maxLat, lat);
-      minLon = Math.min(minLon, lon);
-      maxLon = Math.max(maxLon, lon);
-      if (ends) prevLat = prevLon = null;
+  const path: MetadataPoint[] = [];
+  for (const w of wps) {
+    if (hasLocation(w.action) && !(w.lat === 0 && w.lon === 0)) {
+      path.push({ lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude) });
     }
-
-    totalDistanceM = geo.length > 1 ? dist : 0;
-    maxAltM = maxA;
-    minAltM = minA;
-    bndbox.minLat = minLat;
-    bndbox.minLon = minLon;
-    bndbox.maxLat = maxLat;
-    bndbox.maxLon = maxLon;
+    // A mission set: no leg from the end of one mission to the start of the next.
+    if (w.flag === WP_FLAG_LAST) path.push(null);
   }
-
-  const altDiffM = maxAltM !== null && minAltM !== null ? maxAltM - minAltM : null;
-
-  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
+  return computeRouteMetadata(wps.length, path);
 }
 
 export interface MissionStats {
@@ -239,15 +187,7 @@ export async function buildMissionInput(
     format: opts.format ?? 'inav',
     waypoints_json: JSON.stringify(wps),
     source_xml: opts.sourceXml ?? null,
-    wp_count: m.wpCount,
-    total_distance_m: m.totalDistanceM,
-    alt_diff_m: m.altDiffM,
-    max_alt_m: m.maxAltM,
-    min_alt_m: m.minAltM,
-    bndbox_min_lat: m.bndbox.minLat,
-    bndbox_min_lon: m.bndbox.minLon,
-    bndbox_max_lat: m.bndbox.maxLat,
-    bndbox_max_lon: m.bndbox.maxLon,
+    ...metadataColumns(m),
     notes: opts.notes ?? null,
     home_lat: home?.lat ?? null,
     home_lon: home?.lng ?? null,

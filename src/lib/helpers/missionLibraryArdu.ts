@@ -20,7 +20,7 @@ import {
   type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
 import { sha256Hex, type MissionStats } from './missionLibrary';
-import { computeRouteStats, haversineM, simulateRoute, type RouteCommand } from './missionStats';
+import { computeRouteMetadata, computeRouteStats, metadataColumns, simulateRoute, type MissionMetadata, type RouteCommand } from './missionRoute';
 import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
 import type { TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
@@ -45,67 +45,12 @@ export async function findArduLibraryMissionId(wps: ArduWaypoint[], dbPath: stri
   return m ? m.id : null;
 }
 
-export interface ArduMissionMetadata {
-  wpCount: number;
-  totalDistanceM: number | null;
-  altDiffM: number | null;
-  maxAltM: number | null;
-  minAltM: number | null;
-  bndbox: {
-    minLat: number | null;
-    minLon: number | null;
-    maxLat: number | null;
-    maxLon: number | null;
-  };
-}
+export type ArduMissionMetadata = MissionMetadata;
 
 /** ArduPilot altitudes are already metres. */
 export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMetadata {
   const geo = wps.filter((w) => cmdHasLocation(w.command) && !(w.lat === 0 && w.lon === 0));
-
-  let totalDistanceM: number | null = null;
-  let maxAltM: number | null = null;
-  let minAltM: number | null = null;
-  const bndbox = { minLat: null, minLon: null, maxLat: null, maxLon: null } as ArduMissionMetadata['bndbox'];
-
-  if (geo.length > 0) {
-    let dist = 0;
-    let prevLat: number | null = null;
-    let prevLon: number | null = null;
-    let maxA = -Infinity;
-    let minA = Infinity;
-    let minLat = Infinity;
-    let minLon = Infinity;
-    let maxLat = -Infinity;
-    let maxLon = -Infinity;
-
-    for (const w of geo) {
-      const lat = w.lat / 1e7;
-      const lon = w.lon / 1e7;
-      const altM = w.alt;
-      if (prevLat !== null && prevLon !== null) dist += haversineM(prevLat, prevLon, lat, lon);
-      prevLat = lat;
-      prevLon = lon;
-      maxA = Math.max(maxA, altM);
-      minA = Math.min(minA, altM);
-      minLat = Math.min(minLat, lat);
-      maxLat = Math.max(maxLat, lat);
-      minLon = Math.min(minLon, lon);
-      maxLon = Math.max(maxLon, lon);
-    }
-
-    totalDistanceM = geo.length > 1 ? dist : 0;
-    maxAltM = maxA;
-    minAltM = minA;
-    bndbox.minLat = minLat;
-    bndbox.minLon = minLon;
-    bndbox.maxLat = maxLat;
-    bndbox.maxLon = maxLon;
-  }
-
-  const altDiffM = maxAltM !== null && minAltM !== null ? maxAltM - minAltM : null;
-
-  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
+  return computeRouteMetadata(wps.length, geo.map((w) => ({ lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt })));
 }
 
 /** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a
@@ -184,15 +129,7 @@ export async function buildArduMissionInput(
     format: opts.format ?? 'ardupilot',
     waypoints_json: JSON.stringify(wps),
     source_xml: null,
-    wp_count: m.wpCount,
-    total_distance_m: m.totalDistanceM,
-    alt_diff_m: m.altDiffM,
-    max_alt_m: m.maxAltM,
-    min_alt_m: m.minAltM,
-    bndbox_min_lat: m.bndbox.minLat,
-    bndbox_min_lon: m.bndbox.minLon,
-    bndbox_max_lat: m.bndbox.maxLat,
-    bndbox_max_lon: m.bndbox.maxLon,
+    ...metadataColumns(m),
     notes: opts.notes ?? null,
     home_lat: opts.home?.lat ?? null,
     home_lon: opts.home?.lon ?? null,
