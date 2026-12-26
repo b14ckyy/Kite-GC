@@ -613,7 +613,7 @@ mod fake_link_tests {
         let log = Arc::new(Mutex::new(Vec::new()));
         let fake = Fake { fc, slot: MissionSlot::default(), upload: None, log, gcs: Vec::new(), replaced: 0, hold_seen: None };
         let target = MavTarget {
-            cmd_tx: tx, sysid: SYSID, fc_variant: "ArduCopter".into(), mission_gate: MissionGate::default(),
+            cmd_tx: tx, sysid: SYSID, fc_variant: "ArduCopter".into(), mission_gate: MissionGate::default(), link: 1,
         };
         (target, FakeLink { join: thread::spawn(move || fake.run(rx)) })
     }

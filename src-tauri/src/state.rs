@@ -23,7 +23,7 @@ use crate::radar::source::SourceUpdate;
 use crate::radar::RadarManager;
 use crate::scheduler::rc_tx::{RcTxHandle, RcTxState};
 use crate::scheduler::{MspRequester, SchedulerHandle};
-use crate::vehicle_registry::LinkRegistry;
+use crate::vehicle_registry::{LinkId, LinkRegistry, VehicleId};
 
 /// Which protocol is currently active
 pub enum ActiveProtocol {
@@ -42,11 +42,16 @@ pub struct MavTarget {
     /// FC variant of the link's primary vehicle ("ArduPlane"/"ArduCopter"/"PX4"/…).
     pub fc_variant: String,
     pub mission_gate: MissionGate,
+    pub link: LinkId,
 }
 
 impl MavTarget {
     pub fn is_px4(&self) -> bool {
         self.fc_variant.eq_ignore_ascii_case("px4")
+    }
+
+    pub fn vehicle_id(&self) -> VehicleId {
+        VehicleId::new(self.link, self.sysid)
     }
 }
 
@@ -177,6 +182,7 @@ impl AppState {
                 sysid,
                 fc_variant: h.fc_variant.clone(),
                 mission_gate: h.mission_gate(),
+                link: entry.id,
             }),
             _ => Err("FC is not running MAVLink".into()),
         }

@@ -29,25 +29,25 @@ fn apply_alt_mode(wp: &mut Waypoint, alt_mode: Option<u8>) {
 }
 use crate::msp::types::{MSP_WP, MSP_WP_GETINFO, MSP_WP_MISSION_LOAD, MSP_WP_MISSION_SAVE, MSP_SET_WP};
 use crate::state::{with_msp, with_msp_blocking, AppState};
-
-/// Waypoint-transfer progress, emitted as `mission-download-progress` / `mission-upload-progress`
-/// during an FC download/upload (both MSP and MAVLink) so the Mission Manager shows an "x of n"
-/// counter for each direction.
-#[derive(Clone, serde::Serialize)]
-struct MissionTransferProgress {
-    current: u16,
-    total: u16,
-}
+use crate::vehicle_registry::emitter::{FIELD_LINK, FIELD_VEHICLE};
+use crate::vehicle_registry::VehicleId;
 
 const MISSION_DOWNLOAD_PROGRESS: &str = "mission-download-progress";
 const MISSION_UPLOAD_PROGRESS: &str = "mission-upload-progress";
 
-fn progress_payload(current: u16, total: u16) -> MissionTransferProgress {
-    MissionTransferProgress { current, total }
+/// "x of n" of an FC transfer, both protocols: `{ current, total }`. A MAVLink transfer adds the ids the
+/// way `VehicleEmitter` stamps them, so a listener can tell a fleet transfer from its own.
+fn progress_payload(current: u16, total: u16, vehicle: Option<&VehicleId>) -> serde_json::Value {
+    let mut v = serde_json::json!({ "current": current, "total": total });
+    if let Some(id) = vehicle {
+        v[FIELD_VEHICLE] = id.to_key().into();
+        v[FIELD_LINK] = id.link.into();
+    }
+    v
 }
 
-fn emit_progress(app: &tauri::AppHandle, event: &str, current: u16, total: u16) {
-    let _ = app.emit(event, progress_payload(current, total));
+fn emit_progress(app: &tauri::AppHandle, event: &str, current: u16, total: u16, vehicle: Option<&VehicleId>) {
+    let _ = app.emit(event, progress_payload(current, total, vehicle));
 }
 
 /// Clear the current mission
@@ -181,13 +181,13 @@ pub async fn mission_download(from_eeprom: bool, app: tauri::AppHandle) -> Resul
         mission.info = info.clone();
 
         let total = info.wp_count as u16;
-        emit_progress(app, MISSION_DOWNLOAD_PROGRESS, 0, total);
+        emit_progress(app, MISSION_DOWNLOAD_PROGRESS, 0, total, None);
         for i in 1..=info.wp_count {
             let wp_payload = handle.msp_request(MSP_WP, &[i])?;
             let wp = codec::decode_wp(&wp_payload)?;
             log::debug!("MSP download WP {i}/{total}: {wp:?}");
             mission.waypoints.push(wp);
-            emit_progress(app, MISSION_DOWNLOAD_PROGRESS, i as u16, total);
+            emit_progress(app, MISSION_DOWNLOAD_PROGRESS, i as u16, total, None);
         }
         mission.dirty = false;
         log::info!("MSP mission download complete: {} waypoints", mission.waypoints.len());
@@ -282,11 +282,11 @@ pub async fn mission_upload_multi(
             "MSP multi-mission upload start: {} mission(s), {total} waypoints, save_eeprom={save_eeprom}",
             mission_count
         );
-        emit_progress(app, MISSION_UPLOAD_PROGRESS, 0, total as u16);
+        emit_progress(app, MISSION_UPLOAD_PROGRESS, 0, total as u16, None);
         for (i, wp) in resolved.waypoints.iter().enumerate() {
             log::debug!("MSP upload WP {}/{}: {wp:?}", i + 1, total);
             handle.msp_request(MSP_SET_WP, &codec::encode_wp(wp))?;
-            emit_progress(app, MISSION_UPLOAD_PROGRESS, (i + 1) as u16, total as u16);
+            emit_progress(app, MISSION_UPLOAD_PROGRESS, (i + 1) as u16, total as u16, None);
         }
 
         // Optional: save to EEPROM (mission ID byte reserved → 0).
@@ -451,11 +451,12 @@ pub fn ardu_mission_download(vehicle_id: Option<String>, app: tauri::AppHandle, 
     // `mav_target` holds the registry lock only to resolve; the exchange runs after it is released.
     // PX4 has no home mission-slot (item 0 is a real waypoint); ArduPilot reserves slot 0 for home.
     let t = state.mav_target(vehicle_id.as_deref())?;
+    let vehicle = t.vehicle_id();
     mavlink_proto::mission::download(
         &t,
         !t.is_px4(),
         ::mavlink::ardupilotmega::MavMissionType::MAV_MISSION_TYPE_MISSION,
-        |current, total| emit_progress(&app, MISSION_DOWNLOAD_PROGRESS, current, total),
+        |current, total| emit_progress(&app, MISSION_DOWNLOAD_PROGRESS, current, total, Some(&vehicle)),
     )
 }
 
@@ -474,14 +475,14 @@ pub fn ardu_mission_upload(
     }
     // PX4 has no home mission-slot (item 0 is a real waypoint); ArduPilot reserves slot 0 for home.
     let t = state.mav_target(vehicle_id.as_deref())?;
-    let px4 = t.is_px4();
+    let (px4, vehicle) = (t.is_px4(), t.vehicle_id());
     mavlink_proto::mission::upload(
         &t,
         &waypoints,
         !px4,
         ::mavlink::ardupilotmega::MavMissionType::MAV_MISSION_TYPE_MISSION,
         px4, // unset yaw goes out as NaN, see wp_to_item
-        |current, total| emit_progress(&app, MISSION_UPLOAD_PROGRESS, current, total),
+        |current, total| emit_progress(&app, MISSION_UPLOAD_PROGRESS, current, total, Some(&vehicle)),
     )
 }
 
@@ -554,9 +555,15 @@ mod tests {
     }
 
     #[test]
-    fn mission_progress_payload_is_current_and_total_only() {
-        let v = serde_json::to_value(progress_payload(3, 7)).unwrap();
-        assert_eq!(v, serde_json::json!({ "current": 3, "total": 7 }));
+    fn mission_progress_payload_of_msp_is_current_and_total_only() {
+        let s = serde_json::to_string(&progress_payload(3, 7, None)).unwrap();
+        assert_eq!(s, r#"{"current":3,"total":7}"#);
+    }
+
+    #[test]
+    fn mission_progress_payload_of_mavlink_carries_the_vehicle() {
+        let v = progress_payload(1, 2, Some(&VehicleId::new(2, 3)));
+        assert_eq!(v, serde_json::json!({ "current": 1, "total": 2, "vehicleId": "L2:S3", "linkId": 2 }));
     }
 
     #[test]
