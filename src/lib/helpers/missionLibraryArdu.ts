@@ -14,7 +14,6 @@ import { get } from 'svelte/store';
 import { connection } from '$lib/stores/connection';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import {
-  arduHasLocation,
   arduVehicleClass,
   MAV_CMD_DO_CHANGE_SPEED,
   MAV_CMD_NAV_LOITER_UNLIM,
@@ -22,7 +21,7 @@ import {
 } from '$lib/stores/missionArdupilot';
 import { sha256Hex, type MissionStats } from './missionLibrary';
 import { computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
-import { CMD } from '$lib/helpers/arduCommandCatalog';
+import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
 
 const EARTH_R = 6371000;
@@ -72,9 +71,9 @@ export interface ArduMissionMetadata {
   };
 }
 
-/** Geometry metadata over the geo (location) commands. ArduPilot altitudes are already metres. */
+/** ArduPilot altitudes are already metres. */
 export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMetadata {
-  const geo = wps.filter((w) => arduHasLocation(w.command) && !(w.lat === 0 && w.lon === 0));
+  const geo = wps.filter((w) => cmdHasLocation(w.command) && !(w.lat === 0 && w.lon === 0));
 
   let totalDistanceM: number | null = null;
   let maxAltM: number | null = null;
@@ -121,20 +120,16 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMeta
   return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
 }
 
-/** Editor-facing mission stats for an ArduPilot/PX4 mission — the MAVLink counterpart to INAV's
- *  `computeMissionStats`, returning the same shape so both panels render an identical footer.
- *  Cruise speed for the flight-time comes from `DO_CHANGE_SPEED` (air/groundspeed, carried forward);
- *  with none set the time stays `null` (we don't guess). A `NAV_LOITER_UNLIM` makes the time a lower
- *  bound (≥). Only flight-path nodes (commands that specify a coordinate) count toward distance. */
+/** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a
+ *  `NAV_LOITER_UNLIM` makes it a lower bound. An item at 0/0 (a Mission Planner take-off) has no position. */
 export function computeArduMissionStats(wps: ArduWaypoint[]): MissionStats {
   // JUMP_TAG id → its item index, so a DO_JUMP_TAG can resolve to a redirect target.
   const tagIndex = new Map<number, number>();
   wps.forEach((w, i) => { if (w.command === CMD.JUMP_TAG) tagIndex.set(Math.round(w.param1), i); });
 
-  // Executable command list in mission-item order: geo nodes carry the forward cruise speed
-  // (DO_CHANGE_SPEED air/groundspeed); DO_JUMP (param1 = target seq 1-based → index param1-1) and
-  // DO_JUMP_TAG (param1 = tag id → the tag's index) become redirects (param2 = num_times, -1 = infinite).
-  // simulateRoute then expands them into the real flown path (cross-jumps + repeats counted).
+  // Geo nodes carry the forward cruise speed (DO_CHANGE_SPEED air/groundspeed). DO_JUMP (param1 = target seq,
+  // 1-based) and DO_JUMP_TAG (param1 = tag id) become redirects (param2 = num_times, -1 = infinite), which
+  // simulateRoute expands into the flown path.
   let curSpeedMs: number | null = null;
   let hasUnlimitedHold = false;
   const cmds: RouteCommand[] = wps.map((w) => {
@@ -150,7 +145,7 @@ export function computeArduMissionStats(wps: ArduWaypoint[]): MissionStats {
     if (w.command === CMD.DO_JUMP_TAG) {
       return { point: null, jump: { targetIndex: tagIndex.get(Math.round(w.param1)) ?? -1, repeats: Math.round(w.param2) } };
     }
-    if (arduHasLocation(w.command)) {
+    if (cmdHasLocation(w.command) && (w.lat !== 0 || w.lon !== 0)) {
       return { point: { lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
     }
     return { point: null, jump: null };
