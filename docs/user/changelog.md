@@ -880,8 +880,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
       [#412]
-    - **ArduPilot Rover / Boat: "Set Reverse" was uploaded as a waypoint at 0°/0°** — Kite used a command
-      id that does not exist. It is `DO_SET_REVERSE` now, also for missions saved with the old id. [#PRNUM]
 
     **Removed**
 
@@ -1030,6 +1028,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       takes the width its buttons need.
 
     ---
+    - **ArduPilot Rover / Boat: "Set Reverse" was uploaded as a waypoint at 0°/0°** — Kite used a command
+      id that does not exist. It is `DO_SET_REVERSE` now, also for missions saved with the old id. [#474]
 
     **1.0.2**{ .kite-patch } *2026-11-15*{ .kite-badge }
 
@@ -1343,3 +1343,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#452]: https://github.com/b14ckyy/Kite-GC/pull/452
 [#460]: https://github.com/b14ckyy/Kite-GC/pull/460
 [#468]: https://github.com/b14ckyy/Kite-GC/pull/468
+[#474]: https://github.com/b14ckyy/Kite-GC/pull/474
