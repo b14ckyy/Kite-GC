@@ -54,6 +54,12 @@ export interface ParamSpec {
   enumValues?: number[];
   tooltip?: string;    // QGC-style description, shown as an (i) hint in the editor
   advanced?: boolean;  // hidden under the "Advanced" expander by default (declutter, QGC-style)
+  /** The firmware keeps only the sign: the field reads any value as +1 / -1 (`paramValue`). */
+  sign?: boolean;
+  /** ArduPilot vehicle classes whose firmware keeps this param (absent = all, `[]` = PX4 only). */
+  apClasses?: VehicleClass[];
+  /** ArduPilot's field where it differs: the range the firmware casts to, or another meaning. */
+  ap?: Partial<Omit<ParamSpec, 'ap' | 'apClasses'>>;
 }
 
 export type ParamIndex = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -118,6 +124,14 @@ const ALL: VehicleClass[] = ['plane', 'copter', 'quadplane', 'rover', 'boat', 's
 // Reusable enum sets.
 const ON_OFF: Pick<ParamSpec, 'enumStrings' | 'enumValues'> = { enumStrings: ['Off', 'On'], enumValues: [0, 1] };
 const EXIT_LOITER: Pick<ParamSpec, 'enumStrings' | 'enumValues'> = { enumStrings: ['Loiter center', 'Cross-track'], enumValues: [0, 1] };
+// ArduPilot's loiter_ccw bit, where a field of the generic command holds a value. Default 0 reads as
+// clockwise and is harmless where PX4 takes the same field as a radius or a yaw.
+const LOITER_DIR: NonNullable<ParamSpec['ap']> = {
+  units: undefined, default: 0, decimals: 0, min: undefined, max: undefined,
+  enumStrings: ['Clockwise', 'Counter-CW'], enumValues: [1, -1], sign: true,
+};
+// Radius stored as |r| in a u16 plus the direction bit.
+const AP_SIGNED_U16: NonNullable<ParamSpec['ap']> = { decimals: 0, min: -65535, max: 65535 };
 
 // ── Catalog (curated modern set) ─────────────────────────────────────────────
 
@@ -127,12 +141,11 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     id: CMD.NAV_WAYPOINT, friendlyName: 'Waypoint', short: 'WP', category: 'Basic',
     specifiesCoordinate: true, vehicles: ALL,
     params: {
-      // Hold and Yaw are the two fields operators reach for on nearly every waypoint — keep them in the
-      // basic view; acceptance / pass radius stay behind "Advanced".
-      1: { label: 'Hold', units: 's', default: 0, decimals: 0, min: 0, max: 600, tooltip: 'Seconds to wait at the waypoint before continuing.' },
-      2: { label: 'Acceptance', units: 'm', default: 0, decimals: 1, min: 0, advanced: true, tooltip: 'Radius within which the waypoint counts as reached (0 = firmware default).' },
-      3: { label: 'Pass Radius', units: 'm', default: 0, decimals: 1, advanced: true, tooltip: 'Fly past the point by this radius instead of stopping (0 = pass through).' },
-      4: { label: 'Yaw', units: 'deg', default: 0, decimals: 0, min: -1, max: 360, tooltip: 'Heading to hold at the waypoint (Copter). -1 = keep current heading.' },
+      // ArduPlane keeps acceptance and pass radius (u8), the other builds only the hold time (u16).
+      1: { label: 'Hold', units: 's', default: 0, decimals: 0, min: 0, max: 600, apClasses: ['copter', 'rover', 'boat', 'sub'], tooltip: 'Seconds to wait at the waypoint before continuing.' },
+      2: { label: 'Acceptance', units: 'm', default: 0, decimals: 1, min: 0, advanced: true, apClasses: FIXED, ap: { decimals: 0, max: 255 }, tooltip: 'Radius within which the waypoint counts as reached (0 = firmware default).' },
+      3: { label: 'Pass Radius', units: 'm', default: 0, decimals: 1, advanced: true, apClasses: FIXED, ap: { decimals: 0, min: 0, max: 255 }, tooltip: 'Fly past the point by this radius instead of stopping (0 = pass through).' },
+      4: { label: 'Yaw', units: 'deg', default: 0, decimals: 0, min: -1, max: 360, apClasses: [], tooltip: 'Heading to hold at the waypoint (Copter). -1 = keep current heading.' },
     },
   },
   {
@@ -145,7 +158,7 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     specifiesCoordinate: true, isTakeoff: true, vehicles: AIR,
     params: {
       1: { label: 'Min Pitch', units: 'deg', default: 0, decimals: 0, min: 0, max: 90, tooltip: 'Minimum climb pitch (fixed-wing). 0 = firmware default.' },
-      4: { label: 'Yaw', units: 'deg', default: 0, decimals: 0, min: -1, max: 360, tooltip: 'Heading after takeoff (Copter). -1 = keep current.' },
+      4: { label: 'Yaw', units: 'deg', default: 0, decimals: 0, min: -1, max: 360, apClasses: [], tooltip: 'Heading after takeoff (Copter). -1 = keep current.' },
     },
   },
   {
@@ -153,8 +166,11 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     specifiesCoordinate: true, isLand: true, vehicles: AIR,
     params: {
       1: { label: 'Abort Alt', units: 'm', default: 0, decimals: 0, min: 0, tooltip: 'Altitude to climb to if the landing is aborted (0 = firmware default).' },
-      2: { label: 'Precision Land', default: 0, decimals: 0, enumStrings: ['None', 'Opportunistic', 'Required'], enumValues: [0, 1, 2], tooltip: 'Use a precision-landing sensor if available.' },
-      4: { label: 'Yaw', units: 'deg', default: 0, decimals: 0, min: -1, max: 360, tooltip: 'Landing heading. -1 = keep current.' },
+      2: { label: 'Precision Land', default: 0, decimals: 0, enumStrings: ['None', 'Opportunistic', 'Required'], enumValues: [0, 1, 2], apClasses: [], tooltip: 'Use a precision-landing sensor if available.' },
+      4: {
+        label: 'Yaw', units: 'deg', default: 0, decimals: 0, min: -1, max: 360, tooltip: 'Landing heading. -1 = keep current.',
+        ap: { ...LOITER_DIR, label: 'Loiter Direction', tooltip: 'Loiter direction of a Plane deepstall landing.' },
+      },
     },
   },
 
@@ -163,16 +179,17 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     id: CMD.NAV_LOITER_UNLIM, friendlyName: 'Loiter (forever)', short: 'LTR∞', category: 'Loiter',
     specifiesCoordinate: true, isLoiter: true, vehicles: AIR,
     params: {
-      3: { label: 'Radius', units: 'm', default: 50, decimals: 0, tooltip: 'Loiter circle radius (fixed-wing). Sign sets direction: + clockwise, − counter-clockwise.' },
-      4: { label: 'Yaw', units: 'deg', default: 0, decimals: 0, min: -1, max: 360, tooltip: 'Heading to face while loitering (Copter). -1 = keep current.' },
+      3: { label: 'Radius', units: 'm', default: 50, decimals: 0, ap: AP_SIGNED_U16, tooltip: 'Loiter circle radius (fixed-wing). Sign sets direction: + clockwise, − counter-clockwise.' },
+      4: { label: 'Yaw', units: 'deg', default: 0, decimals: 0, min: -1, max: 360, apClasses: [], tooltip: 'Heading to face while loitering (Copter). -1 = keep current.' },
     },
   },
   {
     id: CMD.NAV_LOITER_TURNS, friendlyName: 'Loiter (turns)', short: 'LTRT', category: 'Loiter',
     specifiesCoordinate: true, isLoiter: true, vehicles: AIR,
     params: {
-      1: { label: 'Turns', default: 1, decimals: 0, min: 0, tooltip: 'Number of full circles before continuing.' },
-      3: { label: 'Radius', units: 'm', default: 50, decimals: 0, tooltip: 'Loiter circle radius. Sign sets direction (+ CW / − CCW).' },
+      1: { label: 'Turns', default: 1, decimals: 0, min: 0, max: 255, tooltip: 'Number of full circles before continuing.' },
+      // Kept up to 255 m in 1 m steps, above in 10 m steps.
+      3: { label: 'Radius', units: 'm', default: 50, decimals: 0, min: -2550, max: 2550, tooltip: 'Loiter circle radius. Sign sets direction (+ CW / − CCW).' },
       4: { label: 'Exit', default: 0, decimals: 0, ...EXIT_LOITER, tooltip: 'Leave from the loiter centre or tangent toward the next waypoint.' },
     },
   },
@@ -180,8 +197,11 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     id: CMD.NAV_LOITER_TIME, friendlyName: 'Loiter (time)', short: 'LTRS', category: 'Loiter',
     specifiesCoordinate: true, isLoiter: true, vehicles: AIR,
     params: {
-      1: { label: 'Time', units: 's', default: 30, decimals: 0, min: 0, tooltip: 'Seconds to loiter before continuing.' },
-      3: { label: 'Radius', units: 'm', default: 50, decimals: 0, tooltip: 'Loiter circle radius. Sign sets direction (+ CW / − CCW).' },
+      1: { label: 'Time', units: 's', default: 30, decimals: 0, min: 0, ap: { max: 65535 }, tooltip: 'Seconds to loiter before continuing.' },
+      3: {
+        label: 'Radius', units: 'm', default: 50, decimals: 0, tooltip: 'Loiter circle radius. Sign sets direction (+ CW / − CCW).',
+        ap: { ...LOITER_DIR, label: 'Direction', tooltip: 'Loiter direction. ArduPilot keeps no radius for this command: the default loiter radius applies.' },
+      },
       4: { label: 'Exit', default: 0, decimals: 0, ...EXIT_LOITER, tooltip: 'Leave from the loiter centre or tangent toward the next waypoint.' },
     },
   },
@@ -189,8 +209,8 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     id: CMD.NAV_LOITER_TO_ALT, friendlyName: 'Loiter to Altitude', short: 'LTA', category: 'Loiter',
     specifiesCoordinate: true, isLoiter: true, vehicles: AIR,
     params: {
-      1: { label: 'Heading Required', default: 0, decimals: 0, ...ON_OFF, tooltip: 'Wait until pointing toward the next waypoint before leaving.' },
-      2: { label: 'Radius', units: 'm', default: 50, decimals: 0, tooltip: 'Loiter circle radius while climbing/descending to the target altitude.' },
+      1: { label: 'Heading Required', default: 0, decimals: 0, ...ON_OFF, apClasses: [], tooltip: 'Wait until pointing toward the next waypoint before leaving.' },
+      2: { label: 'Radius', units: 'm', default: 50, decimals: 0, ap: AP_SIGNED_U16, tooltip: 'Loiter circle radius while climbing/descending to the target altitude.' },
       4: { label: 'Exit', default: 0, decimals: 0, ...EXIT_LOITER, tooltip: 'Leave from the loiter centre or tangent.' },
     },
   },
@@ -211,7 +231,7 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     params: {
       1: { label: 'Altitude', units: 'm', default: 0, decimals: 0, tooltip: 'Wait until this altitude is reached (e.g. balloon ascent) before continuing.' },
       2: { label: 'Descent Rate', units: 'm/s', default: 0, decimals: 1, tooltip: 'Or continue once descending faster than this rate.' },
-      3: { label: 'Wiggle', units: 'deg', default: 0, decimals: 0, tooltip: 'Periodically wiggle the servos by this much to prevent freezing.' },
+      3: { label: 'Wiggle', units: 'deg', default: 0, decimals: 0, min: 0, max: 255, tooltip: 'Periodically wiggle the servos by this much to prevent freezing.' },
     },
   },
   {
@@ -228,16 +248,16 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     id: CMD.DO_JUMP, friendlyName: 'Jump', short: 'JMP', category: 'Flight control', vehicles: ALL,
     appliesTo: 'prev',
     params: {
-      1: { label: 'To WP', default: 1, decimals: 0, min: 1, tooltip: 'Mission item number to jump to.' },
-      2: { label: 'Repeat', default: 1, decimals: 0, min: -1, tooltip: 'How many times to perform the jump (-1 = forever).' },
+      1: { label: 'To WP', default: 1, decimals: 0, min: 1, ap: { max: 65535 }, tooltip: 'Mission item number to jump to.' },
+      2: { label: 'Repeat', default: 1, decimals: 0, min: -1, ap: { max: 32767 }, tooltip: 'How many times to perform the jump (-1 = forever).' },
     },
   },
   {
     id: CMD.DO_JUMP_TAG, friendlyName: 'Jump to Tag', short: 'JMPT', category: 'Flight control', vehicles: ALL,
     appliesTo: 'prev',
     params: {
-      1: { label: 'Tag', default: 1, decimals: 0, min: 1, tooltip: 'Jump to the Jump-Tag with this id (tag-based jump survives mission edits).' },
-      2: { label: 'Repeat', default: 1, decimals: 0, min: -1, tooltip: 'How many times to jump (-1 = forever).' },
+      1: { label: 'Tag', default: 1, decimals: 0, min: 1, max: 65535, tooltip: 'Jump to the Jump-Tag with this id (tag-based jump survives mission edits).' },
+      2: { label: 'Repeat', default: 1, decimals: 0, min: -1, max: 32767, tooltip: 'How many times to jump (-1 = forever).' },
     },
   },
   {
@@ -318,11 +338,11 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     params: {
       5: { label: 'Shutter', default: 1, decimals: 0, enumStrings: ['No', 'Trigger'], enumValues: [0, 1], tooltip: 'Fire the camera shutter once.' },
       1: { label: 'Session', default: 0, decimals: 0, enumStrings: ['Off', 'On'], enumValues: [0, 1], advanced: true, tooltip: 'Open/close the camera session (lens cover / power).' },
-      2: { label: 'Zoom Pos', default: 0, decimals: 0, advanced: true, tooltip: 'Absolute zoom position (camera-dependent).' },
-      3: { label: 'Zoom Step', default: 0, decimals: 0, advanced: true, tooltip: 'Relative zoom step (+ in / − out).' },
+      2: { label: 'Zoom Pos', default: 0, decimals: 0, advanced: true, ap: { min: 0, max: 255 }, tooltip: 'Absolute zoom position (camera-dependent).' },
+      3: { label: 'Zoom Step', default: 0, decimals: 0, advanced: true, ap: { min: -128, max: 127 }, tooltip: 'Relative zoom step (+ in / − out).' },
       4: { label: 'Focus Lock', default: 0, decimals: 0, enumStrings: ['Unlock', 'Lock'], enumValues: [0, 1], advanced: true, tooltip: 'Lock or unlock the focus.' },
-      6: { label: 'Command ID', default: 0, decimals: 0, advanced: true, tooltip: 'Command identity (increment to send a new command to the camera).' },
-      7: { label: 'Shot ID', default: 0, decimals: 0, advanced: true, tooltip: 'Shot counter / extra parameter.' },
+      6: { label: 'Command ID', default: 0, decimals: 0, advanced: true, ap: { min: 0, max: 255 }, tooltip: 'Command identity (increment to send a new command to the camera).' },
+      7: { label: 'Shot ID', default: 0, decimals: 0, advanced: true, apClasses: [], tooltip: 'Shot counter / extra parameter.' },
     },
   },
   {
@@ -349,7 +369,7 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     id: CMD.DO_AUX_FUNCTION, friendlyName: 'Aux Function', short: 'AUX', category: 'Safety', vehicles: ALL,
     appliesTo: 'prev',
     params: {
-      1: { label: 'Function', default: 0, decimals: 0, min: 0, tooltip: 'RCn_OPTION auxiliary-function number to trigger (same numbering as an RC switch).' },
+      1: { label: 'Function', default: 0, decimals: 0, min: 0, max: 65535, tooltip: 'RCn_OPTION auxiliary-function number to trigger (same numbering as an RC switch).' },
       2: { label: 'Switch', default: 0, decimals: 0, enumStrings: ['Low', 'Middle', 'High'], enumValues: [0, 1, 2], tooltip: 'Switch position to simulate.' },
     },
   },
@@ -374,7 +394,7 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
   {
     id: CMD.NAV_PAYLOAD_PLACE, friendlyName: 'Payload Place', short: 'PLP', category: 'Advanced',
     specifiesCoordinate: true, vehicles: [...COPTER, ...VTOL],
-    params: { 1: { label: 'Max Descent', units: 'm', default: 0, decimals: 1, min: 0, tooltip: 'Descend up to this far while lowering the payload, releasing on ground contact.' } },
+    params: { 1: { label: 'Max Descent', units: 'm', default: 0, decimals: 1, min: 0, max: 655.35, tooltip: 'Descend up to this far while lowering the payload, releasing on ground contact.' } },
   },
   {
     id: CMD.DO_SET_SERVO, friendlyName: 'Set Servo', short: 'SRV', category: 'Advanced', vehicles: ALL,
@@ -390,7 +410,7 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     params: {
       1: { label: 'Servo', default: 9, decimals: 0, min: 1, max: 16, tooltip: 'Servo/output channel number.' },
       2: { label: 'PWM', units: 'µs', default: 1500, decimals: 0, min: 800, max: 2200, tooltip: 'Pulse width to toggle to.' },
-      3: { label: 'Count', default: 1, decimals: 0, min: 1, tooltip: 'How many cycles.' },
+      3: { label: 'Count', default: 1, decimals: 0, min: 1, max: 32767, tooltip: 'How many cycles.' },
       4: { label: 'Cycle Time', units: 's', default: 1, decimals: 1, min: 0, tooltip: 'Seconds per cycle.' },
     },
   },
@@ -407,7 +427,7 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     appliesTo: 'prev',
     params: {
       1: { label: 'Relay', default: 0, decimals: 0, min: 0, max: 5, tooltip: 'Relay number.' },
-      2: { label: 'Count', default: 1, decimals: 0, min: 1, tooltip: 'How many toggles.' },
+      2: { label: 'Count', default: 1, decimals: 0, min: 1, max: 32767, tooltip: 'How many toggles.' },
       3: { label: 'Cycle Time', units: 's', default: 1, decimals: 1, min: 0, tooltip: 'Seconds per toggle.' },
     },
   },
@@ -415,7 +435,7 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     id: CMD.DO_GRIPPER, friendlyName: 'Gripper', short: 'GRP', category: 'Advanced', vehicles: [...COPTER, ...VTOL],
     appliesTo: 'prev',
     params: {
-      1: { label: 'Gripper', default: 1, decimals: 0, min: 1, tooltip: 'Gripper number.' },
+      1: { label: 'Gripper', default: 1, decimals: 0, min: 1, max: 255, tooltip: 'Gripper number.' },
       2: { label: 'Action', default: 1, decimals: 0, enumStrings: ['Release', 'Grab'], enumValues: [0, 1], tooltip: 'Release or grab.' },
     },
   },
@@ -437,7 +457,7 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     id: CMD.DO_GUIDED_LIMITS, friendlyName: 'Guided Limits', short: 'GLIM', category: 'Advanced', vehicles: AIR,
     appliesTo: 'next',
     params: {
-      1: { label: 'Timeout', units: 's', default: 0, decimals: 0, min: 0, tooltip: 'Max time the external controller may have control (0 = no limit).' },
+      1: { label: 'Timeout', units: 's', default: 0, decimals: 0, min: 0, max: 65535, tooltip: 'Max time the external controller may have control (0 = no limit).' },
       2: { label: 'Min Alt', units: 'm', default: 0, decimals: 0, tooltip: 'Abort if it descends below this (0 = no limit).' },
       3: { label: 'Max Alt', units: 'm', default: 0, decimals: 0, tooltip: 'Abort if it climbs above this (0 = no limit).' },
       4: { label: 'Horiz Limit', units: 'm', default: 0, decimals: 0, min: 0, tooltip: 'Abort if it strays this far horizontally (0 = no limit).' },
@@ -496,9 +516,37 @@ export function cmdIsModifier(id: number): boolean {
 export function cmdIsLoiter(id: number): boolean { return BY_ID.get(id)?.isLoiter === true; }
 export function cmdIsTakeoff(id: number): boolean { return BY_ID.get(id)?.isTakeoff === true; }
 
-/** Default param1..4 for a freshly-added command. */
-export function cmdDefaultParams(id: number): { param1: number; param2: number; param3: number; param4: number } {
-  const p = BY_ID.get(id)?.params;
+/** The params the editor offers. PX4: all of them. ArduPilot: those its firmware keeps for the class
+ *  (class unknown: those any class keeps), in the stored range (helpers/arduStoredForm.ts). */
+export function cmdParams(
+  id: number,
+  firmware: Firmware,
+  vehicle: VehicleClass | null,
+): Partial<Record<ParamIndex, ParamSpec>> | undefined {
+  const params = BY_ID.get(id)?.params;
+  if (!params || firmware === 'px4') return params;
+  const out: Partial<Record<ParamIndex, ParamSpec>> = {};
+  for (const idx of [1, 2, 3, 4, 5, 6, 7] as ParamIndex[]) {
+    const spec = params[idx];
+    if (!spec) continue;
+    const cls = spec.apClasses;
+    if (cls && (vehicle ? !cls.includes(vehicle) : cls.length === 0)) continue;
+    out[idx] = spec.ap ? { ...spec, ...spec.ap } : spec;
+  }
+  return out;
+}
+
+export function paramValue(spec: ParamSpec, raw: number): number {
+  return spec.sign ? (raw < 0 ? -1 : 1) : raw;
+}
+
+/** Default param1..4 for a freshly-added command; a param the editor does not offer starts at 0. */
+export function cmdDefaultParams(
+  id: number,
+  firmware: Firmware,
+  vehicle: VehicleClass | null,
+): { param1: number; param2: number; param3: number; param4: number } {
+  const p = cmdParams(id, firmware, vehicle);
   return {
     param1: p?.[1]?.default ?? 0,
     param2: p?.[2]?.default ?? 0,

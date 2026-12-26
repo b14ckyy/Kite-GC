@@ -279,6 +279,12 @@ also works for a mission planned with **AGL** altitudes, which the aircraft stor
 recognises it and shows it as it is in the library, with its AGL altitudes. The same holds for a
 `.mission` file you open. This needs the terrain data of the mission's area.
 
+On ArduPilot the aircraft keeps only part of what a mission item can carry: a timed loiter has a
+direction but no radius, a plane's waypoint no hold time, and most values are stored as whole numbers.
+Kite sends and compares that stored form, so a library mission is still recognised when it comes back
+from the aircraft, and the waypoint editor offers only the fields ArduPilot keeps for the selected
+vehicle type.
+
 ## Files & the mission library
 
 **Open** and **Save** in the mission panel read and write files; you can also drag a file onto the map.

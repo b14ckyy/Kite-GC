@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Mission-library helpers for the MAVLink-mission family (ArduPilot now, PX4 later).
-// The ArduPilot-side counterpart to helpers/missionLibrary.ts (INAV): a content hash (identity,
-// for dedup) plus computed geometry metadata, building the same `LibraryMissionInput` payload.
-//
-// Identity rule (mirrors INAV): the hash covers the mission waypoint items only. ArduPilot home is
-// NOT part of the `arduMission` store — the FC reserves mission slot 0 for home and the download
-// drops it (mavlink_proto/mission.rs), so the launch/home position is naturally excluded from the
-// dedup hash, exactly like INAV's separate launch point. See docs/active/ARDUPILOT_MISSION_LIBRARY.md.
+// Library payload for the MAVLink family (INAV: missionLibrary.ts): content hash + geometry metadata.
+// The hash covers the items only (home is not in the array); ArduPilot's runs over the stored form.
 
 import { get } from 'svelte/store';
 import { connection } from '$lib/stores/connection';
@@ -22,6 +16,7 @@ import {
 import { sha256Hex, type MissionStats } from './missionLibrary';
 import { computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
 import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
+import { arduMissionKey } from './arduStoredForm';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
 
 const EARTH_R = 6371000;
@@ -37,22 +32,19 @@ function haversineM(aLat: number, aLon: number, bLat: number, bLon: number): num
   return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Stable content-hash identity of an ArduPilot mission (the WP `seq` is positional → not stored;
- *  home is not in the array → naturally excluded). */
-export function hashArduWaypoints(wps: ArduWaypoint[]): string {
-  return JSON.stringify(
-    wps.map((w) => [w.command, w.frame, w.param1, w.param2, w.param3, w.param4, w.lat, w.lon, w.alt]),
-  );
+/** The DB `content_hash`. `format` is the DB column ('ardupilot' | 'px4'); the class picks ArduPilot's
+ *  WAYPOINT layout (null = unknown). */
+export function arduMissionContentHash(wps: ArduWaypoint[], format: string, vehicleClass: string | null): Promise<string> {
+  return sha256Hex(arduMissionKey(wps, format, vehicleClass));
 }
 
-/** SHA-256 of the canonical ArduPilot mission serialization (the DB `content_hash`). */
-export function arduMissionContentHash(wps: ArduWaypoint[]): Promise<string> {
-  return sha256Hex(hashArduWaypoints(wps));
-}
-
-/** The library mission id matching these waypoints by content hash, or null (no match). */
-export async function findArduLibraryMissionId(wps: ArduWaypoint[], dbPath: string): Promise<number | null> {
-  const hash = await arduMissionContentHash(wps);
+export async function findArduLibraryMissionId(
+  wps: ArduWaypoint[],
+  dbPath: string,
+  format: string,
+  vehicleClass: string | null,
+): Promise<number | null> {
+  const hash = await arduMissionContentHash(wps, format, vehicleClass);
   const m = await missionDbFindByHash(hash, dbPath);
   return m ? m.id : null;
 }
@@ -174,17 +166,20 @@ export interface BuildArduMissionOpts {
   vehicleClass?: string | null;
 }
 
-/** Build the DB save payload for an ArduPilot/PX4 mission (identity hash + canonical items +
- *  computed metadata). `home_lat/lon` are null — ArduPilot home lives FC-side, not in the mission. */
+/** `home_lat/lon` stay null: ArduPilot home lives on the FC, not in the mission. */
 export async function buildArduMissionInput(
   wps: ArduWaypoint[],
   opts: BuildArduMissionOpts = {},
 ): Promise<LibraryMissionInput> {
   const m = computeArduMissionMetadata(wps);
+  const format = opts.format ?? 'ardupilot';
+  const vehicleClass = opts.vehicleClass !== undefined
+    ? opts.vehicleClass
+    : format === 'px4' && get(connection).status !== 'connected' ? null : get(arduVehicleClass);
   return {
-    content_hash: await arduMissionContentHash(wps),
+    content_hash: await arduMissionContentHash(wps, format, vehicleClass),
     name: opts.name ?? '',
-    format: opts.format ?? 'ardupilot',
+    format,
     waypoints_json: JSON.stringify(wps),
     source_xml: null,
     wp_count: m.wpCount,
@@ -199,8 +194,6 @@ export async function buildArduMissionInput(
     notes: opts.notes ?? null,
     home_lat: null,
     home_lon: null,
-    vehicle_class: opts.vehicleClass !== undefined
-      ? opts.vehicleClass
-      : opts.format === 'px4' && get(connection).status !== 'connected' ? null : get(arduVehicleClass),
+    vehicle_class: vehicleClass,
   };
 }

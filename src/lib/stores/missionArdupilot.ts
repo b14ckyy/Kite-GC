@@ -9,6 +9,7 @@ import { homePosition } from './home';
 import { activeVehicleId, isActive, vehicles } from './vehicles';
 import { CMD, cmdDef, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
+import { arduMissionKey, arduUploadForm } from '$lib/helpers/arduStoredForm';
 
 // ── MAV_CMD constants ─────────────────────────────────────────────────
 export const MAV_CMD_NAV_WAYPOINT        = 16;
@@ -486,6 +487,10 @@ export function arduClearUndoHistory(): void {
 /** Replace the working mission with the FC's and mark it FC-synced (gates "Set active WP"). Camera framing
  *  stays with the caller. */
 export async function downloadArduMissionFromFc(): Promise<number> {
+  // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
+  const shown = get(arduMissionFlags).db && get(arduLoadedMissionId) != null
+    ? { id: get(arduLoadedMissionId) as number, wps: get(arduMission) }
+    : null;
   const wps = await withArduFcTransfer(async () => {
     const got = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId: get(activeVehicleId) });
     arduMission.set(got);
@@ -495,7 +500,7 @@ export async function downloadArduMissionFromFc(): Promise<number> {
     markArduMissionSynced('fc', got);
     return got;
   });
-  await linkDownloadToLibrary(wps);
+  await linkDownloadToLibrary(wps, shown);
   return wps.length;
 }
 
@@ -517,12 +522,17 @@ export async function withArduFcTransfer<T>(task: () => Promise<T>): Promise<T> 
 
 /** What the FC returned may be a mission the library already holds: same content hash → linked and
  *  DB-synced. */
-async function linkDownloadToLibrary(wps: ArduWaypoint[]): Promise<void> {
+async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; wps: ArduWaypoint[] } | null): Promise<void> {
   if (wps.length === 0) return;
   try {
-    // Imported here: the helper imports this store.
+    // Imported here: both modules import this store.
     const { findArduLibraryMissionId } = await import('$lib/helpers/missionLibraryArdu');
-    const id = await findArduLibraryMissionId(wps, get(settings).flightLogDbPath);
+    const { autopilotSystem } = await import('./autopilotContext');
+    const format = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
+    const cls = get(arduVehicleClass);
+    let id = await findArduLibraryMissionId(wps, get(settings).flightLogDbPath, format, cls);
+    // An entry saved without a class (or with another one) carries a hash this FC's form does not give.
+    if (id == null && shown && arduMissionKey(shown.wps, format, cls) === arduMissionKey(wps, format, cls)) id = shown.id;
     if (id == null || get(arduMission) !== wps) return;
     arduLoadedMissionId.set(id);
     markArduMissionSynced('db', wps);
@@ -551,6 +561,20 @@ export function framesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
       ? { ...w, frame: MAV_FRAME_MISSION }
       : w,
   );
+}
+
+/** What a MISSION upload sends: to ArduPilot the stored form, so the FC holds exactly what the identity
+ *  compares (the planner keeps its own values); to PX4 the planner's values. `cls` must be the FC's
+ *  own class, null when not detected: a wrong one drops params the FC would keep. */
+export function missionForUpload(wps: readonly ArduWaypoint[], system: 'ardupilot' | 'px4', cls: VehicleClass | null): ArduWaypoint[] {
+  return framesForUpload(system === 'px4' ? wps : arduUploadForm(wps, cls));
+}
+
+/** The class the connected FC reports, or null (not detected, or not an ArduPilot / PX4 link). */
+export function arduFcVehicleClass(): VehicleClass | null {
+  const c = get(connection);
+  if (c.status !== 'connected' || !c.fcInfo || linkHasMsp(c)) return null;
+  return detectVehicleClass(c.fcInfo.fc_variant, c.fcInfo.mav_type);
 }
 
 // ── .waypoints file format ────────────────────────────────────────────
