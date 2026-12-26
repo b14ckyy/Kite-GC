@@ -135,7 +135,8 @@
   });
   const unsubConn     = connection.subscribe(c => { currentConn = c; });
   const unsubVehicle  = arduVehicleClass.subscribe(v => { currentVehicle = v; });
-  const unsubSystem   = autopilotSystem.subscribe(s => { currentSystem = s; });
+  // The pattern mode ends at every system switch; edit mode, which would close the panel, stays inside the family.
+  const unsubSystem   = autopilotSystem.subscribe(s => { if (s !== currentSystem) showPatternPanel = false; currentSystem = s; });
 
   // Vehicle-class selector (ArduPilot only; PX4 uses the same panel but has no class palette yet).
   // Offline it is selectable; while connected it is locked to the detected FC.
