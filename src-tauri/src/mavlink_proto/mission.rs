@@ -13,10 +13,11 @@ use ::mavlink::ardupilotmega::{
     MISSION_REQUEST_LIST_DATA, MISSION_COUNT_DATA, MISSION_REQUEST_INT_DATA,
     MISSION_ITEM_INT_DATA, MISSION_ACK_DATA, MISSION_CLEAR_ALL_DATA,
 };
+use ::mavlink::MavlinkVersion;
 use num_traits::FromPrimitive;
 use serde::{Deserialize, Serialize};
 
-use super::handler::MavlinkCommand;
+use super::handler::{MavlinkCommand, MissionFrame};
 use crate::state::MavTarget;
 
 /// Timeout per individual item request/response exchange
@@ -132,7 +133,7 @@ pub fn download(
     Ok(items)
 }
 
-/// Upload waypoints to the FC, replacing its current mission.
+/// Replaces the FC's items of `mission_type`.
 // `#[allow(deprecated)]`: ArduPilot can request items with the deprecated `MISSION_REQUEST` (float)
 // variant instead of `MISSION_REQUEST_INT` — we must answer both or the FC stalls and cancels.
 #[allow(deprecated)]
@@ -205,8 +206,7 @@ pub fn upload(
                 };
             }
             Ok(other) => {
-                // Anything else on the mission channel during an upload is unexpected (e.g. another GCS
-                // starting its own mission op → the FC cancels ours). Log it so we can tell.
+                // Unexpected here, e.g. another GCS starting its own mission op (the FC then cancels ours).
                 log::warn!("MAVLink upload: unexpected mission msg during upload: {other:?}");
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -289,7 +289,7 @@ static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
 struct Session<'a> {
     cmd_tx: &'a mpsc::Sender<MavlinkCommand>,
     token: u64,
-    rx: mpsc::Receiver<MavMessage>,
+    rx: mpsc::Receiver<MissionFrame>,
     _gate: MutexGuard<'a, ()>,
 }
 
@@ -343,25 +343,31 @@ fn mission_type_of(msg: &MavMessage) -> Option<MavMissionType> {
     }
 }
 
-/// Next message of this transfer within `timeout`. ArduPilot and PX4 stamp every reply with the
-/// transfer's `mission_type`, so another type is a late frame of the previous transfer on this link.
+/// Next message of this transfer within `timeout`. ArduPilot and PX4 stamp every MAVLink 2 reply with the
+/// transfer's `mission_type`, so another type is a late frame of the previous transfer. Passed regardless:
+/// a MAVLink 1 frame (no type field) and a rejecting MISSION_ACK typed MISSION (PX4 refuses with type 0).
 fn recv_own(
-    rx: &mpsc::Receiver<MavMessage>,
+    rx: &mpsc::Receiver<MissionFrame>,
     mission_type: MavMissionType,
     timeout: Duration,
 ) -> Result<MavMessage, mpsc::RecvTimeoutError> {
     let deadline = Instant::now() + timeout;
     loop {
-        let msg = rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))?;
+        let (msg, version) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))?;
+        let rejection = matches!(&msg, MavMessage::MISSION_ACK(a)
+            if a.mavtype != MavMissionResult::MAV_MISSION_ACCEPTED
+                && a.mission_type == MavMissionType::MAV_MISSION_TYPE_MISSION);
         match mission_type_of(&msg) {
-            Some(t) if t != mission_type => log::debug!("MAVLink mission: {t:?} frame ignored: {msg:?}"),
+            Some(t) if t != mission_type && version == MavlinkVersion::V2 && !rejection => {
+                log::debug!("MAVLink mission: {t:?} frame ignored: {msg:?}")
+            }
             _ => return Ok(msg),
         }
     }
 }
 
 fn wait_for_count(
-    rx: &mpsc::Receiver<MavMessage>,
+    rx: &mpsc::Receiver<MissionFrame>,
     mission_type: MavMissionType,
     timeout: Duration,
 ) -> Result<u16, String> {
@@ -385,7 +391,7 @@ fn wait_for_count(
 }
 
 fn wait_for_item(
-    rx: &mpsc::Receiver<MavMessage>,
+    rx: &mpsc::Receiver<MissionFrame>,
     expected_seq: u16,
     mission_type: MavMissionType,
     timeout: Duration,
@@ -617,6 +623,10 @@ mod fake_link_tests {
         on_register: Option<Arc<AtomicBool>>,
         /// Forwarded ahead of the answer to the first message with this id (late frames of a transfer).
         inject: Option<(u32, Vec<MavMessage>)>,
+        /// Every frame to Kite goes out as MAVLink 1, so its `mission_type` arrives as MISSION.
+        v1: bool,
+        /// Upload and clear ACKs carry this type instead of the transfer's.
+        ack_type: Option<MavMissionType>,
     }
 
     impl Default for Fc {
@@ -633,6 +643,8 @@ mod fake_link_tests {
                 hold: None,
                 on_register: None,
                 inject: None,
+                v1: false,
+                ack_type: None,
             }
         }
     }
@@ -762,7 +774,11 @@ mod fake_link_tests {
         }
 
         fn forward(&mut self, msg: MavMessage) {
-            self.slot.forward(SYSID, &msg);
+            if self.fc.v1 {
+                self.slot.forward(SYSID, &through_v1(&msg), MavlinkVersion::V1);
+            } else {
+                self.slot.forward(SYSID, &msg, MavlinkVersion::V2);
+            }
         }
 
         fn request(&self, seq: u16, mission_type: MavMissionType) -> MavMessage {
@@ -808,7 +824,7 @@ mod fake_link_tests {
                         if self.fc.upload_result == MavMissionResult::MAV_MISSION_ACCEPTED {
                             self.fc.store.insert(t as u32, got);
                         }
-                        vec![Self::ack(self.fc.upload_result, t)]
+                        vec![Self::ack(self.fc.upload_result, self.fc.ack_type.unwrap_or(t))]
                     }
                 }
                 MavMessage::MISSION_CLEAR_ALL(c) => {
@@ -821,11 +837,18 @@ mod fake_link_tests {
                     if self.fc.clear_result == MavMissionResult::MAV_MISSION_ACCEPTED {
                         self.fc.store.remove(&(c.mission_type as u32));
                     }
-                    vec![Self::ack(self.fc.clear_result, c.mission_type)]
+                    vec![Self::ack(self.fc.clear_result, self.fc.ack_type.unwrap_or(c.mission_type))]
                 }
                 _ => vec![],
             }
         }
+    }
+
+    /// The message as a MAVLink 1 frame decodes: without the extension fields.
+    fn through_v1(msg: &MavMessage) -> MavMessage {
+        let mut buf = [0u8; 255];
+        let n = msg.ser(MavlinkVersion::V1, &mut buf);
+        MavMessage::parse(MavlinkVersion::V1, msg.message_id(), &buf[..n]).expect("MAVLink 1 round trip")
     }
 
     fn item(command: u16, lat: i32, lon: i32, alt: f32, param4: f32) -> MISSION_ITEM_INT_DATA {
@@ -1359,7 +1382,7 @@ mod fake_link_tests {
     #[test]
     fn clear_ignores_a_foreign_ack() {
         let fc = Fc {
-            inject: late(MISSION_CLEAR_ALL_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_DENIED, MISSION)]),
+            inject: late(MISSION_CLEAR_ALL_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_DENIED, RALLY)]),
             ..Fc::default()
         }.with(FENCE, fence2());
         let (t, link) = spawn(fc);
@@ -1396,5 +1419,78 @@ mod fake_link_tests {
             assert_addressed(&end.gcs);
             assert_clean(&end);
         }
+    }
+
+    #[test]
+    fn fence_and_rally_round_trip_against_a_mavlink1_fc() {
+        assert_eq!(mission_type_of(&through_v1(&Fake::ack(MavMissionResult::MAV_MISSION_ACCEPTED, FENCE))),
+            Some(MISSION), "a MAVLink 1 frame carries no mission_type");
+        for (t, cmd) in [(FENCE, 5003u16), (RALLY, 5100)] {
+            let (target, link) = spawn(Fc { v1: true, ..Fc::default() });
+            let wps = [wp(cmd, 470000000, 80000000, 0.0), wp(cmd, 470001000, 80001000, 0.0)];
+            upload(&target, &wps, false, t, false, |_, _| {}).unwrap_or_else(|e| panic!("{t:?} upload: {e}"));
+            let back = download(&target, false, t, |_, _| {}).unwrap_or_else(|e| panic!("{t:?} download: {e}"));
+            let end = link.finish(target);
+
+            assert_eq!(back.iter().map(|w| (w.command, w.lat)).collect::<Vec<_>>(),
+                vec![(cmd, 470000000), (cmd, 470001000)], "{t:?}");
+            assert_eq!(end.fc.items(t).len(), 2, "{t:?} stored under its type");
+            assert_clean(&end);
+        }
+    }
+
+    #[test]
+    fn fence_download_ignores_a_late_mavlink2_mission_count() {
+        let fc = Fc {
+            inject: late(MISSION_REQUEST_LIST_DATA::ID, vec![
+                MavMessage::MISSION_COUNT(MISSION_COUNT_DATA { count: 7, mission_type: MISSION, ..Default::default() }),
+                Fake::ack(MavMissionResult::MAV_MISSION_ACCEPTED, MISSION),
+            ]),
+            ..Fc::default()
+        }.with(FENCE, fence2());
+        let (t, link) = spawn(fc);
+        let wps = download(&t, false, FENCE, |_, _| {}).expect("download with the fence's count");
+        let end = link.finish(t);
+
+        assert_eq!(wps.iter().map(|w| w.command).collect::<Vec<_>>(), vec![5003, 5000]);
+        assert_eq!(count_sent(&end.gcs, REQ_INT::ID), 2);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn fence_upload_ignores_a_late_mavlink2_mission_accepted_after_the_last_request() {
+        // One item: the last request comes first, so only the type check stands between the late ACK
+        // and a false success over the FC's real refusal.
+        let fc = Fc {
+            upload_result: MavMissionResult::MAV_MISSION_NO_SPACE,
+            inject: late(MISSION_ITEM_INT_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_ACCEPTED, MISSION)]),
+            ..Fc::default()
+        };
+        let (t, link) = spawn(fc);
+        let err = upload(&t, &[wp(5003, 1, 1, 0.0)], false, FENCE, false, |_, _| {}).unwrap_err();
+        let end = link.finish(t);
+
+        assert_eq!(err, "FC rejected upload: MAV_MISSION_NO_SPACE");
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn fence_upload_rejection_typed_mission_reports_the_rejection() {
+        let err = fails_clean(Fc {
+            upload_result: MavMissionResult::MAV_MISSION_DENIED,
+            ack_type: Some(MISSION),
+            ..Fc::default()
+        }, |t| upload(t, &[wp(5003, 1, 1, 0.0), wp(5003, 2, 2, 0.0)], false, FENCE, false, |_, _| {}));
+        assert_eq!(err, "FC rejected upload: MAV_MISSION_DENIED");
+    }
+
+    #[test]
+    fn rally_clear_rejection_typed_mission_reports_the_rejection() {
+        let err = fails_clean(Fc {
+            clear_result: MavMissionResult::MAV_MISSION_DENIED,
+            ack_type: Some(MISSION),
+            ..Fc::default()
+        }, |t| clear(t, RALLY));
+        assert_eq!(err, "FC rejected clear: MAV_MISSION_DENIED");
     }
 }
