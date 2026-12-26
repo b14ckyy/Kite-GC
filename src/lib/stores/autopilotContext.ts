@@ -77,9 +77,12 @@ export function cancelSystemSwitch(): void {
 function _applySwitch(system: AutopilotSystem): void {
   // Survey pattern and edit mode belong to the editor being left: kept, they block map clicks (Fly Here)
   // and come back with it. Off before the set, so no subscriber of the system sees a stale flag.
+  // ArduPilot and PX4 share one editor, which stays in edit mode.
   exitPatternMode();
-  editMode.set(false);
-  arduEditMode.set(false);
+  if (!sameFamily(get(autopilotSystem), system)) {
+    editMode.set(false);
+    arduEditMode.set(false);
+  }
   writeAutopilotSystem(system);
   settings.patch({ lastAutopilotSystem: system });
 }
