@@ -244,7 +244,7 @@ function storedForm(wps: ArduWaypoint[], cls: VehicleClass): Section {
 
 /** Values the firmware casts, drops or reduces to a sign, and the id an older Kite saved for Set Reverse. */
 function storedFormEdges(): Section {
-  const wp = (command: number, frame: number, p: [number, number, number, number], lat = 0, lon = 0, alt = 0): ArduWaypoint => ({
+  const wp = (command: number, frame: ArduWaypoint['frame'], p: [number, number, number, number], lat = 0, lon = 0, alt = 0): ArduWaypoint => ({
     command, frame, param1: p[0], param2: p[1], param3: p[2], param4: p[3], lat, lon, alt, autocontinue: true,
   });
   const at = [-353620000, 1491640000] as const;
