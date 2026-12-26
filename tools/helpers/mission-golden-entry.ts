@@ -1,0 +1,473 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Marc Hoffmann (b14ckyy)
+
+// Golden-master entry, bundled and run by mission-golden.mjs (which also normalises the numbers).
+// Only pure functions: anything that reaches `invoke` or reads a store has no place here.
+
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  ALT_MODE_AGL, WpAction, altFromM, altToM, fromDeg, hasLocation, hashWaypoints, isModifier,
+  missionSetSize, normalizeSlot, splitMultiMission, toDeg, type Waypoint,
+} from '$lib/stores/mission';
+import {
+  arduHasLocation, detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass,
+  parsePlanFile, parseWaypoints, planFirmwareTarget, planHomePosition, planVehicleClass,
+  serializeWaypointFile, serializeWaypoints, waypointsHomePosition, wplHome,
+  type ArduWaypoint, type WplHome,
+} from '$lib/stores/missionArdupilot';
+import {
+  arduMissionContentHash, buildArduMissionInput, computeArduMissionMetadata, computeArduMissionStats,
+  hashArduWaypoints,
+} from '$lib/helpers/missionLibraryArdu';
+import {
+  NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduMissionPoints, arduTakeoffPositions,
+  distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, placeFormerFirstTakeoff, placeNewFirstTakeoff,
+  resolveArduTakeoffAnchor,
+  type ArduAnchorInputs, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon, type TakeoffPos,
+} from '$lib/helpers/arduTakeoffAnchor';
+import {
+  CMD, cmdDefaultParams, cmdHasLocation, cmdIsLoiter, cmdIsTakeoff, cmdStandaloneCoordinate, cmdSupportedByPx4,
+  resolveCatalog, type VehicleClass,
+} from '$lib/helpers/arduCommandCatalog';
+import { arduWpDetailLines, inavWpDetailLines, type WpDetailLine } from '$lib/helpers/missionWpDetails';
+import { arduToInavIndexed } from '$lib/helpers/missionConverter';
+import { computeMissionMetadata, computeMissionStats, missionContentHash, sha256Hex } from '$lib/helpers/missionLibrary';
+import {
+  buildDisplayNumbers, findMissionEndIndex, findPreviousGeoWp, getModifiersForWp, isFlightPathWp, isFlyByHome,
+  jumpTargetDisplayNum, jumpTargetFromDisplayNum,
+} from '$lib/helpers/missionGeometry';
+import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionStats';
+
+type Section = Record<string, unknown>;
+
+interface ArduFixture { kind: 'wpl' | 'plan'; vehicleClass: VehicleClass; format: 'ardupilot' | 'px4' }
+
+// Every file in the fixture folder must be listed here, so a new one cannot be skipped silently.
+const ARDU_FIXTURES: Record<string, ArduFixture> = {
+  'ardu-plane.waypoints': { kind: 'wpl', vehicleClass: 'plane', format: 'ardupilot' },
+  'ardu-quadplane.waypoints': { kind: 'wpl', vehicleClass: 'quadplane', format: 'ardupilot' },
+  'ardu-copter.waypoints': { kind: 'wpl', vehicleClass: 'copter', format: 'ardupilot' },
+  'mp-style.waypoints': { kind: 'wpl', vehicleClass: 'copter', format: 'ardupilot' },
+  'kite-old.waypoints': { kind: 'wpl', vehicleClass: 'plane', format: 'ardupilot' },
+  'qgc-ardupilot.plan': { kind: 'plan', vehicleClass: 'copter', format: 'ardupilot' },
+  'qgc-px4.plan': { kind: 'plan', vehicleClass: 'quadplane', format: 'px4' },
+};
+const INAV_FIXTURES = ['inav-single.inav.json', 'inav-set.inav.json', 'inav-altmodes.inav.json'];
+const NOT_FIXTURES = new Set(['README.md', 'golden.json']);
+
+const VEHICLE_CLASSES: VehicleClass[] = ['plane', 'copter', 'quadplane', 'rover', 'boat', 'sub'];
+
+const FILE_HOME: WplHome = { lat: -35.3632621, lon: 149.1652374, alt: 584.09 };
+const PLANNED: LatLon = { lat: -35.36345, lon: 149.16505 };
+const REPLAY_HOME: LatLon = { lat: -35.3631, lon: 149.1655 };
+const VEHICLE: LatLon = { lat: -35.36338, lon: 149.16518 };
+
+const ANCHORS: Record<string, ArduTakeoffAnchor | null> = {
+  none: null,
+  standIn: { ...VEHICLE, kind: 'standIn' },
+  home: { lat: FILE_HOME.lat, lon: FILE_HOME.lon, kind: 'home' },
+};
+const FALLBACKS: Record<string, ArduTakeoffFallback> = {
+  planned: { planned: PLANNED, replayHome: null },
+  replayHome: { planned: null, replayHome: REPLAY_HOME },
+  neither: NO_TAKEOFF_FALLBACK,
+};
+
+const UNITS: Record<string, Parameters<typeof inavWpDetailLines>[2]> = {
+  metric: { altitudeUnit: 'm', speedUnit: 'kmh' },
+  imperial: { altitudeUnit: 'ft', speedUnit: 'kt' },
+};
+
+function stubT(key: string, params?: Record<string, unknown>): string {
+  return params === undefined ? key : `${key} ${JSON.stringify(params)}`;
+}
+
+function attempt<T>(fn: () => T): T | { error: string } {
+  try {
+    return fn();
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+const detailText = (lines: WpDetailLine[]): string[] => lines.map((l) => `${l.label} | ${l.value}`);
+
+const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+
+// ── ArduPilot / PX4 ──────────────────────────────────────────────────────────
+
+async function arduCase(name: string, text: string, fx: ArduFixture): Promise<Section> {
+  const out: Section = {};
+  let wps: ArduWaypoint[];
+  let start: LatLon | null;
+  if (fx.kind === 'wpl') {
+    wps = parseWaypoints(text);
+    start = waypointsHomePosition(text);
+    out.parseWaypoints = wps;
+    out.waypointsHomePosition = start;
+  } else {
+    wps = parsePlanFile(text);
+    start = planHomePosition(text);
+    out.parsePlanFile = wps;
+    out.planFirmwareTarget = planFirmwareTarget(text);
+    out.planVehicleClass = planVehicleClass(text);
+    out.planHomePosition = start;
+  }
+
+  out.serializeWaypoints = serializeWaypoints(wps);
+  const fallbackHome = wplHome(wps, null);
+  out.wplHome = { known: wplHome(wps, FILE_HOME), fallback: fallbackHome };
+  const files: Record<string, string> = {
+    home: serializeWaypointFile(wps, FILE_HOME),
+    none: serializeWaypointFile(wps, null),
+    fallback: serializeWaypointFile(wps, fallbackHome),
+  };
+  out.serializeWaypointFile = files;
+  const wpsJson = JSON.stringify(wps);
+  out.roundTrip = Object.fromEntries(Object.entries(files).map(([k, file]) => {
+    const back = parseWaypoints(file);
+    const identical = JSON.stringify(back) === wpsJson;
+    return [k, { identical, parseWaypoints: identical ? '<same as input>' : back, waypointsHomePosition: waypointsHomePosition(file) }];
+  }));
+
+  out.groupArduMission = groupArduMission(wps).map((g) => ({
+    anchorIdx: g.anchorIdx,
+    anchorCommand: g.anchor?.command ?? null,
+    modifiers: g.modifiers.map((m) => [m.idx, m.wp.command]),
+    groupEndIndex: groupEndIndex(g),
+  }));
+
+  const framed = framesForUpload(wps);
+  const withoutFrame = (list: readonly ArduWaypoint[]) => JSON.stringify(list.map((w) => ({ ...w, frame: 0 })));
+  out.framesForUpload = { frames: framed.map((w) => w.frame), restUnchanged: withoutFrame(framed) === withoutFrame(wps) };
+
+  out.hashArduWaypoints = hashArduWaypoints(wps);
+  out.arduMissionContentHash = await arduMissionContentHash(wps);
+  out.computeArduMissionMetadata = computeArduMissionMetadata(wps);
+
+  const maps: Record<string, Map<number, TakeoffPos | null>> = {};
+  const positions: Record<string, Section> = {};
+  for (const [an, anchor] of Object.entries(ANCHORS)) {
+    positions[an] = {};
+    for (const [fn, fallback] of Object.entries(FALLBACKS)) {
+      const m = arduTakeoffPositions(wps, anchor, fallback);
+      maps[`${an}/${fn}`] = m;
+      positions[an][fn] = { positions: m, firstTakeoffPos: firstTakeoffPos(m) };
+    }
+  }
+  out.arduTakeoffPositions = positions;
+  out.firstTakeoffIndices = firstTakeoffIndices(wps);
+  out.firstTakeoffStored = firstTakeoffStored(wps);
+  out.arduEffectiveStart = {
+    none: arduEffectiveStart(wps, null),
+    planned: arduEffectiveStart(wps, PLANNED),
+    file: arduEffectiveStart(wps, start),
+  };
+  const tk = maps['none/neither'];
+  out.arduItemPos = {
+    takeoffs: [...range(wps.length), wps.length].map((i) => arduItemPos(wps, i, tk)),
+    noTakeoffs: range(wps.length).map((i) => arduItemPos(wps, i, null)),
+  };
+  out.arduMissionPoints = {
+    noTakeoffs: arduMissionPoints(wps, null),
+    'none/neither': arduMissionPoints(wps, tk),
+    'none/planned': arduMissionPoints(wps, maps['none/planned']),
+    'standIn/planned': arduMissionPoints(wps, maps['standIn/planned']),
+  };
+  out.computeArduMissionStats = {
+    plain: computeArduMissionStats(wps),
+    'none/planned': computeArduMissionStats(wps, maps['none/planned']),
+    'none/neither': computeArduMissionStats(wps, tk),
+    'standIn/neither': computeArduMissionStats(wps, maps['standIn/neither']),
+  };
+  out.buildArduMissionInput = await buildArduMissionInput(wps, {
+    name,
+    format: fx.format,
+    vehicleClass: fx.vehicleClass,
+    home: arduEffectiveStart(wps, start),
+  });
+  out.arduWpDetailLines = {
+    ardupilot: wps.map((w) => detailText(arduWpDetailLines(w, stubT, true))),
+    px4: wps.map((w) => detailText(arduWpDetailLines(w, stubT, false))),
+  };
+  out.arduToInavIndexed = arduToInavIndexed(wps);
+  return out;
+}
+
+function arduCatalog(): Section {
+  const ids = [...new Set<number>(Object.values(CMD))].sort((a, b) => a - b);
+  const classes = (firmware: 'ardupilot' | 'px4') =>
+    Object.fromEntries(VEHICLE_CLASSES.map((c) => [c, resolveCatalog(c, firmware).map((d) => d.id)]));
+  return {
+    commands: Object.fromEntries(ids.map((id) => [String(id), {
+      cmdHasLocation: cmdHasLocation(id),
+      cmdStandaloneCoordinate: cmdStandaloneCoordinate(id),
+      cmdIsTakeoff: cmdIsTakeoff(id),
+      cmdIsLoiter: cmdIsLoiter(id),
+      cmdSupportedByPx4: cmdSupportedByPx4(id),
+      cmdDefaultParams: cmdDefaultParams(id),
+      arduHasLocation: arduHasLocation(id),
+    }])),
+    // Ids outside CMD: 201 is the DO_SET_ROI the store knows and the catalog does not.
+    arduHasLocationOutsideCatalog: Object.fromEntries([0, 201, 205, 9999].map((id) => [String(id), arduHasLocation(id)])),
+    resolveCatalog: { ardupilot: classes('ardupilot'), px4: classes('px4') },
+  };
+}
+
+function arduVehicle(): Section {
+  const detect: [string, number | null][] = [
+    ['ArduPlane', 1], ['ArduPlane', 20], ['ArduPlane', null], ['ArduCopter', 2], ['ArduCopter', 13],
+    ['Heli', 4], ['ArduRover', 10], ['ArduBoat', 11], ['ArduSub', 12], ['Blimp', 7],
+    ['px4', 1], ['PX4', 2], ['px4', 22], ['px4', 10], ['px4', 0], ['px4', null],
+  ];
+  return {
+    detectVehicleClass: detect.map(([variant, mavType]) => ({ variant, mavType, cls: detectVehicleClass(variant, mavType) })),
+    planVehicleClassByMavType: Object.fromEntries(
+      range(28).map((t) => [String(t), planVehicleClass(JSON.stringify({ mission: { vehicleType: t } }))]),
+    ),
+    knownVehicleClass: [...VEHICLE_CLASSES, 'helicopter', '', null, undefined].map((c) => [c, knownVehicleClass(c)]),
+  };
+}
+
+const item = (command: number, lat: number, lon: number, alt = 50): ArduWaypoint => ({
+  command, frame: 3, param1: 0, param2: 0, param3: 0, param4: 0, lat, lon, alt, autocontinue: true,
+});
+
+function arduAnchor(): Section {
+  const home: LatLon = { lat: FILE_HOME.lat, lon: FILE_HOME.lon };
+  const base: ArduAnchorInputs = { system: 'ardupilot', connected: true, statusSeen: true, armed: false, fcHome: home, vehicle: VEHICLE };
+  const resolve: Record<string, ArduAnchorInputs> = {
+    'disarmed, vehicle and FC home': base,
+    'disarmed, FC home only': { ...base, vehicle: null },
+    'disarmed, nothing': { ...base, vehicle: null, fcHome: null },
+    'armed with FC home': { ...base, armed: true },
+    'armed without FC home': { ...base, armed: true, fcHome: null },
+    offline: { ...base, connected: false },
+    'no status frame yet': { ...base, statusSeen: false },
+    px4: { ...base, system: 'px4' },
+  };
+
+  const a: ArduTakeoffAnchor = { ...VEHICLE, kind: 'standIn' };
+  const moved = (m: number): ArduTakeoffAnchor => ({ ...a, lat: a.lat + m / 111_320 });
+  const changed: Record<string, [ArduTakeoffAnchor | null, ArduTakeoffAnchor | null]> = {
+    'both null': [null, null],
+    'null to anchor': [null, a],
+    'anchor to null': [a, null],
+    same: [a, { ...a }],
+    'moved 1 m': [a, moved(1)],
+    'moved 5 m': [a, moved(5)],
+    'kind changed': [a, { ...a, kind: 'home' }],
+  };
+
+  const S: LatLon = { lat: -35.3634, lon: 149.1651 };
+  const A = [-353625000, 1491645000] as const;
+  const B = [-353618000, 1491652000] as const;
+  const C = [-353612000, 1491660000] as const;
+  const placeNew: Record<string, [ArduWaypoint[], ArduWaypoint[], LatLon | null]> = {
+    'waypoint made a take-off': [[item(16, ...A), item(16, ...B)], [item(22, ...A), item(16, ...B)], S],
+    'take-off inserted on top': [[item(16, ...A), item(16, ...B)], [item(84, 0, 0), item(16, ...A), item(16, ...B)], S],
+    'previous mission had a take-off': [[item(22, ...A), item(16, ...B)], [item(22, ...A), item(16, ...B), item(16, ...C)], S],
+    'no start point': [[item(16, ...A)], [item(22, ...A)], null],
+  };
+  const placeFormer: Record<string, [ArduWaypoint[], ArduWaypoint[], LatLon | null]> = {
+    'take-off made a waypoint': [[item(22, 0, 0), item(16, ...B)], [item(16, 0, 0), item(16, ...B)], S],
+    'take-off made a DO item': [[item(22, ...A), item(16, ...B)], [item(178, 0, 0), item(16, ...B)], S],
+    'length changed': [[item(22, ...A), item(16, ...B)], [item(16, ...A)], S],
+    'no start point': [[item(22, ...A), item(16, ...B)], [item(16, ...A), item(16, ...B)], null],
+  };
+
+  return {
+    resolveArduTakeoffAnchor: Object.fromEntries(Object.entries(resolve).map(([k, i]) => [k, resolveArduTakeoffAnchor(i)])),
+    anchorChanged: Object.fromEntries(Object.entries(changed).map(([k, [x, y]]) => [k, anchorChanged(x, y, 2)])),
+    distanceM: {
+      'vehicle to home': distanceM(VEHICLE, home),
+      '0.001 deg north': distanceM(home, { lat: home.lat + 0.001, lon: home.lon }),
+      '0.001 deg east at the equator': distanceM({ lat: 0, lon: 0 }, { lat: 0, lon: 0.001 }),
+    },
+    placeNewFirstTakeoff: Object.fromEntries(Object.entries(placeNew).map(([k, [p, n, s]]) => [k, placeNewFirstTakeoff(p, n, s)])),
+    placeFormerFirstTakeoff: Object.fromEntries(Object.entries(placeFormer).map(([k, [p, n, s]]) => [k, placeFormerFirstTakeoff(p, n, s)])),
+  };
+}
+
+function wplEdges(mpText: string): Section {
+  const texts: Record<string, string> = {
+    'line 0 with nan parameters is an item':
+      'QGC WPL 110\n0\t1\t0\t16\tnan\tnan\tnan\tnan\t-35.3632\t149.1652\t584.09\t1\n1\t0\t3\t16\t0\t0\t0\tnan\t-35.362\t149.164\t50\t1\n',
+    'home line with command 0 at 0/0': `QGC WPL 110\n0\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t1\n1\t0\t3\t16\t0\t0\t0\t0\t-35.362\t149.164\t50\t1\n`,
+    'WPL 100 has no home line': 'QGC WPL 100\n0\t1\t0\t16\t0\t0\t0\t0\t-35.3632\t149.1652\t584.09\t1\n',
+    'blank and short lines are skipped': 'QGC WPL 110\n\n0\t1\t0\t16\n1\t0\t3\t16\t0\t0\t0\t0\t-35.362\t149.164\t50\t1\n',
+    'home line only': 'QGC WPL 110\n0\t1\t0\t16\t0\t0\t0\t0\t-35.3632621\t149.1652374\t584.090000\t1\n',
+    'not a WPL file': '{"fileType":"Plan"}',
+  };
+  const out: Section = Object.fromEntries(Object.entries(texts).map(([k, text]) => [k, {
+    parseWaypoints: attempt(() => parseWaypoints(text)),
+    waypointsHomePosition: waypointsHomePosition(text),
+  }]));
+  const crlf = mpText.replace(/\n/g, '\r\n');
+  out['mp-style with CRLF'] = {
+    sameAsLf: JSON.stringify(parseWaypoints(crlf)) === JSON.stringify(parseWaypoints(mpText)),
+    waypointsHomePosition: waypointsHomePosition(crlf),
+  };
+  return out;
+}
+
+function planEdges(): Section {
+  const simple = (params: (number | null)[]) => ({ type: 'SimpleItem', command: 16, frame: 3, autoContinue: true, params });
+  const plan = (mission: Record<string, unknown>) => JSON.stringify({ fileType: 'Plan', mission });
+  const texts: Record<string, string> = {
+    'broken JSON': '{"fileType": "Plan", "mission": ',
+    'not a plan': JSON.stringify({ fileType: 'Mission', mission: { items: [] } }),
+    'items missing': plan({ firmwareType: 12 }),
+    'pattern without generated items': plan({ items: [{ type: 'ComplexItem', complexItemType: 'CorridorScan' }] }),
+    'malformed pattern item': plan({ items: [{ type: 'ComplexItem', TransectStyleComplexItem: { Items: [{ type: 'Other' }] } }] }),
+    'malformed simple item': plan({ items: [simple([0, 0, 0])] }),
+    'no firmware type, 0/0 home, null params': plan({
+      items: [simple([null, null, null, null, -35.362, 149.164, null])],
+      plannedHomePosition: [0, 0, 584],
+    }),
+    'home without altitude, unknown vehicle type': plan({
+      firmwareType: 3, vehicleType: 99, items: [], plannedHomePosition: [-35.3632621, 149.1652374],
+    }),
+  };
+  return Object.fromEntries(Object.entries(texts).map(([k, text]) => [k, {
+    parsePlanFile: attempt(() => parsePlanFile(text)),
+    planFirmwareTarget: planFirmwareTarget(text),
+    planVehicleClass: planVehicleClass(text),
+    planHomePosition: planHomePosition(text),
+  }]));
+}
+
+// ── INAV ─────────────────────────────────────────────────────────────────────
+
+function inavGeometry(wps: Waypoint[]): Section {
+  const nums = buildDisplayNumbers(wps);
+  const jumpTargets = wps.filter((w) => w.action === WpAction.Jump).map((w) => w.p1);
+  const probes = [...new Set([0, 1, wps.length, wps.length + 2, ...jumpTargets])].sort((a, b) => a - b);
+  return {
+    normalizeSlot: normalizeSlot(wps),
+    computeMissionStats: computeMissionStats(wps),
+    isFlyByHome: wps.map(isFlyByHome),
+    buildDisplayNumbers: nums,
+    jumpTargetDisplayNum: probes.map((p) => [p, jumpTargetDisplayNum(wps, p)]),
+    jumpTargetFromDisplayNum: range(nums.size + 3).map((d) => [d, jumpTargetFromDisplayNum(wps, d)]),
+    getModifiersForWp: wps.flatMap((w, i) => (isModifier(w.action) ? [] : [[i, getModifiersForWp(wps, i).map((m) => m.idx)]])),
+    findMissionEndIndex: findMissionEndIndex(wps),
+    findPreviousGeoWp: wps.map((_, i) => findPreviousGeoWp(wps, i)?.number ?? null),
+    inavWpDetailLines: Object.fromEntries(Object.entries(UNITS).map(([k, units]) => [
+      k, wps.map((w) => detailText(inavWpDetailLines(w, stubT, units, wps))),
+    ])),
+  };
+}
+
+async function inavCase(wps: Waypoint[]): Promise<Section> {
+  if (wps.some((w) => (w.alt_mode ?? 0) === ALT_MODE_AGL)) throw new Error('INAV fixture with an AGL waypoint: its hash resolves through Rust');
+  const segments = splitMultiMission(wps);
+  return {
+    hashWaypoints: hashWaypoints(wps),
+    missionContentHash: await missionContentHash(wps),
+    normalizeSlot: normalizeSlot(wps),
+    splitMultiMission: segments,
+    missionSetSize: missionSetSize(wps),
+    computeMissionMetadata: computeMissionMetadata(wps),
+    computeMissionStats: computeMissionStats(wps),
+    perMission: segments.map(inavGeometry),
+  };
+}
+
+async function inavBasics(): Promise<Section> {
+  const actions = Object.values(WpAction).filter((v): v is WpAction => typeof v === 'number');
+  const table = <T>(values: T[], fn: (v: T) => number) => Object.fromEntries(values.map((v) => [String(v), fn(v)]));
+  return {
+    actions: actions.map((a) => ({ action: a, hasLocation: hasLocation(a), isModifier: isModifier(a), isFlightPathWp: isFlightPathWp(a) })),
+    toDeg: table([470012345, -353632621, 1, 0], toDeg),
+    fromDeg: table([47.0012345, -35.36326215, 8.00000005, 149.1652374, 0], fromDeg),
+    altToM: table([12345, -50, 1, 0], altToM),
+    altFromM: table([123.455, 1.005, -0.5, 0.004999, 584.09], altFromM),
+    sha256Hex: { empty: await sha256Hex(''), fixed: await sha256Hex('Kite mission golden master') },
+  };
+}
+
+// ── Shared route simulation ──────────────────────────────────────────────────
+
+function routeStats(): Section {
+  const pt = (lat: number, lon: number, altM: number, legSpeedMs: number | null): RouteCommand =>
+    ({ point: { lat, lon, altM, legSpeedMs }, jump: null });
+  const jump = (targetIndex: number, repeats: number): RouteCommand => ({ point: null, jump: { targetIndex, repeats } });
+  const none: RouteCommand = { point: null, jump: null };
+  const lists: Record<string, RouteCommand[]> = {
+    'finite jump with repeats': [
+      pt(47.0, 8.0, 50, 10), pt(47.001, 8.0, 60, 10), none, pt(47.001, 8.002, 55, 12), jump(1, 2), pt(47.0, 8.002, 40, 12),
+    ],
+    'infinite jump': [pt(47.0, 8.0, 50, null), pt(47.002, 8.001, 70, 8), jump(0, -1), pt(47.001, 8.003, 30, 8)],
+    'jump target out of range': [pt(47.0, 8.0, 50, 10), jump(99, 1), pt(47.0005, 8.0005, 50, 10)],
+  };
+  const out: Section = {};
+  for (const [k, cmds] of Object.entries(lists)) {
+    const sim = simulateRoute(cmds);
+    out[k] = { simulateRoute: sim, computeRouteStats: computeRouteStats(sim.points), withHold30s: computeRouteStats(sim.points, 30) };
+  }
+  out['step cap of 5'] = simulateRoute(lists['finite jump with repeats'], 5);
+  return out;
+}
+
+// ── Entry points ─────────────────────────────────────────────────────────────
+
+export async function goldenResult(dir: string): Promise<Record<string, Section>> {
+  const files = readdirSync(dir).filter((f) => !NOT_FIXTURES.has(f)).sort();
+  const unlisted = files.filter((f) => !(f in ARDU_FIXTURES) && !INAV_FIXTURES.includes(f));
+  if (unlisted.length) throw new Error(`fixtures not listed in mission-golden-entry.ts: ${unlisted.join(', ')}`);
+  // A checkout with CRLF must give the same result.
+  const read = (f: string) => readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n');
+
+  const out: Record<string, Section> = {};
+  for (const [f, fx] of Object.entries(ARDU_FIXTURES)) out[f] = await arduCase(f, read(f), fx);
+  for (const f of INAV_FIXTURES) out[f] = await inavCase(JSON.parse(read(f)) as Waypoint[]);
+  out['(ardu-catalog)'] = arduCatalog();
+  out['(ardu-vehicle)'] = arduVehicle();
+  out['(ardu-anchor)'] = arduAnchor();
+  out['(ardu-wpl-edges)'] = wplEdges(read('mp-style.waypoints'));
+  out['(ardu-plan-edges)'] = planEdges();
+  out['(inav-basics)'] = await inavBasics();
+  out['(route-stats)'] = routeStats();
+  return out;
+}
+
+export interface LibraryRow { id?: unknown; format?: unknown; waypoints_json?: unknown; content_hash?: unknown }
+export interface FormatCounts { rows: number; matching: number; differing: number; skipped: Record<string, number> }
+
+/** Recomputes each row's content hash the way the app does; counts only, nothing of the rows' content. */
+export async function libraryCounts(rows: LibraryRow[]): Promise<Record<string, FormatCounts>> {
+  const out: Record<string, FormatCounts> = {};
+  for (const row of rows) {
+    const format = row.format === 'inav' || row.format === 'ardupilot' || row.format === 'px4' ? row.format : 'other';
+    const c = (out[format] ??= { rows: 0, matching: 0, differing: 0, skipped: {} });
+    const skip = (why: string) => { c.skipped[why] = (c.skipped[why] ?? 0) + 1; };
+    c.rows++;
+    if (format === 'other') { skip('unknown format'); continue; }
+    let wps: unknown = null;
+    try {
+      if (typeof row.waypoints_json === 'string') wps = JSON.parse(row.waypoints_json);
+    } catch {
+      wps = null;
+    }
+    if (!Array.isArray(wps)) { skip('waypoints_json is no JSON array'); continue; }
+    let hash: string;
+    try {
+      if (format === 'inav') {
+        const inav = wps as Waypoint[];
+        // Same test as missionContentHash: that path would call into Tauri.
+        if (inav.some((w) => (w.alt_mode ?? 0) === ALT_MODE_AGL)) { skip('AGL waypoint, hash resolves through Rust'); continue; }
+        hash = await missionContentHash(inav);
+      } else {
+        hash = await arduMissionContentHash(wps as ArduWaypoint[]);
+      }
+    } catch {
+      skip('hash failed on malformed waypoints');
+      continue;
+    }
+    if (hash === row.content_hash) c.matching++;
+    else c.differing++;
+  }
+  return out;
+}

@@ -1,0 +1,8 @@
+[
+  { "number": 1, "action": 1, "lat": 470300000, "lon": 79900000, "altitude": 5000, "p1": 1000, "p2": 0, "p3": 0, "flag": 0, "alt_mode": 0 },
+  { "number": 2, "action": 1, "lat": 470320000, "lon": 79920000, "altitude": 65000, "p1": 1000, "p2": 0, "p3": 1, "flag": 0, "alt_mode": 1 },
+  { "number": 3, "action": 1, "lat": 470340000, "lon": 79950000, "altitude": 66050, "p1": 1000, "p2": 0, "p3": 1, "flag": 0 },
+  { "number": 4, "action": 3, "lat": 470330000, "lon": 79980000, "altitude": 7000, "p1": 10, "p2": 0, "p3": 0, "flag": 0 },
+  { "number": 5, "action": 1, "lat": 470310000, "lon": 79970000, "altitude": 4025, "p1": 1000, "p2": 0, "p3": 2, "flag": 0, "alt_mode": 0 },
+  { "number": 6, "action": 8, "lat": 470300000, "lon": 79910000, "altitude": 63000, "p1": 0, "p2": 0, "p3": 1, "flag": 165, "alt_mode": 1 }
+]

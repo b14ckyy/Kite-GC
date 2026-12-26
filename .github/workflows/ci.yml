@@ -64,6 +64,11 @@ jobs:
       - name: Run svelte-check + TypeScript
         run: npm run check
 
+      # Platform-independent: one runner is enough.
+      - name: Mission golden master
+        if: matrix.os == 'ubuntu-latest'
+        run: npm run check:mission
+
       # --- Backend ---
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
