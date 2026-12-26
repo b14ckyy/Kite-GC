@@ -30,6 +30,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       bar's width free on both sides, so the content stays centred when the bar appears. [#433]
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
       mission transfers and the airspace download show a bar in their panel. [#455]
+    - **The map shows a mission after every load** — also after the download offered at connect and after
+      "Map only" import; a dropped INAV file moves the map once instead of twice. [#PRNUM]
     - **ArduPilot take-offs are shown where they happen** — ArduPilot ignores a take-off's position, so it
       marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See [Take-off and start point on ArduPilot and PX4](guides/missions.md#take-off-and-start-point-on-ardupilot-and-px4). [#462]
 
@@ -41,10 +43,16 @@ inside the box of the feature release they belong to, so the notes for one relea
       modifier are undo steps now, and removing a waypoint with its modifiers is one step. [#PRNUM]
     - **ArduPilot mission editor: a jump tag stays with its waypoint** — moving a waypoint in the popup or in
       the list left its jump tag behind. [#PRNUM]
-    - **ArduPilot mission editor: items stayed selected** — after loading another mission or removing a
-      waypoint, items you never picked could be drawn selected. [#PRNUM]
+    - **ArduPilot mission editor: items stayed selected** — after loading another mission, or after moving or
+      removing a waypoint in its popup, items you never picked could be drawn selected. [#PRNUM]
     - **ArduPilot missions: File and DB badges** — a mission shown from a replay, loaded with "Map only" or
       saved to a file now shows where it is stored, and a replay sets the vehicle type saved with it. [#PRNUM]
+    - **"Clear & Switch" left the mission behind** — after changing the autopilot system with Clear, an INAV
+      mission came back with the next waypoint you added, an ArduPilot mission with Ctrl+Z. [#PRNUM]
+    - **Undo after loading a library mission (INAV)** — Ctrl+Z after "Load to map" brought back the mission
+      that was replaced. Loading a mission starts a fresh undo history now. [#PRNUM]
+    - **Replay: the "Mission" switch for ArduPilot / PX4 flights** — the button was missing in the player, and
+      the 2D map ignored it. [#PRNUM]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
