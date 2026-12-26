@@ -168,16 +168,19 @@
 
   async function handleSaveFile() {
     try {
+      let written: ArduWaypoint[] = [];
       const path = await exportFile({
         title: $t('mission.saveMissionTitle'),
         name: 'mission.waypoints',
         filters: [{ name: 'Waypoints', extensions: ['waypoints'] }],
         write: (p) => {
           const wps = get(arduMission);
+          written = wps;
           return invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, arduFileHome(wps)) });
         },
       });
       if (!path) return;
+      markArduMissionSynced('file', written);
       statusMessage = $t('mission.missionSaved');
     } catch (e) {
       statusMessage = $t('mission.saveFailed', { values: { error: String(e) } });
