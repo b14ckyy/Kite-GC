@@ -38,6 +38,7 @@
   } from '$lib/helpers/arduCommandCatalog';
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { connection } from '$lib/stores/connection';
+  import { showMission, replayActive } from '$lib/stores/missionView';
   import { arduWpDetailLines } from '$lib/helpers/missionWpDetails';
   import {
     newPopupState, renderEditorPopup, closeEditorPopup, deferWhileStepping,
@@ -67,6 +68,8 @@
   let currentSystem  = $state<AutopilotSystem>(get(autopilotSystem));
   const firmware = $derived<Firmware>(currentSystem === 'px4' ? 'px4' : 'ardupilot');
   let connected      = $state<boolean>(get(connection).status === 'connected');
+  let currentShowMission  = $state<boolean>(get(showMission));
+  let currentReplayActive = $state<boolean>(get(replayActive));
 
   const unsubMission  = arduMission.subscribe(wps => { currentWps = wps; });
   const unsubSelIdx   = arduSelectedWpIndex.subscribe(i => { currentSelIdx = i; });
@@ -76,6 +79,8 @@
   const unsubVehicle  = arduVehicleClass.subscribe(v => { currentVehicle = v; });
   const unsubSystem   = autopilotSystem.subscribe(s => { currentSystem = s; });
   const unsubConn     = connection.subscribe(c => { connected = c.status === 'connected'; });
+  const unsubShowMission  = showMission.subscribe(v => { currentShowMission = v; });
+  const unsubReplayActive = replayActive.subscribe(v => { currentReplayActive = v; });
 
   // svelte-ignore state_referenced_locally
   const missionGroup = L.layerGroup().addTo(map);
@@ -506,7 +511,8 @@
     missionGroup.clearLayers(); // markers/lines only — the editor popup is a separate map layer
     markersByIdx.clear();
     anchorBound.markers = []; anchorBound.lines = []; anchorBound.fpSlots = []; anchorBound.popup = false;
-    if (wps.length === 0) { closeEditorPopup(map, popupState); return; }
+    // In a replay the mission follows the player's "Mission" toggle; outside one it is always shown.
+    if (wps.length === 0 || (currentReplayActive && !currentShowMission)) { closeEditorPopup(map, popupState); return; }
     const tk = currentSystem === 'ardupilot' ? arduTakeoffPositions(wps, anchor, currentFallback) : null;
     const anchored = (idx: number) => {
       const k = tk?.get(idx)?.kind;
@@ -801,6 +807,7 @@
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void connected; void $arduTempEditWp;
     void currentSystem; void anchorKind; void currentFallback; void launchShown; void currentLaunch;
+    void currentShowMission; void currentReplayActive;
     // Home places only PX4 take-offs; on ArduPilot the anchor carries it and moves in place.
     if (currentSystem !== 'ardupilot') void currentHome;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, connected, currentAnchor); syncBatchPopup(); };
@@ -808,7 +815,7 @@
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubSystem(); unsubConn(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubLaunchShown();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubSystem(); unsubConn(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubLaunchShown(); unsubShowMission(); unsubReplayActive();
     if (launchMarker) map.removeLayer(launchMarker);
     map.off('click', onMapClick);
     map.off('move zoomend', placeBatchPopup);

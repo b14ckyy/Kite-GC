@@ -12,6 +12,9 @@
   import type { AltitudeUnit, SpeedUnit } from '$lib/stores/settings';
   import { convertAltitude, convertSpeed } from '$lib/utils/units';
   import { showMission, geoWaypoints } from '$lib/stores/mission';
+  import { arduMission } from '$lib/stores/missionArdupilot';
+  import { autopilotSystem } from '$lib/stores/autopilotContext';
+  import { cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
   import StickOverlay from '$lib/components/sticks/StickOverlay.svelte';
   import { computeStickData } from '$lib/helpers/stickInput';
   import { flightFirmware } from '$lib/helpers/flightlogHelpers';
@@ -195,6 +198,11 @@
     { value: 'hires', label: 'HI-RES', title: $t('player.hiresTitle') },
   ]);
 
+  // The system on screen only: the other editor may keep a mission no map draws.
+  const hasMapMission = $derived(
+    $autopilotSystem === 'inav' ? $geoWaypoints.length > 0 : $arduMission.some((w) => cmdHasLocation(w.command)),
+  );
+
   // Stick overlay (replay-only): normalize the current sample's recorded RC channels. Null when the
   // log has no RC (e.g. .tlog / live-recorded flights) → the overlay is hidden. While hi-res is on,
   // the full-rate sample drives the sticks so they move at tick rate, not 10 Hz.
@@ -335,7 +343,7 @@
             />
           </span>
         {/if}
-        {#if $geoWaypoints.length > 0}
+        {#if hasMapMission}
           <span class="log-player-mission">
             <Button variant="mode" active={$showMission} onclick={() => showMission.update((v) => !v)} title={$t('player.toggleMission')}>{$t('player.missionLabel')}</Button>
           </span>
