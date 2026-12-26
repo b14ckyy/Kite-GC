@@ -11,7 +11,7 @@ import {
   combineMissions, missionSetSize, normalizeSlot, splitMultiMission, toDeg, type Waypoint,
 } from '$lib/stores/mission';
 import {
-  detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass, moveArduGroup,
+  detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass, missionForUpload, moveArduGroup,
   parsePlanFile, parseWaypoints, planFirmwareTarget, planHomePosition, planVehicleClass,
   serializeWaypointFile, serializeWaypoints, waypointsHomePosition, wplHome,
   type ArduWaypoint, type WplHome,
@@ -19,7 +19,7 @@ import {
 import {
   arduMissionContentHash, buildArduMissionInput, computeArduMissionMetadata, computeArduMissionStats,
 } from '$lib/helpers/missionLibraryArdu';
-import { arduPlannerKey } from '$lib/helpers/arduStoredForm';
+import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm } from '$lib/helpers/arduStoredForm';
 import {
   NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduMissionPoints, arduTakeoffPositions,
   distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, placeFormerFirstTakeoff, placeNewFirstTakeoff,
@@ -27,8 +27,8 @@ import {
   type ArduAnchorInputs, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon, type TakeoffPos,
 } from '$lib/helpers/arduTakeoffAnchor';
 import {
-  CMD, cmdDefaultParams, cmdHasLocation, cmdIsLoiter, cmdIsTakeoff, cmdStandaloneCoordinate, cmdSupportedByPx4,
-  resolveCatalog, type VehicleClass,
+  CMD, cmdDefaultParams, cmdHasLocation, cmdIsLoiter, cmdIsTakeoff, cmdName, cmdParams, cmdRawName,
+  cmdStandaloneCoordinate, cmdSupportedByPx4, resolveCatalog, wireCommandId, type VehicleClass,
 } from '$lib/helpers/arduCommandCatalog';
 import { arduWpDetailLines, inavWpDetailLines, type WpDetailLine } from '$lib/helpers/missionWpDetails';
 import { arduToInavIndexed } from '$lib/helpers/missionConverter';
@@ -146,6 +146,7 @@ async function arduCase(name: string, text: string, fx: ArduFixture): Promise<Se
   out.hashArduWaypoints = arduPlannerKey(wps);
   out.arduMissionContentHash = await arduMissionContentHash(wps, fx.format, fx.vehicleClass);
   out.computeArduMissionMetadata = computeArduMissionMetadata(wps);
+  out.arduStoredForm = storedForm(wps, fx.vehicleClass);
 
   const maps: Record<string, Map<number, TakeoffPos | null>> = {};
   const positions: Record<string, Section> = {};
@@ -218,6 +219,73 @@ function arduCatalog(): Section {
     cmdHasLocationOutsideCatalog: Object.fromEntries([0, 201, 205, 9999].map((id) => [String(id), cmdHasLocation(id)])),
     resolveCatalog: { ardupilot: classes('ardupilot'), px4: classes('px4') },
   };
+}
+
+const itemRow = (w: ArduWaypoint) => [w.command, w.frame, w.param1, w.param2, w.param3, w.param4, w.lat, w.lon, w.alt];
+
+/** What the FC keeps, what goes out, and the identity over it, for the class and for an unknown one. */
+function storedForm(wps: ArduWaypoint[], cls: VehicleClass): Section {
+  const stored = arduStoredForm(wps, cls);
+  return {
+    stored: stored.map(itemRow),
+    idempotent: JSON.stringify(arduStoredForm(stored, cls)) === JSON.stringify(stored),
+    classUnknown: arduStoredForm(wps, null).map(itemRow),
+    uploadAltitudes: arduUploadForm(wps, cls).map((w) => w.alt),
+    wire: { ardupilot: missionForUpload(wps, 'ardupilot', cls).map(itemRow), px4: missionForUpload(wps, 'px4', cls).map(itemRow) },
+    // A download is the stored form: its key must be the mission's own.
+    keyAfterRoundTrip: arduMissionKey(stored, 'ardupilot', cls) === arduMissionKey(wps, 'ardupilot', cls),
+    key: { ardupilot: arduMissionKey(wps, 'ardupilot', cls), classUnknown: arduMissionKey(wps, 'ardupilot', null), px4: arduMissionKey(wps, 'px4', cls) },
+  };
+}
+
+/** Values the firmware casts, drops or reduces to a sign, and the id an older Kite saved for Set Reverse. */
+function storedFormEdges(): Section {
+  const wp = (command: number, frame: number, p: [number, number, number, number], lat = 0, lon = 0, alt = 0): ArduWaypoint => ({
+    command, frame, param1: p[0], param2: p[1], param3: p[2], param4: p[3], lat, lon, alt, autocontinue: true,
+  });
+  const at = [-353620000, 1491640000] as const;
+  const wps: ArduWaypoint[] = [
+    wp(22, 3, [12.5, 0, 0, 45], ...at, 0.53),
+    wp(16, 3, [300, 2.7, 1.2, 90], ...at, 327.68),
+    wp(16, 10, [-1, 0, 0, 0], ...at, 99.999),
+    wp(19, 3, [70000, 0, 50, 1], ...at, 80.07),
+    wp(19, 3, [10.9, 0, -50, 0], ...at, 80),
+    wp(18, 3, [0.5, 0, 300, 1], ...at, 60),
+    wp(18, 3, [3.7, 0, -2600, 0], ...at, 60),
+    wp(17, 3, [0, 0, -70000, 0], ...at, 60),
+    wp(31, 3, [1, -120.4, 0, 1], ...at, 150),
+    wp(21, 3, [5, 0, 0, -0.0000001], ...at, 0),
+    wp(177, 3, [3, -1, 0, 0]),
+    wp(177, 3, [70000, 40000, 5, 5], 123, 456, 7),
+    wp(178, 3, [1, 12.5, -1, 0]),
+    wp(594, 3, [1, 0, 0, 0]),
+    wp(194, 2, [0, 0, 0, 0]),
+    wp(9999, 3, [1.5, 2.5, 3.5, 4.5], 11, 22, 33),
+  ];
+  const out: Section = {};
+  for (const cls of ['plane', 'copter', 'rover', null] as (VehicleClass | null)[]) {
+    const stored = arduStoredForm(wps, cls);
+    out[String(cls)] = {
+      stored: stored.map(itemRow),
+      idempotent: JSON.stringify(arduStoredForm(stored, cls)) === JSON.stringify(stored),
+      upload: arduUploadForm(wps, cls).map(itemRow),
+      wire: missionForUpload(wps, 'ardupilot', cls).map(itemRow),
+      keyAfterRoundTrip: arduMissionKey(stored, 'ardupilot', cls) === arduMissionKey(wps, 'ardupilot', cls),
+    };
+  }
+  out.px4Wire = missionForUpload(wps, 'px4', 'copter').map(itemRow);
+  out.legacyId = {
+    wireCommandId: [594, 194, 16, 9999].map((id) => [id, wireCommandId(id)]),
+    names: [594, 194].map((id) => [id, cmdName(id), cmdRawName(id)]),
+    sameKey: arduMissionKey([wp(594, 3, [1, 0, 0, 0])], 'ardupilot', 'rover') === arduMissionKey([wp(194, 3, [1, 0, 0, 0])], 'ardupilot', 'rover'),
+    file: serializeWaypointFile([wp(594, 3, [1, 0, 0, 0])], null),
+  };
+  // The fields the editor offers per firmware and class, for the commands whose stored form differs by class.
+  out.cmdParams = Object.fromEntries([16, 19, 21, 22].map((id) => [String(id), Object.fromEntries(
+    ([['ardupilot', 'plane'], ['ardupilot', 'copter'], ['ardupilot', null], ['px4', null]] as ['ardupilot' | 'px4', VehicleClass | null][])
+      .map(([fw, cls]) => [`${fw}/${cls}`, Object.entries(cmdParams(id, fw, cls) ?? {}).map(([i, s]) => `${i} ${s.label}${s.sign ? ' (sign)' : ''}`)]),
+  )]));
+  return out;
 }
 
 function arduVehicle(): Section {
@@ -467,6 +535,7 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   for (const f of INAV_FIXTURES) out[f] = await inavCase(JSON.parse(read(f)) as Waypoint[]);
   out['(ardu-catalog)'] = arduCatalog();
   out['(ardu-vehicle)'] = arduVehicle();
+  out['(ardu-stored-form)'] = storedFormEdges();
   out['(ardu-anchor)'] = arduAnchor();
   out['(ardu-group-move)'] = arduGroupMove();
   out['(ardu-wpl-edges)'] = wplEdges(read('mp-style.waypoints'));
