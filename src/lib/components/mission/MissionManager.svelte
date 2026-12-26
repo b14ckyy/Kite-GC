@@ -27,8 +27,8 @@
     combinedMissionWaypoints, type Waypoint,
   } from '$lib/stores/mission';
   import {
-    arduMission, arduSelectedWpIndex, arduLoadedMissionId, markArduMissionSynced, arduClearUndoHistory,
-    parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass, setArduVehicleClass, arduResetLaunch,
+    arduMission, arduLoadedMissionId, arduAdopt,
+    parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import { frameMissionOnMap } from '$lib/stores/mapCamera';
@@ -270,16 +270,13 @@
           true, // fresh load → reset to this mission's home/first-WP, don't keep the previous launch
         );
       } else {
-        const wps = JSON.parse(m.waypoints_json) as ArduWaypoint[];
-        // The class the mission was planned for; ignored while connected (the FC decides then).
-        const cls = knownVehicleClass(m.vehicle_class);
-        if (cls) setArduVehicleClass(cls);
-        arduMission.set(wps);
-        arduResetLaunch(m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null);
-        arduSelectedWpIndex.set(-1);
-        arduLoadedMissionId.set(m.id);
-        arduClearUndoHistory();
-        markArduMissionSynced('db', wps);
+        arduAdopt(JSON.parse(m.waypoints_json) as ArduWaypoint[], {
+          source: 'db',
+          libraryId: m.id,
+          home: m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null,
+          vehicleClass: knownVehicleClass(m.vehicle_class),
+          selection: 'primary',
+        });
       }
       frameMissionOnMap(); // standalone library load → frame the mission (not a replay-linked attach)
       onBack();
@@ -421,12 +418,7 @@
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
       const locked = get(autopilotLocked) && sameFamily(get(autopilotSystem), system);
       if (!locked && !(await ensureSystemForFormat(system))) return;
-      if (vehicleClass) setArduVehicleClass(vehicleClass);
-      arduMission.set(wps);
-      arduResetLaunch(home);
-      arduSelectedWpIndex.set(-1);
-      arduLoadedMissionId.set(existingId);
-      arduClearUndoHistory();
+      arduAdopt(wps, { source: 'none', libraryId: existingId, home, vehicleClass, selection: 'primary' });
       statusMessage = $t('missionMgr.loadedToMap');
     }
   }

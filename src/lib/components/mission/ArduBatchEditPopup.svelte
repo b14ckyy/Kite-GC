@@ -10,7 +10,7 @@
   import { get } from 'svelte/store';
   import {
     arduMission, arduSelectedWpIndices, arduVehicleClass, arduUpdateWp, arduClearWpSelection,
-    arduBeginUndoGroup, arduEndUndoGroup,
+    arduBeginUndoGroup, arduEndUndoGroup, arduReplaceWps,
     groupArduMission, groupEndIndex,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     type ArduWaypoint, type MavFrame,
@@ -160,7 +160,7 @@
     inserts.sort((x, y) => y.at - x.at);
     const out = [...wps];
     for (const { at, mod } of inserts) out.splice(at, 0, mod);
-    arduMission.set(out);
+    arduReplaceWps(out);
   }
 
   function apply() {

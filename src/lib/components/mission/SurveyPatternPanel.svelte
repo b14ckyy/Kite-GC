@@ -33,7 +33,7 @@
   } from '$lib/helpers/surveyPatterns';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import {
-    arduMission, arduSelectedWpIndex, arduRecordUndo,
+    arduMission, arduSelectedWpIndex, arduReplaceWps,
     MAV_CMD_NAV_WAYPOINT, MAV_CMD_DO_CHANGE_SPEED,
     type ArduWaypoint, type MavFrame,
   } from '$lib/stores/missionArdupilot';
@@ -296,8 +296,7 @@
         if (isLast && a.arduActionEnd) items.push(doItem(a.arduActionEnd));
       });
 
-      arduRecordUndo(); // the whole append is one undo step
-      arduMission.update((cur) => [...cur, ...items]);
+      arduReplaceWps([...get(arduMission), ...items]);
       arduSelectedWpIndex.set(-1);
       console.log(`[Pattern] Added ${items.length} ArduPilot/PX4 mission items for ${cfg.shape}`);
       exitPatternMode();

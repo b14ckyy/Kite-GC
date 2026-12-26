@@ -157,7 +157,7 @@
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
   import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduResetLaunch, arduLibraryHome, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduAdopt, arduLibraryHome, arduVehicleClass, knownVehicleClass, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -2447,15 +2447,13 @@
         true,
       );
     } else {
-      const wps = JSON.parse(m.waypoints_json) as ArduWaypoint[];
-      const cls = knownVehicleClass(m.vehicle_class);
-      if (cls) setArduVehicleClass(cls);
-      arduMission.set(wps);
-      arduResetLaunch(m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null);
-      arduSelectedWpIndex.set(-1);
-      arduLoadedMissionId.set(m.id);
-      arduClearUndoHistory();
-      markArduMissionSynced('db', wps);
+      arduAdopt(JSON.parse(m.waypoints_json) as ArduWaypoint[], {
+        source: 'db',
+        libraryId: m.id,
+        home: m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null,
+        vehicleClass: knownVehicleClass(m.vehicle_class),
+        selection: 'primary',
+      });
     }
     frameMissionOnMap();
     return true;
@@ -2938,11 +2936,15 @@
             // ArduPilot/PX4 linked mission → render via the AP layer (the mission layer switches on
             // the active autopilot system).
             switchAutopilotSystemForReplay(linkedSys);
-            arduMission.set(JSON.parse(linked.waypoints_json) as ArduWaypoint[]);
             // The replay start stands in for a missing start point: no fresh seed here.
-            arduResetLaunch(linked.home_lat != null && linked.home_lon != null ? { lat: linked.home_lat, lon: linked.home_lon } : null, false);
-            arduSelectedWpIndex.set(-1);
-            arduLoadedMissionId.set(linked.id);
+            arduAdopt(JSON.parse(linked.waypoints_json) as ArduWaypoint[], {
+              source: 'none',
+              libraryId: linked.id,
+              home: linked.home_lat != null && linked.home_lon != null ? { lat: linked.home_lat, lon: linked.home_lon } : null,
+              seedStart: false,
+              selection: 'primary',
+              keepUndo: true,
+            });
           }
         } catch (e) {
           console.warn('[replay] failed to load linked mission', e);

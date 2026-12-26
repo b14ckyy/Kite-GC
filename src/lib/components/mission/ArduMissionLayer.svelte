@@ -21,7 +21,7 @@
   import {
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduVehicleClass,
     arduSelectWpSingle, arduToggleWpSelection, arduClearWpSelection,
-    arduUpdateWp, arduRemoveWp, arduAddWp, arduRecordUndo, arduTranslateWps, arduSetEdited, arduLaunchPoint,
+    arduUpdateWp, arduRemoveWp, arduAddWp, arduReplaceWps, arduTranslateWps, arduSetEdited, arduLaunchPoint,
     groupArduMission, groupEndIndex, type ArduGroup,
     MAV_CMD_NAV_WAYPOINT,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
@@ -415,7 +415,7 @@
       const at = leading ? group.anchorIdx : groupEndIndex(group);
       const updated = [...get(arduMission)];
       updated.splice(at, 0, mod);
-      arduMission.set(updated);
+      arduSetEdited(updated);
       // Inserting before the anchor shifts it down one; keep the editor on the same waypoint.
       reselect(leading ? idx + 1 : idx);
     });
@@ -690,8 +690,7 @@
         }
         const updated = [...wps];
         updated.splice(bestInsertIdx, 0, newWaypointAt(e.latlng));
-        arduRecordUndo();
-        arduMission.set(updated);
+        arduReplaceWps(updated);
         arduSelectWpSingle(bestInsertIdx);
       };
 

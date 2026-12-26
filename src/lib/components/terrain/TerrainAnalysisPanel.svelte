@@ -38,7 +38,7 @@
   } from '$lib/stores/mission';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import {
-    arduMission, arduUpdateWp, arduRecordUndo, arduBeginUndoGroup, arduEndUndoGroup, arduLaunchPoint,
+    arduMission, arduUpdateWp, arduInsertWp, arduBeginUndoGroup, arduEndUndoGroup, arduLaunchPoint,
     MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
@@ -557,10 +557,7 @@
         lat: Math.round(p.lat * 1e7), lon: Math.round(p.lon * 1e7),
         alt: altMsl, autocontinue: true,
       };
-      const updated = [...get(arduMission)];
-      updated.splice(insertAt, 0, newWp);
-      arduRecordUndo();
-      arduMission.set(updated);
+      arduInsertWp(insertAt, newWp);
     }
     clearTerrainPlaced();
   }
