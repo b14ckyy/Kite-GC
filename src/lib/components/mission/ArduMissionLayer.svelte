@@ -264,7 +264,10 @@
     return addModifierSelect(opts);
   }
 
-  function buildGroupEditorHtml(group: ArduGroup, groupPos: number, groupCount: number, vehicle: VehicleClass): string {
+  /** Leading modifiers that belong to no waypoint stay first: the first movable group has an anchor. */
+  const firstMovableGroup = (groups: ArduGroup[]) => groups.findIndex(g => g.anchor !== null);
+
+  function buildGroupEditorHtml(group: ArduGroup, groupPos: number, firstPos: number, groupCount: number, vehicle: VehicleClass): string {
     const wp = group.anchor!;
     const idx = group.anchorIdx;
     const def = cmdDef(wp.command);
@@ -303,7 +306,7 @@
 
     html += addModSelectHtml(vehicle);
     html += actionsHtml({
-      disableUp: groupPos <= 0, disableDown: groupPos >= groupCount - 1,
+      disableUp: groupPos <= firstPos, disableDown: groupPos >= groupCount - 1,
       upTitle: $t('missionLayer.moveUp'), downTitle: $t('missionLayer.moveDown'), removeTitle: $t('missionLayer.removeWp'),
     });
     html += `</div>`;
@@ -328,7 +331,7 @@
     const wps = get(arduMission);
     const groups = groupArduMission(wps);
     const gi = groups.findIndex(g => g.anchorIdx === group.anchorIdx);
-    if (gi < 0 || gi + dir < 0 || gi + dir >= groups.length) return;
+    if (gi < 0 || gi + dir < firstMovableGroup(groups) || gi + dir >= groups.length) return;
     const next = moveArduGroup(wps, gi, dir < 0 ? gi - 1 : gi + 2);
     if (next === wps) return;
     const anchor = groups[gi].anchor;
@@ -722,7 +725,7 @@
       anchorBound.popup = anchored(g.anchorIdx);
       renderEditorPopup(
         map, popupState, g.anchorIdx, anchorLatLng,
-        buildGroupEditorHtml(g, groups.indexOf(g), groups.length, vehicle),
+        buildGroupEditorHtml(g, groups.indexOf(g), firstMovableGroup(groups), groups.length, vehicle),
         (popup) => attachGroupEditorEvents(popup, g),
         {
           // Leaflet's autoPan only fits the popup into the map container, which spans the full
