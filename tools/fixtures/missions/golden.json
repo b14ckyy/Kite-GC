@@ -6898,13 +6898,6 @@
             }
           ],
           [
-            "arduLaunchPoint",
-            {
-              "lat": -35.362,
-              "lon": 149.164
-            }
-          ],
-          [
             "arduLoadedMissionId",
             11
           ],
@@ -7100,8 +7093,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -7236,8 +7229,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -7372,8 +7365,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -7603,8 +7596,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -7711,8 +7704,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -7760,8 +7753,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -7973,8 +7966,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -8112,8 +8105,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -8190,8 +8183,8 @@
           [
             "arduLaunchPoint",
             {
-              "lat": -35.362,
-              "lon": 149.164
+              "lat": -35.31,
+              "lon": 149.11
             }
           ],
           [
@@ -8355,8 +8348,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -8496,8 +8489,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -8633,8 +8626,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -8766,8 +8759,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -8842,8 +8835,8 @@
           [
             "arduLaunchPoint",
             {
-              "lat": -35.362,
-              "lon": 149.164
+              "lat": -35.31,
+              "lon": 149.11
             }
           ],
           [
@@ -9008,8 +9001,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -9149,8 +9142,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -9217,8 +9210,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -9291,8 +9284,8 @@
           [
             "arduLaunchPoint",
             {
-              "lat": -35.362,
-              "lon": 149.164
+              "lat": -35.31,
+              "lon": 149.11
             }
           ],
           [
@@ -9450,8 +9443,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -9524,8 +9517,8 @@
           [
             "arduLaunchPoint",
             {
-              "lat": -35.362,
-              "lon": 149.164
+              "lat": -35.31,
+              "lon": 149.11
             }
           ],
           [
@@ -9683,8 +9676,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -9757,8 +9750,8 @@
           [
             "arduLaunchPoint",
             {
-              "lat": -35.362,
-              "lon": 149.164
+              "lat": -35.31,
+              "lon": 149.11
             }
           ],
           [
@@ -9916,8 +9909,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.362,
-            "lon": 149.164
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {

@@ -269,6 +269,9 @@ function syncArduLaunch(): void {
 /** After a load: the start point the source carried (library home, `.plan` planned home, `.waypoints` home
  *  line), else a fresh seed unless `seedHeld`. */
 function arduResetLaunch(p: LatLon | null): void {
+  // The mission store's own subscriber runs late when this is called inside another store's notification
+  // (vehicle swap): unset, the first take-off's coordinates would replace `p`.
+  if (launchRules) lastTakeoffStored = firstTakeoffStored(get(arduMission));
   arduLaunchPoint.set(p);
   syncArduLaunch();
 }
