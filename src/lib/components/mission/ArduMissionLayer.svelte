@@ -439,10 +439,10 @@
     el.querySelector('button[data-action="moveUp"]')?.addEventListener('click', () => moveGroup(group, -1));
     el.querySelector('button[data-action="moveDown"]')?.addEventListener('click', () => moveGroup(group, 1));
     el.querySelector('button[data-action="remove"]')?.addEventListener('click', () => {
-      // Remove the waypoint and its attached modifiers (back-to-front to keep indices valid).
-      const idxs = [group.anchorIdx, ...group.modifiers.map(m => m.idx)].sort((a, b) => b - a);
-      for (const i of idxs) arduRemoveWp(i);
-      arduSelectedWpIndex.set(-1);
+      const drop = new Set([group.anchorIdx, ...group.modifiers.map(m => m.idx)]);
+      arduReplaceWps(get(arduMission).filter((_, i) => !drop.has(i)));
+      // The whole set: a stale index would draw the item that moves up into it as selected.
+      arduClearWpSelection();
     });
 
     disablePopupPropagation(el);
