@@ -4,11 +4,8 @@
 import { writable, derived, get, type Readable } from 'svelte/store';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
-import {
-  missionResetMemory, resetMultiMission, getTotalWpCount,
-  clearWpSelection,
-} from './mission';
-import { arduMission, arduMissionClear, arduSetLaunchSystem } from './missionArdupilot';
+import { missionWipe, getTotalWpCount } from './mission';
+import { arduMission, arduWipe, arduSetLaunchSystem } from './missionArdupilot';
 import { exitPatternMode } from './surveyPattern.svelte';
 
 export type AutopilotSystem = 'inav' | 'ardupilot' | 'px4';
@@ -97,11 +94,9 @@ function _applySwitch(system: AutopilotSystem): void {
 
 function _clearSourceMission(from: AutopilotSystem): void {
   if (from === 'inav') {
-    missionResetMemory();
-    resetMultiMission();
-    clearWpSelection();
+    void missionWipe().catch((e) => console.warn('[mission] backend clear at the system switch failed', e));
   } else {
-    arduMissionClear();
+    arduWipe();
   }
 }
 

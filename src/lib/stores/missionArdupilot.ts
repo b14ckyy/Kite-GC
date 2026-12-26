@@ -223,6 +223,18 @@ export function arduMissionClear(): void {
   arduLoadedMissionId.set(null);
 }
 
+/** "Clear" at a system switch: mission, start point, selection, history and provenance; not undoable.
+ *  Parked vehicle slots stay. */
+export function arduWipe(): void {
+  seedHeld = false;
+  arduWps.set([]);
+  arduClearWpSelection();
+  arduLoadedMissionId.set(null);
+  arduSyncRefs.clear();
+  arduProvVersion.update((n) => n + 1);
+  arduClearUndoHistory();
+}
+
 // ── Planned start point (ArduPilot only; autopilotContext switches the rules) ──
 
 let launchRules = false;
