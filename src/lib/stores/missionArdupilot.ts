@@ -498,18 +498,36 @@ export function arduClearUndoHistory(): void {
   arduSyncUndoFlags();
 }
 
-/** Download the mission from the connected MAVLink FC (ArduPilot/PX4), replace the working mission and
- *  mark it FC-synced (which gates "Set active WP"). Returns the waypoint count. Shared by the mission
- *  panel and the Vehicle Control panel; camera framing stays with the caller (a UI concern). */
+/** Replace the working mission with the FC's and mark it FC-synced (gates "Set active WP"). Camera framing
+ *  stays with the caller. */
 export async function downloadArduMissionFromFc(): Promise<number> {
-  const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId: get(activeVehicleId) });
-  arduMission.set(wps);
-  arduClearWpSelection();
-  arduLoadedMissionId.set(null);
-  arduClearUndoHistory();        // downloaded mission = fresh undo baseline
-  markArduMissionSynced('fc', wps);
+  const wps = await withArduFcTransfer(async () => {
+    const got = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId: get(activeVehicleId) });
+    arduMission.set(got);
+    arduClearWpSelection();
+    arduLoadedMissionId.set(null);
+    arduClearUndoHistory();        // downloaded mission = fresh undo baseline
+    markArduMissionSynced('fc', got);
+    return got;
+  });
   await linkDownloadToLibrary(wps);
   return wps.length;
+}
+
+/** Set while Kite transfers a mission: the size the FC reports changes before the plan counts as FC-synced. */
+const fcTransferBusy = writable(false);
+export const arduFcTransferBusy = { subscribe: fcTransferBusy.subscribe };
+let arduFcTransfers = 0;
+
+/** Run a transfer under `arduFcTransferBusy`; set the sync flags inside `task`, before it drops. */
+export async function withArduFcTransfer<T>(task: () => Promise<T>): Promise<T> {
+  arduFcTransfers++;
+  fcTransferBusy.set(true);
+  try {
+    return await task();
+  } finally {
+    if (--arduFcTransfers === 0) fcTransferBusy.set(false);
+  }
 }
 
 /** What the FC returned may be a mission the library already holds: same content hash → linked and
