@@ -138,7 +138,7 @@
     scheduleRefit();
   });
 
-  // Redraw when the mission changes (draw() only mutates Leaflet layers → no reactive loop).
+  // draw() writes missionCount, which this effect does not read: no reactive loop.
   $effect(() => {
     void waypointsJson;
     void format;

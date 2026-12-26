@@ -110,7 +110,7 @@ async function sendOne(kind: GroupCommandKind, v: VehicleSummary, p: GroupComman
       const plan = offsetWaypoints(base, (p.offsetM ?? 0) * pos, p.offsetBearingDeg ?? 0);
       // The wire copy: the record keeps the planner's values. Not `cls`: it falls back to copter, and a wrong
       // class drops params the FC keeps.
-      const waypoints = missionForUpload(plan, sys === 'px4' ? 'px4' : 'ardupilot', detectVehicleClass(v.fcVariant, v.mavType));
+      const waypoints = missionForUpload(plan, sys === 'ardupilot' ? 'ardupilot' : 'px4', detectVehicleClass(v.fcVariant, v.mavType));
       // Mission protocol (not COMMAND_ACK): still one transfer per link at a time, which the per-link queue guarantees.
       await withArduFcTransfer(async () => {
         try {

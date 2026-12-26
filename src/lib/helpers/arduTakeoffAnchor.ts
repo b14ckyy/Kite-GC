@@ -165,8 +165,8 @@ export function arduPosContext(
     : { system: 'px4', takeoffs: null };
 }
 
-/** A library row's context, never live: take-offs at the start point saved with it, else their own coordinates.
- *  `format`: the row's system column. */
+/** A library row's context, never live: take-offs at the start point saved with it, else their own coordinates,
+ *  else the centroid (which `arduRoutePos` does not measure). `format`: the row's system column. */
 export function arduLibraryPosContext(format: string, wps: readonly ArduWaypoint[], planned: LatLon | null): ArduPosContext {
   return arduPosContext(format === 'px4' ? 'px4' : 'ardupilot', wps, null, { planned, replayHome: null });
 }
@@ -217,7 +217,7 @@ export function arduRoutePath(wps: readonly ArduWaypoint[], ctx: ArduPosContext)
   return out;
 }
 
-/** Every location item where it is, for a camera fit. */
+/** The location items a camera fit takes, where they are (`outOfFit` ones left out). */
 export function arduMissionPoints(wps: readonly ArduWaypoint[], ctx: ArduPosContext): LatLon[] {
   const out: LatLon[] = [];
   for (let i = 0; i < wps.length; i++) {

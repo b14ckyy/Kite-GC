@@ -113,9 +113,9 @@ export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
 }
 
 export interface MissionStats {
-  /** Number of geographic waypoints in the active mission part (up to the first Land/RTH). */
+  /** Number of flown waypoints (a POI is not one) in the active mission part (up to the first Land/RTH). */
   geoCount: number;
-  /** Sum of straight-line leg distances between geo-WPs (launch→WP1 not included). */
+  /** Sum of straight-line leg distances between them (launch→WP1 not included). */
   legDistanceM: number;
   /** Sum of positive altitude changes across the legs. */
   climbM: number;
