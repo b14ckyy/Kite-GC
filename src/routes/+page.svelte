@@ -2452,7 +2452,6 @@
         libraryId: m.id,
         home: m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null,
         vehicleClass: knownVehicleClass(m.vehicle_class),
-        selection: 'primary',
       });
     }
     frameMissionOnMap();
@@ -2942,7 +2941,6 @@
               libraryId: linked.id,
               home: linked.home_lat != null && linked.home_lon != null ? { lat: linked.home_lat, lon: linked.home_lon } : null,
               seedStart: false,
-              selection: 'primary',
               keepUndo: true,
             });
           }

@@ -522,8 +522,7 @@ export interface ArduAdoptOptions {
   seedStart?: boolean;
   /** Ignored while connected, the FC decides then. */
   vehicleClass?: VehicleClass | null;
-  // `selection: 'primary'` and `keepUndo` keep the behaviour of existing load sites; a new load leaves both unset.
-  selection?: 'whole' | 'primary';
+  // `keepUndo` keeps the behaviour of an existing load site; a new load leaves it unset.
   keepUndo?: boolean;
 }
 
@@ -533,8 +532,7 @@ export function arduAdopt(wps: ArduWaypoint[], opts: ArduAdoptOptions): void {
   if (opts.vehicleClass) setArduVehicleClass(opts.vehicleClass);
   arduWps.set(wps);
   arduResetLaunch(opts.home ?? null, opts.seedStart ?? true);
-  if (opts.selection === 'primary') arduSelectedWpIndex.set(-1);
-  else arduClearWpSelection();
+  arduClearWpSelection();
   if (!opts.keepUndo) arduClearUndoHistory();
   if (opts.source !== 'none') markArduMissionSynced(opts.source, wps);
   arduLoadedMissionId.set(opts.libraryId ?? null);
@@ -542,7 +540,7 @@ export function arduAdopt(wps: ArduWaypoint[], opts: ArduAdoptOptions): void {
 
 /** Shared post-parse step of every file import (FILE provenance, not a library mission). */
 export function loadArduMissionFromFile(wps: ArduWaypoint[], vehicleClass: VehicleClass | null = null, home: LatLon | null = null): void {
-  arduAdopt(wps, { source: 'file', vehicleClass, home, selection: 'primary' });
+  arduAdopt(wps, { source: 'file', vehicleClass, home });
 }
 
 // ── Per-vehicle missions (multi-vehicle) ───────────────────────────────

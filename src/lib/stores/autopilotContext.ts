@@ -6,9 +6,9 @@ import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import {
   missionResetMemory, resetMultiMission, getTotalWpCount,
-  selectedWpIndex,
+  clearWpSelection,
 } from './mission';
-import { arduMission, arduMissionClear, arduSelectedWpIndex, arduSetLaunchSystem } from './missionArdupilot';
+import { arduMission, arduMissionClear, arduSetLaunchSystem } from './missionArdupilot';
 import { exitPatternMode } from './surveyPattern.svelte';
 
 export type AutopilotSystem = 'inav' | 'ardupilot' | 'px4';
@@ -99,10 +99,9 @@ function _clearSourceMission(from: AutopilotSystem): void {
   if (from === 'inav') {
     missionResetMemory();
     resetMultiMission();
-    selectedWpIndex.set(-1);
+    clearWpSelection();
   } else {
     arduMissionClear();
-    arduSelectedWpIndex.set(-1);
   }
 }
 

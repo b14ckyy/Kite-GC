@@ -275,7 +275,6 @@
           libraryId: m.id,
           home: m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null,
           vehicleClass: knownVehicleClass(m.vehicle_class),
-          selection: 'primary',
         });
       }
       frameMissionOnMap(); // standalone library load → frame the mission (not a replay-linked attach)
@@ -418,7 +417,7 @@
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
       const locked = get(autopilotLocked) && sameFamily(get(autopilotSystem), system);
       if (!locked && !(await ensureSystemForFormat(system))) return;
-      arduAdopt(wps, { source: 'none', libraryId: existingId, home, vehicleClass, selection: 'primary' });
+      arduAdopt(wps, { source: 'none', libraryId: existingId, home, vehicleClass });
       statusMessage = $t('missionMgr.loadedToMap');
     }
   }
