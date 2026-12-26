@@ -7,7 +7,7 @@ import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { homePosition } from './home';
 import { activeVehicleId, isActive, vehicles } from './vehicles';
-import { CMD, cmdDef, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+import { CMD, cmdDef, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
 
 // ── MAV_CMD constants ─────────────────────────────────────────────────
@@ -539,18 +539,15 @@ const ARDUPILOT_LOCATION_CMDS: ReadonlySet<number> = new Set([
   16, 17, 18, 19, 20, 21, 22, 30, 31, 82, 84, 85, 92, 94, 179, 188, 189, 191, 195, 201,
 ]);
 
-/** Frame for a MISSION upload: every command the catalog knows that is NOT a location command goes out
- *  in MAV_FRAME_MISSION. PX4 parses any global frame as a position item and rejects lat 0 with
- *  MAV_MISSION_INVALID_PARAM5_X (Mission Planner writes frame 0 on such items); ArduPilot accepts
- *  either frame for them. Commands the catalog does not know keep the frame they came with — a wrong
- *  guess would turn a relative altitude into an absolute one on ArduPilot, which reads MAV_FRAME_MISSION
- *  like GLOBAL for a location command. Fence / rally uploads never pass through here. */
+/** The wire copy of a mission: catalog commands without a location go out in MAV_FRAME_MISSION (PX4 reads any
+ *  global frame as a position and rejects lat 0), unknown commands keep their frame (a guess could turn a
+ *  relative altitude into an absolute one), and an id Kite once wrote by mistake goes out as its command. */
 export function framesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
-  return wps.map((w) =>
-    cmdDef(w.command) && !ARDUPILOT_LOCATION_CMDS.has(w.command) && w.frame !== MAV_FRAME_MISSION
-      ? { ...w, frame: MAV_FRAME_MISSION }
-      : w,
-  );
+  return wps.map((w) => {
+    const command = wireCommandId(w.command);
+    const frame = cmdDef(w.command) && !ARDUPILOT_LOCATION_CMDS.has(w.command) ? MAV_FRAME_MISSION : w.frame;
+    return command === w.command && frame === w.frame ? w : { ...w, command, frame };
+  });
 }
 
 // ── .waypoints file format ────────────────────────────────────────────
