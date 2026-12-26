@@ -2650,6 +2650,8 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
 <li><strong>Terrain Analysis: an ArduPilot take-off without coordinates.</strong> The profile ran from 0° / 0°
   to the first waypoint, and Kite downloaded the terrain data along that way. With a home
   position it now starts there, where the map shows the take-off. <a href="https://github.com/b14ckyy/Kite-GC/pull/448">#448</a></li>
+<li><strong><code>.waypoints</code> files and Mission Planner.</strong> Kite read the file's home line as waypoint 1 and wrote
+  none itself, so Mission Planner took the first item, usually the take-off, as home. Both are fixed. <a href="https://github.com/b14ckyy/Kite-GC/pull/463">#463</a></li>
 <li><strong>3D map: a double-clicked object could not be left again, and the view could crash.</strong> A double
   click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
   button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
