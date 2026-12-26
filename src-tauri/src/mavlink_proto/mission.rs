@@ -359,7 +359,7 @@ fn recv_own(
                 && a.mission_type == MavMissionType::MAV_MISSION_TYPE_MISSION);
         match mission_type_of(&msg) {
             Some(t) if t != mission_type && version == MavlinkVersion::V2 && !rejection => {
-                log::debug!("MAVLink mission: {t:?} frame ignored: {msg:?}")
+                log::warn!("MAVLink mission: {t:?} frame ignored during a {mission_type:?} transfer: {msg:?}")
             }
             _ => return Ok(msg),
         }
