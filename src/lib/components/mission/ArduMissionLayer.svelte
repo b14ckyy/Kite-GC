@@ -535,7 +535,7 @@
         }
 
         // Radius in param3, param2 for NAV_LOITER_TO_ALT. ArduPilot keeps only the direction of a timed
-        // loiter and flies its own loiter radius: drawn while `fcLoiterRadius` is known (read on Guided).
+        // loiter and flies its own loiter radius: drawn while `fcLoiterRadius` is known (read at connect).
         const radiusIdx = wp.command === CMD.NAV_LOITER_TO_ALT ? 2 : 3;
         const signOnly = !!cmdParams(wp.command, firmware, vehicle)?.[radiusIdx]?.sign;
         const loiterRadius = signOnly ? (get(fcLoiterRadius) ?? 0) : (radiusIdx === 2 ? wp.param2 : wp.param3);

@@ -133,9 +133,9 @@ export interface GuidedParams {
 /** Last-used Fly-Here values, remembered for the next click (session-scoped). */
 export const guidedParams = writable<GuidedParams>({ alt: 50, speed: null, yaw: null, loiterRadius: null });
 
-/** The FC's configured default loiter radius (m, magnitude — `WP_LOITER_RAD` / `NAV_LOITER_RAD`),
- *  read once when Guided is activated. Drives the map's expected-loiter-track ring when no explicit
- *  Fly-Here radius is set, and the circle of an ArduPilot timed loiter. null = unknown / not applicable. */
+/** The FC's configured default loiter radius (m, magnitude — `WP_LOITER_RAD` / `NAV_LOITER_RAD`), read at
+ *  connect. Drives the map's expected-loiter-track ring when no explicit Fly-Here radius is set, and the
+ *  circle of an ArduPilot timed loiter. null = unknown / not applicable. */
 export const fcLoiterRadius = writable<number | null>(null);
 
 // One param read per connection (the ingest path retriggers at 1 Hz and must not spam
@@ -149,8 +149,9 @@ connection.subscribe((c) => {
   }
 });
 
-/** Read the FC's default loiter radius for the ring (fixed-wing only — a copter holds the point). */
-async function refreshFcLoiterRadius(): Promise<void> {
+/** Read the FC's default loiter radius (fixed-wing only: a copter holds the point). Once per connection, in the
+ *  connect chain; one param read on the single param slot, so it is awaited there. */
+export async function refreshFcLoiterRadius(): Promise<void> {
   loiterRadiusRequested = true;
   const cls = get(arduVehicleClass);
   if (cls !== 'plane' && cls !== 'quadplane') {
