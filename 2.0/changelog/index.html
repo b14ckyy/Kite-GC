@@ -2751,6 +2751,10 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
 <li><strong>"Disconnect while recording" and recovery dialogs: button labels wrapped.</strong> On macOS the buttons
   did not fit, shrank and broke their labels over two lines at different heights. The dialog now
   takes the width its buttons need.</li>
+<li><strong>ArduPilot Rover / Boat: "Set Reverse" was uploaded as a waypoint at 0°/0°</strong> — Kite used a command
+  id that does not exist. It is <code>DO_SET_REVERSE</code> now, also for missions saved with the old id. <a href="https://github.com/b14ckyy/Kite-GC/pull/474">#474</a></li>
+<li><strong>ArduPilot / PX4: a mission command Kite does not know went out as a waypoint</strong> — for example one of
+  a newer firmware in a file from another ground station. The upload is refused now and names the item. <a href="https://github.com/b14ckyy/Kite-GC/pull/474">#474</a></li>
 </ul>
 <hr>
 <p><strong class="kite-patch">1.0.2</strong> <em class="kite-badge">2026-11-15</em></p>
