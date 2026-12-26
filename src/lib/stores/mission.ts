@@ -391,9 +391,15 @@ export function filledMissionCount(): number {
 /** All filled slots as ONE list (library set / `.mission` form): each mission ends on 0xA5, the only
  *  boundary INAV knows. A final fly-by-home cannot keep 0x48 next to it and becomes lat/lon 0 (= home). */
 export function combinedMissionWaypoints(): Waypoint[] {
+  const segments: Waypoint[][] = [];
+  for (let i = 1; i <= get(missionCount); i++) segments.push(slotWaypoints(i));
+  return combineMissions(segments);
+}
+
+/** The pure half of `combinedMissionWaypoints`: the library hash of a set depends on its output. */
+export function combineMissions(segments: Waypoint[][]): Waypoint[] {
   const out: Waypoint[] = [];
-  for (let i = 1; i <= get(missionCount); i++) {
-    const seg = slotWaypoints(i);
+  for (const seg of segments) {
     seg.forEach((w, k) => {
       if (k < seg.length - 1) out.push({ ...w, flag: w.flag === WP_FLAG_LAST ? WP_FLAG_NORMAL : w.flag });
       else if (w.flag === WP_FLAG_FBH) out.push({ ...w, flag: WP_FLAG_LAST, lat: 0, lon: 0 });

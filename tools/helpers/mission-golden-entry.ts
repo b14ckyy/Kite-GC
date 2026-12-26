@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ALT_MODE_AGL, WpAction, altFromM, altToM, fromDeg, hasLocation, hashWaypoints, isModifier,
-  missionSetSize, normalizeSlot, splitMultiMission, toDeg, type Waypoint,
+  combineMissions, missionSetSize, normalizeSlot, splitMultiMission, toDeg, type Waypoint,
 } from '$lib/stores/mission';
 import {
   detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass, moveArduGroup,
@@ -404,6 +404,7 @@ async function inavCase(wps: Waypoint[]): Promise<Section> {
     normalizeSlot: normalizeSlot(wps),
     splitMultiMission: segments,
     missionSetSize: missionSetSize(wps),
+    combineMissions: combineMissions(segments),
     computeMissionMetadata: computeMissionMetadata(wps),
     computeMissionStats: computeMissionStats(wps),
     perMission: segments.map(inavGeometry),

@@ -24,6 +24,7 @@
   import {
     mission, missionModified, missionLoadLibrary, loadedMissionId, markMissionSynced, markAllMissionsSynced,
     missionLoadFile, missionReadFile, applyMissionLaunchDefault, missionSetSize, getTotalWpCount, hashWaypoints,
+    combineMissions, splitMultiMission,
     combinedMissionWaypoints, hasLocation, toDeg, type Waypoint,
   } from '$lib/stores/mission';
   import {
@@ -367,54 +368,42 @@
    *  its "Library" loads it too. */
   async function importInavFile(path: string, suggestedName: string) {
     const file = await missionReadFile(path);
+    if (file.waypoints.length === 0) { statusMessage = $t('missionMgr.unknownFile'); return; }
     const ans = await askImport();
     if (ans == null) return;
-    if (ans === 'db' && missionSetSize(file.waypoints) <= 1) {
-      if (!(await findLibraryMission(file.waypoints, dbPath()).catch(() => null))) {
+    const segments = splitMultiMission(file.waypoints);
+    if (ans === 'db') {
+      // What the editor would save after loading the file: a set combined, a plain mission as parsed.
+      const wps = segments.length > 1 ? combineMissions(segments) : file.waypoints;
+      if (!(await findLibraryMission(wps, dbPath()).catch(() => null))) {
         // The home a load would give it, minus the live FC home.
-        const fw = file.waypoints.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
+        const fw = wps.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
         const home = file.home ? { lat: file.home.lat, lng: file.home.lon } : fw ? { lat: toDeg(fw.lat), lng: toDeg(fw.lon) } : null;
-        const id = await missionDbSave(await buildMissionInput(file.waypoints, { name: suggestedName, home }), dbPath());
+        const id = await missionDbSave(await buildMissionInput(wps, { name: suggestedName, home }), dbPath());
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
       await reload();
       statusMessage = $t('missionMgr.imported');
       return;
     }
+    // Asked before the system switch: a "Clear" there must not be followed by a declined replace.
+    if (segments.length > 1 && getTotalWpCount() > get(mission).waypoints.length && !(await confirmReplaceAll(segments.length))) return;
     if (!(await ensureSystemForFormat('inav'))) return;
-    const wps = await missionLoadFile(path, confirmReplaceAll);
-    if (wps) await importMission(wps, suggestedName, ans === 'db');
+    const wps = await missionLoadFile(path);
+    if (wps) await linkLoadedMission(wps);
   }
 
-  /** After a file is loaded onto the map: link it to its library entry, or (`toLibrary`) save it there. */
-  async function importMission(loadedWps: Waypoint[], suggestedName: string, toLibrary: boolean) {
-    const markDb = () => (missionSetSize(loadedWps) > 1 ? markAllMissionsSynced('db') : markMissionSynced('db'));
+  /** After a file is loaded onto the map: link it to its library entry when the library holds it. */
+  async function linkLoadedMission(loadedWps: Waypoint[]) {
     const entry = await findLibraryMission(loadedWps, dbPath()).catch(() => null);
-    const existingId = entry?.id ?? null;
-    // An entry with AGL waypoints is shown in its own form: left in the file's AMSL form, an overwrite
-    // would turn the entry into it.
-    const adoptEntry = async () => {
-      if (!entry) return;
+    if (entry) {
+      // An entry with AGL waypoints is shown in its own form: left in the file's AMSL form, an overwrite
+      // would turn the entry into it.
       if (!entry.sameForm) await missionLoadLibrary(entry.waypoints);
       loadedMissionId.set(entry.id);
-      markDb();
-    };
-    if (toLibrary) {
-      if (existingId != null) {
-        await adoptEntry();
-      } else {
-        const input = await buildMissionInput(loadedWps, { name: suggestedName });
-        const id = await missionDbSave(input, dbPath());
-        loadedMissionId.set(id);
-        markDb();
-        void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
-      }
-      await reload();
-      statusMessage = $t('missionMgr.imported');
-    } else {
-      await adoptEntry();
-      statusMessage = $t('missionMgr.loadedToMap');
+      if (missionSetSize(loadedWps) > 1) markAllMissionsSynced('db'); else markMissionSynced('db');
     }
+    statusMessage = $t('missionMgr.loadedToMap');
   }
 
   async function importArduMission(wps: ArduWaypoint[], suggestedName: string, system: 'ardupilot' | 'px4' = 'ardupilot', vehicleClass: VehicleClass | null = null, home: { lat: number; lon: number } | null = null) {

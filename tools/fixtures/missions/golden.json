@@ -4813,6 +4813,78 @@
     }
   },
   "inav-altmodes.inav.json": {
+    "combineMissions": [
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 5000,
+        "flag": 0,
+        "lat": 470300000,
+        "lon": 79900000,
+        "number": 1,
+        "p1": 1000,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 1,
+        "altitude": 65000,
+        "flag": 0,
+        "lat": 470320000,
+        "lon": 79920000,
+        "number": 2,
+        "p1": 1000,
+        "p2": 0,
+        "p3": 1
+      },
+      {
+        "action": 1,
+        "altitude": 66050,
+        "flag": 0,
+        "lat": 470340000,
+        "lon": 79950000,
+        "number": 3,
+        "p1": 1000,
+        "p2": 0,
+        "p3": 1
+      },
+      {
+        "action": 3,
+        "altitude": 7000,
+        "flag": 0,
+        "lat": 470330000,
+        "lon": 79980000,
+        "number": 4,
+        "p1": 10,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 4025,
+        "flag": 0,
+        "lat": 470310000,
+        "lon": 79970000,
+        "number": 5,
+        "p1": 1000,
+        "p2": 0,
+        "p3": 2
+      },
+      {
+        "action": 8,
+        "alt_mode": 1,
+        "altitude": 63000,
+        "flag": 165,
+        "lat": 470300000,
+        "lon": 79910000,
+        "number": 6,
+        "p1": 0,
+        "p2": 0,
+        "p3": 1
+      }
+    ],
     "computeMissionMetadata": {
       "altDiffM": 620.25,
       "bndbox": {
@@ -5286,6 +5358,176 @@
     ]
   },
   "inav-set.inav.json": {
+    "combineMissions": [
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 4000,
+        "flag": 0,
+        "lat": 470100000,
+        "lon": 80100000,
+        "number": 1,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 5000,
+        "flag": 0,
+        "lat": 470120000,
+        "lon": 80130000,
+        "number": 2,
+        "p1": 900,
+        "p2": 0,
+        "p3": 10
+      },
+      {
+        "action": 6,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 0,
+        "lat": 0,
+        "lon": 0,
+        "number": 3,
+        "p1": 1,
+        "p2": 1,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 4500,
+        "flag": 165,
+        "lat": 470090000,
+        "lon": 80150000,
+        "number": 4,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 3000,
+        "flag": 0,
+        "lat": 469980000,
+        "lon": 79980000,
+        "number": 5,
+        "p1": 800,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 3500,
+        "flag": 72,
+        "lat": 469990000,
+        "lon": 79950000,
+        "number": 6,
+        "p1": 0,
+        "p2": 0,
+        "p3": 4
+      },
+      {
+        "action": 3,
+        "alt_mode": 0,
+        "altitude": 3500,
+        "flag": 0,
+        "lat": 469960000,
+        "lon": 79970000,
+        "number": 7,
+        "p1": 20,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 7,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 0,
+        "lat": 0,
+        "lon": 0,
+        "number": 8,
+        "p1": 180,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 8,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 165,
+        "lat": 469970000,
+        "lon": 80000000,
+        "number": 9,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 6000,
+        "flag": 0,
+        "lat": 470200000,
+        "lon": 80000000,
+        "number": 10,
+        "p1": 1500,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 2,
+        "alt_mode": 0,
+        "altitude": 6000,
+        "flag": 0,
+        "lat": 470220000,
+        "lon": 80020000,
+        "number": 11,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 5000,
+        "flag": 72,
+        "lat": 0,
+        "lon": 0,
+        "number": 12,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 6,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 0,
+        "lat": 0,
+        "lon": 0,
+        "number": 13,
+        "p1": 1,
+        "p2": -1,
+        "p3": 0
+      },
+      {
+        "action": 4,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 165,
+        "lat": 0,
+        "lon": 0,
+        "number": 14,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      }
+    ],
     "computeMissionMetadata": {
       "altDiffM": 60,
       "bndbox": {
@@ -6340,6 +6582,128 @@
     ]
   },
   "inav-single.inav.json": {
+    "combineMissions": [
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 5000,
+        "flag": 0,
+        "lat": 470012000,
+        "lon": 80008000,
+        "number": 1,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 7,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 0,
+        "lat": 0,
+        "lon": 0,
+        "number": 2,
+        "p1": 90,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 6000,
+        "flag": 0,
+        "lat": 470030000,
+        "lon": 80025000,
+        "number": 3,
+        "p1": 1200,
+        "p2": 0,
+        "p3": 2
+      },
+      {
+        "action": 5,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 0,
+        "lat": 470040000,
+        "lon": 80010000,
+        "number": 4,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 3,
+        "alt_mode": 0,
+        "altitude": 6000,
+        "flag": 0,
+        "lat": 470045000,
+        "lon": 80040000,
+        "number": 5,
+        "p1": 15,
+        "p2": 0,
+        "p3": 6
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 4000,
+        "flag": 0,
+        "lat": 470020000,
+        "lon": 80050000,
+        "number": 6,
+        "p1": 1000,
+        "p2": 0,
+        "p3": 16
+      },
+      {
+        "action": 6,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 0,
+        "lat": 0,
+        "lon": 0,
+        "number": 7,
+        "p1": 3,
+        "p2": 2,
+        "p3": 0
+      },
+      {
+        "action": 7,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 0,
+        "lat": 0,
+        "lon": 0,
+        "number": 8,
+        "p1": -1,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 1,
+        "alt_mode": 0,
+        "altitude": 3000,
+        "flag": 0,
+        "lat": 470005000,
+        "lon": 80030000,
+        "number": 9,
+        "p1": 0,
+        "p2": 0,
+        "p3": 0
+      },
+      {
+        "action": 4,
+        "alt_mode": 0,
+        "altitude": 0,
+        "flag": 165,
+        "lat": 0,
+        "lon": 0,
+        "number": 10,
+        "p1": 1,
+        "p2": 0,
+        "p3": 0
+      }
+    ],
     "computeMissionMetadata": {
       "altDiffM": 60,
       "bndbox": {
