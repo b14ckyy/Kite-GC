@@ -454,6 +454,7 @@
 {#snippet body()}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="miss-dropzone">
+    {#if px4TakeoffAtZero}<div class="top-warn">{$t('arduMission.takeoffAtZero')}</div>{/if}
     {#if showPatternPanel}
       {#await import('./SurveyPatternPanel.svelte')}
         <div class="wp-empty">{$t('survey.loading')}</div>
@@ -554,7 +555,6 @@
 
     {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
     {#if invalidCount > 0}<div class="mission-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
-    {#if px4TakeoffAtZero}<div class="mission-warn">⚠ {$t('arduMission.takeoffAtZero')}</div>{/if}
     {#if stats.geoCount >= 2 || $missionTransfer}
       <div class="mission-slot">
         {#if stats.geoCount >= 2}
@@ -629,6 +629,8 @@
   .ap-vehicle-select:disabled { opacity: 0.55; cursor: not-allowed; color: #f39c12; }
 
   .miss-dropzone { position: relative; min-height: 100%; }
+  /* Same look as the INAV panel's geozone warnings above its list. */
+  .top-warn { padding: 4px 8px; font-size: 11.5px; font-weight: 600; border-radius: 4px; margin-bottom: 4px; background: rgba(245, 166, 35, 0.16); color: #f5a623; border: 1px solid rgba(245, 166, 35, 0.45); }
 
   .wp-empty { padding: 16px; text-align: center; color: #888; font-size: 13px; }
   .wp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
