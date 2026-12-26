@@ -880,6 +880,12 @@ inside the box of the feature release they belong to, so the notes for one relea
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
       [#412]
+    - **ArduPilot: a library mission was not recognised after it came back from the aircraft.** ArduPilot
+      stores only part of a mission item, so a download differed from what was uploaded and lost its
+      **DB** tag. Kite now compares the form the firmware stores; the library is updated once at start. [#PRNUM]
+    - **ArduPilot: the waypoint editor offered fields the firmware throws away** — a radius on a timed
+      loiter, a hold time on a plane's waypoint, yaw on waypoints and take-off. It shows what ArduPilot
+      keeps for the selected vehicle type, and a timed loiter has a direction instead. PX4 is unchanged. [#PRNUM]
 
     **Removed**
 
