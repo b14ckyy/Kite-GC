@@ -29,7 +29,7 @@
   import {
     arduMission, arduSelectedWpIndex, arduLoadedMissionId, markArduMissionSynced, arduClearUndoHistory,
     parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass, setArduVehicleClass, arduResetLaunch,
-    type ArduWaypoint,
+    arduVehicleClass, type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import { frameMissionOnMap } from '$lib/stores/mapCamera';
   import { requestMapAccess } from '$lib/stores/panelYield';
@@ -399,7 +399,10 @@
   }
 
   async function importArduMission(wps: ArduWaypoint[], suggestedName: string, system: 'ardupilot' | 'px4' = 'ardupilot', vehicleClass: VehicleClass | null = null, home: { lat: number; lon: number } | null = null) {
-    const existingId = await findArduLibraryMissionId(wps, dbPath()).catch(() => null);
+    // The class the entry would be saved with (the file's, or unknown); a file without one may also be an
+    // entry saved with the editor's class.
+    const find = (cls: VehicleClass | null) => findArduLibraryMissionId(wps, dbPath(), system, cls).catch(() => null);
+    const existingId = (await find(vehicleClass)) ?? (vehicleClass == null ? await find(get(arduVehicleClass)) : null);
     const ans = await confirmDialog.show({
       title: $t('missionMgr.importTitle'),
       message: $t('missionMgr.importMsg'),

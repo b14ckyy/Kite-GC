@@ -7,8 +7,9 @@ import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { activeVehicleId, isActive, vehicles } from './vehicles';
 import { runMissionTransfer } from './missionTransfer';
-import { CMD, cmdDef, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+import { CMD, cmdDef, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
+import { arduMissionKey, arduUploadForm } from '$lib/helpers/arduStoredForm';
 import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, arduEffectiveStart, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { wrapLng } from '$lib/utils/geo';
 import { homePosition } from './home';
@@ -562,6 +563,10 @@ export function downloadArduMissionFromFc(): Promise<number> {
 }
 
 async function downloadArduFromFc(): Promise<number> {
+  // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
+  const shown = get(arduMissionFlags).db && get(arduLoadedMissionId) != null
+    ? { id: get(arduLoadedMissionId) as number, wps: get(arduMission) }
+    : null;
   const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId: get(activeVehicleId) });
   arduMission.set(wps);
   arduClearWpSelection();
@@ -569,7 +574,7 @@ async function downloadArduFromFc(): Promise<number> {
   arduClearUndoHistory();        // downloaded mission = fresh undo baseline
   arduResetLaunch(null);
   markArduMissionSynced('fc', wps);
-  await linkDownloadToLibrary(wps);
+  await linkDownloadToLibrary(wps, shown);
   return wps.length;
 }
 
@@ -591,12 +596,17 @@ export async function withArduFcTransfer<T>(task: () => Promise<T>): Promise<T> 
 
 /** What the FC returned may be a mission the library already holds: same content hash → linked and
  *  DB-synced. */
-async function linkDownloadToLibrary(wps: ArduWaypoint[]): Promise<void> {
+async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; wps: ArduWaypoint[] } | null): Promise<void> {
   if (wps.length === 0) return;
   try {
-    // Imported here: the helper imports this store.
+    // Imported here: both modules import this store.
     const { findArduLibraryMissionId } = await import('$lib/helpers/missionLibraryArdu');
-    const id = await findArduLibraryMissionId(wps, get(settings).flightLogDbPath);
+    const { autopilotSystem } = await import('./autopilotContext');
+    const format = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
+    const cls = get(arduVehicleClass);
+    let id = await findArduLibraryMissionId(wps, get(settings).flightLogDbPath, format, cls);
+    // An entry saved without a class (or with another one) carries a hash this FC's form does not give.
+    if (id == null && shown && arduMissionKey(shown.wps, format, cls) === arduMissionKey(wps, format, cls)) id = shown.id;
     if (id == null || get(arduMission) !== wps) return;
     arduLoadedMissionId.set(id);
     markArduMissionSynced('db', wps);
@@ -613,18 +623,29 @@ const ARDUPILOT_LOCATION_CMDS: ReadonlySet<number> = new Set([
   16, 17, 18, 19, 20, 21, 22, 30, 31, 82, 84, 85, 92, 94, 179, 188, 189, 191, 195, 201,
 ]);
 
-/** Frame for a MISSION upload: every command the catalog knows that is NOT a location command goes out
- *  in MAV_FRAME_MISSION. PX4 parses any global frame as a position item and rejects lat 0 with
- *  MAV_MISSION_INVALID_PARAM5_X (Mission Planner writes frame 0 on such items); ArduPilot accepts
- *  either frame for them. Commands the catalog does not know keep the frame they came with — a wrong
- *  guess would turn a relative altitude into an absolute one on ArduPilot, which reads MAV_FRAME_MISSION
- *  like GLOBAL for a location command. Fence / rally uploads never pass through here. */
+/** Catalog commands without a location go out in MAV_FRAME_MISSION: PX4 reads any global frame as a
+ *  position and rejects lat 0. Unknown commands keep their frame: a wrong guess turns a relative altitude
+ *  into an absolute one. Legacy ids go out as their command (`wireCommandId`). */
 export function framesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
-  return wps.map((w) =>
-    cmdDef(w.command) && !ARDUPILOT_LOCATION_CMDS.has(w.command) && w.frame !== MAV_FRAME_MISSION
-      ? { ...w, frame: MAV_FRAME_MISSION }
-      : w,
-  );
+  return wps.map((w) => {
+    const command = wireCommandId(w.command);
+    const frame = cmdDef(command) && !ARDUPILOT_LOCATION_CMDS.has(command) ? MAV_FRAME_MISSION : w.frame;
+    return command === w.command && frame === w.frame ? w : { ...w, command, frame };
+  });
+}
+
+/** What a MISSION upload sends: to ArduPilot the stored form, so the FC holds exactly what the identity
+ *  compares (the planner keeps its own values); to PX4 the planner's values. `cls` must be the FC's
+ *  own class, null when not detected: a wrong one drops params the FC would keep. */
+export function missionForUpload(wps: readonly ArduWaypoint[], system: 'ardupilot' | 'px4', cls: VehicleClass | null): ArduWaypoint[] {
+  return framesForUpload(system === 'px4' ? wps : arduUploadForm(wps, cls));
+}
+
+/** The class the connected FC reports, or null (not detected, or not an ArduPilot / PX4 link). */
+export function arduFcVehicleClass(): VehicleClass | null {
+  const c = get(connection);
+  if (c.status !== 'connected' || !c.fcInfo || linkHasMsp(c)) return null;
+  return detectVehicleClass(c.fcInfo.fc_variant, c.fcInfo.mav_type);
 }
 
 // ── .waypoints file format ────────────────────────────────────────────
@@ -669,6 +690,7 @@ export function serializeWaypointFile(wps: ArduWaypoint[], home: WplHome | null)
     const c = l.split('\t');
     c[0] = String(i + 1);
     c[1] = '0';
+    c[3] = String(wireCommandId(Number(c[3])));
     return c.join('\t');
   });
   // Six decimals on the altitude, as the other ground stations write it: `isHomeLine` tells by that.
