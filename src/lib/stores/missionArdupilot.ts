@@ -9,7 +9,7 @@ import { activeVehicleId, isActive, vehicles } from './vehicles';
 import { runMissionTransfer } from './missionTransfer';
 import { CMD, cmdDef, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
-import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
+import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, arduEffectiveStart, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { wrapLng } from '$lib/utils/geo';
 import { homePosition } from './home';
 
@@ -433,8 +433,8 @@ function syncArduLaunch(seed = true): void {
   if (fw) put({ lat: fw.lat / 1e7, lon: fw.lon / 1e7 });
 }
 
-/** After a load: the start point the source carried (library home, `.plan` planned home), else a fresh
- *  seed. `seed: false` leaves it unset (a replay's start is about to stand in). */
+/** After a load: the start point the source carried (library home, `.plan` planned home, `.waypoints` home
+ *  line), else a fresh seed. `seed: false` leaves it unset (a replay's start is about to stand in). */
 export function arduResetLaunch(p: LatLon | null, seed = true): void {
   arduLaunchPoint.set(p);
   syncArduLaunch(seed);
@@ -701,10 +701,22 @@ export function wplHome(wps: ArduWaypoint[], known: WplHome | null): WplHome | n
   return w ? { lat: w.lat / 1e7, lon: w.lon / 1e7, alt: 0 } : null;
 }
 
-/** Only an FC home: a 'manual' home can mirror a stale INAV launch point. */
+/** Never a 'manual' home: it can mirror a stale INAV launch point. */
 export function arduFileHome(wps: ArduWaypoint[]): WplHome | null {
   const h = get(homePosition);
-  return wplHome(wps, h.set && h.source === 'fc' ? { lat: h.lat, lon: h.lon, alt: h.alt } : null);
+  if (h.set && h.source === 'fc') return { lat: h.lat, lon: h.lon, alt: h.alt };
+  const start = launchRules ? arduEffectiveStart(wps, get(arduLaunchPoint)) : null;
+  return wplHome(wps, start ? { ...start, alt: 0 } : null);
+}
+
+/** Must read the line `parseWaypoints` skips as home; a 0/0 home line means none. */
+export function waypointsHomePosition(text: string): LatLon | null {
+  const lines = text.trim().split('\n');
+  if (!/^QGC WPL 110\b/.test(lines[0]?.trim() ?? '')) return null;
+  const c = lines.slice(1).map((l) => l.trim().split('\t')).find((x) => x.length >= 12);
+  if (!c || !isHomeLine(c)) return null;
+  const lat = num(c[8]), lon = num(c[9]);
+  return lat !== 0 || lon !== 0 ? { lat, lon } : null;
 }
 
 /** Line 0 is the home position, not an item: an absolute NAV_WAYPOINT (or command 0) without parameters

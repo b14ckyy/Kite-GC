@@ -317,8 +317,8 @@ is often a summary: line numbers and exact text come from the raw file.
     | Firmware limits | `src-tauri/src/msp/features.rs` |
 
   A claim that cannot be verified from the tree does not go on the page; the report says so.
-- **Where a change lands:** a correction for a released version goes to that version's release branch
-  and reaches the newer lines with the merge-up. Docs for a new or changed feature go in the feature's
+- **Where a change lands:** a correction for a released version goes to that version's release branch;
+  from the newest release line it reaches `development` with the merge-up. Docs for a new or changed feature go in the feature's
   branch.
 - **Style:** read the neighbouring pages first. Task-oriented, second person, short paragraphs, a
   platform table where behaviour differs, relative links, no `path:line` on a user page, no dates as
@@ -339,8 +339,8 @@ is often a summary: line numbers and exact text come from the raw file.
   **Fixed**. A fix marked `Regression: introduced by <sha>, never released` gets none: it never reached
   a user. Derive the line from the commit or the pull request, never guess. A marker can be sloppy:
   read the diff and state your reading.
-- A patch note is written on its release branch and travels up with the merge-up. Never copy changelog
-  text between branches.
+- A patch note of any line is written on the newest release branch, in the box of its release, and
+  travels to `development` with the merge-up. Never copy changelog text between branches yourself.
 
 ## Explorer
 

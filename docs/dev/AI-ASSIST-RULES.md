@@ -22,8 +22,9 @@ The stack is fixed: do not propose another framework or map engine.
   unless the user asked for it. Wait for confirmation.
 - **Never commit to `master`, `development` or a `release/**` branch directly.** Work on a branch cut
   from the branch the change belongs to, and open the pull request against that same branch:
-  `development` for features, refactors, tooling and tests; the oldest affected `release/<x.y>.x` for
-  a fix of a released version. Never cherry-pick between lines. Details:
+  `development` for features, refactors, tooling and tests; the newest affected `release/<x.y>.x` for
+  a fix of a released version. From there the maintainer merges it up into `development` and
+  back-ports it to an older line. Details:
   [Contributing → Branching model](../user/for-developers/contributing.md#branching-model).
 - **A fix names its scope.** The commit or the pull request carries one line, either
   `Affects: v<version> and earlier` (the bug is in a released version) or

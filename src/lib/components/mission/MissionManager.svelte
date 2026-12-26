@@ -28,7 +28,7 @@
   } from '$lib/stores/mission';
   import {
     arduMission, arduSelectedWpIndex, arduLoadedMissionId, markArduMissionSynced, arduClearUndoHistory,
-    parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass, setArduVehicleClass, arduResetLaunch,
+    parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass, setArduVehicleClass, arduResetLaunch,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import { frameMissionOnMap } from '$lib/stores/mapCamera';
@@ -306,7 +306,8 @@
   const isMavFormat = (m: LibraryMission) => m.format === 'ardupilot' || m.format === 'px4';
   const platformExt = (m: LibraryMission) => (isMavFormat(m) ? 'waypoints' : 'mission');
 
-  /** `kmission` carries the whole entry incl. data of a newer Kite; the platform format only the waypoints. */
+  /** `kmission` carries the whole entry incl. data of a newer Kite; the platform format the waypoints, a
+   *  `.waypoints` also the start point as its home line. */
   async function exportMission(m: LibraryMission, kind: 'kmission' | 'platform') {
     try {
       const isMav = isMavFormat(m);
@@ -320,7 +321,9 @@
             await missionFileWrite(p, m.id, dbPath());
           } else if (isMav) {
             const wps = JSON.parse(m.waypoints_json) as ArduWaypoint[];
-            await invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, wplHome(wps, null)) });
+            const home = m.home_lat != null && m.home_lon != null && (m.home_lat !== 0 || m.home_lon !== 0)
+              ? { lat: m.home_lat, lon: m.home_lon, alt: 0 } : null;
+            await invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, wplHome(wps, home)) });
           } else {
             // Library numbering may restart per mission; a `.mission` file numbers through.
             const wps = (JSON.parse(m.waypoints_json) as Waypoint[]).map((w, i) => ({ ...w, number: i + 1 }));
@@ -458,7 +461,8 @@
         const text = await readText();
         await importArduMission(parsePlanFile(text), stem || autoName(), planFirmwareTarget(text), planVehicleClass(text), planHomePosition(text));
       } else if (kind === 'waypoints') {
-        await importArduMission(parseWaypoints(await readText()), stem || autoName());
+        const text = await readText();
+        await importArduMission(parseWaypoints(text), stem || autoName(), 'ardupilot', null, waypointsHomePosition(text));
       } else {
         const wps = await missionLoadFile(path, confirmReplaceAll);
         if (wps) await importMission(wps, stem || autoName());
