@@ -21,9 +21,9 @@
     arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
     arduVehicleClass, setArduVehicleClass,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    serializeWaypoints, parseWaypoints, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
+    serializeWaypointFile, arduFileHome, parseWaypoints, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
     type ArduWaypoint,
-    framesForUpload, arduTempEditWp, arduWpListPick, arduLaunchPoint,
+    framesForUpload, arduTempEditWp, arduWpListPick, arduLaunchPoint, withArduFcTransfer,
   } from '$lib/stores/missionArdupilot';
   import { missionTransfer, runMissionTransfer } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
@@ -171,7 +171,10 @@
         title: $t('mission.saveMissionTitle'),
         name: 'mission.waypoints',
         filters: [{ name: 'Waypoints', extensions: ['waypoints'] }],
-        write: (p) => invoke<void>('write_text_file', { path: p, content: serializeWaypoints(get(arduMission)) }),
+        write: (p) => {
+          const wps = get(arduMission);
+          return invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, arduFileHome(wps)) });
+        },
       });
       if (!path) return;
       statusMessage = $t('mission.missionSaved');
@@ -358,16 +361,19 @@
     const vehicleId = get(activeVehicleId);
     const stillActive = () => get(activeVehicleId) === vehicleId;
     try {
-      await runMissionTransfer('upload', async () => {
-        try {
-          // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
-          await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId });
-        } catch (e) {
-          if (stillActive()) clearArduFcFlag(); // what the FC holds after a broken upload is unknown
-          throw e;
-        }
+      // The FC-synced mark belongs inside the busy window: the FC reports its mission size before it.
+      await withArduFcTransfer(async () => {
+        await runMissionTransfer('upload', async () => {
+          try {
+            // Action items travel in MAV_FRAME_MISSION (see framesForUpload); the planner keeps its own frames.
+            await invoke<void>('ardu_mission_upload', { waypoints: framesForUpload(wps), vehicleId });
+          } catch (e) {
+            if (stillActive()) clearArduFcFlag(); // what the FC holds after a broken upload is unknown
+            throw e;
+          }
+        });
+        if (stillActive()) markArduMissionSynced('fc', wps);
       });
-      if (stillActive()) markArduMissionSynced('fc', wps); // FC now holds exactly this mission
     } catch (e) {
       statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
     }

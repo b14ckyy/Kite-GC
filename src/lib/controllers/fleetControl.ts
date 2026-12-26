@@ -20,7 +20,7 @@ import type { VehicleSummary } from '$lib/stores/vehicles';
 import { vehicles } from '$lib/stores/vehicles';
 import { allTelemetry } from '$lib/stores/telemetry';
 import { guidedModeFor } from '$lib/helpers/mavModes';
-import { arduSetVehicleMission, type ArduWaypoint } from '$lib/stores/missionArdupilot';
+import { arduSetVehicleMission, withArduFcTransfer, type ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { offsetWaypoints } from '$lib/helpers/missionGeo';
 import {
   type FleetModeIntent, type GroupCommandKind,
@@ -108,10 +108,11 @@ async function sendOne(kind: GroupCommandKind, v: VehicleSummary, p: GroupComman
       const base = p.waypoints ?? [];
       if (base.length === 0) throw new Error('No waypoints to upload');
       const plan = offsetWaypoints(base, (p.offsetM ?? 0) * pos, p.offsetBearingDeg ?? 0);
-      // Mission protocol (not COMMAND_ACK) — still one transfer per link at a time, which the per-link
-      // queue guarantees. On success that aircraft's slot holds exactly this plan, FC-synced.
-      await invoke('ardu_mission_upload', { vehicleId: id, waypoints: plan });
-      arduSetVehicleMission(id, plan, true);
+      // Mission protocol (not COMMAND_ACK): still one transfer per link at a time, which the per-link queue guarantees.
+      await withArduFcTransfer(async () => {
+        await invoke('ardu_mission_upload', { vehicleId: id, waypoints: plan });
+        arduSetVehicleMission(id, plan, true);
+      });
       return;
     }
     case 'arm':

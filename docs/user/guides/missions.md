@@ -313,6 +313,10 @@ recognises it and shows it as it is in the library, with its AGL altitudes. The 
 | `.plan` (QGroundControl) | ArduPilot / PX4 | import only: the only format current QGroundControl saves, so the usual hand-off in PX4 workflows |
 | `.kmission` | all three | Kite's own library file, see [below](#the-mission-library-mission-manager) |
 
+The first line of a `.waypoints` file is the **home position**, as Mission Planner and MAVProxy write
+it: Kite saves the flight controller's home there (without one, the position of the first waypoint) and
+does not import that line as a waypoint.
+
 All formats at a glance: **[File formats](../reference/file-formats.md#missions)**. A `.plan` file comes
 in with these limits:
 
