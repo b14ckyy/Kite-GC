@@ -327,6 +327,7 @@ export function arduTranslateWps(indices: ReadonlySet<number>, dLat1e7: number, 
   // A first take-off in the moved group takes the start point along.
   const lp = launchRules && firstTakeoffIndices(get(arduMission)).some((i) => indices.has(i)) ? get(arduLaunchPoint) : null;
   arduRecordUndo();
+  seedHeld = false;
   arduWps.update(wps => translateWaypoints(wps, dLat1e7, dLon1e7, indices));
   if (lp) arduLaunchPoint.set({ lat: lp.lat + dLat1e7 / 1e7, lon: wrapLng(lp.lon + dLon1e7 / 1e7) });
 }
