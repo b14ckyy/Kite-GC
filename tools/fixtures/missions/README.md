@@ -20,6 +20,12 @@ missions sit around the SITL field (-35.3632, 149.1652), INAV missions around 47
 take-off anchors, parser edge cases, route simulation). A new file here must be added there, or the run
 fails.
 
+The `(store-…)` sections come from `mission-golden-stores.ts`: step sequences on the INAV and ArduPilot
+mission stores (selection, undo, provenance, INAV tabs, ArduPilot vehicle slots), each step with the store
+events in publish order and the state after it. Sets are recorded in insertion order.
+`mission-golden-tauri.ts` stands in for Tauri's `invoke`: it emulates the wire shape of the INAV mission
+commands on one list, not the Rust store's renumbering and end flags.
+
 ```sh
 npm run check:mission                 # compare with golden.json
 npm run check:mission -- --update     # rewrite golden.json after an intended change, then review its diff

@@ -1,0 +1,537 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Marc Hoffmann (b14ckyy)
+
+// Store sequences of the golden master: drives the exported functions of the INAV and ArduPilot mission
+// stores and records each step's published events in order plus the state after it. Module state is shared
+// in the bundle: every sequence starts from a wipe and leaves no vehicle slot behind.
+
+import { get, type Readable } from 'svelte/store';
+import {
+  WP_FLAG_LAST, WpAction, activeMissionIndex, addMission, allMissionWaypoints, beginUndoGroup, canRedo, canUndo,
+  clearFcFlags, clearUndoHistory, clearWpSelection, editMode, endUndoGroup, loadedMissionId, markAllMissionsSynced,
+  markMissionSynced, mission, missionAddWp, missionClear, missionCount, missionFlags, missionModified,
+  missionRemoveWp, missionUpdateWp, missionWipe, moveWaypointToMission, redo, removeMission, removeSelectedWps,
+  selectWpRange, selectWpSingle, selectedWpIndex, selectedWpIndices, switchMission, tempEditWp,
+  toggleWpSelection, undo, wpListPick, type Waypoint,
+} from '$lib/stores/mission';
+import {
+  arduAddWp, arduAdopt, arduBeginUndoGroup, arduCanRedo, arduCanUndo, arduClearUndoHistory, arduClearWpSelection,
+  arduDropVehicleFcFlag, arduEditMode, arduEndUndoGroup, arduLaunchPoint, arduLoadedMissionId, arduMission,
+  arduMissionClear, arduMissionFcSynced, arduMissionFlags, arduMissionModified, arduMissionStatusByVehicle,
+  arduMissionsByVehicle, arduRedo, arduRemoveWp, arduReplaceWps, arduSelectAllWps, arduSelectWpRange,
+  arduSelectWpSingle, arduSelectedWpIndex, arduSelectedWpIndices, arduSetLaunchSystem, arduSetVehicleMission,
+  arduSetWpSelection, arduTempEditWp, arduToggleWpSelection, arduTranslateWps, arduUndo, arduUpdateWp, arduWipe,
+  arduWpListPick, clearArduFcFlag, markArduMissionSynced, type ArduWaypoint,
+} from '$lib/stores/missionArdupilot';
+import { activeVehicleId, vehicles, type VehicleSummary } from '$lib/stores/vehicles';
+import { connection, type ConnectionStatus } from '$lib/stores/connection';
+
+type Section = Record<string, unknown>;
+
+interface Probe { name: string; listen(cb: (v: unknown) => void): () => void }
+
+function probe<T>(name: string, store: Readable<T>, fmt: (v: T) => unknown = (v) => v): Probe {
+  return { name, listen: (cb) => store.subscribe((v) => cb(fmt(v))) };
+}
+
+/** Subscribes in the order given; the call each subscribe makes at once is not an event. */
+class Recorder {
+  private events: [string, unknown][] = [];
+  private readonly steps: Section[] = [];
+  private readonly unsubs: (() => void)[] = [];
+
+  constructor(probes: Probe[], private readonly stateOf: () => Section) {
+    for (const p of probes) {
+      let live = false;
+      this.unsubs.push(p.listen((v) => { if (live) this.events.push([p.name, v]); }));
+      live = true;
+    }
+  }
+
+  async step(label: string, fn: () => unknown, withEvents = true): Promise<void> {
+    this.events = [];
+    const extra = await fn();
+    const entry: Section = { step: label };
+    if (withEvents) entry.events = this.events;
+    if (extra !== undefined) entry.result = extra;
+    entry.state = this.stateOf();
+    this.steps.push(entry);
+  }
+
+  stop(): Section[] {
+    for (const u of this.unsubs) u();
+    return this.steps;
+  }
+}
+
+// Sets keep their insertion order (the normaliser would sort them).
+const order = (s: ReadonlySet<number>): number[] => [...s];
+
+const arduText = (wps: readonly ArduWaypoint[]): string[] => wps.map((w) =>
+  `${w.command}/${w.frame} ${w.param1},${w.param2},${w.param3},${w.param4} ${w.lat},${w.lon},${w.alt}${w.autocontinue ? '' : ' manual'}`);
+
+const inavText = (wps: readonly Waypoint[]): string[] => wps.map((w) =>
+  `#${w.number} ${w.action} ${w.lat},${w.lon},${w.altitude} p${w.p1},${w.p2},${w.p3} f${w.flag} m${w.alt_mode ?? 0}`);
+
+const ap = (command: number, k: number, alt = 50): ArduWaypoint => ({
+  command, frame: 3, param1: 0, param2: 0, param3: 0, param4: 0,
+  lat: -353620000 + k * 1000, lon: 1491640000 + k * 1000, alt, autocontinue: true,
+});
+const WP = 16;
+const TAKEOFF = 22;
+const DO_SPEED = 178;
+
+const iv = (k: number): [number, number, number] => [470000000 + k * 1000, 80000000 + k * 1000, 5000 + k * 100];
+const addInav = (k: number) => missionAddWp(WpAction.Waypoint, ...iv(k));
+
+const fakeVehicle = (id: string): VehicleSummary => ({
+  vehicleId: id, linkId: 1, sysid: 1, compid: 1, fcVariant: 'ArduPlane', platformType: 0, mavType: 1,
+  protocol: 'MAVLink', primary: true, fcUid: null, fcVersion: null, name: id, lastSeen: 0,
+});
+const setVehicles = (ids: string[]) => vehicles.set(new Map(ids.map((id) => [id, fakeVehicle(id)])));
+
+const setConnection = (status: ConnectionStatus) => connection.update((c) => ({ ...c, status }));
+
+function resetArdu(): void {
+  arduSetLaunchSystem('ardupilot');
+  arduWipe();
+  arduEditMode.set(false);
+  arduTempEditWp.set(null);
+}
+
+async function resetInav(): Promise<void> {
+  await missionWipe();
+  editMode.set(false);
+  tempEditWp.set(null);
+}
+
+/** Leaves no slot behind: a non-empty `vehicles` deletes the slot of every vehicle it lacks. */
+function dropVehicleSlots(): void {
+  activeVehicleId.set(null);
+  setVehicles(['(none)']);
+  setVehicles([]);
+}
+
+// ── 1. Selection ─────────────────────────────────────────────────────────────
+
+async function inavSelection(): Promise<Section[]> {
+  await resetInav();
+  const r = new Recorder([
+    probe('selectedWpIndex', selectedWpIndex),
+    probe('selectedWpIndices', selectedWpIndices, order),
+    probe('tempEditWp', tempEditWp),
+  ], () => ({
+    selectedWpIndex: get(selectedWpIndex), selectedWpIndices: order(get(selectedWpIndices)), tempEditWp: get(tempEditWp),
+  }));
+  await r.step('single 2', () => selectWpSingle(2));
+  await r.step('pencil on 2', () => tempEditWp.set(2));
+  await r.step('single 2 again: primary unchanged', () => selectWpSingle(2));
+  await r.step('single 3: primary changes', () => selectWpSingle(3));
+  await r.step('toggle 5 in', () => toggleWpSelection(5));
+  await r.step('toggle 7 in', () => toggleWpSelection(7));
+  await r.step('toggle 3 out', () => toggleWpSelection(3));
+  await r.step('toggle 5 out: one member left', () => toggleWpSelection(5));
+  await r.step('pencil on 7', () => tempEditWp.set(7));
+  await r.step('toggle 7 out: none left', () => toggleWpSelection(7));
+  await r.step('range 2..5', () => selectWpRange(2, 5));
+  await r.step('range 5..2', () => selectWpRange(5, 2));
+  await r.step('range 4..4', () => selectWpRange(4, 4));
+  await r.step('pencil on 4', () => tempEditWp.set(4));
+  await r.step('edit mode on', () => editMode.set(true));
+  await r.step('edit mode off', () => editMode.set(false));
+  await r.step('pencil on 4 again', () => tempEditWp.set(4));
+  await r.step('active mission index changes', () => activeMissionIndex.set(2));
+  await r.step('active mission index back', () => activeMissionIndex.set(1));
+  await r.step('clear', () => clearWpSelection());
+  await r.step('clear again', () => clearWpSelection());
+  await r.step('list pick object', () => ({ ...wpListPick }));
+  return r.stop();
+}
+
+async function arduSelection(): Promise<Section[]> {
+  resetArdu();
+  arduAdopt([ap(WP, 0), ap(WP, 1), ap(WP, 2), ap(WP, 3), ap(WP, 4)], { source: 'none' });
+  const r = new Recorder([
+    probe('arduSelectedWpIndex', arduSelectedWpIndex),
+    probe('arduSelectedWpIndices', arduSelectedWpIndices, order),
+    probe('arduTempEditWp', arduTempEditWp),
+  ], () => ({
+    arduSelectedWpIndex: get(arduSelectedWpIndex), arduSelectedWpIndices: order(get(arduSelectedWpIndices)),
+    arduTempEditWp: get(arduTempEditWp),
+  }));
+  await r.step('single 2', () => arduSelectWpSingle(2));
+  await r.step('pencil on 2', () => arduTempEditWp.set(2));
+  await r.step('single 2 again: primary unchanged', () => arduSelectWpSingle(2));
+  await r.step('single 3: primary changes', () => arduSelectWpSingle(3));
+  await r.step('toggle 0 in', () => arduToggleWpSelection(0));
+  await r.step('toggle 4 in', () => arduToggleWpSelection(4));
+  await r.step('toggle 3 out', () => arduToggleWpSelection(3));
+  await r.step('toggle 0 out: one member left', () => arduToggleWpSelection(0));
+  await r.step('pencil on 4', () => arduTempEditWp.set(4));
+  await r.step('toggle 4 out: none left', () => arduToggleWpSelection(4));
+  await r.step('range 1..3', () => arduSelectWpRange(1, 3));
+  await r.step('range 3..1', () => arduSelectWpRange(3, 1));
+  await r.step('range 2..2', () => arduSelectWpRange(2, 2));
+  await r.step('pencil on 2', () => arduTempEditWp.set(2));
+  await r.step('edit mode on', () => arduEditMode.set(true));
+  await r.step('edit mode off', () => arduEditMode.set(false));
+  await r.step('select all', () => arduSelectAllWps());
+  await r.step('set 4, 1, 3', () => arduSetWpSelection([4, 1, 3]));
+  await r.step('set 2', () => arduSetWpSelection([2]));
+  await r.step('set 2 again', () => arduSetWpSelection(new Set([2])));
+  await r.step('set empty', () => arduSetWpSelection([]));
+  await r.step('single 1, then clear', () => { arduSelectWpSingle(1); arduClearWpSelection(); });
+  await r.step('list pick object', () => ({ ...arduWpListPick }));
+  return r.stop();
+}
+
+// ── 2. ArduPilot undo ────────────────────────────────────────────────────────
+
+function arduUndoState(): Section {
+  return {
+    mission: arduText(get(arduMission)), arduCanUndo: get(arduCanUndo), arduCanRedo: get(arduCanRedo),
+    arduSelectedWpIndex: get(arduSelectedWpIndex), arduSelectedWpIndices: order(get(arduSelectedWpIndices)),
+    arduLaunchPoint: get(arduLaunchPoint),
+  };
+}
+
+function arduUndoProbes(): Probe[] {
+  return [
+    probe('arduMission', arduMission, arduText),
+    probe('arduCanUndo', arduCanUndo),
+    probe('arduCanRedo', arduCanRedo),
+    probe('arduSelectedWpIndex', arduSelectedWpIndex),
+    probe('arduSelectedWpIndices', arduSelectedWpIndices, order),
+    probe('arduLaunchPoint', arduLaunchPoint),
+  ];
+}
+
+function countSteps(canStep: () => boolean, stepOnce: () => void): number {
+  let n = 0;
+  while (canStep() && n < 1000) { stepOnce(); n++; }
+  return n;
+}
+
+async function arduUndoSequence(): Promise<Section[]> {
+  resetArdu();
+  const r = new Recorder(arduUndoProbes(), arduUndoState);
+  await r.step('adopt two waypoints', () => arduAdopt([ap(WP, 0), ap(WP, 1)], { source: 'none' }));
+  await r.step('add', () => arduAddWp(ap(WP, 2)));
+  await r.step('update 1', () => arduUpdateWp(1, ap(WP, 11, 80)));
+  await r.step('select 2, remove 0', () => { arduSelectWpSingle(2); arduRemoveWp(0); });
+  await r.step('replace', () => arduReplaceWps([ap(WP, 5), ap(DO_SPEED, 0), ap(WP, 6)]));
+  await r.step('group of three edits', () => {
+    arduBeginUndoGroup();
+    arduAddWp(ap(WP, 7));
+    arduUpdateWp(0, ap(WP, 8));
+    arduRemoveWp(1);
+    arduEndUndoGroup();
+  });
+  await r.step('undo the group', () => arduUndo());
+  await r.step('redo the group', () => arduRedo());
+  await r.step('unbalanced end, then add', () => { arduEndUndoGroup(); arduAddWp(ap(WP, 9)); });
+  await r.step('undo', () => arduUndo());
+  await r.step('undo', () => arduUndo());
+  await r.step('redo', () => arduRedo());
+  await r.step('undo', () => arduUndo());
+  await r.step('new edit after undo empties redo', () => arduAddWp(ap(WP, 10)));
+  await r.step('redo with an empty stack', () => arduRedo());
+  await r.step('clear history', () => arduClearUndoHistory());
+  await r.step('undo with an empty stack', () => arduUndo());
+  await r.step('55 adds, then every undo and every redo', () => {
+    for (let k = 0; k < 55; k++) arduAddWp(ap(WP, 100 + k));
+    const length = get(arduMission).length;
+    const undos = countSteps(() => get(arduCanUndo), arduUndo);
+    const afterUndo = get(arduMission).length;
+    const redos = countSteps(() => get(arduCanRedo), arduRedo);
+    return { length, undos, afterUndo, redos, afterRedo: get(arduMission).length };
+  }, false);
+  await r.step('clear history while a group is open, then add', () => {
+    arduClearUndoHistory();
+    arduBeginUndoGroup();
+    arduClearUndoHistory();
+    arduAddWp(ap(WP, 200));
+  });
+  await r.step('undo', () => arduUndo());
+  await r.step('clear mission', () => arduMissionClear());
+  await r.step('undo the clear', () => arduUndo());
+
+  await r.step('adopt take-off and waypoint', () => arduAdopt([ap(TAKEOFF, 20, 30), ap(WP, 21)], { source: 'none' }));
+  await r.step('drag the first take-off', () => arduUpdateWp(0, ap(TAKEOFF, 25, 30)));
+  await r.step('undo the drag: start point stays', () => arduUndo());
+  await r.step('redo the drag', () => arduRedo());
+  await r.step('move the start point', () => arduLaunchPoint.set({ lat: -35.3, lon: 149.1 }));
+  await r.step('undo after the move: start point stays', () => arduUndo());
+  await r.step('translate the take-off', () => arduTranslateWps(new Set([0]), 2000, -1000));
+  await r.step('undo the translation', () => arduUndo());
+  await r.step('redo the translation', () => arduRedo());
+
+  // `arduSetVehicleMission` reaches the live planner only for the active vehicle.
+  setVehicles(['V1']);
+  await r.step('vehicle V1 becomes active', () => activeVehicleId.set('V1'));
+  await r.step('add on V1', () => arduAddWp(ap(WP, 40)));
+  await r.step('fleet record for the active vehicle', () => arduSetVehicleMission('V1', [ap(WP, 41), ap(WP, 42)], false));
+  await r.step('fleet record for the active vehicle, FC synced', () => arduSetVehicleMission('V1', [ap(WP, 43)], true));
+  await r.step('undo after the records', () => arduUndo());
+  await r.step('redo', () => arduRedo());
+  const steps = r.stop();
+  dropVehicleSlots();
+  return steps;
+}
+
+// ── 3. ArduPilot provenance ──────────────────────────────────────────────────
+
+async function arduProvenance(): Promise<Section[]> {
+  resetArdu();
+  const r = new Recorder([
+    probe('arduMissionFlags', arduMissionFlags),
+    probe('arduMissionModified', arduMissionModified),
+    probe('arduMissionFcSynced', arduMissionFcSynced),
+    probe('arduLoadedMissionId', arduLoadedMissionId),
+  ], () => ({
+    mission: arduText(get(arduMission)), arduMissionFlags: get(arduMissionFlags),
+    arduMissionModified: get(arduMissionModified), arduMissionFcSynced: get(arduMissionFcSynced),
+    arduLoadedMissionId: get(arduLoadedMissionId),
+  }));
+  const m1 = [ap(TAKEOFF, 0), ap(WP, 1), ap(WP, 2)];
+  await r.step('mark file on the empty mission', () => markArduMissionSynced('file', []));
+  await r.step('adopt from a file', () => arduAdopt(m1, { source: 'file' }));
+  await r.step('mark db', () => markArduMissionSynced('db', get(arduMission)));
+  await r.step('edit', () => arduAddWp(ap(WP, 3)));
+  await r.step('undo back to the synced content', () => arduUndo());
+  await r.step('mark fc', () => markArduMissionSynced('fc', get(arduMission)));
+  await r.step('clear fc', () => clearArduFcFlag());
+  await r.step('clear fc without one', () => clearArduFcFlag());
+  await r.step('mark fc again', () => markArduMissionSynced('fc', get(arduMission)));
+  await r.step('connecting', () => setConnection('connecting'));
+  await r.step('connected', () => setConnection('connected'));
+  await r.step('connection lost', () => setConnection('error'));
+  await r.step('disconnected', () => setConnection('disconnected'));
+  await r.step('mark fc with other content', () => markArduMissionSynced('fc', [ap(WP, 9)]));
+  await r.step('clear the mission', () => arduMissionClear());
+  await r.step('undo the clear', () => arduUndo());
+  await r.step('adopt from the FC', () => arduAdopt([ap(WP, 5)], { source: 'fc' }));
+  await r.step('adopt from the library', () => arduAdopt(m1, { source: 'db', libraryId: 7 }));
+  await r.step('adopt marking nothing', () => arduAdopt([ap(WP, 6)], { source: 'none' }));
+  await r.step('adopt the first content again, marking nothing', () => arduAdopt([...m1], { source: 'none' }));
+  await r.step('wipe', () => arduWipe());
+  await r.step('adopt the first content after the wipe', () => arduAdopt([...m1], { source: 'none' }));
+  return r.stop();
+}
+
+// ── 4. ArduPilot vehicle slots ───────────────────────────────────────────────
+
+async function arduVehicleSlots(): Promise<Section[]> {
+  resetArdu();
+  const byVehicle = (m: ReadonlyMap<string, ArduWaypoint[]>) => [...m].map(([id, wps]) => [id, arduText(wps)]);
+  const statusOf = (m: ReadonlyMap<string, unknown>) => [...m];
+  const r = new Recorder([
+    probe('arduMission', arduMission, arduText),
+    probe('arduMissionFlags', arduMissionFlags),
+    probe('arduLoadedMissionId', arduLoadedMissionId),
+    probe('arduCanUndo', arduCanUndo),
+    probe('arduCanRedo', arduCanRedo),
+    probe('arduLaunchPoint', arduLaunchPoint),
+    probe('arduMissionsByVehicle', arduMissionsByVehicle, byVehicle),
+    probe('arduMissionStatusByVehicle', arduMissionStatusByVehicle, statusOf),
+  ], () => ({
+    activeVehicleId: get(activeVehicleId), mission: arduText(get(arduMission)), arduMissionFlags: get(arduMissionFlags),
+    arduLoadedMissionId: get(arduLoadedMissionId), arduCanUndo: get(arduCanUndo), arduCanRedo: get(arduCanRedo),
+    arduLaunchPoint: get(arduLaunchPoint), arduMissionsByVehicle: byVehicle(get(arduMissionsByVehicle)),
+    arduMissionStatusByVehicle: statusOf(get(arduMissionStatusByVehicle)),
+  }));
+  await r.step('offline plan from the library, two edits, one undo, all three marks', () => {
+    arduAdopt([ap(TAKEOFF, 0), ap(WP, 1)], { source: 'file', libraryId: 11 });
+    arduAddWp(ap(WP, 2));
+    arduAddWp(ap(WP, 3));
+    arduUndo();
+    for (const f of ['fc', 'file', 'db'] as const) markArduMissionSynced(f, get(arduMission));
+  });
+  await r.step('vehicles A and B known', () => setVehicles(['A', 'B']));
+  await r.step('none to A', () => activeVehicleId.set('A'));
+  await r.step('redo on A: the history came along', () => arduRedo());
+  await r.step('undo on A', () => arduUndo());
+  await r.step('edit on A, mark fc, move the start point', () => {
+    arduAddWp(ap(WP, 4));
+    markArduMissionSynced('fc', get(arduMission));
+    arduLaunchPoint.set({ lat: -35.31, lon: 149.11 });
+  });
+  await r.step('A to B, first time', () => activeVehicleId.set('B'));
+  await r.step('edit on B', () => arduRemoveWp(1));
+  await r.step('B to A', () => activeVehicleId.set('A'));
+  await r.step('undo on A after the switch back', () => arduUndo());
+  await r.step('redo on A', () => arduRedo());
+  await r.step('fleet record for parked B, FC synced', () => arduSetVehicleMission('B', [ap(WP, 30), ap(WP, 31)], true));
+  await r.step('drop the FC mark of parked B', () => arduDropVehicleFcFlag('B'));
+  await r.step('drop the FC mark of C, which has no slot', () => arduDropVehicleFcFlag('C'));
+  await r.step('drop the FC mark of active A', () => arduDropVehicleFcFlag('A'));
+  await r.step('fleet record for unknown C', () => arduSetVehicleMission('C', [ap(WP, 32)], false));
+  await r.step('fleet record for parked B again, FC synced', () => arduSetVehicleMission('B', [ap(WP, 33)], true));
+  await r.step('A to B: the record cleared its history', () => activeVehicleId.set('B'));
+  await r.step('B to A', () => activeVehicleId.set('A'));
+  await r.step('vehicles empty: parked FC marks drop, slots stay', () => setVehicles([]));
+  await r.step('A to none', () => activeVehicleId.set(null));
+  await r.step('two offline edits', () => { arduAddWp(ap(WP, 50)); arduAddWp(ap(WP, 51)); });
+  await r.step('only A known: the other slots go', () => setVehicles(['A']));
+  await r.step('B known again', () => setVehicles(['A', 'B']));
+  await r.step('none to B, without a slot', () => activeVehicleId.set('B'));
+  await r.step('edit on B', () => arduAddWp(ap(WP, 52)));
+  await r.step('B to A, from its slot', () => activeVehicleId.set('A'));
+  await r.step('undo on A', () => arduUndo());
+  await r.step('undo on A', () => arduUndo());
+  await r.step('undo on A', () => arduUndo());
+  await r.step('A to B, from its slot', () => activeVehicleId.set('B'));
+  await r.step('undo on B', () => arduUndo());
+  await r.step('B gone from vehicles while active', () => setVehicles(['A']));
+  await r.step('B to A', () => activeVehicleId.set('A'));
+  await r.step('A to B: stashed after the prune, so from its slot', () => activeVehicleId.set('B'));
+  await r.step('B to A again', () => activeVehicleId.set('A'));
+  const steps = r.stop();
+  dropVehicleSlots();
+  return steps;
+}
+
+// ── 5. INAV provenance and tabs ──────────────────────────────────────────────
+
+function inavState(): Section {
+  return {
+    activeMissionIndex: get(activeMissionIndex), missionCount: get(missionCount),
+    missions: allMissionWaypoints().map(inavText), missionFlags: get(missionFlags),
+    missionModified: get(missionModified), canUndo: get(canUndo), canRedo: get(canRedo),
+    selectedWpIndex: get(selectedWpIndex), selectedWpIndices: order(get(selectedWpIndices)),
+    loadedMissionId: get(loadedMissionId),
+  };
+}
+
+// Numbered and flagged the way Rust returns a mission, so a tab switch (`normalizeSlot`) keeps the content.
+const inavWps = (...ks: number[]): Waypoint[] => ks.map((k, i) => {
+  const [lat, lon, altitude] = iv(k);
+  const flag = i === ks.length - 1 ? WP_FLAG_LAST : 0;
+  return { number: i + 1, action: WpAction.Waypoint, lat, lon, altitude, p1: 0, p2: 0, p3: 0, flag, alt_mode: 0 };
+});
+
+async function inavProvenance(): Promise<Section[]> {
+  await resetInav();
+  const setContent = (wps: Waypoint[]) => mission.update((m) => ({ ...m, waypoints: wps }));
+  const r = new Recorder([
+    probe('missionFlags', missionFlags),
+    probe('missionModified', missionModified),
+    probe('activeMissionIndex', activeMissionIndex),
+    probe('missionCount', missionCount),
+  ], inavState);
+  await r.step('mark file on the empty mission', () => markMissionSynced('file'));
+  await r.step('content set', () => setContent(inavWps(1, 2)));
+  await r.step('mark file', () => markMissionSynced('file'));
+  await r.step('mark fc', () => markMissionSynced('fc'));
+  await r.step('content edited', () => setContent(inavWps(1, 2, 3)));
+  await r.step('content back', () => setContent(inavWps(1, 2)));
+  await r.step('second tab', () => addMission());
+  await r.step('switch to tab 2', () => switchMission(2));
+  await r.step('content on tab 2', () => setContent(inavWps(5)));
+  await r.step('mark fc on tab 2: tab 1 loses fc', () => markMissionSynced('fc'));
+  await r.step('mark db on tab 2', () => markMissionSynced('db'));
+  await r.step('switch to tab 1', () => switchMission(1));
+  await r.step('switch to tab 2', () => switchMission(2));
+  await r.step('clear fc', () => clearFcFlags());
+  await r.step('mark all file', () => markAllMissionsSynced('file'));
+  await r.step('mark all fc', () => markAllMissionsSynced('fc'));
+  await r.step('switch to tab 1', () => switchMission(1));
+  await r.step('connected', () => setConnection('connected'));
+  await r.step('disconnected: fc drops', () => setConnection('disconnected'));
+  await r.step('switch to tab 2', () => switchMission(2));
+  await r.step('active index set without a switch', () => activeMissionIndex.set(1));
+  await r.step('active index back', () => activeMissionIndex.set(2));
+  return r.stop();
+}
+
+// ── 6. INAV undo across tabs ─────────────────────────────────────────────────
+
+async function inavUndo(): Promise<Section[]> {
+  await resetInav();
+  const r = new Recorder([
+    probe('mission', mission, (m) => inavText(m.waypoints)),
+    probe('activeMissionIndex', activeMissionIndex),
+    probe('missionCount', missionCount),
+    probe('missionFlags', missionFlags),
+    probe('canUndo', canUndo),
+    probe('canRedo', canRedo),
+    probe('selectedWpIndex', selectedWpIndex),
+    probe('selectedWpIndices', selectedWpIndices, order),
+  ], inavState);
+  await r.step('two waypoints on tab 1', async () => { await addInav(1); await addInav(2); });
+  await r.step('add tab 2', () => addMission());
+  await r.step('switch to tab 2', () => switchMission(2));
+  await r.step('two waypoints on tab 2', async () => { await addInav(3); await addInav(4); });
+  await r.step('add tab 3, switch, one waypoint', async () => { addMission(); await switchMission(3); await addInav(5); });
+  await r.step('marks: 1 file, 2 db + fc, 3 file', async () => {
+    await switchMission(1); markMissionSynced('file');
+    await switchMission(2); markMissionSynced('db'); markMissionSynced('fc');
+    await switchMission(3); markMissionSynced('file');
+    await switchMission(1);
+  });
+  await r.step('remove tab 2 while on tab 1', () => removeMission(2));
+  await r.step('switch to the new tab 2: its marks came along', () => switchMission(2));
+  await r.step('undo the removal', () => undo());
+  await r.step('switch to tab 2: marks back without fc', () => switchMission(2));
+  await r.step('redo the removal', () => redo());
+  await r.step('undo again', () => undo());
+  await r.step('edit on tab 1, then switch to tab 3', async () => { await switchMission(1); await addInav(6); await switchMission(3); });
+  await r.step('undo across the switch', () => undo());
+  await r.step('redo across the switch', () => redo());
+  await r.step('edit on tab 3, mark file', async () => { await addInav(11); markMissionSynced('file'); });
+  await r.step('undo the edit: current marks kept', () => undo());
+  await r.step('redo: the file mark matches again', () => redo());
+  await r.step('group: add, update, remove', async () => {
+    beginUndoGroup();
+    try {
+      await addInav(7);
+      await missionUpdateWp(0, { ...inavWps(8)[0] });
+      await missionRemoveWp(1);
+    } finally {
+      endUndoGroup();
+    }
+  });
+  await r.step('undo the group', () => undo());
+  await r.step('redo the group', () => redo());
+  await r.step('select 0 and 1, remove the selection', async () => { selectWpRange(0, 1); await removeSelectedWps(); });
+  await r.step('undo the removal of the selection', () => undo());
+  await r.step('move waypoint 0 to tab 2', () => moveWaypointToMission(0, 2));
+  await r.step('undo the move', () => undo());
+  await r.step('unbalanced end, then add', async () => { endUndoGroup(); await addInav(9); });
+  await r.step('undo', () => undo());
+  await r.step('clear history while a group is open, then add', async () => {
+    clearUndoHistory();
+    beginUndoGroup();
+    clearUndoHistory();
+    await addInav(10);
+  });
+  await r.step('undo', () => undo());
+  await r.step('clear the mission', () => missionClear());
+  await r.step('undo the clear', () => undo());
+  await r.step('remove the only tab', async () => { await removeMission(3); await removeMission(2); return removeMission(1); });
+  await r.step('undo', () => undo());
+  await r.step('55 adds, then every undo and every redo', async () => {
+    clearUndoHistory();
+    for (let k = 0; k < 55; k++) await addInav(100 + k);
+    const length = get(mission).waypoints.length;
+    let undos = 0;
+    while (get(canUndo) && undos < 1000) { await undo(); undos++; }
+    const afterUndo = get(mission).waypoints.length;
+    let redos = 0;
+    while (get(canRedo) && redos < 1000) { await redo(); redos++; }
+    return { length, undos, afterUndo, redos, afterRedo: get(mission).waypoints.length };
+  }, false);
+  await r.step('wipe', () => missionWipe());
+  return r.stop();
+}
+
+export async function storeSequences(): Promise<Record<string, Section>> {
+  const out: Record<string, Section> = {};
+  out['(store-selection)'] = { inav: await inavSelection(), ardupilot: await arduSelection() };
+  out['(store-ardu-undo)'] = { steps: await arduUndoSequence() };
+  out['(store-ardu-provenance)'] = { steps: await arduProvenance() };
+  out['(store-ardu-vehicles)'] = { steps: await arduVehicleSlots() };
+  out['(store-inav-provenance)'] = { steps: await inavProvenance() };
+  out['(store-inav-undo)'] = { steps: await inavUndo() };
+  return out;
+}

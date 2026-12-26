@@ -50,7 +50,8 @@ node tools/helpers/mission-golden.mjs --library rows.json   # recompute library 
 ```
 
 - `mission-golden-entry.ts` is the list of what is called on which fixture. It is bundled with esbuild
-  into the OS temp dir and run in plain Node; nothing may reach Tauri or read a store.
+  into the OS temp dir and run in plain Node. `mission-golden-stores.ts` drives the mission stores step by
+  step and records their events in publish order; `mission-golden-tauri.ts` replaces `invoke` in the bundle.
 - Non-integer numbers are rounded to 12 significant digits and object keys sorted, so the file does not depend on
   the Node version.
 - `--library` takes a JSON array of library rows (`id`, `format`, `waypoints_json`, `content_hash`) and

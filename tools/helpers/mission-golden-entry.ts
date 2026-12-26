@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Golden-master entry, bundled and run by mission-golden.mjs (which also normalises the numbers).
-// Only pure functions: anything that reaches `invoke` or reads a store has no place here.
+// Pure functions here; what drives the stores is in mission-golden-stores.ts and runs after them.
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,6 +38,7 @@ import {
   jumpTargetDisplayNum, jumpTargetFromDisplayNum,
 } from '$lib/helpers/missionGeometry';
 import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionStats';
+import { storeSequences } from './mission-golden-stores';
 
 type Section = Record<string, unknown>;
 
@@ -467,6 +468,7 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   out['(ardu-plan-edges)'] = planEdges();
   out['(inav-basics)'] = await inavBasics();
   out['(route-stats)'] = routeStats();
+  Object.assign(out, await storeSequences());
   return out;
 }
 

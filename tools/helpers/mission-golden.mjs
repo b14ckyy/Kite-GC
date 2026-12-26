@@ -4,7 +4,8 @@
 //
 // Golden master for the pure mission functions (INAV, ArduPilot, PX4). Runs the fixtures in
 // tools/fixtures/missions/ through them (mission-golden-entry.ts lists what is called) and
-// compares the result with tools/fixtures/missions/golden.json.
+// compares the result with tools/fixtures/missions/golden.json. mission-golden-stores.ts adds
+// step sequences on the mission stores; `invoke` is mission-golden-tauri.ts in the bundle.
 //
 // Usage: node tools/helpers/mission-golden.mjs [--update | --library <rows.json>]
 //        npm run check:mission [-- --update]
@@ -76,7 +77,7 @@ async function loadEntry() {
       platform: 'node',
       format: 'esm',
       target: 'node20',
-      alias: { $lib: join(ROOT, 'src/lib') },
+      alias: { $lib: join(ROOT, 'src/lib'), '@tauri-apps/api/core': join(ROOT, 'tools/helpers/mission-golden-tauri.ts') },
       // Not the repo's tsconfig: it extends .svelte-kit/, which exists only after `svelte-kit sync`.
       tsconfigRaw: { compilerOptions: { verbatimModuleSyntax: true } },
       logLevel: 'warning',
