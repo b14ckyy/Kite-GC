@@ -408,7 +408,7 @@
     if (ans == null) return;
     if (ans === 'db') {
       if (existingId == null) {
-        const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass, home });
+        const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass, home: system === 'ardupilot' ? home : null });
         const id = await missionDbSave(input, dbPath());
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }

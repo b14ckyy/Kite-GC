@@ -19,7 +19,7 @@ import { convertAltitude, convertSpeed } from '$lib/utils/units';
 import type { InterfaceSettings } from '$lib/stores/settings';
 import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT } from '$lib/stores/missionArdupilot';
-import { cmdDef, cmdHasLocation, enumLabel } from '$lib/helpers/arduCommandCatalog';
+import { cmdDef, cmdHasLocation, cmdIsTakeoff, enumLabel } from '$lib/helpers/arduCommandCatalog';
 
 export interface WpDetailLine { label: string; value: string; }
 
@@ -80,11 +80,14 @@ function arduFrameLabel(frame: number): string {
 /** All parameters of an ArduPilot/PX4 waypoint: Lat/Lon/Alt for location commands plus every catalog
  *  param (param1..4, and 5/6/7 when a command repurposes them as data). Catalog labels are English
  *  (matching the rest of the ArduPilot UI); Lat/Lon/Alt use i18n. */
-export function arduWpDetailLines(wp: ArduWaypoint, t: TFn): WpDetailLine[] {
+export function arduWpDetailLines(wp: ArduWaypoint, t: TFn, ardupilot = false): WpDetailLine[] {
   const lines: WpDetailLine[] = [];
   if (cmdHasLocation(wp.command)) {
-    lines.push({ label: t('mission.lat'), value: coord(wp.lat) });
-    lines.push({ label: t('mission.lon'), value: coord(wp.lon) });
+    // ArduPilot does not fly to a take-off's coordinates: not listed.
+    if (!(ardupilot && cmdIsTakeoff(wp.command))) {
+      lines.push({ label: t('mission.lat'), value: coord(wp.lat) });
+      lines.push({ label: t('mission.lon'), value: coord(wp.lon) });
+    }
     lines.push({ label: t('mission.alt'), value: `${wp.alt.toFixed(0)}m ${arduFrameLabel(wp.frame)}` });
   }
   const def = cmdDef(wp.command);

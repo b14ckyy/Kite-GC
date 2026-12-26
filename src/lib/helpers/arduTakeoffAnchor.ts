@@ -11,8 +11,7 @@ import { cmdHasLocation, cmdIsTakeoff } from './arduCommandCatalog';
 
 export interface LatLon { lat: number; lon: number }
 
-/** `standIn`: disarmed, a small round marker under the aircraft. `home`: armed (or a replay's start), the "H"
- *  marker is the take-off. */
+/** `standIn`: disarmed, a small round marker under the aircraft. `home`: armed, the "H" marker is the take-off. */
 export interface ArduTakeoffAnchor extends LatLon { kind: 'standIn' | 'home' }
 
 export interface ArduAnchorInputs {
@@ -25,8 +24,8 @@ export interface ArduAnchorInputs {
   vehicle: LatLon | null;
 }
 
-/** null = no live anchor: the first take-off stays at its stored position. Disarmed, the vehicle wins over
- *  the FC home: after a landing elsewhere the old home stays until the next arming. */
+/** null = no live anchor (`arduTakeoffPositions` falls back). Disarmed, the vehicle wins over the FC home:
+ *  after a landing elsewhere the old home stays until the next arming. */
 export function resolveArduTakeoffAnchor(i: ArduAnchorInputs): ArduTakeoffAnchor | null {
   if (i.system !== 'ardupilot' || !i.connected || !i.statusSeen) return null;
   if (i.armed) return i.fcHome ? { ...i.fcHome, kind: 'home' } : null;
@@ -106,7 +105,6 @@ export function firstTakeoffPos(positions: ReadonlyMap<number, TakeoffPos | null
   return null;
 }
 
-/** The first take-off's own coordinates, when it has any. */
 export function firstTakeoffStored(wps: readonly ArduWaypoint[]): LatLon | null {
   for (const i of firstTakeoffIndices(wps)) {
     const w = wps[i];
@@ -115,7 +113,7 @@ export function firstTakeoffStored(wps: readonly ArduWaypoint[]): LatLon | null 
   return null;
 }
 
-/** Offline start point of the mission: the first take-off's own coordinates, else the planned point. */
+/** The start point a library save stores with the mission. */
 export function arduEffectiveStart(wps: readonly ArduWaypoint[], planned: LatLon | null): LatLon | null {
   return firstTakeoffStored(wps) ?? planned;
 }

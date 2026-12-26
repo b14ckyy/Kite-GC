@@ -63,7 +63,7 @@ export function iconForArduWp(wp: ArduWaypoint, displayNum: number, selected: bo
   return divIconFromSpec(arduWpIconSpec(wp, displayNum, selected), active);
 }
 
-/** The first take-off while a connected, disarmed vehicle stands in for it (2D + 3D). */
+/** Round take-off marker at a live or home anchor (2D: disarmed stand-in; 3D: also armed / replay start). */
 export function arduTakeoffStandInSpec(selected: boolean): WpIconSpec {
   return roundArrowUpSpec(wpColor('takeoff', selected));
 }

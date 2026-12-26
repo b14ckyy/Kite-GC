@@ -2367,8 +2367,7 @@
       for (const wp of get(geoWaypoints)) {
         if (wp.lat !== 0 || wp.lon !== 0) pts.push(L.latLng(toDeg(wp.lat), toDeg(wp.lon)));
       }
-      // launchPoint is INAV-only planning state — only fold it in for INAV, never a stale INAV launch
-      // into an ArduPilot/PX4 fit (that inflated the bounds to a continent-wide zoom-out).
+      // launchPoint is INAV-only planning state: never fold a stale INAV launch into an ArduPilot/PX4 fit.
       const lp = get(launchPoint);
       if (lp) pts.push(L.latLng(lp.lat, lp.lng));
     } else {
@@ -2379,9 +2378,7 @@
       const lp = get(arduLaunchPoint);
       if (lp && get(arduLaunchMarkerShown)) pts.push(L.latLng(lp.lat, lp.lon));
     }
-    // Only the authoritative FC home (source 'fc'). The 'manual' home mirrors the INAV launchPoint
-    // (already folded in above for INAV) — including it for ArduPilot dragged a stale INAV-planning
-    // launch into the bounds → continent-wide zoom-out.
+    // Only the FC home (source 'fc'): the 'manual' home mirrors INAV's launchPoint, folded in above for INAV only.
     const hp = get(homePosition);
     if (hp?.set && hp.source === 'fc') pts.push(L.latLng(hp.lat, hp.lon));
     return pts;

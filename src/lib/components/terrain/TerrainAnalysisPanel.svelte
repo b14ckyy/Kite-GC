@@ -44,7 +44,7 @@
   } from '$lib/stores/missionArdupilot';
   import { arduToInavIndexed } from '$lib/helpers/missionConverter';
   import { homePosition } from '$lib/stores/home';
-  import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
+  import { arduTakeoffAnchorCoarse, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduTakeoffPositions, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
   import {
     terrainAnalysis,
@@ -110,7 +110,7 @@
   const arduConv = $derived(isInav ? null : arduToInavIndexed($arduMission));
   // ArduPilot take-offs sit where the map shows them (helpers/arduTakeoffAnchor); the centroid estimate is no
   // place for a profile, so such a take-off stays out of the route.
-  const arduTk = $derived($autopilotSystem === 'ardupilot' ? arduTakeoffPositions($arduMission, $arduTakeoffAnchor, $arduTakeoffFallback) : null);
+  const arduTk = $derived($autopilotSystem === 'ardupilot' ? arduTakeoffPositions($arduMission, $arduTakeoffAnchorCoarse, $arduTakeoffFallback) : null);
   const arduTkPos = (j: number) => {
     const p = arduConv && arduTk ? arduTk.get(arduConv.srcIdx[j]) : null;
     return p && p.kind !== 'centroid' ? p : null;
@@ -155,8 +155,8 @@
     if (isInav) return $launchPoint ? { lat: $launchPoint.lat, lng: $launchPoint.lng } : null;
     const h = $homePosition;
     if (arduTk) {
-      if (h.set && h.source === 'fc') return { lat: h.lat, lng: h.lon };
-      return arduStart ?? (h.set && h.source === 'replay' ? { lat: h.lat, lng: h.lon } : null);
+      if (h.set && (h.source === 'fc' || h.source === 'replay')) return { lat: h.lat, lng: h.lon };
+      return arduStart;
     }
     return h.set ? { lat: h.lat, lng: h.lon } : null;
   });

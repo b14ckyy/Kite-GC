@@ -214,13 +214,13 @@
     return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
-  /** Save the current ArduPilot/PX4 mission to the DB library (dedup by content hash). Mirrors the
-   *  INAV panel's save-to-library: NEW vs OVERWRITE driven by `arduLoadedMissionId`. */
   /** The library row's home: the planned start point (ArduPilot only; PX4 keeps none). */
-  function startHome(fmt: string) {
-    return fmt === 'ardupilot' ? arduEffectiveStart(get(arduMission), get(arduLaunchPoint)) : null;
+  function startHome(fmt: string, wps: ArduWaypoint[]) {
+    return fmt === 'ardupilot' ? arduEffectiveStart(wps, get(arduLaunchPoint)) : null;
   }
 
+  /** Save the current ArduPilot/PX4 mission to the DB library (dedup by content hash). Mirrors the
+   *  INAV panel's save-to-library: NEW vs OVERWRITE driven by `arduLoadedMissionId`. */
   async function handleSaveToLibrary() {
     const wps = get(arduMission);
     if (wps.length === 0) return;
@@ -241,7 +241,7 @@
         if (ans == null) return;
         if (ans === 'overwrite') {
           const existing = await missionDbGet(id, dbPath);
-          const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt, home: startHome(fmt) });
+          const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt, home: startHome(fmt, wps) });
           const collide = await missionDbFindByHash(input.content_hash, dbPath);
           if (collide && collide.id !== id) {
             arduLoadedMissionId.set(collide.id);
@@ -258,7 +258,7 @@
         }
       }
 
-      const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: startHome(fmt) });
+      const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: startHome(fmt, wps) });
       const collide = await missionDbFindByHash(input.content_hash, dbPath);
       if (collide) {
         arduLoadedMissionId.set(collide.id);
@@ -268,7 +268,7 @@
       }
       const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
       if (!res) return;
-      const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt, home: startHome(fmt) });
+      const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt, home: startHome(fmt, wps) });
       const newId = await missionDbSave(named, dbPath);
       arduLoadedMissionId.set(newId);
       markArduMissionSynced('db', wps);
@@ -385,8 +385,7 @@
     return 'REL';
   }
 
-  // Mission stats (distance / climb+descent / flight time) for the footer — same shape + rendering as
-  // the INAV panel. Units follow the global settings. Time only when WP speeds are set (see helper).
+  // Time only when WP speeds are set (see helper).
   const stats = $derived(computeArduMissionStats(currentMission, takeoffPositions));
   function fmtDist(m: number): string {
     return formatConverted(convertDistance(m, $settings.interface.distanceUnit), m >= 1000 ? 2 : 0);
@@ -548,7 +547,7 @@
               onclick={() => { const on = $arduTempEditWp !== currentSelIdx; arduTempEditWp.set(on ? currentSelIdx : null); if (on) { requestMapAccess(); focusRowOnMap(currentSelIdx, 'edit'); } }} />
           {/if}
         </div>
-        {#each arduWpDetailLines(wp, $t) as p}
+        {#each arduWpDetailLines(wp, $t, currentSystem === 'ardupilot') as p}
           <div class="detail-row"><span class="detail-label">{p.label}</span><span class="detail-value">{p.value}</span></div>
         {/each}
         {#if currentEditing}<div class="detail-hint">{$t('mission.clickMarkerHint')}</div>{/if}

@@ -796,6 +796,7 @@ interface ArduMissionSlot {
   loadedId: number | null;
   undo: ArduWaypoint[][];
   redo: ArduWaypoint[][];
+  launch: LatLon | null;
 }
 const arduSlots = new Map<string, ArduMissionSlot>();
 let arduSlotOwner: string | null = null;
@@ -850,7 +851,7 @@ export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fc
   const prev = arduSlots.get(vehicleId);
   const refs = new Map<ArduSyncFlag, string>(prev?.syncRefs ?? []);
   if (fcSynced) refs.set('fc', serializeWaypoints(wps)); else refs.delete('fc');
-  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: prev?.loadedId ?? null, undo: [], redo: [] });
+  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: prev?.loadedId ?? null, undo: [], redo: [], launch: prev?.launch ?? null });
   publishArduMissions();
 }
 
@@ -861,6 +862,7 @@ function stashArduSlot(id: string): void {
     loadedId: get(arduLoadedMissionId),
     undo: arduUndoStack,
     redo: arduRedoStack,
+    launch: get(arduLaunchPoint),
   });
 }
 
@@ -869,6 +871,7 @@ function restoreArduSlot(id: string, fromNone: boolean): void {
   arduUndoSuspend++;
   if (slot) {
     arduMission.set(slot.wps);
+    arduResetLaunch(slot.launch);
     arduSyncRefs.clear();
     for (const [k, v] of slot.syncRefs) arduSyncRefs.set(k, v);
     arduLoadedMissionId.set(slot.loadedId);

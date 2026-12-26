@@ -45,13 +45,12 @@
     addModifierSelect, disablePopupPropagation, editorMarkerTarget,
   } from '$lib/helpers/missionEditorPopup.svelte';
   import { iconForArduWp, arduTakeoffStandInSpec } from '$lib/helpers/missionIconsArdupilot';
-  import { MISSION_PATH_COLOR, divIconFromSpec } from '$lib/helpers/missionIconPrimitives';
+  import { MISSION_PATH_COLOR, divIconFromSpec, launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
   import { settings } from '$lib/stores/settings';
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from '$lib/stores/arduTakeoffAnchor';
   import { arduTakeoffPositions, type ArduTakeoffAnchor, type ArduTakeoffFallback, type TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
-  import { launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
@@ -564,8 +563,7 @@
         markersByIdx.set(i, marker);
         if (tkKind === 'standIn') anchorBound.markers.push(marker);
 
-        // Edit mode: a plain tap toggles the WP in/out of the selection (touch-friendly multi-select,
-        // no modifier key) — mirrors the INAV layer. View mode: tap selects / re-tap deselects.
+        // A plain tap in edit mode toggles the selection (touch-friendly, no modifier key; mirrors the INAV layer).
         marker.on('click', () => {
           if (editing) arduToggleWpSelection(i);
           else if (currentSelIdx === i) arduClearWpSelection();
@@ -625,15 +623,14 @@
 
         if (!editing) {
           // Hover (view mode): list every parameter — shared with the panel footer so they never drift.
-          const detail = arduWpDetailLines(wp, $t).map((l) => `${l.label}: ${l.value}`).join('<br>');
+          const detail = arduWpDetailLines(wp, $t, currentSystem === 'ardupilot').map((l) => `${l.label}: ${l.value}`).join('<br>');
           marker.bindTooltip(
             `<b>WP${displayNum} ${cmdName(wp.command)}</b>${detail ? '<br>' + detail : ''}`,
             { direction: 'top', offset: L.point(0, -20) },
           );
         }
 
-        // Edit mode: permanent reference label (alt + key params) on every location WP except the
-        // selected one (its editor popup already shows the details). Mirrors the INAV edit labels.
+        // Not on the selected WP: its editor popup shows the same details.
         if (editing && hasLoc && i !== selIdx) {
           const label = createParamLabel(latLng, arduParamLabelHtml(wp)).addTo(missionGroup);
           if (tkKind === 'standIn') anchorBound.markers.push(label);
@@ -678,7 +675,6 @@
       }
     }
 
-    // Flight path (location commands only), takeoff-adjacent leg dashed.
     if (fpPositions.length > 1) {
       const insertOnPath = (e: L.LeafletMouseEvent) => {
         L.DomEvent.stopPropagation(e);

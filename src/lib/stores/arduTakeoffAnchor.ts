@@ -17,16 +17,15 @@ import {
   type ArduAnchorInputs, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon,
 } from '$lib/helpers/arduTakeoffAnchor';
 
-const DEAD_BAND_M = 0.5;
-
-export const arduTakeoffAnchor: Readable<ArduTakeoffAnchor | null> = readable<ArduTakeoffAnchor | null>(null, (set) => {
+function anchorStore(deadBandM: number): Readable<ArduTakeoffAnchor | null> {
+  return readable<ArduTakeoffAnchor | null>(null, (set) => {
   const inp: ArduAnchorInputs = { system: 'inav', connected: false, statusSeen: false, armed: false, fcHome: null, vehicle: null };
   let last: ArduTakeoffAnchor | null = null;
   let ready = false;
   const update = () => {
     if (!ready) return;
     const next = resolveArduTakeoffAnchor(inp);
-    if (!anchorChanged(last, next, DEAD_BAND_M)) return;
+    if (!anchorChanged(last, next, deadBandM)) return;
     last = next;
     set(next);
   };
@@ -44,10 +43,17 @@ export const arduTakeoffAnchor: Readable<ArduTakeoffAnchor | null> = readable<Ar
       update();
     }),
   ];
+  // A restarted readable still holds its last value: set it from the sources, changed or not.
   ready = true;
-  update();
+  last = resolveArduTakeoffAnchor(inp);
+  set(last);
   return () => { for (const u of unsubs) u(); };
-});
+  });
+}
+
+export const arduTakeoffAnchor = anchorStore(0.5);
+/** For consumers that pay per move (a terrain profile over IPC): the take-off may lag by this band. */
+export const arduTakeoffAnchorCoarse = anchorStore(5);
 
 const sameLatLon = (a: LatLon | null, b: LatLon | null) => a === b || (!!a && !!b && a.lat === b.lat && a.lon === b.lon);
 
@@ -64,6 +70,7 @@ export const arduTakeoffFallback: Readable<ArduTakeoffFallback> = readable<ArduT
     };
     const u1 = arduLaunchPoint.subscribe((p) => put({ ...cur, planned: p }));
     const u2 = homePosition.subscribe((h) => put({ ...cur, replayHome: h.set && h.source === 'replay' ? { lat: h.lat, lon: h.lon } : null }));
+    set(cur); // a restarted readable still holds its last value
     return () => { u1(); u2(); };
   },
 );

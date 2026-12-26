@@ -80,7 +80,7 @@ take-off is drawn at its climb altitude above that spot.
 
 A mission **without** a take-off has an orange **L** marker as its start point while you plan offline.
 Kite places it at the flight controller's home, else at the first waypoint; drag it to where you launch.
-Turning a waypoint into a take-off puts the take-off on the start point. Offline, the 3D view and
+Turning a waypoint into the mission's take-off puts it on the start point. Offline, the 3D view and
 [Terrain Analysis](terrain-analysis.md) take the take-off or the start point as home for relative altitudes.
 
 **PX4 is different:** a PX4 multicopter flies to the take-off item after the climb, so there the take-off

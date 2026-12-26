@@ -333,7 +333,8 @@
   let lastRenderedHome3d: { set: boolean; lat: number; lon: number; alt: number; source: string } | null = null;
   let unsubArduMission: (() => void) | undefined;
   let unsubAutopilot: (() => void) | undefined;
-  // ArduPilot take-off anchor: acted on past the same ~1 m as home, for the same flicker.
+  // ArduPilot take-off anchor: a rebuild samples the terrain under every waypoint, so it waits for a real move.
+  const ANCHOR_REBUILD_M = 5;
   let curArduAnchor3d: ArduTakeoffAnchor | null = null;
   let actedArduAnchor3d: ArduTakeoffAnchor | null = null;
   let curArduFallback3d: ArduTakeoffFallback = { planned: null, replayHome: null };
@@ -1738,7 +1739,7 @@
     unsubAutopilot = autopilotSystem.subscribe((s) => { curAutopilotSystem = s; scheduleMissionRender(); });
     unsubArduAnchor3d = arduTakeoffAnchor.subscribe((a) => {
       curArduAnchor3d = a;
-      if (!anchorChanged(actedArduAnchor3d, a, 1)) return;
+      if (!anchorChanged(actedArduAnchor3d, a, ANCHOR_REBUILD_M)) return;
       actedArduAnchor3d = a;
       if (curArduMission.length) scheduleMissionRender();
     });
@@ -5283,7 +5284,7 @@
     return out;
   }
 
-  /** Signature of the inputs that drive the ArduPilot altitude resolution (positions + frames + home + link + anchor). */
+  /** Every input of the ArduPilot altitude resolution; a change re-samples the terrain. */
   function arduAltInputSig(wps: ArduWaypoint[], anchor: ArduTakeoffAnchor | null, fb: ArduTakeoffFallback | null): string {
     const h = curHome3d;
     const conn = get(connection).status === 'connected' ? 1 : 0;
@@ -5322,10 +5323,11 @@
     } else {
       // REL reference: the FC home MSL only when it's the authoritative FC home — a 'manual' home (stale
       // INAV-launch mirror, alt ≈ 0) anchors REL altitudes at sea level → WPs sink. Without one: the terrain
-      // under the first take-off or the planned start (ArduPilot), else a positioned take-off or the centroid.
+      // at a replay's start, under the first take-off or the planned start (ArduPilot), else a positioned
+      // take-off or the centroid.
       homeRefMsl = (curHome3d.set && curHome3d.source === 'fc') ? curHome3d.alt + homeShift3d : null;
       if (homeRefMsl == null) {
-        const ref = (tk && firstTakeoffPos(tk)) || fb?.planned || arduTakeoffLatLon3d(wps);
+        const ref = fb?.replayHome || (tk && firstTakeoffPos(tk)) || fb?.planned || arduTakeoffLatLon3d(wps);
         if (ref) {
           homeRefMsl = await invoke<number | null>('terrain_elevation', { lat: ref.lat, lon: ref.lon });
           if (token !== missionRenderToken) return null;

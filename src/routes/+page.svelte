@@ -128,6 +128,7 @@
   import { haversineDistance, bearing, destinationPoint } from '$lib/utils/geo';
   import { buildMissionInput } from '$lib/helpers/missionLibrary';
   import { buildArduMissionInput } from '$lib/helpers/missionLibraryArdu';
+  import { arduEffectiveStart } from '$lib/helpers/arduTakeoffAnchor';
   import { homePosition, setVehicleHome } from '$lib/stores/home';
   import { isActive, links, activeVehicleId, refreshLinks } from '$lib/stores/vehicles';
   import { parseVehicleId } from '$lib/helpers/vehicleId';
@@ -157,7 +158,7 @@
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
   import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduResetLaunch, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduResetLaunch, arduLaunchPoint, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -3889,8 +3890,10 @@
     fc: boolean;
     /** Vehicle class of the ArduPilot / PX4 editor at capture: the prompt may be answered much later. */
     cls: string | null;
+    /** ArduPilot: the mission's start point, stored as the library row's home. */
+    home: { lat: number; lon: number } | null;
   }
-  let endedMission: EndedMissionSnapshot = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null };
+  let endedMission: EndedMissionSnapshot = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
 
   /** Snapshot the flown mission from the active autopilot system (at disarm / interrupt). */
   function captureEndedMission(): void {
@@ -3900,9 +3903,11 @@
   function currentMissionSnapshot(): EndedMissionSnapshot {
     const sys = get(autopilotSystem);
     if (sys === 'inav') {
-      return { system: 'inav', inavWps: [...get(mission).waypoints], arduWps: [], fc: get(missionFlags).fc, cls: null };
+      return { system: 'inav', inavWps: [...get(mission).waypoints], arduWps: [], fc: get(missionFlags).fc, cls: null, home: null };
     }
-    return { system: sys, inavWps: [], arduWps: [...get(arduMission)], fc: false, cls: get(arduVehicleClass) };
+    const arduWps = [...get(arduMission)];
+    const home = sys === 'ardupilot' ? arduEffectiveStart(arduWps, get(arduLaunchPoint)) : null;
+    return { system: sys, inavWps: [], arduWps, fc: false, cls: get(arduVehicleClass), home };
   }
 
   function endedMissionHasWps(snap: EndedMissionSnapshot): boolean {
@@ -3918,7 +3923,7 @@
       loadedMissionId.set(id);
     } else {
       const fmt = snap.system === 'px4' ? 'px4' : 'ardupilot';
-      id = await missionDbSave(await buildArduMissionInput(snap.arduWps, { format: fmt, vehicleClass: snap.cls }), flightLogDbPath);
+      id = await missionDbSave(await buildArduMissionInput(snap.arduWps, { format: fmt, vehicleClass: snap.cls, home: snap.home }), flightLogDbPath);
       arduLoadedMissionId.set(id);
     }
     await flightLinkMission(flightId, id, flightLogDbPath);
@@ -3935,7 +3940,7 @@
   }
 
   function onRecordingStarted(): void {
-    endedMission = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null };
+    endedMission = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
   }
 
   /** Switch the active autopilot system for replay rendering (the mission layer switches on it),
@@ -3953,7 +3958,7 @@
   function endedMissionFor(vehicleId: string | null): EndedMissionSnapshot {
     const active = get(activeVehicleId);
     if (vehicleId == null || active == null || vehicleId === active) return currentMissionSnapshot();
-    return { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null };
+    return { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
   }
 
   /** The backend had no pending session to commit (nothing was recorded, or a re-arm resolved it) —
