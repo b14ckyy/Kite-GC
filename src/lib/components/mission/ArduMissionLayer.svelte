@@ -37,6 +37,7 @@
     type ParamSpec, type ParamIndex, type VehicleClass, type Firmware,
   } from '$lib/helpers/arduCommandCatalog';
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
+  import { fcLoiterRadius } from '$lib/controllers/vehicleControl';
   import { connection } from '$lib/stores/connection';
   import { arduWpDetailLines } from '$lib/helpers/missionWpDetails';
   import {
@@ -536,8 +537,11 @@
           });
         }
 
-        // Loiter radius is in param3 for most loiters, but param2 for NAV_LOITER_TO_ALT.
-        const loiterRadius = wp.command === CMD.NAV_LOITER_TO_ALT ? wp.param2 : wp.param3;
+        // Radius in param3, param2 for NAV_LOITER_TO_ALT. Where the firmware keeps only the direction
+        // (ArduPilot's timed loiter) it flies its own loiter radius: drawn once the FC has reported it.
+        const radiusIdx = wp.command === CMD.NAV_LOITER_TO_ALT ? 2 : 3;
+        const signOnly = !!cmdParams(wp.command, firmware, vehicle)?.[radiusIdx]?.sign;
+        const loiterRadius = signOnly ? (get(fcLoiterRadius) ?? 0) : (radiusIdx === 2 ? wp.param2 : wp.param3);
         if (cmdIsLoiter(wp.command) && loiterRadius > 0) {
           L.circle(latLng, {
             radius: Math.abs(loiterRadius),
