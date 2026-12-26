@@ -5217,7 +5217,7 @@
   // The location/altitude resolution is ArduPilot-specific (MavCmd + per-WP frame, takeoff anchoring);
   // everything visual then flows through the shared model + renderer.
 
-  /** PX4 0/0 take-off, and the REL base without one: the FC home, else a positioned take-off, else the centroid. */
+  /** The REL base without a take-off position: the FC home, else a positioned take-off, else the centroid. */
   function arduTakeoffLatLon3d(wps: ArduWaypoint[]): { lat: number; lon: number } | null {
     // Only the authoritative FC home — a 'manual' home is the stale INAV-launch mirror (often another
     // region / sea-level alt) and would put the REL base in the wrong place → WPs sink into terrain.
@@ -5233,7 +5233,7 @@
     return n > 0 ? { lat: sLat / n, lon: sLon / n } : null;
   }
 
-  /** `tk`: the ArduPilot take-off positions, null on PX4 (mirrors ArduMissionLayer.wpDisplayLatLng). */
+  /** `tk`: the ArduPilot take-off positions, null on PX4 (a take-off there is at its own coordinates, 0/0 too). */
   function arduWpLatLon3d(i: number, wps: ArduWaypoint[], tk: Map<number, TakeoffPos | null> | null): { lat: number; lon: number } | null {
     const wp = wps[i];
     if (cmdIsTakeoff(wp.command)) {
@@ -5241,9 +5241,7 @@
         const p = tk.get(i);
         return p ? { lat: p.lat, lon: p.lon } : null;
       }
-      // PX4: a take-off with a coordinate is shown there; a 0/0 one anchors on the FC home / the centroid.
-      if (wp.lat !== 0 || wp.lon !== 0) return { lat: wp.lat / 1e7, lon: wp.lon / 1e7 };
-      return arduTakeoffLatLon3d(wps);
+      return { lat: wp.lat / 1e7, lon: wp.lon / 1e7 };
     }
     if (wp.lat === 0 && wp.lon === 0) return null;
     return { lat: wp.lat / 1e7, lon: wp.lon / 1e7 };

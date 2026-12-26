@@ -142,8 +142,13 @@ export function placeFormerFirstTakeoff(prev: readonly ArduWaypoint[], next: Ard
   return out;
 }
 
-/** Where location item `i` is shown: a take-off from `tk` (ArduPilot; null on PX4), anything else at its own
- *  coordinates. null: not a location item, or nowhere to show it. */
+/** PX4 has no "not set" for a take-off position: it climbs, then flies towards 0°/0°. */
+export function takeoffAtZero(w: ArduWaypoint): boolean {
+  return cmdIsTakeoff(w.command) && w.lat === 0 && w.lon === 0;
+}
+
+/** Where location item `i` is shown: a take-off from `tk` (ArduPilot; null on PX4, where a take-off is at its
+ *  own coordinates, 0/0 too), anything else at its own coordinates. null: not a location item, or none. */
 export function arduItemPos(wps: readonly ArduWaypoint[], i: number, tk: ReadonlyMap<number, TakeoffPos | null> | null): LatLon | null {
   const w = wps[i];
   if (!w || !cmdHasLocation(w.command)) return null;
@@ -151,13 +156,14 @@ export function arduItemPos(wps: readonly ArduWaypoint[], i: number, tk: Readonl
     const p = tk.get(i);
     return p ? { lat: p.lat, lon: p.lon } : null;
   }
-  return w.lat !== 0 || w.lon !== 0 ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null;
+  return w.lat !== 0 || w.lon !== 0 || (!tk && cmdIsTakeoff(w.command)) ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null;
 }
 
-/** Every location item where the map shows it, for a camera fit. */
+/** Every location item where the map shows it, for a camera fit; a PX4 take-off at 0/0 stays out. */
 export function arduMissionPoints(wps: readonly ArduWaypoint[], tk: ReadonlyMap<number, TakeoffPos | null> | null): LatLon[] {
   const out: LatLon[] = [];
   for (let i = 0; i < wps.length; i++) {
+    if (!tk && takeoffAtZero(wps[i])) continue;
     const p = arduItemPos(wps, i, tk);
     if (p) out.push(p);
   }

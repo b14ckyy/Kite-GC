@@ -15,7 +15,7 @@ import {
 } from '$lib/stores/missionArdupilot';
 import { sha256Hex, type MissionStats } from './missionLibrary';
 import { computeRouteMetadata, computeRouteStats, metadataColumns, simulateRoute, type MissionMetadata, type RouteCommand } from './missionRoute';
-import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
+import { CMD, cmdHasLocation, cmdIsTakeoff } from '$lib/helpers/arduCommandCatalog';
 import type { TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { arduMissionKey } from './arduStoredForm';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
@@ -47,7 +47,8 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMeta
 
 /** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a
  *  `NAV_LOITER_UNLIM` makes it a lower bound. `takeoffs` (ArduPilot, helpers/arduTakeoffAnchor): take-offs
- *  count where the map shows them, never at the centroid. Any other item at 0/0 has no position. */
+ *  count where the map shows them, never at the centroid; null on PX4, where a take-off at 0/0 counts there.
+ *  Any other item at 0/0 has no position. */
 export function computeArduMissionStats(wps: ArduWaypoint[], takeoffs: ReadonlyMap<number, TakeoffPos | null> | null = null): MissionStats {
   // JUMP_TAG id → its item index, so a DO_JUMP_TAG can resolve to a redirect target.
   const tagIndex = new Map<number, number>();
@@ -74,7 +75,7 @@ export function computeArduMissionStats(wps: ArduWaypoint[], takeoffs: ReadonlyM
     if (cmdHasLocation(w.command)) {
       const tk = takeoffs?.get(i); // undefined: not an ArduPilot take-off; null: nowhere to show it
       if (tk === undefined) {
-        if (w.lat === 0 && w.lon === 0) return { point: null, jump: null };
+        if (w.lat === 0 && w.lon === 0 && (takeoffs || !cmdIsTakeoff(w.command))) return { point: null, jump: null };
         return { point: { lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
       }
       if (!tk || tk.kind === 'centroid') return { point: null, jump: null };

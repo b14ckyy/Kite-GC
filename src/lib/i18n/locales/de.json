@@ -2313,6 +2313,7 @@
     "vehicleSub": "Sub",
     "cmdInvalidForVehicle": "Befehl für den gewählten Fahrzeugtyp nicht verfügbar",
     "cmdInvalidCount": "{count, plural, one {# Befehl nicht gültig für diesen Fahrzeugtyp} other {# Befehle nicht gültig für diesen Fahrzeugtyp}}",
+    "takeoffAtZero": "Takeoff auf 0°/0°: PX4 fliegt nach dem Steigflug dorthin. Position setzen.",
     "hold": "Haltezeit",
     "accept": "Akzeptanzradius",
     "passRadius": "Durchflugradius",

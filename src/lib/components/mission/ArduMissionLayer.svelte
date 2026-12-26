@@ -278,11 +278,8 @@
       html += `<div class="wpe-row"><label>${$t('missionLayer.alt')}</label>`
         + numInputHtml('data-field="alt"', wp.alt, { step: 1, min: 0, decimals: 0, unit: 'm' })
         + `<button data-field="frameToggle" class="wpe-toggle">${frameLabel(wp.frame)}</button></div>`;
-      // ArduPilot ignores a take-off's coordinates: no fields. PX4 flies to them; hidden there only for a
-      // connected 0/0 take-off, which happens at home.
-      const coordRows = !def.isTakeoff
-        || (currentSystem !== 'ardupilot' && (wp.lat !== 0 || wp.lon !== 0 || !connected));
-      if (coordRows) {
+      // ArduPilot ignores a take-off's coordinates: no fields. PX4 flies to them, 0/0 too.
+      if (!def.isTakeoff || currentSystem !== 'ardupilot') {
         const latDeg = (wp.lat / 1e7).toFixed(7);
         const lonDeg = (wp.lon / 1e7).toFixed(7);
         html += `<div class="wpe-row"><label>${$t('missionLayer.lat')}</label><input type="text" data-field="lat" value="${latDeg}" class="wpe-coord-input"/></div>`;
@@ -447,30 +444,12 @@
     disablePopupPropagation(el);
   }
 
-  // ── Takeoff position resolution (ArduPilot: helpers/arduTakeoffAnchor; PX4: 0/0 → home/centroid) ──
-
-  function resolveTakeoffLatLng(wps: ArduWaypoint[], home: HomePosition): L.LatLng | null {
-    if (home.set) return L.latLng(home.lat, home.lon);
-    let sumLat = 0, sumLon = 0, n = 0;
-    for (const w of wps) {
-      if (cmdIsTakeoff(w.command) || !cmdHasLocation(w.command)) continue;
-      if (w.lat === 0 && w.lon === 0) continue;
-      sumLat += w.lat / 1e7; sumLon += w.lon / 1e7; n++;
-    }
-    return n > 0 ? L.latLng(sumLat / n, sumLon / n) : null;
-  }
-
-  /** `tk`: the ArduPilot take-off positions, null on PX4. */
-  function wpDisplayLatLng(i: number, wps: ArduWaypoint[], home: HomePosition, tk: Map<number, TakeoffPos | null> | null): L.LatLng | null {
+  /** `tk`: the ArduPilot take-off positions, null on PX4 (a take-off there is at its own coordinates, 0/0 too). */
+  function wpDisplayLatLng(i: number, wps: ArduWaypoint[], tk: Map<number, TakeoffPos | null> | null): L.LatLng | null {
     const wp = wps[i];
-    if (cmdIsTakeoff(wp.command)) {
-      if (tk) {
-        const p = tk.get(i);
-        return p ? L.latLng(p.lat, p.lon) : null;
-      }
-      // PX4: a take-off with a coordinate is shown there; a 0/0 one has none and anchors on home / the centroid.
-      if (wp.lat !== 0 || wp.lon !== 0) return L.latLng(wp.lat / 1e7, wp.lon / 1e7);
-      return resolveTakeoffLatLng(wps, home);
+    if (tk && cmdIsTakeoff(wp.command)) {
+      const p = tk.get(i);
+      return p ? L.latLng(p.lat, p.lon) : null;
     }
     return L.latLng(wp.lat / 1e7, wp.lon / 1e7);
   }
@@ -535,7 +514,7 @@
 
       if (hasLoc || standalone) {
         const isTakeoff = cmdIsTakeoff(wp.command);
-        const latLng = wpDisplayLatLng(i, wps, home, tk);
+        const latLng = wpDisplayLatLng(i, wps, tk);
         if (!latLng) continue;
         const tkKind = tk && isTakeoff ? tk.get(i)?.kind : undefined;
 
@@ -547,12 +526,10 @@
         if (tkKind === 'home') continue;
 
         // ArduPilot: an offline first take-off is the start point and movable outside edit mode too, like the
-        // launch marker. PX4: when it has a coordinate or while offline. Never while the pattern generator is open.
+        // launch marker. Anything else in edit mode. Never while the pattern generator is open.
         const startPoint = tkKind === 'stored' || tkKind === 'planned' || tkKind === 'centroid';
         const offline = !conn && !(home.set && home.source === 'replay');
-        const draggable = !patternActive && (tkKind !== undefined
-          ? startPoint && (editing || offline)
-          : editing && (!isTakeoff || wp.lat !== 0 || wp.lon !== 0 || !conn));
+        const draggable = !patternActive && (tkKind !== undefined ? startPoint && (editing || offline) : editing);
         const inSel = currentSelSet.has(i); // any selected → red icon (matches the INAV layer)
         const marker = L.marker(latLng, {
           icon: tkKind === 'standIn'
@@ -648,8 +625,8 @@
         const targetIdx = jumpTargetIdx(wps, wp);
         const targetLocIdx = targetIdx >= 0 ? findNextLocationIdx(wps, targetIdx) : -1;
         const prevLocIdx = findPrevLocationIdx(wps, i);
-        const src = prevLocIdx >= 0 ? wpDisplayLatLng(prevLocIdx, wps, home, tk) : null;
-        const dst = targetLocIdx >= 0 ? wpDisplayLatLng(targetLocIdx, wps, home, tk) : null;
+        const src = prevLocIdx >= 0 ? wpDisplayLatLng(prevLocIdx, wps, tk) : null;
+        const dst = targetLocIdx >= 0 ? wpDisplayLatLng(targetLocIdx, wps, tk) : null;
         if (src && dst) {
           const repeat = wp.param2 < 0 ? '∞' : wp.param2;
           const label = wp.command === CMD.DO_JUMP
@@ -717,7 +694,7 @@
     // Editor popup for the selected group, anchored on its primary waypoint; in view mode only after the
     // panel's pencil.
     const popupOn = editing || (selIdx >= 0 && $arduTempEditWp === selIdx);
-    const anchorLatLng = popupOn && selGroup?.anchor ? wpDisplayLatLng(selGroup.anchorIdx, wps, home, tk) : null;
+    const anchorLatLng = popupOn && selGroup?.anchor ? wpDisplayLatLng(selGroup.anchorIdx, wps, tk) : null;
     if (popupOn && !patternActive && selGroup?.anchor && anchorLatLng) {
       const g = selGroup;
       anchorBound.popup = anchored(g.anchorIdx);
@@ -811,8 +788,6 @@
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void connected; void $arduTempEditWp; void $fcLoiterRadius;
     void currentSystem; void anchorKind; void currentFallback; void launchShown; void currentLaunch;
     void currentShowMission; void currentReplayActive;
-    // Home places only PX4 take-offs; on ArduPilot the anchor carries it and moves in place.
-    if (currentSystem !== 'ardupilot') void currentHome;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, connected, currentAnchor); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();
   });

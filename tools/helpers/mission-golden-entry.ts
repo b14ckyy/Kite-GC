@@ -7,7 +7,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  ALT_MODE_AGL, WpAction, altFromM, altToM, fromDeg, hasLocation, hashWaypoints, isModifier,
+  ALT_MODE_AGL, WP_FLAG_LAST, WpAction, altFromM, altToM, fromDeg, hasLocation, hashWaypoints, isModifier,
   combineMissions, missionSetSize, normalizeSlot, splitMultiMission, toDeg, type Waypoint,
 } from '$lib/stores/mission';
 import {
@@ -367,6 +367,57 @@ function arduAnchor(): Section {
   };
 }
 
+const RA = [-353625000, 1491645000] as const;
+const RB = [-353618000, 1491652000] as const;
+const RC = [-353612000, 1491660000] as const;
+
+// Take-offs at 0/0, a Region of Interest and a Land at 0/0, on both systems; where each is and what is measured.
+const ROUTE_CASES: Record<string, ArduWaypoint[]> = {
+  'take-off at 0/0, ROI, land at 0/0': [item(22, 0, 0, 30), item(16, ...RA, 60), item(195, ...RB, 0), item(16, ...RC, 80), item(21, 0, 0, 0)],
+  'VTOL take-off at 0/0': [item(84, 0, 0, 40), item(16, ...RA, 60), item(16, ...RC, 70)],
+  'take-off with a position, later take-off': [item(22, ...RA, 30), item(16, ...RC, 60), item(22, 0, 0, 20), item(16, ...RB, 50)],
+};
+
+function arduRoute(): Section {
+  const out: Section = {};
+  for (const [k, wps] of Object.entries(ROUTE_CASES)) {
+    const tk = {
+      planned: arduTakeoffPositions(wps, null, FALLBACKS.planned),
+      neither: arduTakeoffPositions(wps, null, NO_TAKEOFF_FALLBACK),
+      standIn: arduTakeoffPositions(wps, ANCHORS.standIn, NO_TAKEOFF_FALLBACK),
+    };
+    out[k] = {
+      arduItemPos: {
+        px4: range(wps.length).map((i) => arduItemPos(wps, i, null)),
+        ...Object.fromEntries(Object.entries(tk).map(([n, m]) => [`ardupilot/${n}`, range(wps.length).map((i) => arduItemPos(wps, i, m))])),
+      },
+      arduMissionPoints: {
+        px4: arduMissionPoints(wps, null),
+        ...Object.fromEntries(Object.entries(tk).map(([n, m]) => [`ardupilot/${n}`, arduMissionPoints(wps, m)])),
+      },
+      computeArduMissionStats: {
+        px4: computeArduMissionStats(wps, null),
+        ...Object.fromEntries(Object.entries(tk).map(([n, m]) => [`ardupilot/${n}`, computeArduMissionStats(wps, m)])),
+      },
+      computeArduMissionMetadata: computeArduMissionMetadata(wps),
+    };
+  }
+  return out;
+}
+
+const inavWp = (number: number, action: WpAction, lat: number, lon: number, altitude: number, flag = 0): Waypoint => ({
+  number, action, lat, lon, altitude, p1: 0, p2: 0, p3: 0, flag,
+});
+
+/** A point of interest is looked at, not flown. */
+function inavRoute(): Section {
+  const wps = [
+    inavWp(1, WpAction.Waypoint, ...RA, 3000), inavWp(2, WpAction.SetPoi, ...RB, 0),
+    inavWp(3, WpAction.Waypoint, ...RC, 5000, WP_FLAG_LAST),
+  ];
+  return { computeMissionStats: computeMissionStats(wps), computeMissionMetadata: computeMissionMetadata(wps) };
+}
+
 // Each item's altitude is its name: the result lists the order as altitudes.
 function arduGroupMove(): Section {
   const named = (command: number, name: number) => item(command, 0, 0, name);
@@ -537,6 +588,8 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   out['(ardu-vehicle)'] = arduVehicle();
   out['(ardu-stored-form)'] = storedFormEdges();
   out['(ardu-anchor)'] = arduAnchor();
+  out['(ardu-route)'] = arduRoute();
+  out['(inav-route)'] = inavRoute();
   out['(ardu-group-move)'] = arduGroupMove();
   out['(ardu-wpl-edges)'] = wplEdges(read('mp-style.waypoints'));
   out['(ardu-plan-edges)'] = planEdges();

@@ -39,7 +39,7 @@
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
   import { autoMissionName } from '$lib/helpers/missionLibrary';
-  import { arduTakeoffPositions, arduItemPos } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduTakeoffPositions, arduItemPos, takeoffAtZero } from '$lib/helpers/arduTakeoffAnchor';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
@@ -160,6 +160,7 @@
       : !cmdValidForVehicle(cmd, currentVehicle);
   }
   const invalidCount = $derived(currentMission.filter((w) => cmdInvalid(w.command)).length);
+  const px4TakeoffAtZero = $derived(currentSystem === 'px4' && currentMission.some(takeoffAtZero));
 
   // FC transfers need a MAVLink link to ArduPilot/PX4 — not an INAV MSP-over-MAVLink link.
   const isMavlinkConnected = $derived(linkIsArduPilot(currentConn));
@@ -553,6 +554,7 @@
 
     {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
     {#if invalidCount > 0}<div class="mission-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
+    {#if px4TakeoffAtZero}<div class="mission-warn">⚠ {$t('arduMission.takeoffAtZero')}</div>{/if}
     {#if stats.geoCount >= 2 || $missionTransfer}
       <div class="mission-slot">
         {#if stats.geoCount >= 2}
