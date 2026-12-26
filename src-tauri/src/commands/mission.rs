@@ -423,14 +423,16 @@ pub async fn mission_save_file(
     Ok(())
 }
 
-/// Load mission from a .mission file
+/// Load mission from a .mission file. `adopt: false` only parses it: the store keeps the editor's mission.
 #[tauri::command]
-pub fn mission_load_file(path: String, store: State<'_, MissionStore>) -> Result<Mission, String> {
+pub fn mission_load_file(path: String, adopt: Option<bool>, store: State<'_, MissionStore>) -> Result<Mission, String> {
     let xml = crate::user_file::with_read_path(&path, |p| {
         std::fs::read_to_string(p).map_err(|e| format!("Failed to read: {e}"))
     })?;
     let mission = mission_from_xml(&xml)?;
-    store.set(mission.clone());
+    if adopt.unwrap_or(true) {
+        store.set(mission.clone());
+    }
     Ok(mission)
 }
 

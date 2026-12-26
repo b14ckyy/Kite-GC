@@ -1901,7 +1901,7 @@
     "filterByFormat": "Filter by mission format",
     "filterAll": "All",
     "importTitle": "Import mission",
-    "importMsg": "Import this mission into the library (and load it on the map), or just load it on the map?",
+    "importMsg": "Import this mission into the library, or just load it on the map?",
     "importMapOnly": "Load to map only",
     "importDb": "Import to library",
     "imported": "Imported to library",

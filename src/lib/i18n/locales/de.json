@@ -1901,7 +1901,7 @@
     "filterByFormat": "Nach Missionsformat filtern",
     "filterAll": "Alle",
     "importTitle": "Mission importieren",
-    "importMsg": "Diese Mission in die Bibliothek importieren (und auf die Karte laden) oder nur auf die Karte laden?",
+    "importMsg": "Diese Mission in die Bibliothek importieren oder nur auf die Karte laden?",
     "importMapOnly": "Nur auf Karte laden",
     "importDb": "In Bibliothek importieren",
     "imported": "In Bibliothek importiert",

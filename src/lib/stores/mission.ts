@@ -912,3 +912,8 @@ export async function missionSaveFile(path: string): Promise<void> {
 export async function missionLoadFile(path: string, confirm?: ConfirmReplaceAll): Promise<Waypoint[] | null> {
   return adoptMissionFile(await invoke<Mission>('mission_load_file', { path }), confirm);
 }
+
+/** The file parsed, nothing loaded: the editor and the Rust store keep their mission. */
+export function missionReadFile(path: string): Promise<Mission> {
+  return invoke<Mission>('mission_load_file', { path, adopt: false });
+}

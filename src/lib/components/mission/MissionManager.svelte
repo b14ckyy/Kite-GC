@@ -23,8 +23,8 @@
   import { serializeWaypointFile, wplHome } from '$lib/stores/missionArdupilot';
   import {
     mission, missionModified, missionLoadLibrary, loadedMissionId, markMissionSynced, markAllMissionsSynced,
-    missionLoadFile, applyMissionLaunchDefault, missionSetSize, getTotalWpCount, hashWaypoints,
-    combinedMissionWaypoints, type Waypoint,
+    missionLoadFile, missionReadFile, applyMissionLaunchDefault, missionSetSize, getTotalWpCount, hashWaypoints,
+    combinedMissionWaypoints, hasLocation, toDeg, type Waypoint,
   } from '$lib/stores/mission';
   import {
     arduMission, arduLoadedMissionId, arduAdopt, markArduMissionSynced,
@@ -354,8 +354,40 @@
     }
   }
 
-  /** After a file is loaded onto the map, ask whether to also save it to the library. */
-  async function importMission(loadedWps: Waypoint[], suggestedName: string) {
+  const askImport = () => confirmDialog.show({
+    title: $t('missionMgr.importTitle'),
+    message: $t('missionMgr.importMsg'),
+    buttons: [
+      { label: $t('missionMgr.importMapOnly'), value: 'map' },
+      { label: $t('missionMgr.importDb'), value: 'db', primary: true },
+    ],
+  });
+
+  /** The question comes first; "Library" leaves the map alone. A set is combined by the editor only, so
+   *  its "Library" loads it too. */
+  async function importInavFile(path: string, suggestedName: string) {
+    const file = await missionReadFile(path);
+    const ans = await askImport();
+    if (ans == null) return;
+    if (ans === 'db' && missionSetSize(file.waypoints) <= 1) {
+      if (!(await findLibraryMission(file.waypoints, dbPath()).catch(() => null))) {
+        // The home a load would give it, minus the live FC home.
+        const fw = file.waypoints.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
+        const home = file.home ? { lat: file.home.lat, lng: file.home.lon } : fw ? { lat: toDeg(fw.lat), lng: toDeg(fw.lon) } : null;
+        const id = await missionDbSave(await buildMissionInput(file.waypoints, { name: suggestedName, home }), dbPath());
+        void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
+      }
+      await reload();
+      statusMessage = $t('missionMgr.imported');
+      return;
+    }
+    if (!(await ensureSystemForFormat('inav'))) return;
+    const wps = await missionLoadFile(path, confirmReplaceAll);
+    if (wps) await importMission(wps, suggestedName, ans === 'db');
+  }
+
+  /** After a file is loaded onto the map: link it to its library entry, or (`toLibrary`) save it there. */
+  async function importMission(loadedWps: Waypoint[], suggestedName: string, toLibrary: boolean) {
     const markDb = () => (missionSetSize(loadedWps) > 1 ? markAllMissionsSynced('db') : markMissionSynced('db'));
     const entry = await findLibraryMission(loadedWps, dbPath()).catch(() => null);
     const existingId = entry?.id ?? null;
@@ -367,16 +399,7 @@
       loadedMissionId.set(entry.id);
       markDb();
     };
-    const ans = await confirmDialog.show({
-      title: $t('missionMgr.importTitle'),
-      message: $t('missionMgr.importMsg'),
-      buttons: [
-        { label: $t('missionMgr.importMapOnly'), value: 'map' },
-        { label: $t('missionMgr.importDb'), value: 'db', primary: true },
-      ],
-    });
-    if (ans == null) return;
-    if (ans === 'db') {
+    if (toLibrary) {
       if (existingId != null) {
         await adoptEntry();
       } else {
@@ -396,14 +419,7 @@
 
   async function importArduMission(wps: ArduWaypoint[], suggestedName: string, system: 'ardupilot' | 'px4' = 'ardupilot', vehicleClass: VehicleClass | null = null, home: { lat: number; lon: number } | null = null) {
     const existingId = await findArduLibraryMissionId(wps, dbPath()).catch(() => null);
-    const ans = await confirmDialog.show({
-      title: $t('missionMgr.importTitle'),
-      message: $t('missionMgr.importMsg'),
-      buttons: [
-        { label: $t('missionMgr.importMapOnly'), value: 'map' },
-        { label: $t('missionMgr.importDb'), value: 'db', primary: true },
-      ],
-    });
+    const ans = await askImport();
     if (ans == null) return;
     if (ans === 'db') {
       if (existingId == null) {
@@ -457,8 +473,7 @@
         const text = await readText();
         await importArduMission(parseWaypoints(text), stem || autoMissionName(), 'ardupilot', null, waypointsHomePosition(text));
       } else {
-        const wps = await missionLoadFile(path, confirmReplaceAll);
-        if (wps) await importMission(wps, stem || autoMissionName());
+        await importInavFile(path, stem || autoMissionName());
       }
     } catch (e) {
       statusMessage = $t('missionMgr.importFailed', { values: { error: String(e) } });
