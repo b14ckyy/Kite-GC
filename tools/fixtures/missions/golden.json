@@ -1155,6 +1155,185 @@
       }
     }
   },
+  "(ardu-group-move)": {
+    "first located group, down by three": {
+      "order": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        2,
+        3,
+        9,
+        10,
+        11
+      ],
+      "unchanged": false
+    },
+    "group without an anchor, behind the next one": {
+      "order": [
+        2,
+        3,
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "unchanged": false
+    },
+    "in front of itself": {
+      "order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "unchanged": true
+    },
+    "in front of the next group": {
+      "order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "unchanged": true
+    },
+    "interleaved, first group to the end": {
+      "order": [
+        3,
+        5,
+        6,
+        1,
+        2,
+        4
+      ],
+      "unchanged": false
+    },
+    "interleaved, in front of the next group": {
+      "order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "unchanged": true
+    },
+    "interleaved, second group up": {
+      "order": [
+        3,
+        5,
+        1,
+        2,
+        4,
+        6
+      ],
+      "unchanged": false
+    },
+    "last group, in front of the group without an anchor": {
+      "order": [
+        9,
+        10,
+        11,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "unchanged": false
+    },
+    "leading tag, down by one": {
+      "order": [
+        1,
+        2,
+        3,
+        8,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11
+      ],
+      "unchanged": false
+    },
+    "leading tag, up by one": {
+      "order": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        2,
+        3,
+        8,
+        9,
+        10,
+        11
+      ],
+      "unchanged": false
+    },
+    "out of range": {
+      "order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "unchanged": true
+    },
+    "trailing modifiers, to the end": {
+      "order": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        2,
+        3
+      ],
+      "unchanged": false
+    }
+  },
   "(ardu-plan-edges)": {
     "broken JSON": {
       "parsePlanFile": {

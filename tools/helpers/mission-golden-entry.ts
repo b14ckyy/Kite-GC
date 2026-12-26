@@ -11,7 +11,7 @@ import {
   missionSetSize, normalizeSlot, splitMultiMission, toDeg, type Waypoint,
 } from '$lib/stores/mission';
 import {
-  detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass,
+  detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass, moveArduGroup,
   parsePlanFile, parseWaypoints, planFirmwareTarget, planHomePosition, planVehicleClass,
   serializeWaypointFile, serializeWaypoints, waypointsHomePosition, wplHome,
   type ArduWaypoint, type WplHome,
@@ -289,6 +289,34 @@ function arduAnchor(): Section {
   };
 }
 
+// Each item's altitude is its name: the result lists the order as altitudes.
+function arduGroupMove(): Section {
+  const named = (command: number, name: number) => item(command, 0, 0, name);
+  const { NAV_WAYPOINT: W, DO_CHANGE_SPEED: S, JUMP_TAG: T, DO_JUMP: J, DO_SET_SERVO: X } = CMD;
+  // Groups: [1] without an anchor · [2,3] · [4,5,6,7] with a leading tag · [8] · [9,10,11] with a leading tag.
+  const mission = [named(S, 1), named(W, 2), named(X, 3), named(T, 4), named(W, 5), named(X, 6), named(X, 7), named(W, 8), named(T, 9), named(W, 10), named(J, 11)];
+  // A tag followed by a modifier: the modifier belongs to the waypoint before the tag.
+  const interleaved = [named(W, 1), named(X, 2), named(T, 3), named(X, 4), named(W, 5), named(W, 6)];
+  const cases: Record<string, [ArduWaypoint[], number, number]> = {
+    'leading tag, up by one': [mission, 2, 1],
+    'leading tag, down by one': [mission, 2, 4],
+    'trailing modifiers, to the end': [mission, 1, 5],
+    'last group, in front of the group without an anchor': [mission, 4, 0],
+    'first located group, down by three': [mission, 1, 4],
+    'group without an anchor, behind the next one': [mission, 0, 2],
+    'in front of itself': [mission, 2, 2],
+    'in front of the next group': [mission, 2, 3],
+    'out of range': [mission, 5, 0],
+    'interleaved, second group up': [interleaved, 1, 0],
+    'interleaved, first group to the end': [interleaved, 0, 3],
+    'interleaved, in front of the next group': [interleaved, 0, 1],
+  };
+  return Object.fromEntries(Object.entries(cases).map(([k, [wps, from, before]]) => {
+    const out = moveArduGroup(wps, from, before);
+    return [k, { unchanged: out === wps, order: out.map((w) => w.alt) }];
+  }));
+}
+
 function wplEdges(mpText: string): Section {
   const texts: Record<string, string> = {
     'line 0 with nan parameters is an item':
@@ -425,6 +453,7 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   out['(ardu-catalog)'] = arduCatalog();
   out['(ardu-vehicle)'] = arduVehicle();
   out['(ardu-anchor)'] = arduAnchor();
+  out['(ardu-group-move)'] = arduGroupMove();
   out['(ardu-wpl-edges)'] = wplEdges(read('mp-style.waypoints'));
   out['(ardu-plan-edges)'] = planEdges();
   out['(inav-basics)'] = await inavBasics();

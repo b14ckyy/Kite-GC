@@ -22,7 +22,7 @@
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduVehicleClass,
     arduSelectWpSingle, arduToggleWpSelection, arduClearWpSelection,
     arduUpdateWp, arduRemoveWp, arduAddWp, arduReplaceWps, arduTranslateWps, arduLaunchPoint,
-    groupArduMission, groupEndIndex, type ArduGroup,
+    groupArduMission, groupEndIndex, moveArduGroup, type ArduGroup,
     MAV_CMD_NAV_WAYPOINT,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     type ArduWaypoint, type MavFrame, arduTempEditWp, arduWpListPick,
@@ -257,7 +257,7 @@
     return addModifierSelect(opts);
   }
 
-  function buildGroupEditorHtml(group: ArduGroup, total: number, vehicle: VehicleClass): string {
+  function buildGroupEditorHtml(group: ArduGroup, groupPos: number, groupCount: number, vehicle: VehicleClass): string {
     const wp = group.anchor!;
     const idx = group.anchorIdx;
     const def = cmdDef(wp.command);
@@ -296,7 +296,7 @@
 
     html += addModSelectHtml(vehicle);
     html += actionsHtml({
-      disableUp: idx <= 0, disableDown: idx >= total - 1,
+      disableUp: groupPos <= 0, disableDown: groupPos >= groupCount - 1,
       upTitle: $t('missionLayer.moveUp'), downTitle: $t('missionLayer.moveDown'), removeTitle: $t('missionLayer.removeWp'),
     });
     html += `</div>`;
@@ -318,22 +318,15 @@
   }
 
   function moveGroup(group: ArduGroup, dir: -1 | 1) {
-    const groups = groupArduMission(get(arduMission));
+    const wps = get(arduMission);
+    const groups = groupArduMission(wps);
     const gi = groups.findIndex(g => g.anchorIdx === group.anchorIdx);
-    const target = gi + dir;
-    if (gi < 0 || target < 0 || target >= groups.length) return;
-    const order = [...groups];
-    const [moved] = order.splice(gi, 1);
-    order.splice(target, 0, moved);
-    const flat: ArduWaypoint[] = [];
-    let newAnchor = -1;
-    for (const g of order) {
-      if (g === moved) newAnchor = flat.length;
-      if (g.anchor) flat.push(g.anchor);
-      for (const m of g.modifiers) flat.push(m.wp);
-    }
-    arduReplaceWps(flat);
-    reselect(newAnchor);
+    if (gi < 0 || gi + dir < 0 || gi + dir >= groups.length) return;
+    const next = moveArduGroup(wps, gi, dir < 0 ? gi - 1 : gi + 2);
+    if (next === wps) return;
+    const anchor = groups[gi].anchor;
+    arduReplaceWps(next);
+    reselect(anchor ? next.indexOf(anchor) : -1);
   }
 
   /** Re-point the editor after a structural edit; a view-mode edit follows it. */
@@ -721,7 +714,7 @@
       anchorBound.popup = anchored(g.anchorIdx);
       renderEditorPopup(
         map, popupState, g.anchorIdx, anchorLatLng,
-        buildGroupEditorHtml(g, wps.length, vehicle),
+        buildGroupEditorHtml(g, groups.indexOf(g), groups.length, vehicle),
         (popup) => attachGroupEditorEvents(popup, g),
         {
           // Leaflet's autoPan only fits the popup into the map container, which spans the full

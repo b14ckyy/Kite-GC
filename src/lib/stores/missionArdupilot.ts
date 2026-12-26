@@ -327,24 +327,36 @@ export function arduTranslateWps(indices: ReadonlySet<number>, dLat1e7: number, 
   if (lp) arduLaunchPoint.set({ lat: lp.lat + dLat1e7 / 1e7, lon: wrapLng(lp.lon + dLon1e7 / 1e7) });
 }
 
-/** Move a whole group (a location command + its trailing modifiers) so that it lands where the group
- *  anchored at `toAnchorIdx` currently starts (`after` = behind that group instead). List drag-reorder. */
+/** Moves group `from` with all its items (leading tags included, internal order kept) in front of the first item
+ *  of group `before` (`groups.length` = to the end); every other item keeps its order. A group's items need not
+ *  be contiguous (a tag followed by a modifier). Returns `wps` itself when the group keeps its place. */
+export function moveArduGroup(wps: ArduWaypoint[], from: number, before: number): ArduWaypoint[] {
+  const groups = groupArduMission(wps);
+  if (from < 0 || from >= groups.length || before < 0 || before > groups.length) return wps;
+  if (before === from || before === from + 1) return wps;
+  const g = groups[from];
+  const moved = new Set(g.modifiers.map((m) => m.idx));
+  if (g.anchorIdx >= 0) moved.add(g.anchorIdx);
+  const t = groups[before];
+  const first = t ? Math.min(t.anchorIdx < 0 ? Infinity : t.anchorIdx, ...t.modifiers.map((m) => m.idx)) : wps.length;
+  const block = wps.filter((_, i) => moved.has(i));
+  const head = wps.filter((_, i) => !moved.has(i) && i < first);
+  const tail = wps.filter((_, i) => !moved.has(i) && i >= first);
+  return [...head, ...block, ...tail];
+}
+
+/** List drag-reorder: the group anchored at `fromAnchorIdx` lands in front of the one at `toAnchorIdx`
+ *  (`after` = behind it). One undo step. */
 export function arduMoveGroup(fromAnchorIdx: number, toAnchorIdx: number, after = false): void {
   if (fromAnchorIdx === toAnchorIdx) return;
   const wps = get(arduMission);
   const groups = groupArduMission(wps);
-  const from = groups.find(g => g.anchorIdx === fromAnchorIdx);
-  const to = groups.find(g => g.anchorIdx === toAnchorIdx);
-  if (!from || !to) return;
-  const fromStart = from.anchorIdx;
-  const fromEnd = groupEndIndex(from); // exclusive
-  const block = wps.slice(fromStart, fromEnd);
-  const rest = [...wps.slice(0, fromStart), ...wps.slice(fromEnd)];
-  let insertAt = after ? groupEndIndex(to) : to.anchorIdx;
-  if (insertAt > fromStart) insertAt -= block.length; // indices shift once the block is pulled out
-  if (insertAt < 0 || insertAt > rest.length) return;
-  arduRecordUndo();
-  arduSetEdited([...rest.slice(0, insertAt), ...block, ...rest.slice(insertAt)]);
+  const from = groups.findIndex(g => g.anchorIdx === fromAnchorIdx);
+  const to = groups.findIndex(g => g.anchorIdx === toAnchorIdx);
+  if (from < 0 || to < 0) return;
+  const next = moveArduGroup(wps, from, after ? to + 1 : to);
+  if (next === wps) return;
+  arduReplaceWps(next);
   arduClearWpSelection();
 }
 
