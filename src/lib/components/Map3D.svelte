@@ -48,7 +48,8 @@
   import { guidedClickArmed, mapClickOwnedByEditor, guidedTargetMultirotor, sendGuidedTarget } from "$lib/controllers/guidedClick";
   import GuidedTargetForm from "$lib/components/control/GuidedTargetForm.svelte";
   import { matchActiveMode } from "$lib/helpers/mavModes";
-  import { detectVehicleClass, arduMissionsByVehicle } from "$lib/stores/missionArdupilot";
+  import { detectVehicleClass, arduMissionsByVehicle, arduParkedLaunch } from "$lib/stores/missionArdupilot";
+  import { vehicleSystem } from "$lib/helpers/fleetStatus";
   import { vehicleColor } from "$lib/helpers/vehicleColors";
   import { connection, type ConnectionStatus } from "$lib/stores/connection";
   import { settings } from "$lib/stores/settings";
@@ -99,7 +100,7 @@
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
   import { arduWpIconSpec, arduTakeoffStandInSpec } from "$lib/helpers/missionIconsArdupilot";
   import { arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from "$lib/stores/arduTakeoffAnchor";
-  import { arduPosContext, arduMarkerPos, arduMissionPoints, firstTakeoffPos, anchorChanged, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback } from "$lib/helpers/arduTakeoffAnchor";
+  import { arduPosContext, arduItemPos, arduMarkerPos, arduMissionPoints, firstTakeoffPos, anchorChanged, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback } from "$lib/helpers/arduTakeoffAnchor";
   import { MISSION_PATH_COLOR } from "$lib/helpers/missionIconPrimitives";
   import { autopilotSystem, type AutopilotSystem } from "$lib/stores/autopilotContext";
   import { frameMissionSignal, frameFleetSignal, onWaypointFocus, type WaypointFocus } from "$lib/stores/mapCamera";
@@ -2361,20 +2362,26 @@
         } else {
           fleet3dRemove(rec, ['home']);
         }
-        // Planned mission (read-only): route line + numbered dots in the vehicle colour. Relative
-        // altitudes are stacked on the vehicle's home (or the ground when no home is known).
+        // Planned mission (read-only): route line + numbered dots in the vehicle colour. Relative altitudes are
+        // stacked on the vehicle's home (or the ground when no home is known). Positions as on the 2D map:
+        // ArduPilot take-offs at the FC home, else at the start point parked with the plan.
         {
           const wps = fleet3dMissions.get(v.vehicleId) ?? [];
-          const homeAlt = fleet3dHomes.get(v.vehicleId)?.alt ?? 0;
+          const fh = fleet3dHomes.get(v.vehicleId);
+          const homeAlt = fh?.alt ?? 0;
+          const ctx = arduPosContext(vehicleSystem(v) ?? 'ardupilot', wps, fh ? { lat: fh.lat, lon: fh.lon, kind: 'home' } : null,
+            { planned: arduParkedLaunch(v.vehicleId), replayHome: null });
           const pts: { n: number; pos: Cesium.Cartesian3 }[] = [];
           let n = 0;
-          for (const wp of wps) {
+          for (let i = 0; i < wps.length; i++) {
+            const wp = wps[i];
             if (!cmdHasLocation(wp.command)) continue;
             n++;
-            if (wp.lat === 0 && wp.lon === 0) continue;
+            const p = arduItemPos(wps, i, ctx);
+            if (!p) continue;
             const relative = wp.frame === 3 || wp.frame === 10; // home-relative / terrain (MavFrame = 0 | 3 | 10)
             const wpAlt = relative ? homeAlt + wp.alt : wp.alt;
-            pts.push({ n, pos: Cesium.Cartesian3.fromDegrees(wp.lon / 1e7, wp.lat / 1e7, Math.max(wpAlt + geoidOffset, 0)) });
+            pts.push({ n, pos: Cesium.Cartesian3.fromDegrees(p.lon, p.lat, Math.max(wpAlt + geoidOffset, 0)) });
           }
           const key = `${color}|${pts.map((p) => `${p.n}:${p.pos.x.toFixed(1)},${p.pos.y.toFixed(1)},${p.pos.z.toFixed(1)}`).join(';')}`;
           if (rec.missionKey !== key) {
@@ -5270,7 +5277,8 @@
   function arduAltInputSig(wps: ArduWaypoint[], anchor: ArduTakeoffAnchor | null, fb: ArduTakeoffFallback | null): string {
     const h = curHome3d;
     const conn = get(connection).status === 'connected' ? 1 : 0;
-    const parts: string[] = [`H${h.set ? 1 : 0},${h.source},${h.lat.toFixed(7)},${h.lon.toFixed(7)},${h.alt},${homeShift3d}`, `C${conn}`];
+    // The system is an input: it decides where a take-off is.
+    const parts: string[] = [`S${curAutopilotSystem}`, `H${h.set ? 1 : 0},${h.source},${h.lat.toFixed(7)},${h.lon.toFixed(7)},${h.alt},${homeShift3d}`, `C${conn}`];
     if (anchor) parts.push(`A${anchor.kind},${anchor.lat.toFixed(7)},${anchor.lon.toFixed(7)}`);
     if (fb?.planned) parts.push(`P${fb.planned.lat.toFixed(7)},${fb.planned.lon.toFixed(7)}`);
     if (fb?.replayHome) parts.push(`R${fb.replayHome.lat.toFixed(7)},${fb.replayHome.lon.toFixed(7)}`);
@@ -5361,7 +5369,7 @@
       }
     }
 
-    // Flight-path legs; a leg touching a takeoff is dashed (its position is an anchor estimate).
+    // A leg touching a take-off is dashed: on ArduPilot its position is an anchor estimate.
     for (let s = 0; s < fp.length - 1; s++) {
       const loose = cmdIsTakeoff(wps[fpIdx[s]]?.command) || cmdIsTakeoff(wps[fpIdx[s + 1]]?.command);
       model.lines.push({ positions: [fp[s], fp[s + 1]], color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: loose });
