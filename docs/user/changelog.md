@@ -877,7 +877,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Airspace Manager: RC fields were missing on the 3D map**, whatever their 3D switch said. They
       show there now, within the airfield range, with the badge of the 2D map. [#426]
     - **ArduPilot / PX4 mission distance.** A take-off without coordinates added a leg from 0° / 0°, and
-      VTOL, spline, loiter-to-altitude and payload items were left out, also in the library preview. [#PRNUM]
+      VTOL, spline, loiter-to-altitude and payload items were left out, also in the library preview. [#468]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
@@ -1340,3 +1340,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#449]: https://github.com/b14ckyy/Kite-GC/pull/449
 [#452]: https://github.com/b14ckyy/Kite-GC/pull/452
 [#460]: https://github.com/b14ckyy/Kite-GC/pull/460
+[#468]: https://github.com/b14ckyy/Kite-GC/pull/468
