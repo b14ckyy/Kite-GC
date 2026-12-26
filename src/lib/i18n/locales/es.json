@@ -1764,7 +1764,6 @@
     "systemSwitchCancel": "Cancelar",
     "systemSwitchDisconnect": "Desconectar",
     "systemSwitchChooseBody": "¿Qué debe pasar con la misión actual de {from}?",
-    "switchConvert": "Convertir a {to}",
     "switchKeep": "Mantener en memoria",
     "switchClear": "Borrar y cambiar"
   },

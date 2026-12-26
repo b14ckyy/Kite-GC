@@ -487,12 +487,6 @@ export function cmdStandaloneCoordinate(id: number): boolean {
   return BY_ID.get(id)?.standaloneCoordinate === true;
 }
 
-/** A non-location command — i.e. an INAV-modifier-style "action" item (no map marker, no flight path). */
-export function cmdIsModifier(id: number): boolean {
-  const d = BY_ID.get(id);
-  return !d || !d.specifiesCoordinate;
-}
-
 export function cmdIsLoiter(id: number): boolean { return BY_ID.get(id)?.isLoiter === true; }
 export function cmdIsTakeoff(id: number): boolean { return BY_ID.get(id)?.isTakeoff === true; }
 

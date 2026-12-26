@@ -1764,7 +1764,6 @@
     "systemSwitchCancel": "Zrušiť",
     "systemSwitchDisconnect": "Odpojiť",
     "systemSwitchChooseBody": "Čo sa má stať s aktuálnou misiou {from}?",
-    "switchConvert": "Previesť na {to}",
     "switchKeep": "Ponechať v pamäti",
     "switchClear": "Vymazať a prepnúť"
   },

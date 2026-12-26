@@ -64,11 +64,6 @@ impl MissionStore {
         self.inner.lock().unwrap().update(index, wp);
     }
 
-    /// Reorder waypoint
-    pub fn reorder(&self, from: usize, to: usize) {
-        self.inner.lock().unwrap().reorder(from, to);
-    }
-
     /// Set mission info (from MSP_WP_GETINFO)
     pub fn set_info(&self, info: MissionInfo) {
         self.inner.lock().unwrap().info = info;

@@ -49,20 +49,6 @@ export interface ArduWaypoint {
   autocontinue: boolean;
 }
 
-export const MAV_CMD_LABELS: Record<number, string> = {
-  [MAV_CMD_NAV_WAYPOINT]:          'Waypoint',
-  [MAV_CMD_NAV_LOITER_UNLIM]:      'Loiter ∞',
-  [MAV_CMD_NAV_LOITER_TURNS]:      'Loiter Turns',
-  [MAV_CMD_NAV_LOITER_TIME]:       'Loiter Time',
-  [MAV_CMD_NAV_RETURN_TO_LAUNCH]:  'RTL',
-  [MAV_CMD_NAV_LAND]:              'Land',
-  [MAV_CMD_NAV_TAKEOFF]:           'Takeoff',
-  [MAV_CMD_DO_JUMP]:               'Jump',
-  [MAV_CMD_DO_CHANGE_SPEED]:       'Change Speed',
-  [MAV_CMD_DO_SET_ROI]:            'Set ROI',
-  [MAV_CMD_CONDITION_DELAY]:       'Delay',
-};
-
 export const MAV_CMD_SHORT: Record<number, string> = {
   [MAV_CMD_NAV_WAYPOINT]:          'WPT',
   [MAV_CMD_NAV_LOITER_UNLIM]:      'LTR∞',
@@ -90,13 +76,6 @@ const COMMANDS_WITH_LOCATION = new Set([
 
 export function arduHasLocation(cmd: number): boolean {
   return COMMANDS_WITH_LOCATION.has(cmd);
-}
-
-/** Commands that show a loiter circle on the map */
-export function arduIsLoiter(cmd: number): boolean {
-  return cmd === MAV_CMD_NAV_LOITER_UNLIM ||
-         cmd === MAV_CMD_NAV_LOITER_TURNS ||
-         cmd === MAV_CMD_NAV_LOITER_TIME;
 }
 
 // ── Stores ────────────────────────────────────────────────────────────
@@ -457,16 +436,6 @@ export function arduUpdateWp(index: number, wp: ArduWaypoint): void {
   arduRecordUndo();
   const next = [...get(arduMission)];
   next[index] = wp;
-  arduSetEdited(next);
-}
-
-export function arduMoveWp(from: number, to: number): void {
-  const wps = get(arduMission);
-  if (from < 0 || to < 0 || from >= wps.length || to >= wps.length) return;
-  arduRecordUndo();
-  const next = [...wps];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
   arduSetEdited(next);
 }
 

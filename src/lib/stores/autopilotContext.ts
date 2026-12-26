@@ -5,11 +5,10 @@ import { writable, derived, get, type Readable } from 'svelte/store';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import {
-  mission, missionResetMemory, resetMultiMission, getTotalWpCount,
-  selectedWpIndex, MAX_WAYPOINTS_TOTAL,
+  missionResetMemory, resetMultiMission, getTotalWpCount,
+  selectedWpIndex,
 } from './mission';
 import { arduMission, arduMissionClear, arduSelectedWpIndex, arduSetLaunchSystem } from './missionArdupilot';
-import { inavToArdu, arduToInav } from '../helpers/missionConverter';
 import { exitPatternMode } from './surveyPattern.svelte';
 
 export type AutopilotSystem = 'inav' | 'ardupilot' | 'px4';
@@ -71,14 +70,11 @@ export function setAutopilotSystem(system: AutopilotSystem): void {
   _applySwitch(system);
 }
 
-export function confirmSystemSwitch(action: 'keep' | 'clear' | 'convert' = 'clear'): void {
+export function confirmSystemSwitch(action: 'keep' | 'clear' = 'clear'): void {
   const pending = get(_pendingSwitch);
   if (!pending) return;
 
-  if (action === 'convert') {
-    _convertMission(pending.from, pending.to);
-  }
-  if (action === 'clear' || action === 'convert') {
+  if (action === 'clear') {
     _clearSourceMission(pending.from);
   }
 
@@ -107,27 +103,6 @@ function _clearSourceMission(from: AutopilotSystem): void {
   } else {
     arduMissionClear();
     arduSelectedWpIndex.set(-1);
-  }
-}
-
-function _convertMission(from: AutopilotSystem, to: AutopilotSystem): void {
-  if (from === 'inav') {
-    const wps = get(mission).waypoints;
-    if (wps.length > 0) {
-      arduMission.set(inavToArdu(wps));
-      arduSelectedWpIndex.set(-1);
-    }
-  } else {
-    const wps = get(arduMission);
-    if (wps.length > 0) {
-      const converted = arduToInav(wps);
-      mission.set({
-        waypoints: converted,
-        info: { max_waypoints: MAX_WAYPOINTS_TOTAL, is_valid: true, wp_count: converted.length },
-        dirty: true,
-      });
-      selectedWpIndex.set(-1);
-    }
   }
 }
 

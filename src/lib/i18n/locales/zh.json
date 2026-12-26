@@ -1764,7 +1764,6 @@
     "systemSwitchCancel": "取消",
     "systemSwitchDisconnect": "断开",
     "systemSwitchChooseBody": "当前 {from} 任务应如何处理？",
-    "switchConvert": "转换为 {to}",
     "switchKeep": "保留在内存中",
     "switchClear": "清除并切换"
   },

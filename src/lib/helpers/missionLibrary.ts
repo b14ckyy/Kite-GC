@@ -71,12 +71,6 @@ export async function rehashAglMissions(dbPath: string): Promise<void> {
   }
 }
 
-/** The library mission id matching these waypoints by content hash, or null (no match).
- *  Used by the import flow to set `loadedMissionId` when an imported mission already exists. */
-export async function findLibraryMissionId(wps: Waypoint[], dbPath: string): Promise<number | null> {
-  return (await findLibraryMission(wps, dbPath))?.id ?? null;
-}
-
 /** The library entry of these waypoints and its own waypoint list — which differs from `wps` where the
  *  entry holds AGL waypoints and `wps` is the resolved form (`sameForm` false). */
 export async function findLibraryMission(

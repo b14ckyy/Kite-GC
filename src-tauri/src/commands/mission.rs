@@ -39,12 +39,6 @@ struct MissionTransferProgress {
 const MISSION_DOWNLOAD_PROGRESS: &str = "mission-download-progress";
 const MISSION_UPLOAD_PROGRESS: &str = "mission-upload-progress";
 
-/// Get the current mission snapshot
-#[tauri::command]
-pub fn mission_get(store: State<'_, MissionStore>) -> Mission {
-    store.snapshot()
-}
-
 /// Clear the current mission
 #[tauri::command]
 pub fn mission_clear(store: State<'_, MissionStore>) {
@@ -149,13 +143,6 @@ pub fn mission_update_wp(
     store.snapshot()
 }
 
-/// Reorder a waypoint from one index to another
-#[tauri::command]
-pub fn mission_reorder_wp(from: usize, to: usize, store: State<'_, MissionStore>) -> Mission {
-    store.reorder(from, to);
-    store.snapshot()
-}
-
 /// Download mission from FC via MSP
 /// Runs on a blocking worker (`with_msp_blocking`) — each MSP_WP request blocks on the scheduler, so a
 /// large mission over a slow telemetry link would otherwise freeze the UI / park an async worker.
@@ -209,56 +196,6 @@ pub fn mission_fc_info(state: State<'_, AppState>) -> Result<MissionInfo, String
         let info_payload = handle.msp_request(MSP_WP_GETINFO, &[])?;
         codec::decode_wp_getinfo(&info_payload)
     })
-}
-
-/// Upload mission to FC via MSP (AGL waypoints resolved to AMSL first)
-#[tauri::command]
-pub async fn mission_upload(
-    save_eeprom: bool,
-    app: tauri::AppHandle,
-    store: State<'_, MissionStore>,
-    terrain: State<'_, TerrainProvider>,
-) -> Result<Mission, String> {
-    let mission = store.snapshot();
-    if mission.waypoints.is_empty() {
-        return Err("No waypoints to upload".into());
-    }
-
-    // Resolve AGL → AMSL before touching the serial handle (async terrain lookup).
-    let resolved = resolve_agl(&mission, &terrain).await?;
-
-    with_msp_blocking(&app, move |app, handle| {
-        let store = app.state::<MissionStore>();
-        let total = resolved.waypoints.len();
-        log::info!("MSP mission upload start: {total} waypoints, save_eeprom={save_eeprom}");
-
-        // Upload each waypoint, emitting live "x of n" progress (mirrors the download counter).
-        let _ = app.emit(MISSION_UPLOAD_PROGRESS, MissionTransferProgress { current: 0, total: total as u16 });
-        for (i, wp) in resolved.waypoints.iter().enumerate() {
-            log::debug!("MSP upload WP {}/{}: {wp:?}", i + 1, total);
-            let payload = codec::encode_wp(wp);
-            handle.msp_request(MSP_SET_WP, &payload)?;
-            let _ = app.emit(MISSION_UPLOAD_PROGRESS, MissionTransferProgress { current: (i + 1) as u16, total: total as u16 });
-        }
-
-        // Optional: save to EEPROM (mission ID byte reserved → 0).
-        if save_eeprom {
-            handle.msp_request(MSP_WP_MISSION_SAVE, &[0])?;
-        }
-
-        // Verify by reading back mission info
-        let info_payload = handle.msp_request(MSP_WP_GETINFO, &[])?;
-        let info = codec::decode_wp_getinfo(&info_payload)?;
-        log::info!(
-            "MSP mission upload complete: FC reports valid={} wpCount={}{}",
-            info.is_valid, info.wp_count, if save_eeprom { " (EEPROM saved)" } else { "" }
-        );
-        store.set_info(info);
-        store.mark_clean();
-
-        Ok(store.snapshot())
-    })
-    .await
 }
 
 /// One INAV multi-mission list, numbered through. INAV ends a mission on 0xA5 only: a stray one inside is
@@ -424,22 +361,6 @@ pub async fn mission_resolve_agl(
         }
     }
     Ok(out)
-}
-
-/// Export mission as MW XML string (AGL waypoints resolved to AMSL).
-/// `home` is the planning-time launch point [lat, lon], written as <mwp> meta.
-#[tauri::command]
-pub async fn mission_export_xml(
-    home: Option<(f64, f64)>,
-    store: State<'_, MissionStore>,
-    terrain: State<'_, TerrainProvider>,
-) -> Result<String, String> {
-    let mission = store.snapshot();
-    let mut resolved = resolve_agl(&mission, &terrain).await?;
-    if let Some((lat, lon)) = home {
-        resolved.home = Some(HomePt { lat, lon });
-    }
-    Ok(mission_to_xml(&resolved))
 }
 
 /// Export a *library* mission (given its canonical waypoints JSON) to a `.mission` file, without

@@ -260,16 +260,6 @@ impl Mission {
         }
     }
 
-    /// Move waypoint from one index to another
-    pub fn reorder(&mut self, from: usize, to: usize) {
-        if from < self.waypoints.len() && to < self.waypoints.len() && from != to {
-            let wp = self.waypoints.remove(from);
-            self.waypoints.insert(to, wp);
-            self.renumber();
-            self.dirty = true;
-        }
-    }
-
     /// Update a waypoint at index
     pub fn update(&mut self, index: usize, wp: Waypoint) {
         if index < self.waypoints.len() {

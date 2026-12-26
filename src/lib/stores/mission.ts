@@ -547,7 +547,7 @@ export function missionResetMemory(): void {
 // is intentionally excluded — it is not part of what gets uploaded to the FC.
 //
 // One snapshot = one user action. The primitive mutators (add/insert/remove/
-// update/reorder/clear) record a step automatically via pushUndo(). Multi-step
+// update/clear) record a step automatically via pushUndo(). Multi-step
 // actions (batch edit/delete, move, pattern append, terrain correction) wrap
 // their primitives in beginUndoGroup()/endUndoGroup() so the whole action
 // collapses into a single undo step.
@@ -665,13 +665,6 @@ export function clearUndoHistory(): void {
 }
 
 // ── Backend Sync ────────────────────────────────────────────────────
-
-/** Fetch current mission from backend */
-export async function missionGet(): Promise<Mission> {
-  const m = await invoke<Mission>('mission_get');
-  mission.set(m);
-  return m;
-}
 
 /** Replace ALL waypoints of the active mission in one backend call, preserving
  *  every field (including alt_mode). Used by undo/redo restore. */
@@ -828,14 +821,6 @@ export async function missionUpdateWp(
     flag: wp.flag,
     altMode: wp.alt_mode,
   });
-  mission.set(m);
-  return m;
-}
-
-/** Reorder a waypoint */
-export async function missionReorderWp(from: number, to: number): Promise<Mission> {
-  pushUndo();
-  const m = await invoke<Mission>('mission_reorder_wp', { from, to });
   mission.set(m);
   return m;
 }
@@ -1001,11 +986,6 @@ export function applyMissionLaunchDefault(m: Mission, embeddedHome?: { lat: numb
   const fw = m.waypoints.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
   if (fw) launchPoint.set({ lat: toDeg(fw.lat), lng: toDeg(fw.lon) });
   else if (resetLaunch) launchPoint.set(null); // fresh load with no usable reference → drop the stale launch
-}
-
-/** Export mission as XML string (includes the launch point as <mwp> meta) */
-export async function missionExportXml(): Promise<string> {
-  return invoke<string>('mission_export_xml', { home: launchHomeArg() });
 }
 
 /** Asked before a file with several missions replaces slots that hold waypoints; false keeps the map. */

@@ -1764,7 +1764,6 @@
     "systemSwitchCancel": "Отказ",
     "systemSwitchDisconnect": "Прекъсни връзката",
     "systemSwitchChooseBody": "Какво трябва да се случи с текущата мисия {from}?",
-    "switchConvert": "Преобразувай в {to}",
     "switchKeep": "Запази в паметта",
     "switchClear": "Изчисти и превключи"
   },

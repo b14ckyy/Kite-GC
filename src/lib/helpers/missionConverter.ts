@@ -26,6 +26,7 @@ function frameToAltMode(frame: MavFrame): number {
 
 // ── INAV → ArduPilot ──────────────────────────────────────────────────
 
+/** Dormant, like `arduToInav`: kept for a later conversion feature, never used at a system switch. */
 export function inavToArdu(wps: Waypoint[]): ArduWaypoint[] {
   return wps
     .filter(wp => wp.action !== WpAction.SetHead) // no ArduPilot equivalent
