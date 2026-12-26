@@ -4,8 +4,8 @@
 import { writable, derived, get, type Readable } from 'svelte/store';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
-import { missionWipe, getTotalWpCount } from './mission';
-import { arduMission, arduWipe, arduSetLaunchSystem } from './missionArdupilot';
+import { missionWipe, getTotalWpCount, editMode } from './mission';
+import { arduMission, arduWipe, arduSetLaunchSystem, arduEditMode } from './missionArdupilot';
 import { exitPatternMode } from './surveyPattern.svelte';
 
 export type AutopilotSystem = 'inav' | 'ardupilot' | 'px4';
@@ -84,10 +84,11 @@ export function cancelSystemSwitch(): void {
 }
 
 function _applySwitch(system: AutopilotSystem): void {
-  // A system switch cancels any in-progress survey pattern: the pattern panel + its map preview are
-  // per-system, so leaving `isActive` set would desync the freshly-mounted panel (normal WP list shown
-  // while editing stays "blocked") and leave a stale preview on the map.
+  // Survey pattern and edit mode belong to the editor being left: kept, they block map clicks (Fly Here)
+  // and come back with it. Off before the set, so no subscriber of the system sees a stale flag.
   exitPatternMode();
+  editMode.set(false);
+  arduEditMode.set(false);
   _system.set(system);
   settings.patch({ lastAutopilotSystem: system });
 }
