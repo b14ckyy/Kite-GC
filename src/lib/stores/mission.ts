@@ -745,6 +745,7 @@ export async function missionLoadLibrary(wps: Waypoint[]): Promise<Mission> {
   if (segments.length <= 1) {
     const m = await missionSetWaypoints(wps);
     clearWpSelection();
+    clearUndoHistory();
     markMissionSynced('db');
     return m;
   }
