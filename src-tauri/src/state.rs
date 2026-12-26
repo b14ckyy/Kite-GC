@@ -33,7 +33,6 @@ pub enum ActiveProtocol {
     PassiveTelemetry(PassiveHandle),
 }
 
-/// A resolved MAVLink command target: the link's handler channel plus the system id to address.
 /// Returned by [`AppState::mav_target`] so command handlers never hold the registry lock while they
 /// wait on the vehicle.
 pub struct MavTarget {

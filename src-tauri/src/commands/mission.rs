@@ -154,7 +154,6 @@ pub fn mission_update_wp(
     store.snapshot()
 }
 
-/// Download mission from FC via MSP
 /// Runs on a blocking worker (`with_msp_blocking`) — each MSP_WP request blocks on the scheduler, so a
 /// large mission over a slow telemetry link would otherwise freeze the UI / park an async worker.
 #[tauri::command]
@@ -162,12 +161,10 @@ pub async fn mission_download(from_eeprom: bool, app: tauri::AppHandle) -> Resul
     // Direct MSP or the MSP-over-MAVLink tunnel (INAV 10.0+); a plain MAVLink link uses ardu_mission_*.
     with_msp_blocking(&app, move |app, handle| {
         let store = app.state::<MissionStore>();
-        // Optional: load from EEPROM first
         if from_eeprom {
             handle.msp_request(MSP_WP_MISSION_LOAD, &[0])?;
         }
 
-        // Get mission info
         let info_payload = handle.msp_request(MSP_WP_GETINFO, &[])?;
         let info = codec::decode_wp_getinfo(&info_payload)?;
 
@@ -176,7 +173,6 @@ pub async fn mission_download(from_eeprom: bool, app: tauri::AppHandle) -> Resul
             info.max_waypoints, info.is_valid, info.wp_count
         );
 
-        // Download each waypoint
         let mut mission = Mission::new();
         mission.info = info.clone();
 
@@ -460,9 +456,7 @@ pub fn ardu_mission_download(vehicle_id: Option<String>, app: tauri::AppHandle, 
     )
 }
 
-/// Upload an ArduPilot mission to the FC via MAVLink mission microprotocol.
-/// `(async)` runs this off the main thread — the upload handshake blocks (same reasoning as
-/// `ardu_mission_download`).
+/// Upload a MAVLink (ArduPilot / PX4) mission. `(async)`: same reason as `ardu_mission_download`.
 #[tauri::command(async)]
 pub fn ardu_mission_upload(
     vehicle_id: Option<String>,

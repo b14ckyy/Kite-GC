@@ -434,8 +434,6 @@ fn handler_loop(
     // Decoded telemetry feeds the PRIMARY vehicle's recorder (it also owns the raw .tlog); secondaries get
     // their own unattended recorder, so their arm/disarm never drives the primary's End-Flight dialog.
 
-    // Active mission operation receiver — when set, that vehicle's MISSION_* messages are forwarded
-    // here instead of being dispatched as telemetry events.
     let mut mission_slot = MissionSlot::default();
 
     // Active command operation receiver — when set, that vehicle's COMMAND_ACK is forwarded here so
@@ -854,8 +852,6 @@ fn handler_loop(
                         }
                     }
 
-                    // Forward MISSION_* messages to any active mission operation.
-                    // This keeps mission protocol messages out of the telemetry stream.
                     if is_mission_message(&frame.message) && mission_slot.forward(sysid, &frame.message) {
                         continue;
                     }

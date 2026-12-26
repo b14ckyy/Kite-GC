@@ -89,19 +89,14 @@ pub fn download(
     let session = Session::open(target)?;
     let rx = &session.rx;
 
-    // 1. Request mission list
     send(cmd_tx, MavMessage::MISSION_REQUEST_LIST(MISSION_REQUEST_LIST_DATA {
         target_system: fc_sysid,
         target_component: AUTOPILOT_COMPONENT,
         mission_type,
     }))?;
 
-    // 2. Wait for item count
     let count = wait_for_count(rx, mission_type, COUNT_TIMEOUT)?;
     log::info!("MAVLink mission download: FC reports {} items", count);
-    // Report progress in terms of *real* waypoints: ArduPilot's seq-0 home slot (reserve_home) is
-    // dropped from the result, so it's excluded from the count too — keeping "x of n" consistent with
-    // the final waypoint total across MSP/PX4/ArduPilot.
     let total = count.saturating_sub(reserve_home as u16);
     progress(0, total);
 
@@ -110,8 +105,8 @@ pub fn download(
         return Ok(vec![]);
     }
 
-    // 3. Request and receive each item. Seq 0 is requested even when it is the home slot (the FC
-    // answers in order) and dropped; `upload` puts a home placeholder back at seq 0.
+    // Seq 0 is requested even when it is the home slot (the FC answers in order) and dropped; `upload`
+    // puts a home placeholder back at seq 0.
     let mut items = Vec::with_capacity(count.saturating_sub(reserve_home as u16) as usize);
     for seq in 0..count {
         send(cmd_tx, MavMessage::MISSION_REQUEST_INT(MISSION_REQUEST_INT_DATA {
@@ -132,7 +127,6 @@ pub fn download(
         progress((seq + 1).saturating_sub(reserve_home as u16), total);
     }
 
-    // 4. Acknowledge
     let _ = send(cmd_tx, make_ack(fc_sysid, MavMissionResult::MAV_MISSION_ACCEPTED, mission_type));
     log::info!("MAVLink mission download complete: {} items", items.len());
     Ok(items)
@@ -153,8 +147,7 @@ pub fn upload(
     let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
     let session = Session::open(target)?;
     let rx = &session.rx;
-    // Progress is reported in real-waypoint terms (the home slot, seq 0 when reserve_home, is excluded),
-    // mirroring `download`. `|_, _| {}` is passed when no reporting is wanted (fence/rally).
+    // Progress counts real waypoints (the home slot is excluded), as in `download`.
     let progress_total = waypoints.len() as u16;
     progress(0, progress_total);
     // ArduPilot reserves mission slot 0 for home, so the wire count is waypoints + 1: seq 0 is a
@@ -162,7 +155,6 @@ pub fn upload(
     // has no home slot: the waypoints map straight to seq 0..len.
     let count = waypoints.len() as u16 + reserve_home as u16;
 
-    // 1. Announce item count
     log::info!(
         "MAVLink mission upload start: announcing {} items ({} waypoints{})",
         count, waypoints.len(), if reserve_home { " + home slot" } else { "" }
@@ -175,8 +167,6 @@ pub fn upload(
         opaque_id: 0,
     }))?;
 
-    // 2. Respond to the FC's item requests (MISSION_REQUEST_INT *or* the deprecated MISSION_REQUEST)
-    //    until we receive MISSION_ACK.
     let deadline = Instant::now() + UPLOAD_DEADLINE + UPLOAD_PER_ITEM * waypoints.len() as u32;
     // An ACCEPTED before the FC asked for the last item is a late ACK of an earlier transfer.
     let mut last_requested = count == 0;
@@ -249,7 +239,7 @@ fn respond_item(
     send(cmd_tx, MavMessage::MISSION_ITEM_INT(item))
 }
 
-/// Clear all missions stored on the FC.
+/// MISSION_CLEAR_ALL acts on `mission_type` only (mission, fence or rally).
 pub fn clear(target: &MavTarget, mission_type: MavMissionType) -> Result<(), String> {
     let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
     let session = Session::open(target)?;
@@ -1106,8 +1096,6 @@ mod fake_link_tests {
         let err = fails_clean(Fc { fault: Some(Fault::Ignore(MISSION_CLEAR_ALL_DATA::ID)), ..Fc::default() }, cl);
         assert!(err.starts_with("Clear failed: "), "{err}");
     }
-
-    // ── The gate ──
 
     /// Registrations on one link never overlap, and each is closed by its own token.
     fn assert_serialised(log: &[Ev]) {
