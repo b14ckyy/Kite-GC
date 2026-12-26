@@ -17,7 +17,8 @@
   import { getProviderById } from '$lib/config/mapProviders';
   import { cachedTileLayer } from '$lib/cache/CachedTileLayer';
   import { hasLocation, toDeg, type Waypoint } from '$lib/stores/mission';
-  import { arduHasLocation, type ArduWaypoint } from '$lib/stores/missionArdupilot';
+  import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
+  import { cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
 
   let { waypointsJson, format = 'inav' }: { waypointsJson: string; format?: string } = $props();
 
@@ -38,7 +39,7 @@
       let wps: ArduWaypoint[];
       try { wps = JSON.parse(json); } catch { return []; }
       return wps
-        .filter((w) => arduHasLocation(w.command) && !(w.lat === 0 && w.lon === 0))
+        .filter((w) => cmdHasLocation(w.command) && !(w.lat === 0 && w.lon === 0))
         .map((w) => [w.lat / 1e7, w.lon / 1e7] as [number, number]);
     }
     let wps: Waypoint[];
