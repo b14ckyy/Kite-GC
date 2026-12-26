@@ -942,6 +942,8 @@ export async function missionFcInfo(): Promise<MissionInfo> {
   return invoke<MissionInfo>('mission_fc_info');
 }
 
+const NOT_SENT = 'not-sent:';
+
 /** All slots go to the FC as one INAV multi-mission (flagged and renumbered backend-side); the FC's
  *  active mission index is not changed. */
 export function missionUpload(saveEeprom = false): Promise<Mission> {
@@ -961,6 +963,8 @@ async function uploadToFc(saveEeprom: boolean): Promise<Mission> {
   try {
     m = await invoke<Mission>('mission_upload_multi', { missions, saveEeprom });
   } catch (e) {
+    // NOT_SENT_ERROR (commands/mission.rs): refused before the first send, the FC holds what it held.
+    if (String(e).startsWith(NOT_SENT)) throw String(e).slice(NOT_SENT.length);
     clearFcFlags(); // what the FC holds after a broken upload is unknown
     throw e;
   }

@@ -3,6 +3,9 @@
 
 // Mission Commands — Tauri command handlers for mission planning operations
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use tauri::{Emitter, Manager, State};
 
 use crate::mavlink_proto::{self, ArduWaypoint};
@@ -291,6 +294,9 @@ fn assemble_multi_mission(missions: &[Vec<Waypoint>]) -> Vec<Waypoint> {
     out
 }
 
+/// Prefix of a `mission_upload_multi` refusal before anything went to the FC; the frontend strips it.
+const NOT_SENT_ERROR: &str = "not-sent:";
+
 /// Upload all slots as one INAV multi-mission (`assemble_multi_mission`); the FC's active mission
 /// index is not written. `(async)` off the main thread — the AGL resolve awaits terrain, then the MSP
 /// exchange blocks.
@@ -308,16 +314,23 @@ pub async fn mission_upload_multi(
         let m = Mission { waypoints: seg.clone(), info: MissionInfo::default(), dirty: false, home: None };
         let resolved = resolve_agl(&m, &terrain).await;
         // The waypoint number in the error counts within its mission.
-        amsl.push(resolved.map_err(|e| if missions.len() > 1 { format!("Mission {}: {e}", k + 1) } else { e })?.waypoints);
+        amsl.push(resolved.map_err(|e| {
+            let e = if missions.len() > 1 { format!("Mission {}: {e}", k + 1) } else { e };
+            format!("{NOT_SENT_ERROR}{e}")
+        })?.waypoints);
     }
     let combined = assemble_multi_mission(&amsl);
     if combined.is_empty() {
-        return Err("No waypoints to upload".into());
+        return Err(format!("{NOT_SENT_ERROR}No waypoints to upload"));
     }
     let mission_count = missions.iter().filter(|m| !m.is_empty()).count();
     let resolved = Mission { waypoints: combined, info: MissionInfo::default(), dirty: false, home: None };
 
+    // `with_msp` refuses (not connected, no MSP) before it runs the closure, i.e. before the first send.
+    let entered = Arc::new(AtomicBool::new(false));
+    let entered_in = entered.clone();
     with_msp_blocking(&app, move |app, handle| {
+        entered_in.store(true, Ordering::Relaxed);
         let store = app.state::<MissionStore>();
         let total = resolved.waypoints.len();
         log::info!(
@@ -348,6 +361,7 @@ pub async fn mission_upload_multi(
         Ok(store.snapshot())
     })
     .await
+    .map_err(|e| if entered.load(Ordering::Relaxed) { e } else { format!("{NOT_SENT_ERROR}{e}") })
 }
 
 /// Read the FC's active multi-mission index (`nav_wp_multi_mission_index`). Defaults to 1 when the
