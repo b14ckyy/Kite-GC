@@ -55,6 +55,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       ArduPilot selected into the hidden INAV editor. It asks first now, and **Import to library** leaves the map alone. [#PRNUM]
     - **Replay: the "Mission" switch for ArduPilot / PX4 flights** — the button was missing in the player, and
       the 2D map ignored it. [#PRNUM]
+    - **ArduPilot / PX4: mission, geofence and rally transfers at the same time** — a second transfer on the
+      same link broke the running one ("MAVLink handler stopped"), for example a mission download started
+      while the geofence still loaded after connecting. They wait for each other now. [#PRNUM]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
