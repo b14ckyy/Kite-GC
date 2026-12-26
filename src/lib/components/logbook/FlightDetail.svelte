@@ -11,7 +11,7 @@
   import type { Flight, LibraryMission, BatteryPack, Vehicle } from '$lib/stores/flightlogTypes';
   import type { InterfaceSettings } from '$lib/stores/settings';
   import { mission, missionFlags, loadedMissionId, markMissionSynced, filledMissionCount } from '$lib/stores/mission';
-  import { arduMission, arduLoadedMissionId, arduLibraryHome } from '$lib/stores/missionArdupilot';
+  import { arduMission, arduLoadedMissionId, arduLibraryHome, markArduMissionSynced, serializeWaypoints } from '$lib/stores/missionArdupilot';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import { batteryManagerOpen, batteryManagerSelectedId, normalizeSerial, normalizeSerialInput, normalizeSerialList, serialTokens } from '$lib/stores/batteryManager';
   import { vehicleManagerOpen, vehicleManagerSelectedId, vehicleManagerCreatePrefill, normalizeCraftName, vehicleLibraryChanged } from '$lib/stores/vehicleManager';
@@ -247,11 +247,13 @@
         const fmt = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
         missionId = get(arduLoadedMissionId);
         if (missionId == null) {
-          const home = arduLibraryHome(fmt, get(arduMission));
-          const input = await buildArduMissionInput(get(arduMission), { name: autoMissionName(), format: fmt, home });
+          const wps = get(arduMission);
+          const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: arduLibraryHome(fmt, wps) });
           const collide = await missionDbFindByHash(input.content_hash, dbPath);
           missionId = collide ? collide.id : await missionDbSave(input, dbPath);
           arduLoadedMissionId.set(missionId);
+          // An edit during the awaits makes the mission on screen another one than was saved.
+          if (serializeWaypoints(get(arduMission)) === serializeWaypoints(wps)) markArduMissionSynced('db', wps);
           if (!collide) void missionDbGeocode(missionId, lang, dbPath).catch(() => {});
         }
       }

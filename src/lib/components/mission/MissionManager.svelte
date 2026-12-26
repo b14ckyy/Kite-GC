@@ -27,7 +27,7 @@
     combinedMissionWaypoints, type Waypoint,
   } from '$lib/stores/mission';
   import {
-    arduMission, arduLoadedMissionId, arduAdopt,
+    arduMission, arduLoadedMissionId, arduAdopt, markArduMissionSynced,
     parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
@@ -417,7 +417,8 @@
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
       const locked = get(autopilotLocked) && sameFamily(get(autopilotSystem), system);
       if (!locked && !(await ensureSystemForFormat(system))) return;
-      arduAdopt(wps, { source: 'none', libraryId: existingId, home, vehicleClass });
+      arduAdopt(wps, { source: 'file', libraryId: existingId, home, vehicleClass });
+      if (existingId != null) markArduMissionSynced('db', wps);
       statusMessage = $t('missionMgr.loadedToMap');
     }
   }

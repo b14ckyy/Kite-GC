@@ -217,6 +217,7 @@ export function groupEndIndex(g: ArduGroup): number {
 export function arduMissionClear(): void {
   // Undoable (the confirm dialog promises Ctrl+Z) — a clear is a big, easy-to-regret step.
   arduRecordUndo();
+  seedHeld = false;
   arduWps.set([]);
   arduClearWpSelection();
   arduLoadedMissionId.set(null);
@@ -249,15 +250,18 @@ export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void 
 export function arduSetEdited(next: ArduWaypoint[]): void {
   const prev = get(arduMission);
   const start = launchRules ? get(arduLaunchPoint) : null;
+  seedHeld = false;
   arduWps.set(placeFormerFirstTakeoff(prev, placeNewFirstTakeoff(prev, next, start), start));
 }
 
 let lastTakeoffStored: LatLon | null = null;
+/** Set by a load with `seedStart: false`; dropped by the next load, a clear, a user edit or a vehicle swap. */
+let seedHeld = false;
 
 /** The point adopts a first take-off's coordinates when they change (load, edit, slot swap, return from PX4;
- *  not undo / redo) and is seeded when unset (take-off, FC home, first located item; not in a replay). It
- *  goes with the mission and is never written into it. */
-function syncArduLaunch(seed = true): void {
+ *  not undo / redo) and is seeded when unset (take-off, FC home, first located item; not in a replay, not
+ *  while `seedHeld`). It goes with the mission and is never written into it. */
+function syncArduLaunch(): void {
   const wps = get(arduMission);
   const cur = get(arduLaunchPoint);
   const put = (p: LatLon | null) => { if (p?.lat !== cur?.lat || p?.lon !== cur?.lon) arduLaunchPoint.set(p); };
@@ -268,7 +272,7 @@ function syncArduLaunch(seed = true): void {
   const changed = !!tk && (tk.lat !== lastTakeoffStored?.lat || tk.lon !== lastTakeoffStored?.lon);
   lastTakeoffStored = tk;
   if (changed) { put(tk); return; }
-  if (cur || !seed) return;
+  if (cur || seedHeld) return;
   const h = get(homePosition);
   if (h.set && h.source === 'replay') return;
   if (tk) { put(tk); return; }
@@ -278,10 +282,10 @@ function syncArduLaunch(seed = true): void {
 }
 
 /** After a load: the start point the source carried (library home, `.plan` planned home, `.waypoints` home
- *  line), else a fresh seed. `seed: false` leaves it unset (a replay's start is about to stand in). */
-export function arduResetLaunch(p: LatLon | null, seed = true): void {
+ *  line), else a fresh seed unless `seedHeld`. */
+export function arduResetLaunch(p: LatLon | null): void {
   arduLaunchPoint.set(p);
-  syncArduLaunch(seed);
+  syncArduLaunch();
 }
 arduMission.subscribe(() => syncArduLaunch());
 homePosition.subscribe(() => syncArduLaunch());
@@ -530,22 +534,21 @@ export interface ArduAdoptOptions {
   libraryId?: number | null;
   /** The start point the source carried. */
   home?: LatLon | null;
-  /** false: an unset start point stays unseeded. */
+  /** false: an unset start point stays unseeded (`seedHeld`). */
   seedStart?: boolean;
   /** Ignored while connected, the FC decides then. */
   vehicleClass?: VehicleClass | null;
-  // `keepUndo` keeps the behaviour of an existing load site; a new load leaves it unset.
-  keepUndo?: boolean;
 }
 
 /** Waypoints go in before the start point: the other way round, a first take-off's stored coordinates would
  *  overwrite the home the source carried. `wps` is not cloned: the library lookup compares by identity. */
 export function arduAdopt(wps: ArduWaypoint[], opts: ArduAdoptOptions): void {
   if (opts.vehicleClass) setArduVehicleClass(opts.vehicleClass);
+  seedHeld = opts.seedStart === false;
   arduWps.set(wps);
-  arduResetLaunch(opts.home ?? null, opts.seedStart ?? true);
+  arduResetLaunch(opts.home ?? null);
   arduClearWpSelection();
-  if (!opts.keepUndo) arduClearUndoHistory();
+  arduClearUndoHistory();
   if (opts.source !== 'none') markArduMissionSynced(opts.source, wps);
   arduLoadedMissionId.set(opts.libraryId ?? null);
 }
@@ -641,6 +644,7 @@ function stashArduSlot(id: string): void {
 
 function restoreArduSlot(id: string, fromNone: boolean): void {
   const slot = arduSlots.get(id);
+  seedHeld = false;
   arduUndoSuspend++;
   if (slot) {
     arduWps.set(slot.wps);

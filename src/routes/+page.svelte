@@ -157,7 +157,7 @@
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
   import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduAdopt, arduLibraryHome, arduVehicleClass, knownVehicleClass, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduAdopt, arduLibraryHome, markArduMissionSynced, serializeWaypoints, arduVehicleClass, knownVehicleClass, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -2937,11 +2937,11 @@
             switchAutopilotSystemForReplay(linkedSys);
             // The replay start stands in for a missing start point: no fresh seed here.
             arduAdopt(JSON.parse(linked.waypoints_json) as ArduWaypoint[], {
-              source: 'none',
+              source: 'db',
               libraryId: linked.id,
               home: linked.home_lat != null && linked.home_lon != null ? { lat: linked.home_lat, lon: linked.home_lon } : null,
               seedStart: false,
-              keepUndo: true,
+              vehicleClass: knownVehicleClass(linked.vehicle_class),
             });
           }
         } catch (e) {
@@ -3925,6 +3925,8 @@
       const fmt = snap.system === 'px4' ? 'px4' : 'ardupilot';
       id = await missionDbSave(await buildArduMissionInput(snap.arduWps, { format: fmt, vehicleClass: snap.cls, home: snap.home }), flightLogDbPath);
       arduLoadedMissionId.set(id);
+      // The prompt may be answered long after the capture: only the mission that was saved gets the mark.
+      if (serializeWaypoints(get(arduMission)) === serializeWaypoints(snap.arduWps)) markArduMissionSynced('db', snap.arduWps);
     }
     await flightLinkMission(flightId, id, flightLogDbPath);
     void missionDbGeocode(id, $locale ?? 'en', flightLogDbPath).catch(() => {});
