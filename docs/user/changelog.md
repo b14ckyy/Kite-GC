@@ -21,6 +21,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       brings up the panel that takes it: flight logs, missions and map layers (desktop). [#418]
     - **Flight tracks as map layers** — the logbook's **Track** button can put a flight on the map as a
       temporary layer, and several flights or files side by side in it. See [A flight track as a layer](guides/airspace.md#a-flight-track-as-a-layer). [#442]
+    - **A start point for ArduPilot missions** — a mission without a take-off gets a movable launch marker
+      as its home reference while you plan offline, as on INAV. [#461]
 
     **Improved**
 
@@ -28,17 +30,22 @@ inside the box of the feature release they belong to, so the notes for one relea
       bar's width free on both sides, so the content stays centred when the bar appears. [#433]
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
       mission transfers and the airspace download show a bar in their panel. [#455]
+    - **ArduPilot take-offs are shown where they happen** — ArduPilot ignores a take-off's position, so it
+      marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See [Take-off and start point on ArduPilot](guides/missions.md#take-off-and-start-point-on-ardupilot). [#461]
 
     **Fixed**
 
     - **Mission transfers could overlap** — a second upload or download could start while one was running,
       and the two got in each other's way. The transfer buttons now stay locked until it ends. [#459]
+    - **Mission summary with an ArduPilot take-off without coordinates** — distance and flight time
+      included a leg from 0° / 0°. [#461]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
 [#442]: https://github.com/b14ckyy/Kite-GC/pull/442
 [#455]: https://github.com/b14ckyy/Kite-GC/pull/455
 [#459]: https://github.com/b14ckyy/Kite-GC/pull/459
+[#461]: https://github.com/b14ckyy/Kite-GC/pull/461
 
 ???+ note "2.0 — Release candidate · Pre-release"
 

@@ -53,7 +53,7 @@ Numbering differs per stack; each counts the way its flight controller does:
 | Stack | Home item | Numbering |
 |---|---|---|
 | **INAV** | none | main waypoints **1 … N**; modifiers have no number |
-| **ArduPilot** | item 0 is **Home**: a fixed slot shown as the home marker, **not** an editable waypoint; a take-off is anchored on it | every item, modifiers included, from **1** |
+| **ArduPilot** | item 0 is **Home**: a fixed slot shown as the home marker, **not** an editable waypoint; see [Take-off and start point on ArduPilot](#take-off-and-start-point-on-ardupilot) | every item, modifiers included, from **1** |
 | **PX4** | none: item 0 is already a real waypoint | every item, modifiers included, as the flight controller lists them |
 
 ### The INAV launch point
@@ -63,6 +63,29 @@ controller's home, else at the first waypoint, else at the map centre; **drag it
 REL altitudes, their conversion to and from AGL and the terrain clearance of a REL mission start from
 it; an RTH modifier's dashed line ends at it and a Fly By Home waypoint is placed on it. While the flight controller reports its
 home, the green **H** home marker takes its place.
+
+### Take-off and start point on ArduPilot
+
+ArduPilot does not fly to a take-off item's position: the aircraft climbs where it stands and then heads
+for the next waypoint. Kite shows the take-off where it will happen:
+
+| Situation | On the 2D map |
+|---|---|
+| **Not connected** | a take-off marker you can **drag to where you plan to launch**. It has no coordinate fields in the editor: the coordinates are not flown |
+| **Connected, disarmed** | a small round take-off marker under the aircraft |
+| **Armed** | the green **H** home marker stands for the take-off; the path starts there |
+
+A take-off later in the mission, after a landing, is shown at the item before it. In the 3D view a
+take-off is drawn at its climb altitude above that spot.
+
+A mission **without** a take-off has an orange **L** marker as its start point while you plan offline.
+Kite places it at the flight controller's home, else at the first waypoint; drag it to where you launch.
+Turning a waypoint into a take-off puts the take-off on the start point. Offline, the 3D view and
+[Terrain Analysis](terrain-analysis.md) take the take-off or the start point as home for relative altitudes.
+
+**PX4 is different:** a PX4 multicopter flies to the take-off item after the climb, so there the take-off
+stays an ordinary waypoint with coordinates. When you switch the planner from ArduPilot to PX4, Kite
+reminds you to check where the take-off sits.
 
 ## Altitudes
 
