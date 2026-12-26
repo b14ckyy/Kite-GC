@@ -1026,10 +1026,10 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **"Disconnect while recording" and recovery dialogs: button labels wrapped.** On macOS the buttons
       did not fit, shrank and broke their labels over two lines at different heights. The dialog now
       takes the width its buttons need.
-
-    ---
     - **ArduPilot Rover / Boat: "Set Reverse" was uploaded as a waypoint at 0°/0°** — Kite used a command
       id that does not exist. It is `DO_SET_REVERSE` now, also for missions saved with the old id. [#474]
+
+    ---
 
     **1.0.2**{ .kite-patch } *2026-11-15*{ .kite-badge }
 
