@@ -32,6 +32,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       mission transfers and the airspace download show a bar in their panel. [#455]
     - **The map shows a mission after every load** — also after the download offered at connect and after
       "Map only" import; a dropped INAV file moves the map once instead of twice. [#PRNUM]
+    - **Connecting the other MAVLink system keeps the mission** — a PX4 vehicle with an ArduPilot mission in
+      the planner (or the other way round) no longer asks to clear it or disconnect, like the manual switch. [#PRNUM]
     - **ArduPilot take-offs are shown where they happen** — ArduPilot ignores a take-off's position, so it
       marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See [Take-off and start point on ArduPilot and PX4](guides/missions.md#take-off-and-start-point-on-ardupilot-and-px4). [#462]
 
@@ -58,6 +60,9 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **ArduPilot / PX4: mission, geofence and rally transfers at the same time** — a second transfer on the
       same link broke the running one ("MAVLink handler stopped"), for example a mission download started
       while the geofence still loaded after connecting. They wait for each other now. [#PRNUM]
+    - **Edit mode after switching between INAV and ArduPilot / PX4** — the edit mode of the editor you left
+      stayed on unseen: Fly Here clicks on the map did nothing and geofence and rally points showed with
+      their layer off. The switch ends it now. [#PRNUM]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
