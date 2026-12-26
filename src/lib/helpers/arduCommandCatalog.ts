@@ -454,23 +454,21 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
 
 const BY_ID = new Map<number, ArduCmdDef>(ARDU_CATALOG.map((c) => [c.id, c]));
 
-/** Ids Kite wrote by mistake, with the command they stand for: missions saved with one still open, show
- *  and upload as that command. 594 is no MAVLink command; "Set Reverse" is 194. */
+/** Ids no MAVLink dialect defines that saved missions still carry, with the command they stand for:
+ *  looked up as that command and sent as it (`wireCommandId`). */
 const LEGACY_IDS: ReadonlyMap<number, number> = new Map([[594, CMD.DO_SET_REVERSE]]);
 for (const [old, id] of LEGACY_IDS) { const def = BY_ID.get(id); if (def) BY_ID.set(old, def); }
 
-/** The command id to put on the wire. */
 export function wireCommandId(id: number): number {
   return LEGACY_IDS.get(id) ?? id;
 }
 
-// id → canonical MAV_CMD short name (the form Mission Planner shows, e.g. "DO_DIGICAM_CONTROL"),
-// surfaced as the subtle secondary label so MP/QGC users recognise the command.
+// The secondary label: the MAV_CMD name Mission Planner shows.
 const RAW_NAME_BY_ID = new Map<number, string>(Object.entries(CMD).map(([k, v]) => [v as number, k]));
 
 /** Canonical MAV_CMD short name for a command id (MP-style), or "#<id>" if unknown. */
 export function cmdRawName(id: number): string {
-  return RAW_NAME_BY_ID.get(id) ?? `#${id}`;
+  return RAW_NAME_BY_ID.get(wireCommandId(id)) ?? `#${id}`;
 }
 
 /** Catalog definition for a command id, or undefined if not in the catalog (preserved but un-editable). */

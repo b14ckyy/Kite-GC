@@ -539,13 +539,13 @@ const ARDUPILOT_LOCATION_CMDS: ReadonlySet<number> = new Set([
   16, 17, 18, 19, 20, 21, 22, 30, 31, 82, 84, 85, 92, 94, 179, 188, 189, 191, 195, 201,
 ]);
 
-/** The wire copy of a mission: catalog commands without a location go out in MAV_FRAME_MISSION (PX4 reads any
- *  global frame as a position and rejects lat 0), unknown commands keep their frame (a guess could turn a
- *  relative altitude into an absolute one), and an id Kite once wrote by mistake goes out as its command. */
+/** Catalog commands without a location go out in MAV_FRAME_MISSION: PX4 reads any global frame as a
+ *  position and rejects lat 0. Unknown commands keep their frame: a wrong guess turns a relative altitude
+ *  into an absolute one. Legacy ids go out as their command (`wireCommandId`). */
 export function framesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
   return wps.map((w) => {
     const command = wireCommandId(w.command);
-    const frame = cmdDef(w.command) && !ARDUPILOT_LOCATION_CMDS.has(w.command) ? MAV_FRAME_MISSION : w.frame;
+    const frame = cmdDef(command) && !ARDUPILOT_LOCATION_CMDS.has(command) ? MAV_FRAME_MISSION : w.frame;
     return command === w.command && frame === w.frame ? w : { ...w, command, frame };
   });
 }
@@ -592,6 +592,7 @@ export function serializeWaypointFile(wps: ArduWaypoint[], home: WplHome | null)
     const c = l.split('\t');
     c[0] = String(i + 1);
     c[1] = '0';
+    c[3] = String(wireCommandId(Number(c[3])));
     return c.join('\t');
   });
   // Six decimals on the altitude, as the other ground stations write it: `isHomeLine` tells by that.
