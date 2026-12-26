@@ -5,6 +5,7 @@ import { writable, derived, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { connection } from './connection';
 import { settings } from './settings';
+import { homePosition } from './home';
 import { CMD, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { PLATFORM_AIRPLANE, PLATFORM_VTOL } from '$lib/helpers/uavIcons';
 
@@ -468,15 +469,64 @@ export function serializeWaypoints(wps: ArduWaypoint[]): string {
   return lines.join('\n') + '\n';
 }
 
+/** Home of a `.waypoints` file: line 0 in Mission Planner, MAVProxy and QGC files (degrees, metres AMSL). */
+export interface WplHome { lat: number; lon: number; alt: number }
+
+/** Without the home line Mission Planner and MAVProxy take the first item as home. `serializeWaypoints`
+ *  stays the identity text (items only). */
+export function serializeWaypointFile(wps: ArduWaypoint[], home: WplHome | null): string {
+  const items = serializeWaypoints(wps).split('\n').slice(1).filter((l) => l !== '').map((l, i) => {
+    const c = l.split('\t');
+    c[0] = String(i + 1);
+    c[1] = '0';
+    return c.join('\t');
+  });
+  // Six decimals on the altitude, as the other ground stations write it: `isHomeLine` tells by that.
+  const homeLine = home
+    ? ['0', '1', '0', '16', '0.000000', '0.000000', '0.000000', '0.000000',
+       home.lat.toFixed(8), home.lon.toFixed(8), home.alt.toFixed(6), '1'].join('\t')
+    : '0\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t1';
+  return ['QGC WPL 110', homeLine, ...items].join('\n') + '\n';
+}
+
+/** Falls back to the first located item: a planning reference only, the FC sets its own home. */
+export function wplHome(wps: ArduWaypoint[], known: WplHome | null): WplHome | null {
+  if (known) return known;
+  const w = wps.find((x) => cmdHasLocation(x.command) && (x.lat !== 0 || x.lon !== 0));
+  return w ? { lat: w.lat / 1e7, lon: w.lon / 1e7, alt: 0 } : null;
+}
+
+/** Only an FC home: a 'manual' home can mirror a stale INAV launch point. */
+export function arduFileHome(wps: ArduWaypoint[]): WplHome | null {
+  const h = get(homePosition);
+  return wplHome(wps, h.set && h.source === 'fc' ? { lat: h.lat, lon: h.lon, alt: h.alt } : null);
+}
+
+/** Line 0 is the home position, not an item: an absolute NAV_WAYPOINT (or command 0) without parameters
+ *  (a `nan` parameter, as PX4 items carry it, is a real item). A file Kite wrote without a home line starts
+ *  with a real item, told by its three-decimal altitude. */
+function isHomeLine(c: string[]): boolean {
+  if (parseInt(c[0]) !== 0 || parseInt(c[2]) !== 0) return false;
+  const cmd = parseInt(c[3]);
+  if (cmd !== 16 && cmd !== 0) return false;
+  if ([c[4], c[5], c[6], c[7]].some((p) => parseFloat(p) !== 0)) return false;
+  return !/^-?\d+\.\d{3}$/.test(c[10].trim());
+}
+
 export function parseWaypoints(text: string): ArduWaypoint[] {
   const lines = text.trim().split('\n');
   if (!lines[0]?.startsWith('QGC WPL')) throw new Error('Not a QGC WPL file');
   const wps: ArduWaypoint[] = [];
+  // Only the 110 format carries home on line 0.
+  let first = /^QGC WPL 110\b/.test(lines[0].trim());
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
     const c = line.split('\t');
     if (c.length < 12) continue;
+    const home = first && isHomeLine(c);
+    first = false;
+    if (home) continue;
     wps.push({
       command:      parseInt(c[3]),
       frame:        parseInt(c[2]) as MavFrame,
