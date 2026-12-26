@@ -932,7 +932,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       to the first waypoint, and Kite downloaded the terrain data along that way. With a home
       position it now starts there, where the map shows the take-off. [#448]
     - **`.waypoints` files and Mission Planner.** Kite read the file's home line as waypoint 1 and wrote
-      none itself, so Mission Planner took the first item, usually the take-off, as home. Both are fixed. [#PRNUM]
+      none itself, so Mission Planner took the first item, usually the take-off, as home. Both are fixed. [#463]
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
@@ -1334,6 +1334,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#441]: https://github.com/b14ckyy/Kite-GC/pull/441
 [#444]: https://github.com/b14ckyy/Kite-GC/pull/444
 [#448]: https://github.com/b14ckyy/Kite-GC/pull/448
+[#463]: https://github.com/b14ckyy/Kite-GC/pull/463
 [#449]: https://github.com/b14ckyy/Kite-GC/pull/449
 [#452]: https://github.com/b14ckyy/Kite-GC/pull/452
 [#460]: https://github.com/b14ckyy/Kite-GC/pull/460
