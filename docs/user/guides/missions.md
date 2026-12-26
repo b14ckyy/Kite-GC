@@ -314,8 +314,10 @@ recognises it and shows it as it is in the library, with its AGL altitudes. The 
 | `.kmission` | all three | Kite's own library file, see [below](#the-mission-library-mission-manager) |
 
 The first line of a `.waypoints` file is the **home position**, as Mission Planner and MAVProxy write
-it: Kite saves the flight controller's home there (without one, the position of the first waypoint) and
-does not import that line as a waypoint.
+it. **Save** in the mission panel writes the flight controller's home there; without one, and in an
+export from the library, an ArduPilot mission's
+[start point](#take-off-and-start-point-on-ardupilot-and-px4), else the position of the first waypoint.
+On import that line is not a waypoint: for ArduPilot it becomes the mission's start point.
 
 All formats at a glance: **[File formats](../reference/file-formats.md#missions)**. A `.plan` file comes
 in with these limits:
@@ -354,10 +356,10 @@ off) opens the **Mission Manager**:
 | Export | Holds | Use it for |
 |---|---|---|
 | **`.kmission`** | everything the entry holds: name, notes, target system, planned home, vehicle class | moving the mission to another Kite installation |
-| **`.mission` / `.waypoints`** | the waypoints only | other tools |
+| **`.mission` / `.waypoints`** | the waypoints (a `.waypoints` also the start point as its home line) | other tools |
 
 **Import** takes both kinds and QGroundControl `.plan` files. For a `.mission`, `.waypoints` or `.plan`
-file it asks whether to **Load to map only** or **Import to library** (which loads it on the map too).
+file it asks whether to **Load to map only** or **Import to library** (an INAV `.mission` is put on the map too).
 Importing a mission the library already has adds nothing.
 
 **Dropping files onto the window:** `.kmission` files are always imported into the library, several at

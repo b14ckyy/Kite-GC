@@ -22,7 +22,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Flight tracks as map layers** — the logbook's **Track** button can put a flight on the map as a
       temporary layer, and several flights or files side by side in it. See [A flight track as a layer](guides/airspace.md#a-flight-track-as-a-layer). [#442]
     - **A start point for ArduPilot missions** — a mission without a take-off gets a movable launch marker
-      as its home reference while you plan offline, as on INAV. [#462]
+      as its home reference while you plan offline, as on INAV; a `.waypoints` file carries it as its home line. [#462] [#PRNUM]
 
     **Improved**
 
