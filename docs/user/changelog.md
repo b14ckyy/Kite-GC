@@ -876,8 +876,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       one marker on the ground now. [#424]
     - **Airspace Manager: RC fields were missing on the 3D map**, whatever their 3D switch said. They
       show there now, within the airfield range, with the badge of the 2D map. [#426]
-    - **ArduPilot / PX4 mission distance.** A take-off without coordinates added a leg from 0° / 0°, and
-      VTOL, spline, loiter-to-altitude and payload items were left out, also in the library preview. [#468]
     - **Smaller display fixes** — "INAV INAV …" as the firmware of a Blackbox flight; the value
       column of the vehicle and battery sheets starting at a different position in every section;
       a relay row breaking into two lines; "Start Corner" in the pattern generator untranslated.
@@ -935,6 +933,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       position it now starts there, where the map shows the take-off. [#448]
     - **`.waypoints` files and Mission Planner.** Kite read the file's home line as waypoint 1 and wrote
       none itself, so Mission Planner took the first item, usually the take-off, as home. Both are fixed. [#463]
+    - **ArduPilot / PX4 mission distance.** A take-off without coordinates added a leg from 0° / 0°, and
+      VTOL, spline, loiter-to-altitude and payload items were left out, also in the library preview. [#468]
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
