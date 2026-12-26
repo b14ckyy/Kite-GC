@@ -20,7 +20,7 @@ import type { VehicleSummary } from '$lib/stores/vehicles';
 import { vehicles } from '$lib/stores/vehicles';
 import { allTelemetry } from '$lib/stores/telemetry';
 import { guidedModeFor } from '$lib/helpers/mavModes';
-import { arduSetVehicleMission, withArduFcTransfer, type ArduWaypoint } from '$lib/stores/missionArdupilot';
+import { arduDropVehicleFcFlag, arduSetVehicleMission, framesForUpload, withArduFcTransfer, type ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { offsetWaypoints } from '$lib/helpers/missionGeo';
 import {
   type FleetModeIntent, type GroupCommandKind,
@@ -110,7 +110,13 @@ async function sendOne(kind: GroupCommandKind, v: VehicleSummary, p: GroupComman
       const plan = offsetWaypoints(base, (p.offsetM ?? 0) * pos, p.offsetBearingDeg ?? 0);
       // Mission protocol (not COMMAND_ACK): still one transfer per link at a time, which the per-link queue guarantees.
       await withArduFcTransfer(async () => {
-        await invoke('ardu_mission_upload', { vehicleId: id, waypoints: plan });
+        try {
+          // Only the wire copy changes frames (see framesForUpload); the record keeps the planner frames.
+          await invoke('ardu_mission_upload', { vehicleId: id, waypoints: framesForUpload(plan) });
+        } catch (e) {
+          arduDropVehicleFcFlag(id);
+          throw e;
+        }
         arduSetVehicleMission(id, plan, true);
       });
       return;

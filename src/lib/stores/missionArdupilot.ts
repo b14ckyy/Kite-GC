@@ -656,6 +656,12 @@ export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fc
   publishArduMissions();
 }
 
+/** A failed send to `vehicleId`: what it holds is unknown. Creates no slot for a vehicle that has none. */
+export function arduDropVehicleFcFlag(vehicleId: string): void {
+  if (vehicleId === arduSlotOwner) { clearArduFcFlag(); return; }
+  if (arduSlots.get(vehicleId)?.syncRefs.delete('fc')) publishArduMissions();
+}
+
 function stashArduSlot(id: string): void {
   arduSlots.set(id, {
     wps: get(arduMission),
