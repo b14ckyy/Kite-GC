@@ -119,6 +119,18 @@ export function teardropArrowSpec(dir: 'up' | 'down', c: WpColor, badge?: string
   };
 }
 
+/** Small round marker with an up arrow (26×26, centre-anchored): a take-off that stands in at a live position. */
+export function roundArrowUpSpec(c: WpColor): WpIconSpec {
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="26" height="26">
+      <circle cx="10" cy="10" r="8.5" fill="${c.fill}" stroke="white" stroke-width="1.5"/>
+      <path d="M10 14.5 L10 5.5 M6.5 9 L10 5.5 L13.5 9" fill="none" stroke="white"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+    width: 26, height: 26, anchorX: 13, anchorY: 13,
+  };
+}
+
 /** Orbit ring + inner circle with number and a small label (PosHold / Loiter) (88×88, centre-anchored).
  *  `label` is the hold descriptor, e.g. "30s", "∞", "×3". */
 export function orbitSpec(num: number, label: string, c: WpColor): WpIconSpec {
@@ -173,6 +185,15 @@ export function genericSpec(num: number, label: string, c: WpColor): WpIconSpec 
     </svg>`,
     width: 48, height: 48, anchorX: 24, anchorY: 24,
   };
+}
+
+/** The orange "L" planned launch / home reference (2D). Same look as INAV's launch marker. */
+export function launchMarkerIcon(): L.DivIcon {
+  return L.divIcon({
+    className: 'launch-marker',
+    html: '<div style="background:#f39c12;width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;"><span style="transform:rotate(45deg);color:#fff;font-size:11px;font-weight:bold;line-height:1;">L</span></div>',
+    iconSize: [22, 22], iconAnchor: [11, 22],
+  });
 }
 
 // ── 2D wrapper ──────────────────────────────────────────────────────────────

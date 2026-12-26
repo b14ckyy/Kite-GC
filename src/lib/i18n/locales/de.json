@@ -1872,6 +1872,7 @@
     "systemSwitchCancel": "Abbrechen",
     "systemSwitchDisconnect": "Trennen",
     "systemSwitchChooseBody": "Was soll mit der aktuellen {from}-Mission passieren?",
+    "px4TakeoffHint": "PX4 fliegt nach dem Steigflug zur Startposition: Prüfe, wo der Start-Marker liegt.",
     "switchConvert": "Zu {to} konvertieren",
     "switchKeep": "Im Speicher behalten",
     "switchClear": "Löschen & Wechseln"
@@ -2383,6 +2384,7 @@
     "sec": "Sek",
     "actions": "Aktionen",
     "removeModifier": "Modifikator entfernen",
+    "launchReference": "Start-/Home-Referenz",
     "appliesNext": "→ nächster",
     "advanced": "Erweitert",
     "landField": "Landen",

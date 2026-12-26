@@ -28,7 +28,7 @@
   } from '$lib/stores/mission';
   import {
     arduMission, arduSelectedWpIndex, arduLoadedMissionId, markArduMissionSynced, arduClearUndoHistory,
-    parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, knownVehicleClass, setArduVehicleClass,
+    parseWaypoints, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass, setArduVehicleClass, arduResetLaunch,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import { frameMissionOnMap } from '$lib/stores/mapCamera';
@@ -275,6 +275,7 @@
         const cls = knownVehicleClass(m.vehicle_class);
         if (cls) setArduVehicleClass(cls);
         arduMission.set(wps);
+        arduResetLaunch(m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null);
         arduSelectedWpIndex.set(-1);
         arduLoadedMissionId.set(m.id);
         arduClearUndoHistory();
@@ -394,7 +395,7 @@
     }
   }
 
-  async function importArduMission(wps: ArduWaypoint[], suggestedName: string, system: 'ardupilot' | 'px4' = 'ardupilot', vehicleClass: VehicleClass | null = null) {
+  async function importArduMission(wps: ArduWaypoint[], suggestedName: string, system: 'ardupilot' | 'px4' = 'ardupilot', vehicleClass: VehicleClass | null = null, home: { lat: number; lon: number } | null = null) {
     const existingId = await findArduLibraryMissionId(wps, dbPath()).catch(() => null);
     const ans = await confirmDialog.show({
       title: $t('missionMgr.importTitle'),
@@ -407,7 +408,7 @@
     if (ans == null) return;
     if (ans === 'db') {
       if (existingId == null) {
-        const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass });
+        const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass, home: system === 'ardupilot' ? home : null });
         const id = await missionDbSave(input, dbPath());
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
@@ -419,6 +420,7 @@
       if (!locked && !(await ensureSystemForFormat(system))) return;
       if (vehicleClass) setArduVehicleClass(vehicleClass);
       arduMission.set(wps);
+      arduResetLaunch(home);
       arduSelectedWpIndex.set(-1);
       arduLoadedMissionId.set(existingId);
       arduClearUndoHistory();
@@ -454,7 +456,7 @@
         // The plan names its firmware: a PX4 plan must not be forced onto the ArduPilot tab (locked while a
         // PX4 vehicle is connected).
         const text = await readText();
-        await importArduMission(parsePlanFile(text), stem || autoName(), planFirmwareTarget(text), planVehicleClass(text));
+        await importArduMission(parsePlanFile(text), stem || autoName(), planFirmwareTarget(text), planVehicleClass(text), planHomePosition(text));
       } else if (kind === 'waypoints') {
         await importArduMission(parseWaypoints(await readText()), stem || autoName());
       } else {

@@ -11,6 +11,9 @@
   import { get } from 'svelte/store';
   import { onDestroy } from 'svelte';
   import { autopilotSystem, autopilotLocked, setAutopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
+  import { arduMission } from '$lib/stores/missionArdupilot';
+  import { pushLocalStatus } from '$lib/stores/statusText';
+  import { arduTakeoffPositions, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
   import SegmentedToggle, { type SegOption } from '$lib/components/panel/SegmentedToggle.svelte';
 
   let system = $state<AutopilotSystem>(get(autopilotSystem));
@@ -18,6 +21,19 @@
   const unsubSystem = autopilotSystem.subscribe((s) => { system = s; });
   const unsubLocked = autopilotLocked.subscribe((l) => { locked = l; });
   onDestroy(() => { unsubSystem(); unsubLocked(); });
+
+  /** STATUSTEXT warning severity — passes the default "Warning" toast filter (an info line would not). */
+  const SEVERITY_WARNING = 4;
+
+  function pick(next: AutopilotSystem) {
+    const from = system;
+    setAutopilotSystem(next);
+    // The mission stays: a take-off placed for ArduPilot (which ignores its position) is flown to on PX4.
+    if (from !== 'ardupilot' || get(autopilotSystem) !== 'px4') return;
+    if (firstTakeoffPos(arduTakeoffPositions(get(arduMission), null))?.kind === 'stored') {
+      pushLocalStatus(SEVERITY_WARNING, $t('mission.px4TakeoffHint'));
+    }
+  }
 
   const OPTIONS: SegOption[] = [
     { value: 'inav', label: 'INAV' },
@@ -31,6 +47,6 @@
     options={OPTIONS}
     value={system}
     disabled={locked}
-    onchange={(v) => setAutopilotSystem(v as AutopilotSystem)}
+    onchange={(v) => pick(v as AutopilotSystem)}
   />
 </div>

@@ -23,6 +23,7 @@ import {
 import { sha256Hex, type MissionStats } from './missionLibrary';
 import { computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
 import { CMD } from '$lib/helpers/arduCommandCatalog';
+import type { TakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
 
 const EARTH_R = 6371000;
@@ -121,23 +122,20 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMeta
   return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
 }
 
-/** Editor-facing mission stats for an ArduPilot/PX4 mission — the MAVLink counterpart to INAV's
- *  `computeMissionStats`, returning the same shape so both panels render an identical footer.
- *  Cruise speed for the flight-time comes from `DO_CHANGE_SPEED` (air/groundspeed, carried forward);
- *  with none set the time stays `null` (we don't guess). A `NAV_LOITER_UNLIM` makes the time a lower
- *  bound (≥). Only flight-path nodes (commands that specify a coordinate) count toward distance. */
-export function computeArduMissionStats(wps: ArduWaypoint[]): MissionStats {
+/** Editor-facing mission stats for an ArduPilot/PX4 mission, same shape as INAV's `computeMissionStats`.
+ *  Time needs a `DO_CHANGE_SPEED` (else `null`); a `NAV_LOITER_UNLIM` makes it a lower bound. `takeoffs`
+ *  (ArduPilot, helpers/arduTakeoffAnchor): take-offs count where the map shows them, never at the centroid. */
+export function computeArduMissionStats(wps: ArduWaypoint[], takeoffs: ReadonlyMap<number, TakeoffPos | null> | null = null): MissionStats {
   // JUMP_TAG id → its item index, so a DO_JUMP_TAG can resolve to a redirect target.
   const tagIndex = new Map<number, number>();
   wps.forEach((w, i) => { if (w.command === CMD.JUMP_TAG) tagIndex.set(Math.round(w.param1), i); });
 
-  // Executable command list in mission-item order: geo nodes carry the forward cruise speed
-  // (DO_CHANGE_SPEED air/groundspeed); DO_JUMP (param1 = target seq 1-based → index param1-1) and
-  // DO_JUMP_TAG (param1 = tag id → the tag's index) become redirects (param2 = num_times, -1 = infinite).
-  // simulateRoute then expands them into the real flown path (cross-jumps + repeats counted).
+  // Geo nodes carry the forward cruise speed (DO_CHANGE_SPEED air/groundspeed). DO_JUMP (param1 = target seq,
+  // 1-based) and DO_JUMP_TAG (param1 = tag id) become redirects (param2 = num_times, -1 = infinite), which
+  // simulateRoute expands into the flown path.
   let curSpeedMs: number | null = null;
   let hasUnlimitedHold = false;
-  const cmds: RouteCommand[] = wps.map((w) => {
+  const cmds: RouteCommand[] = wps.map((w, i) => {
     if (w.command === MAV_CMD_DO_CHANGE_SPEED) {
       // param1: speed type (0 airspeed, 1 groundspeed, 2 climb, 3 descent); param2: speed m/s (-1 = no change).
       if ((w.param1 === 0 || w.param1 === 1) && w.param2 > 0) curSpeedMs = w.param2;
@@ -151,7 +149,10 @@ export function computeArduMissionStats(wps: ArduWaypoint[]): MissionStats {
       return { point: null, jump: { targetIndex: tagIndex.get(Math.round(w.param1)) ?? -1, repeats: Math.round(w.param2) } };
     }
     if (arduHasLocation(w.command)) {
-      return { point: { lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
+      const tk = takeoffs?.get(i); // undefined: not an ArduPilot take-off; null: nowhere to show it
+      if (tk === undefined) return { point: { lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
+      if (!tk || tk.kind === 'centroid') return { point: null, jump: null };
+      return { point: { lat: tk.lat, lon: tk.lon, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
     }
     return { point: null, jump: null };
   });
@@ -177,10 +178,12 @@ export interface BuildArduMissionOpts {
   /** Left out = the editor's class (PX4: only while connected — offline it has no class selector, the
    *  store holds ArduPilot's choice); null = unknown (a file that does not say). */
   vehicleClass?: string | null;
+  /** The planned start point (degrees); outside the identity hash. */
+  home?: { lat: number; lon: number } | null;
 }
 
-/** Build the DB save payload for an ArduPilot/PX4 mission (identity hash + canonical items +
- *  computed metadata). `home_lat/lon` are null — ArduPilot home lives FC-side, not in the mission. */
+/** Build the DB save payload for an ArduPilot/PX4 mission (identity hash + canonical items + computed
+ *  metadata). `home_lat/lon` carry the planned start point, never the FC home. */
 export async function buildArduMissionInput(
   wps: ArduWaypoint[],
   opts: BuildArduMissionOpts = {},
@@ -202,8 +205,8 @@ export async function buildArduMissionInput(
     bndbox_max_lat: m.bndbox.maxLat,
     bndbox_max_lon: m.bndbox.maxLon,
     notes: opts.notes ?? null,
-    home_lat: null,
-    home_lon: null,
+    home_lat: opts.home?.lat ?? null,
+    home_lon: opts.home?.lon ?? null,
     vehicle_class: opts.vehicleClass !== undefined
       ? opts.vehicleClass
       : opts.format === 'px4' && get(connection).status !== 'connected' ? null : get(arduVehicleClass),

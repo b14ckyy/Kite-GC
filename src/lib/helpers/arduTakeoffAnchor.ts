@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Marc Hoffmann (b14ckyy)
+
+// Where the planner shows an ArduPilot take-off: the FC ignores lat / lon of NAV_TAKEOFF and
+// NAV_VTOL_TAKEOFF and climbs where it stands. Live anchors are display only, never written into the
+// mission. PX4 flies to the take-off item, so none of this applies there.
+
+import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
+import type { AutopilotSystem } from '$lib/stores/autopilotContext';
+import { cmdHasLocation, cmdIsTakeoff } from './arduCommandCatalog';
+
+export interface LatLon { lat: number; lon: number }
+
+/** `standIn`: disarmed, a small round marker under the aircraft. `home`: armed, the "H" marker is the take-off. */
+export interface ArduTakeoffAnchor extends LatLon { kind: 'standIn' | 'home' }
+
+export interface ArduAnchorInputs {
+  system: AutopilotSystem;
+  connected: boolean;
+  /** A status frame has arrived: before it, "disarmed" is only the default. */
+  statusSeen: boolean;
+  armed: boolean;
+  fcHome: LatLon | null;
+  vehicle: LatLon | null;
+}
+
+/** null = no live anchor (`arduTakeoffPositions` falls back). Disarmed, the vehicle wins over the FC home:
+ *  after a landing elsewhere the old home stays until the next arming. */
+export function resolveArduTakeoffAnchor(i: ArduAnchorInputs): ArduTakeoffAnchor | null {
+  if (i.system !== 'ardupilot' || !i.connected || !i.statusSeen) return null;
+  if (i.armed) return i.fcHome ? { ...i.fcHome, kind: 'home' } : null;
+  const p = i.vehicle ?? i.fcHome;
+  return p ? { ...p, kind: 'standIn' } : null;
+}
+
+/** No live anchor: a first take-off goes to the planned start point (`arduLaunchPoint`), which wins over its
+ *  own coordinates; the replay's start (`homePosition` source 'replay') only when it has neither. */
+export interface ArduTakeoffFallback { planned: LatLon | null; replayHome: LatLon | null }
+export const NO_TAKEOFF_FALLBACK: ArduTakeoffFallback = { planned: null, replayHome: null };
+
+/** Rough ground distance in metres, enough for a dead band. */
+export function distanceM(a: LatLon, b: LatLon): number {
+  const dy = (b.lat - a.lat) * 111_320;
+  const dx = (b.lon - a.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dx, dy);
+}
+
+export function anchorChanged(a: ArduTakeoffAnchor | null, b: ArduTakeoffAnchor | null, deadBandM: number): boolean {
+  if (!a || !b) return a !== b;
+  return a.kind !== b.kind || distanceM(a, b) > deadBandM;
+}
+
+/** Without an anchor the first take-off is `planned` (the start point), `stored` (own coordinates, no start
+ *  point yet), `home` (replay start) or `centroid` (middle of the route). `later`: after another location
+ *  item, at that item's position. */
+export type TakeoffPosKind = 'stored' | 'planned' | 'centroid' | 'standIn' | 'home' | 'later';
+export interface TakeoffPos extends LatLon { kind: TakeoffPosKind }
+
+/** Indices of the first take-offs: take-offs with no other location item before them. */
+export function firstTakeoffIndices(wps: readonly ArduWaypoint[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < wps.length; i++) {
+    const c = wps[i].command;
+    if (!cmdHasLocation(c)) continue;
+    if (!cmdIsTakeoff(c)) break;
+    out.push(i);
+  }
+  return out;
+}
+
+/** Display position of every take-off in `wps` by index; null where it has none. */
+export function arduTakeoffPositions(
+  wps: readonly ArduWaypoint[],
+  anchor: ArduTakeoffAnchor | null,
+  fallback: ArduTakeoffFallback = NO_TAKEOFF_FALLBACK,
+): Map<number, TakeoffPos | null> {
+  const out = new Map<number, TakeoffPos | null>();
+  let seenNav = false;
+  let prev: LatLon | null = null;
+  let centroid: LatLon | null | undefined;
+  for (let i = 0; i < wps.length; i++) {
+    const w = wps[i];
+    if (!cmdHasLocation(w.command)) continue;
+    const own = w.lat !== 0 || w.lon !== 0 ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null;
+    if (!cmdIsTakeoff(w.command)) { seenNav = true; prev = own; continue; }
+    let p: TakeoffPos | null;
+    if (seenNav) p = prev ? { ...prev, kind: 'later' } : null;
+    else if (anchor) p = { lat: anchor.lat, lon: anchor.lon, kind: anchor.kind };
+    else if (fallback.planned) p = { ...fallback.planned, kind: 'planned' };
+    else if (own) p = { ...own, kind: 'stored' };
+    else if (fallback.replayHome) p = { ...fallback.replayHome, kind: 'home' };
+    else {
+      if (centroid === undefined) centroid = routeCentroid(wps);
+      p = centroid ? { ...centroid, kind: 'centroid' } : null;
+    }
+    out.set(i, p);
+    prev = p ? { lat: p.lat, lon: p.lon } : null;
+  }
+  return out;
+}
+
+/** The first take-off's position, when the mission starts with one. */
+export function firstTakeoffPos(positions: ReadonlyMap<number, TakeoffPos | null>): TakeoffPos | null {
+  for (const p of positions.values()) if (p && p.kind !== 'later') return p;
+  return null;
+}
+
+export function firstTakeoffStored(wps: readonly ArduWaypoint[]): LatLon | null {
+  for (const i of firstTakeoffIndices(wps)) {
+    const w = wps[i];
+    if (w.lat !== 0 || w.lon !== 0) return { lat: w.lat / 1e7, lon: w.lon / 1e7 };
+  }
+  return null;
+}
+
+/** The start point a library save stores with the mission. */
+export function arduEffectiveStart(wps: readonly ArduWaypoint[], planned: LatLon | null): LatLon | null {
+  return planned ?? firstTakeoffStored(wps);
+}
+
+/** An edit that turns `next` into a mission with a first take-off where `prev` had none puts that take-off
+ *  at the start point (so a waypoint made a take-off sits there, not at its old place). */
+export function placeNewFirstTakeoff(prev: readonly ArduWaypoint[], next: ArduWaypoint[], start: LatLon | null): ArduWaypoint[] {
+  if (!start || firstTakeoffIndices(prev).length > 0) return next;
+  const firsts = firstTakeoffIndices(next);
+  if (firsts.length === 0) return next;
+  const lat = Math.round(start.lat * 1e7), lon = Math.round(start.lon * 1e7);
+  const out = [...next];
+  for (const i of firsts) out[i] = { ...out[i], lat, lon };
+  return out;
+}
+
+/** A first take-off turned into another location item keeps the place it was shown at, the start point: its
+ *  own coordinates may be stale or 0/0. */
+export function placeFormerFirstTakeoff(prev: readonly ArduWaypoint[], next: ArduWaypoint[], start: LatLon | null): ArduWaypoint[] {
+  if (!start || prev.length !== next.length) return next;
+  const changed = firstTakeoffIndices(prev).filter((i) => cmdHasLocation(next[i].command) && !cmdIsTakeoff(next[i].command));
+  if (changed.length === 0) return next;
+  const lat = Math.round(start.lat * 1e7), lon = Math.round(start.lon * 1e7);
+  const out = [...next];
+  for (const i of changed) out[i] = { ...out[i], lat, lon };
+  return out;
+}
+
+/** Where location item `i` is shown: a take-off from `tk` (ArduPilot; null on PX4), anything else at its own
+ *  coordinates. null: not a location item, or nowhere to show it. */
+export function arduItemPos(wps: readonly ArduWaypoint[], i: number, tk: ReadonlyMap<number, TakeoffPos | null> | null): LatLon | null {
+  const w = wps[i];
+  if (!w || !cmdHasLocation(w.command)) return null;
+  if (tk?.has(i)) {
+    const p = tk.get(i);
+    return p ? { lat: p.lat, lon: p.lon } : null;
+  }
+  return w.lat !== 0 || w.lon !== 0 ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null;
+}
+
+/** Every location item where the map shows it, for a camera fit. */
+export function arduMissionPoints(wps: readonly ArduWaypoint[], tk: ReadonlyMap<number, TakeoffPos | null> | null): LatLon[] {
+  const out: LatLon[] = [];
+  for (let i = 0; i < wps.length; i++) {
+    const p = arduItemPos(wps, i, tk);
+    if (p) out.push(p);
+  }
+  return out;
+}
+
+function routeCentroid(wps: readonly ArduWaypoint[]): LatLon | null {
+  let sLat = 0, sLon = 0, n = 0;
+  for (const w of wps) {
+    if (cmdIsTakeoff(w.command) || !cmdHasLocation(w.command)) continue;
+    if (w.lat === 0 && w.lon === 0) continue;
+    sLat += w.lat / 1e7; sLon += w.lon / 1e7; n++;
+  }
+  return n > 0 ? { lat: sLat / n, lon: sLon / n } : null;
+}
