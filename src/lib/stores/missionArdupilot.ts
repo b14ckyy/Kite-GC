@@ -417,16 +417,17 @@ export function downloadArduMissionFromFc(): Promise<number> {
 }
 
 async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
-  // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
-  const shown = get(arduMissionFlags).db && get(arduLoadedMissionId) != null
-    ? { id: get(arduLoadedMissionId) as number, wps: get(arduMission) }
-    : null;
   const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId });
   // The active vehicle changed while the transfer ran or waited: the plan belongs to the one it was read from.
   if (vehicleId && get(activeVehicleId) !== vehicleId) {
     arduSetVehicleMission(vehicleId, wps, true);
     return wps.length;
   }
+  // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
+  // Read after the transfer: the entry may have been edited and saved while it ran.
+  const shown = get(arduMissionFlags).db && get(arduLoadedMissionId) != null
+    ? { id: get(arduLoadedMissionId) as number, wps: get(arduMission) }
+    : null;
   arduAdopt(wps, { source: 'fc' });
   await linkDownloadToLibrary(wps, shown);
   return wps.length;
