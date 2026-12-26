@@ -411,11 +411,12 @@ export function arduClearUndoHistory(): void {
 
 /** Marks the download FC-synced, which gates "Set active WP". Camera framing stays with the caller. */
 export function downloadArduMissionFromFc(): Promise<number> {
-  return withArduFcTransfer(() => runMissionTransfer('download', downloadArduFromFc));
+  const vehicleId = get(activeVehicleId);
+  return withArduFcTransfer(() => runMissionTransfer('download', () => downloadArduFromFc(vehicleId), vehicleId));
 }
 
-async function downloadArduFromFc(): Promise<number> {
-  const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId: get(activeVehicleId) });
+async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
+  const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId });
   arduAdopt(wps, { source: 'fc' });
   await linkDownloadToLibrary(wps);
   return wps.length;
@@ -434,7 +435,7 @@ export async function uploadArduMissionToFc(wps: ArduWaypoint[], vehicleId: stri
         if (stillActive()) clearArduFcFlag(); // what the FC holds after a broken upload is unknown
         throw e;
       }
-    });
+    }, vehicleId);
     if (stillActive()) markArduMissionSynced('fc', wps);
   });
 }

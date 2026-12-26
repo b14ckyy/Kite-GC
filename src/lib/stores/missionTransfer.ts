@@ -14,17 +14,22 @@ export interface MissionTransfer {
  *  panel that is closed and reopened, and the connect prompt and the control panel start one too. */
 export const missionTransfer = writable<MissionTransfer | null>(null);
 
-/** Rejects while another transfer runs: a MAVLink link has one mission receiver, and two transfers
- *  would cross their planner state. MSP and MAVLink emit the same progress events, no total before
- *  the first. */
-export async function runMissionTransfer<T>(kind: MissionTransfer['kind'], task: () => Promise<T>): Promise<T> {
+/** Rejects while another transfer runs: two transfers would cross their planner state. MSP and MAVLink
+ *  emit the same progress events, no total before the first. MAVLink events name their vehicle; with
+ *  `vehicleId` given, another vehicle's (a fleet upload) do not move this transfer's progress. */
+export async function runMissionTransfer<T>(
+  kind: MissionTransfer['kind'],
+  task: () => Promise<T>,
+  vehicleId: string | null = null,
+): Promise<T> {
   if (get(missionTransfer)) throw new Error('another mission transfer is running');
   missionTransfer.set({ kind, current: 0, total: 0 });
   let unlisten: (() => void) | undefined;
   try {
-    unlisten = await listen<{ current: number; total: number }>(`mission-${kind}-progress`, (e) =>
-      missionTransfer.set({ kind, current: e.payload.current, total: e.payload.total }),
-    );
+    unlisten = await listen<{ current: number; total: number; vehicleId?: string }>(`mission-${kind}-progress`, (e) => {
+      if (vehicleId && e.payload.vehicleId && e.payload.vehicleId !== vehicleId) return;
+      missionTransfer.set({ kind, current: e.payload.current, total: e.payload.total });
+    });
     return await task();
   } finally {
     unlisten?.();
