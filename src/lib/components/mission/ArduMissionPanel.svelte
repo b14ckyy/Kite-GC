@@ -26,7 +26,7 @@
     arduTempEditWp, arduWpListPick, arduLibraryHome,
   } from '$lib/stores/missionArdupilot';
   import { missionTransfer } from '$lib/stores/missionTransfer';
-  import { cmdName, cmdShort, cmdHasLocation, cmdDef, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+  import { cmdName, cmdShort, cmdHasLocation, cmdParams, paramValue, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
   import { requestMapAccess } from '$lib/stores/panelYield';
@@ -399,15 +399,15 @@
 
   /** Catalog-driven one-line param summary (enum labels / value+unit; non-zero numbers only). */
   function paramSummary(wp: ArduWaypoint): string {
-    const def = cmdDef(wp.command);
-    if (!def?.params) return '';
+    const params = cmdParams(wp.command, currentSystem === 'px4' ? 'px4' : 'ardupilot', currentVehicle);
+    if (!params) return '';
     const vals = [wp.param1, wp.param2, wp.param3, wp.param4, wp.lat, wp.lon, wp.alt];
     const parts: string[] = [];
     for (const pidx of [1, 2, 3, 4, 5, 6, 7] as const) {
-      const spec = def.params[pidx];
+      const spec = params[pidx];
       if (!spec) continue;
-      if (spec.advanced) continue; // keep the list summary concise — advanced params are detail-only
-      const v = vals[pidx - 1];
+      if (spec.advanced) continue;
+      const v = paramValue(spec, vals[pidx - 1]);
       if (spec.enumStrings && spec.enumValues) parts.push(enumLabel(spec, v));
       else if (v !== 0) parts.push(`${v}${spec.units ?? ''}`);
     }
@@ -532,7 +532,7 @@
               onclick={() => { const on = $arduTempEditWp !== currentSelIdx; arduTempEditWp.set(on ? currentSelIdx : null); if (on) { requestMapAccess(); focusRowOnMap(currentSelIdx, 'edit'); } }} />
           {/if}
         </div>
-        {#each arduWpDetailLines(wp, $t, currentSystem === 'ardupilot') as p}
+        {#each arduWpDetailLines(wp, $t, currentSystem === 'px4' ? 'px4' : 'ardupilot', currentVehicle) as p}
           <div class="detail-row"><span class="detail-label">{p.label}</span><span class="detail-value">{p.value}</span></div>
         {/each}
         {#if currentEditing}<div class="detail-hint">{$t('mission.clickMarkerHint')}</div>{/if}

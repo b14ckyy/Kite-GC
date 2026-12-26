@@ -3,7 +3,7 @@
 
 // ArduPilot / PX4 mission files: QGC `.waypoints` (WPL 110) and `.plan`. No store import.
 
-import { cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+import { cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import type { LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { MAV_FRAME_GLOBAL_RELATIVE_ALT, VEHICLE_CLASSES, mavTypeToClass, type ArduWaypoint, type MavFrame } from '$lib/helpers/arduMissionTypes';
 
@@ -49,6 +49,7 @@ export function serializeWaypointFile(wps: ArduWaypoint[], home: WplHome | null)
     const c = l.split('\t');
     c[0] = String(i + 1);
     c[1] = '0';
+    c[3] = String(wireCommandId(Number(c[3])));
     return c.join('\t');
   });
   // Six decimals on the altitude, as the other ground stations write it: `isHomeLine` tells by that.

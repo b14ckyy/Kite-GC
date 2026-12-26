@@ -335,10 +335,30 @@
     "commands": {
       "16": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": false,
@@ -348,10 +368,30 @@
       },
       "17": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 50,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": true,
@@ -361,10 +401,30 @@
       },
       "18": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 0,
-          "param3": 50,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": true,
@@ -374,10 +434,30 @@
       },
       "19": {
         "cmdDefaultParams": {
-          "param1": 30,
-          "param2": 0,
-          "param3": 50,
-          "param4": 0
+          "ardupilot": {
+            "param1": 30,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 30,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 30,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 30,
+            "param2": 0,
+            "param3": 50,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": true,
@@ -387,10 +467,30 @@
       },
       "20": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -400,10 +500,30 @@
       },
       "21": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": false,
@@ -413,10 +533,30 @@
       },
       "22": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": false,
@@ -426,10 +566,30 @@
       },
       "30": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -439,10 +599,30 @@
       },
       "31": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 50,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 50,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 50,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 50,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 50,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": true,
@@ -452,10 +632,30 @@
       },
       "82": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": false,
@@ -465,10 +665,30 @@
       },
       "83": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -478,10 +698,30 @@
       },
       "84": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": false,
@@ -491,10 +731,30 @@
       },
       "85": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": false,
@@ -504,10 +764,30 @@
       },
       "92": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -517,10 +797,30 @@
       },
       "93": {
         "cmdDefaultParams": {
-          "param1": -1,
-          "param2": -1,
-          "param3": -1,
-          "param4": -1
+          "ardupilot": {
+            "param1": -1,
+            "param2": -1,
+            "param3": -1,
+            "param4": -1
+          },
+          "copter": {
+            "param1": -1,
+            "param2": -1,
+            "param3": -1,
+            "param4": -1
+          },
+          "plane": {
+            "param1": -1,
+            "param2": -1,
+            "param3": -1,
+            "param4": -1
+          },
+          "px4": {
+            "param1": -1,
+            "param2": -1,
+            "param3": -1,
+            "param4": -1
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -530,10 +830,30 @@
       },
       "94": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": true,
         "cmdIsLoiter": false,
@@ -543,10 +863,30 @@
       },
       "112": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -556,10 +896,30 @@
       },
       "114": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -569,10 +929,30 @@
       },
       "115": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 1,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 1,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 1,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 1,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 1,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -582,10 +962,30 @@
       },
       "177": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 1,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -595,10 +995,30 @@
       },
       "178": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": -1,
-          "param3": -1,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": -1,
+            "param3": -1,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": -1,
+            "param3": -1,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": -1,
+            "param3": -1,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": -1,
+            "param3": -1,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -608,10 +1028,30 @@
       },
       "179": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -621,10 +1061,30 @@
       },
       "181": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 1,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -634,10 +1094,30 @@
       },
       "182": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 1,
-          "param3": 1,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 1,
+            "param3": 1,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 1,
+            "param3": 1,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 1,
+            "param3": 1,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 1,
+            "param3": 1,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -647,10 +1127,30 @@
       },
       "183": {
         "cmdDefaultParams": {
-          "param1": 9,
-          "param2": 1500,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 9,
+            "param2": 1500,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 9,
+            "param2": 1500,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 9,
+            "param2": 1500,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 9,
+            "param2": 1500,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -660,10 +1160,30 @@
       },
       "184": {
         "cmdDefaultParams": {
-          "param1": 9,
-          "param2": 1500,
-          "param3": 1,
-          "param4": 1
+          "ardupilot": {
+            "param1": 9,
+            "param2": 1500,
+            "param3": 1,
+            "param4": 1
+          },
+          "copter": {
+            "param1": 9,
+            "param2": 1500,
+            "param3": 1,
+            "param4": 1
+          },
+          "plane": {
+            "param1": 9,
+            "param2": 1500,
+            "param3": 1,
+            "param4": 1
+          },
+          "px4": {
+            "param1": 9,
+            "param2": 1500,
+            "param3": 1,
+            "param4": 1
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -673,10 +1193,30 @@
       },
       "189": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -684,12 +1224,65 @@
         "cmdStandaloneCoordinate": true,
         "cmdSupportedByPx4": true
       },
+      "194": {
+        "cmdDefaultParams": {
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
+        },
+        "cmdHasLocation": false,
+        "cmdIsLoiter": false,
+        "cmdIsTakeoff": false,
+        "cmdStandaloneCoordinate": false,
+        "cmdSupportedByPx4": false
+      },
       "195": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -699,10 +1292,30 @@
       },
       "197": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -712,10 +1325,30 @@
       },
       "203": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -725,10 +1358,30 @@
       },
       "206": {
         "cmdDefaultParams": {
-          "param1": 25,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 25,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 25,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 25,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 25,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -738,10 +1391,30 @@
       },
       "207": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -751,10 +1424,30 @@
       },
       "208": {
         "cmdDefaultParams": {
-          "param1": 2,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 2,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 2,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 2,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 2,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -764,10 +1457,30 @@
       },
       "210": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -777,10 +1490,30 @@
       },
       "211": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 1,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -790,10 +1523,30 @@
       },
       "212": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -803,10 +1556,30 @@
       },
       "215": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -816,10 +1589,30 @@
       },
       "218": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -829,23 +1622,30 @@
       },
       "222": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
-        },
-        "cmdHasLocation": false,
-        "cmdIsLoiter": false,
-        "cmdIsTakeoff": false,
-        "cmdStandaloneCoordinate": false,
-        "cmdSupportedByPx4": false
-      },
-      "594": {
-        "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -855,10 +1655,30 @@
       },
       "600": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -868,10 +1688,30 @@
       },
       "601": {
         "cmdDefaultParams": {
-          "param1": 1,
-          "param2": 1,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 1,
+            "param2": 1,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -881,10 +1721,30 @@
       },
       "1000": {
         "cmdDefaultParams": {
-          "param1": 0,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -894,10 +1754,30 @@
       },
       "3000": {
         "cmdDefaultParams": {
-          "param1": 4,
-          "param2": 0,
-          "param3": 0,
-          "param4": 0
+          "ardupilot": {
+            "param1": 4,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "copter": {
+            "param1": 4,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "plane": {
+            "param1": 4,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          "px4": {
+            "param1": 4,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
         },
         "cmdHasLocation": false,
         "cmdIsLoiter": false,
@@ -916,7 +1796,7 @@
           600,
           178,
           215,
-          594,
+          194,
           112,
           114,
           115,
@@ -1053,7 +1933,7 @@
           600,
           178,
           215,
-          594,
+          194,
           112,
           114,
           115,
@@ -15168,7 +16048,7 @@
         null
       ]
     },
-    "arduMissionContentHash": "12f94b0814a19b599e2eb1d4360776f1776e5aec3fa15597d2805a3476696832",
+    "arduMissionContentHash": "3e7de44cf9e65f91dd338c70bef4336fa452af5fa1b4b1fb192671d0234568ba",
     "arduMissionPoints": {
       "noTakeoffs": [
         {
@@ -15608,8 +16488,7 @@
       "ardupilot": [
         [
           "mission.alt | 20m REL",
-          "Min Pitch | 0 deg",
-          "Yaw | 0 deg"
+          "Min Pitch | 0 deg"
         ],
         [
           "Speed Type | Groundspeed",
@@ -15620,10 +16499,7 @@
           "mission.lat | -35.362500",
           "mission.lon | 149.164500",
           "mission.alt | 30m REL",
-          "Hold | 2 s",
-          "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 90 deg"
+          "Hold | 2 s"
         ],
         [
           "Tag | 7"
@@ -15653,10 +16529,7 @@
           "mission.lat | -35.363000",
           "mission.lon | 149.168000",
           "mission.alt | 40m REL",
-          "Hold | 0 s",
-          "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Hold | 0 s"
         ],
         [
           "To WP | 3",
@@ -15667,7 +16540,7 @@
           "mission.lon | 149.167000",
           "mission.alt | 30m REL",
           "Time | 20 s",
-          "Radius | 10 m",
+          "Direction | Clockwise",
           "Exit | Loiter center"
         ],
         [
@@ -15680,8 +16553,7 @@
           "mission.lat | -35.363300",
           "mission.lon | 149.165600",
           "mission.alt | 25m REL",
-          "Radius | 0 m",
-          "Yaw | -1 deg"
+          "Radius | 0 m"
         ],
         []
       ],
@@ -15774,7 +16646,7 @@
       "bndbox_max_lon": 149.168,
       "bndbox_min_lat": -35.3635,
       "bndbox_min_lon": 149.1645,
-      "content_hash": "12f94b0814a19b599e2eb1d4360776f1776e5aec3fa15597d2805a3476696832",
+      "content_hash": "3e7de44cf9e65f91dd338c70bef4336fa452af5fa1b4b1fb192671d0234568ba",
       "format": "ardupilot",
       "home_lat": -35.363262,
       "home_lon": 149.165237,
@@ -16278,7 +17150,7 @@
         null
       ]
     },
-    "arduMissionContentHash": "70cfd16b0192d029efccc0155f944e47d37df04feec5a47dd40f32602249a0f4",
+    "arduMissionContentHash": "fc0fa6d2da9c49fc883429bca93b8515b231bd6568d369b6adae833a83e4d5fc",
     "arduMissionPoints": {
       "noTakeoffs": [
         {
@@ -16663,26 +17535,21 @@
       "ardupilot": [
         [
           "mission.alt | 60m REL",
-          "Min Pitch | 15 deg",
-          "Yaw | 0 deg"
+          "Min Pitch | 15 deg"
         ],
         [
           "mission.lat | -35.360500",
           "mission.lon | 149.163800",
           "mission.alt | 100m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "mission.lat | -35.359000",
           "mission.lon | 149.167500",
           "mission.alt | 120m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "Speed Type | Airspeed",
@@ -16701,28 +17568,23 @@
           "mission.lat | -35.364800",
           "mission.lon | 149.169000",
           "mission.alt | 80m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [],
         [
           "mission.lat | -35.364200",
           "mission.lon | 149.163000",
           "mission.alt | 40m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "mission.lat | -35.363300",
           "mission.lon | 149.164800",
           "mission.alt | 0m REL",
           "Abort Alt | 0 m",
-          "Precision Land | None",
-          "Yaw | 0 deg"
+          "Loiter Direction | Clockwise"
         ]
       ],
       "px4": [
@@ -16799,7 +17661,7 @@
       "bndbox_max_lon": 149.1701,
       "bndbox_min_lat": -35.3648,
       "bndbox_min_lon": 149.163,
-      "content_hash": "70cfd16b0192d029efccc0155f944e47d37df04feec5a47dd40f32602249a0f4",
+      "content_hash": "fc0fa6d2da9c49fc883429bca93b8515b231bd6568d369b6adae833a83e4d5fc",
       "format": "ardupilot",
       "home_lat": -35.363262,
       "home_lon": 149.165237,
@@ -17164,7 +18026,7 @@
         null
       ]
     },
-    "arduMissionContentHash": "cb9ecfc76b8ad4162d43b17edd353129d9fba772d04fbf87dfe581e5faab354d",
+    "arduMissionContentHash": "f870df688c0725565e6c83d9bac9fc4c4a288fb406578ad8241ca19ed368415c",
     "arduMissionPoints": {
       "noTakeoffs": [
         {
@@ -17485,16 +18347,13 @@
           "mission.lat | -35.359800",
           "mission.lon | 149.162000",
           "mission.alt | 80m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "mission.lat | -35.358000",
           "mission.lon | 149.166000",
           "mission.alt | 150m REL",
-          "Heading Required | On",
           "Radius | 60 m",
           "Exit | Loiter center"
         ],
@@ -17502,17 +18361,15 @@
           "mission.lat | -35.361000",
           "mission.lon | 149.171000",
           "mission.alt | 120m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "mission.lat | -35.364000",
           "mission.lon | 149.170000",
           "mission.alt | 100m REL",
           "Time | 45 s",
-          "Radius | 70 m",
+          "Direction | Clockwise",
           "Exit | Loiter center"
         ],
         [
@@ -17585,7 +18442,7 @@
       "bndbox_max_lon": 149.171,
       "bndbox_min_lat": -35.364,
       "bndbox_min_lon": 149.162,
-      "content_hash": "cb9ecfc76b8ad4162d43b17edd353129d9fba772d04fbf87dfe581e5faab354d",
+      "content_hash": "f870df688c0725565e6c83d9bac9fc4c4a288fb406578ad8241ca19ed368415c",
       "format": "ardupilot",
       "home_lat": -35.363262,
       "home_lon": 149.165237,
@@ -20483,7 +21340,7 @@
         null
       ]
     },
-    "arduMissionContentHash": "685e7171d91c0f7325d9ea8fbd58e3e4e498ed4315fc06d93967ea2bfafc266e",
+    "arduMissionContentHash": "75f254d79cde0cef78a9f91ebf3ecf5a7664b8c743572b8f2122cafd8f56add6",
     "arduMissionPoints": {
       "noTakeoffs": [
         {
@@ -20679,36 +21536,30 @@
           "mission.lat | -35.362000",
           "mission.lon | 149.164000",
           "mission.alt | 650m AMSL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "mission.lat | -35.360000",
           "mission.lon | 149.166000",
           "mission.alt | 80m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "mission.lat | -35.359000",
           "mission.lon | 149.169000",
           "mission.alt | 80m REL",
           "Time | 30 s",
-          "Radius | 50 m",
+          "Direction | Clockwise",
           "Exit | Loiter center"
         ],
         [
           "mission.lat | -35.361500",
           "mission.lon | 149.170500",
           "mission.alt | 40m TRN",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         []
       ],
@@ -20757,7 +21608,7 @@
       "bndbox_max_lon": 149.1705,
       "bndbox_min_lat": -35.362,
       "bndbox_min_lon": 149.164,
-      "content_hash": "685e7171d91c0f7325d9ea8fbd58e3e4e498ed4315fc06d93967ea2bfafc266e",
+      "content_hash": "75f254d79cde0cef78a9f91ebf3ecf5a7664b8c743572b8f2122cafd8f56add6",
       "format": "ardupilot",
       "home_lat": null,
       "home_lon": null,
@@ -21029,7 +21880,7 @@
         null
       ]
     },
-    "arduMissionContentHash": "ea6c570fe053821dcaade017d9fc620991c08080ee4e2cc271bfc65ef2111187",
+    "arduMissionContentHash": "7f732bd9ba3e3ebcc2e29bd0fcdf6d3a7d1ba3ffc0c9b317b1cbe0551040c940",
     "arduMissionPoints": {
       "noTakeoffs": [
         {
@@ -21352,26 +22203,19 @@
       "ardupilot": [
         [
           "mission.alt | 20m REL",
-          "Min Pitch | 0 deg",
-          "Yaw | 0 deg"
+          "Min Pitch | 0 deg"
         ],
         [
           "mission.lat | -35.362183",
           "mission.lon | 149.164676",
           "mission.alt | 50m REL",
-          "Hold | 0 s",
-          "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Hold | 0 s"
         ],
         [
           "mission.lat | -35.361012",
           "mission.lon | 149.166129",
           "mission.alt | 50m REL",
-          "Hold | 0 s",
-          "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Hold | 0 s"
         ],
         [
           "Speed Type | Airspeed",
@@ -21382,18 +22226,14 @@
           "mission.lat | -35.362888",
           "mission.lon | 149.167354",
           "mission.alt | 60m REL",
-          "Hold | 0 s",
-          "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Hold | 0 s"
         ],
         [
           "mission.lat | -35.363300",
           "mission.lon | 149.165300",
           "mission.alt | 0m REL",
           "Abort Alt | 0 m",
-          "Precision Land | None",
-          "Yaw | 0 deg"
+          "Loiter Direction | Clockwise"
         ]
       ],
       "px4": [
@@ -21452,7 +22292,7 @@
       "bndbox_max_lon": 149.167354,
       "bndbox_min_lat": -35.3633,
       "bndbox_min_lon": 149.164676,
-      "content_hash": "ea6c570fe053821dcaade017d9fc620991c08080ee4e2cc271bfc65ef2111187",
+      "content_hash": "7f732bd9ba3e3ebcc2e29bd0fcdf6d3a7d1ba3ffc0c9b317b1cbe0551040c940",
       "format": "ardupilot",
       "home_lat": -35.3632621,
       "home_lon": 149.1652374,
@@ -21750,7 +22590,7 @@
         null
       ]
     },
-    "arduMissionContentHash": "fc88180b6fdc0a9d5a25de2aacb862c43080c0777e6092b1e29d427fc4c73f98",
+    "arduMissionContentHash": "637950d6d4db302e65c94a00765a825b564ff32806fcdd03f0a86c41a347a8ee",
     "arduMissionPoints": {
       "noTakeoffs": [
         {
@@ -22074,17 +22914,13 @@
       "ardupilot": [
         [
           "mission.alt | 25m REL",
-          "Min Pitch | 0 deg",
-          "Yaw | 0 deg"
+          "Min Pitch | 0 deg"
         ],
         [
           "mission.lat | -35.361500",
           "mission.lon | 149.164100",
           "mission.alt | 50m REL",
-          "Hold | 0 s",
-          "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Hold | 0 s"
         ],
         [
           "Speed Type | Groundspeed",
@@ -22095,19 +22931,13 @@
           "mission.lat | -35.360200",
           "mission.lon | 149.166700",
           "mission.alt | 56m REL",
-          "Hold | 3 s",
-          "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Hold | 3 s"
         ],
         [
           "mission.lat | -35.362100",
           "mission.lon | 149.168900",
           "mission.alt | 45m REL",
-          "Hold | 0 s",
-          "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Hold | 0 s"
         ],
         [
           "To WP | 2",
@@ -22168,7 +22998,7 @@
       "bndbox_max_lon": 149.1689,
       "bndbox_min_lat": -35.3631,
       "bndbox_min_lon": 149.1641,
-      "content_hash": "fc88180b6fdc0a9d5a25de2aacb862c43080c0777e6092b1e29d427fc4c73f98",
+      "content_hash": "637950d6d4db302e65c94a00765a825b564ff32806fcdd03f0a86c41a347a8ee",
       "format": "ardupilot",
       "home_lat": -35.3632621,
       "home_lon": 149.1652374,
@@ -22875,19 +23705,15 @@
           "mission.lat | -35.360100",
           "mission.lon | 149.162100",
           "mission.alt | 80m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "mission.lat | -35.358700",
           "mission.lon | 149.164100",
           "mission.alt | 90m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "Distance | 20 m",
@@ -22897,19 +23723,15 @@
           "mission.lat | -35.358700",
           "mission.lon | 149.167900",
           "mission.alt | 90m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "mission.lat | -35.360300",
           "mission.lon | 149.167900",
           "mission.alt | 90m REL",
-          "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
-          "Yaw | 0 deg"
+          "Pass Radius | 0 m"
         ],
         [
           "Distance | 0 m",
@@ -22925,7 +23747,7 @@
           "mission.lon | 149.169000",
           "mission.alt | 60m REL",
           "Time | 30 s",
-          "Radius | 80 m",
+          "Direction | Clockwise",
           "Exit | Loiter center"
         ],
         [

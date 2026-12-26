@@ -19,7 +19,7 @@ import { convertAltitude, convertSpeed } from '$lib/utils/units';
 import type { InterfaceSettings } from '$lib/stores/settings';
 import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT } from '$lib/stores/missionArdupilot';
-import { cmdDef, cmdHasLocation, cmdIsTakeoff, enumLabel } from '$lib/helpers/arduCommandCatalog';
+import { cmdHasLocation, cmdIsTakeoff, cmdParams, enumLabel, paramValue, type Firmware, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 
 export interface WpDetailLine { label: string; value: string; }
 
@@ -77,26 +77,25 @@ function arduFrameLabel(frame: number): string {
   return 'REL';
 }
 
-/** All parameters of an ArduPilot/PX4 waypoint: Lat/Lon/Alt for location commands plus every catalog
- *  param (param1..4, and 5/6/7 when a command repurposes them as data). Catalog labels are English
- *  (matching the rest of the ArduPilot UI); Lat/Lon/Alt use i18n. */
-export function arduWpDetailLines(wp: ArduWaypoint, t: TFn, ardupilot = false): WpDetailLine[] {
+/** The fields the editor offers for this waypoint (`cmdParams`). Catalog labels stay English, Lat/Lon/Alt are
+ *  translated. */
+export function arduWpDetailLines(wp: ArduWaypoint, t: TFn, firmware: Firmware, vehicle: VehicleClass): WpDetailLine[] {
   const lines: WpDetailLine[] = [];
   if (cmdHasLocation(wp.command)) {
     // ArduPilot does not fly to a take-off's coordinates: not listed.
-    if (!(ardupilot && cmdIsTakeoff(wp.command))) {
+    if (!(firmware === 'ardupilot' && cmdIsTakeoff(wp.command))) {
       lines.push({ label: t('mission.lat'), value: coord(wp.lat) });
       lines.push({ label: t('mission.lon'), value: coord(wp.lon) });
     }
     lines.push({ label: t('mission.alt'), value: `${wp.alt.toFixed(0)}m ${arduFrameLabel(wp.frame)}` });
   }
-  const def = cmdDef(wp.command);
-  if (def?.params) {
+  const params = cmdParams(wp.command, firmware, vehicle);
+  if (params) {
     const vals = [wp.param1, wp.param2, wp.param3, wp.param4, wp.lat, wp.lon, wp.alt];
     for (const pidx of [1, 2, 3, 4, 5, 6, 7] as const) {
-      const spec = def.params[pidx];
+      const spec = params[pidx];
       if (!spec) continue;
-      const v = vals[pidx - 1];
+      const v = paramValue(spec, vals[pidx - 1]);
       const value = spec.enumStrings && spec.enumValues ? enumLabel(spec, v) : `${v}${spec.units ? ' ' + spec.units : ''}`;
       lines.push({ label: spec.label, value });
     }

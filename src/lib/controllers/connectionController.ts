@@ -25,6 +25,7 @@ import { loadSafehomeConfig, clearSafehome } from '$lib/stores/safehome';
 import { loadGeozoneConfig, clearGeozones } from '$lib/stores/geozone';
 import { loadFenceConfig, clearFence } from '$lib/stores/fence';
 import { loadRallyConfig, clearRally } from '$lib/stores/rally';
+import { refreshFcLoiterRadius } from './vehicleControl';
 import { loadPx4RcInMode, px4RcInMode, px4RcInModeError } from '$lib/stores/rcFcConfig';
 import { rcPlatform } from '$lib/stores/rcPlatform';
 
@@ -316,19 +317,20 @@ async function openPrimaryLink(params: ConnectParams, gen: number): Promise<FcIn
   const msp = get(hasMsp);
   const arduPilot = get(isArduPilotLink);
   const px4 = arduPilot && get(rcPlatform) === 'px4';
-  const step = startConfigProgress(gen, (msp ? 2 : 0) + (arduPilot ? (px4 ? 3 : 2) : 0));
+  const step = startConfigProgress(gen, (msp ? 2 : 0) + (arduPilot ? (px4 ? 4 : 3) : 0));
   // INAV/MSP (direct or MSP over MAVLink): safehomes + autoland config and geozones (INAV ≥8.0; the backend
   // returns has_geozones=false on older FCs).
   if (msp) {
     void loadSafehomeConfig().finally(step);
     void loadGeozoneConfig().finally(step);
   }
-  // ArduPilot/PX4 geofence + rally ride the mission microprotocol, so they run SEQUENTIALLY, then PX4's
-  // COM_RC_IN_MODE (same single param-receiver slot). Not on an MSP-over-MAVLink link: that FC is INAV.
+  // ArduPilot/PX4 geofence + rally ride the mission microprotocol, so they run SEQUENTIALLY, then the loiter
+  // radius and PX4's COM_RC_IN_MODE (one param-receiver slot). Not on an MSP-over-MAVLink link: that FC is INAV.
   if (arduPilot) {
     void (async () => {
       await loadFenceConfig().finally(step);
       await loadRallyConfig().finally(step);
+      await refreshFcLoiterRadius().finally(step);
       if (px4) await loadPx4RcInMode().finally(step);
     })();
   }
@@ -483,6 +485,7 @@ async function applyActiveVehicle(vehicleId: string, linkList: LinkSummary[] = g
     void (async () => {
       await loadFenceConfig();
       await loadRallyConfig();
+      await refreshFcLoiterRadius();
       if (px4) await loadPx4RcInMode();
     })();
   }

@@ -20,7 +20,7 @@ import type { VehicleSummary } from '$lib/stores/vehicles';
 import { vehicles } from '$lib/stores/vehicles';
 import { allTelemetry } from '$lib/stores/telemetry';
 import { guidedModeFor } from '$lib/helpers/mavModes';
-import { arduDropVehicleFcFlag, arduSetVehicleMission, framesForUpload, withArduFcTransfer, type ArduWaypoint } from '$lib/stores/missionArdupilot';
+import { arduDropVehicleFcFlag, arduSetVehicleMission, detectVehicleClass, missionForUpload, withArduFcTransfer, type ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { offsetWaypoints } from '$lib/helpers/missionGeo';
 import {
   type FleetModeIntent, type GroupCommandKind,
@@ -108,11 +108,13 @@ async function sendOne(kind: GroupCommandKind, v: VehicleSummary, p: GroupComman
       const base = p.waypoints ?? [];
       if (base.length === 0) throw new Error('No waypoints to upload');
       const plan = offsetWaypoints(base, (p.offsetM ?? 0) * pos, p.offsetBearingDeg ?? 0);
+      // The wire copy: the record keeps the planner's values. Not `cls`: it falls back to copter, and a wrong
+      // class drops params the FC keeps.
+      const waypoints = missionForUpload(plan, sys === 'px4' ? 'px4' : 'ardupilot', detectVehicleClass(v.fcVariant, v.mavType));
       // Mission protocol (not COMMAND_ACK): still one transfer per link at a time, which the per-link queue guarantees.
       await withArduFcTransfer(async () => {
         try {
-          // Only the wire copy changes frames (see framesForUpload); the record keeps the planner frames.
-          await invoke('ardu_mission_upload', { vehicleId: id, waypoints: framesForUpload(plan) });
+          await invoke('ardu_mission_upload', { vehicleId: id, waypoints });
         } catch (e) {
           arduDropVehicleFcFlag(id);
           throw e;

@@ -15,7 +15,7 @@
 //   --update    rewrite golden.json from the current code. Only for an intended change: its diff
 //               is then part of the review.
 //   --library   one-off check on a COPY of real library data. <rows.json> is a JSON array of
-//               { id, format, waypoints_json, content_hash } with format inav, ardupilot or px4.
+//               { id, format, waypoints_json, content_hash, vehicle_class } with format inav, ardupilot or px4.
 //               Every content hash is recomputed with the app's own functions; the output is
 //               counts per format only (rows, matching, differing, skipped with the reason),
 //               never waypoints, names or coordinates. An INAV row with an AGL waypoint is skipped:

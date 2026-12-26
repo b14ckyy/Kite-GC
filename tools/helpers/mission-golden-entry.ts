@@ -18,8 +18,8 @@ import {
 } from '$lib/stores/missionArdupilot';
 import {
   arduMissionContentHash, buildArduMissionInput, computeArduMissionMetadata, computeArduMissionStats,
-  hashArduWaypoints,
 } from '$lib/helpers/missionLibraryArdu';
+import { arduPlannerKey } from '$lib/helpers/arduStoredForm';
 import {
   NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduMissionPoints, arduTakeoffPositions,
   distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, placeFormerFirstTakeoff, placeNewFirstTakeoff,
@@ -143,8 +143,8 @@ async function arduCase(name: string, text: string, fx: ArduFixture): Promise<Se
   const withoutFrame = (list: readonly ArduWaypoint[]) => JSON.stringify(list.map((w) => ({ ...w, frame: 0 })));
   out.framesForUpload = { frames: framed.map((w) => w.frame), restUnchanged: withoutFrame(framed) === withoutFrame(wps) };
 
-  out.hashArduWaypoints = hashArduWaypoints(wps);
-  out.arduMissionContentHash = await arduMissionContentHash(wps);
+  out.hashArduWaypoints = arduPlannerKey(wps);
+  out.arduMissionContentHash = await arduMissionContentHash(wps, fx.format, fx.vehicleClass);
   out.computeArduMissionMetadata = computeArduMissionMetadata(wps);
 
   const maps: Record<string, Map<number, TakeoffPos | null>> = {};
@@ -189,8 +189,8 @@ async function arduCase(name: string, text: string, fx: ArduFixture): Promise<Se
     home: arduEffectiveStart(wps, start),
   });
   out.arduWpDetailLines = {
-    ardupilot: wps.map((w) => detailText(arduWpDetailLines(w, stubT, true))),
-    px4: wps.map((w) => detailText(arduWpDetailLines(w, stubT, false))),
+    ardupilot: wps.map((w) => detailText(arduWpDetailLines(w, stubT, 'ardupilot', fx.vehicleClass))),
+    px4: wps.map((w) => detailText(arduWpDetailLines(w, stubT, 'px4', fx.vehicleClass))),
   };
   out.arduToInavIndexed = arduToInavIndexed(wps);
   return out;
@@ -207,7 +207,12 @@ function arduCatalog(): Section {
       cmdIsTakeoff: cmdIsTakeoff(id),
       cmdIsLoiter: cmdIsLoiter(id),
       cmdSupportedByPx4: cmdSupportedByPx4(id),
-      cmdDefaultParams: cmdDefaultParams(id),
+      cmdDefaultParams: {
+        ardupilot: cmdDefaultParams(id, 'ardupilot', null),
+        plane: cmdDefaultParams(id, 'ardupilot', 'plane'),
+        copter: cmdDefaultParams(id, 'ardupilot', 'copter'),
+        px4: cmdDefaultParams(id, 'px4', null),
+      },
     }])),
     // Ids outside CMD: 201 is the legacy DO_SET_ROI, which must not count as a flight-path item.
     cmdHasLocationOutsideCatalog: Object.fromEntries([0, 201, 205, 9999].map((id) => [String(id), cmdHasLocation(id)])),
@@ -472,7 +477,7 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   return out;
 }
 
-export interface LibraryRow { id?: unknown; format?: unknown; waypoints_json?: unknown; content_hash?: unknown }
+export interface LibraryRow { id?: unknown; format?: unknown; waypoints_json?: unknown; content_hash?: unknown; vehicle_class?: unknown }
 export interface FormatCounts { rows: number; matching: number; differing: number; skipped: Record<string, number> }
 
 /** Recomputes each row's content hash the way the app does; counts only, nothing of the rows' content. */
@@ -499,7 +504,7 @@ export async function libraryCounts(rows: LibraryRow[]): Promise<Record<string, 
         if (inav.some((w) => (w.alt_mode ?? 0) === ALT_MODE_AGL)) { skip('AGL waypoint, hash resolves through Rust'); continue; }
         hash = await missionContentHash(inav);
       } else {
-        hash = await arduMissionContentHash(wps as ArduWaypoint[]);
+        hash = await arduMissionContentHash(wps as ArduWaypoint[], format, typeof row.vehicle_class === 'string' ? row.vehicle_class : null);
       }
     } catch {
       skip('hash failed on malformed waypoints');
