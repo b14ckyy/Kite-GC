@@ -9,7 +9,8 @@ import { activeVehicleId, isActive, vehicles } from './vehicles';
 import { runMissionTransfer } from './missionTransfer';
 import { CMD, cmdDef, cmdHasLocation, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
-import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
+import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
+import { wrapLng } from '$lib/utils/geo';
 import { homePosition } from './home';
 
 // ── MAV_CMD constants ─────────────────────────────────────────────────
@@ -380,14 +381,17 @@ export function arduMissionClear(): void {
 // ── Planned start point (ArduPilot only; autopilotContext switches the rules) ──
 
 let launchRules = false;
-/** The planner system changed. Leaving ArduPilot for PX4, which flies to the take-off, the first take-off
- *  takes the start point's place (one undo step): on ArduPilot a drag moved only the point. */
+// The last MAVLink system the mission was planned for: a detour over INAV keeps it.
+let lastMavSystem: 'ardupilot' | 'px4' | null = null;
+/** Leaving ArduPilot for PX4, which flies to the take-off, the first take-off takes the start point's place
+ *  (one undo step): on ArduPilot a drag moved only the point. */
 export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void {
-  const leftArduPilot = launchRules;
+  const fromArduPilot = lastMavSystem === 'ardupilot';
+  if (system !== 'inav') lastMavSystem = system;
   launchRules = system === 'ardupilot';
   if (launchRules) { syncArduLaunch(); return; }
   const lp = get(arduLaunchPoint);
-  if (!leftArduPilot || system !== 'px4' || !lp) return;
+  if (!fromArduPilot || system !== 'px4' || !lp) return;
   const wps = get(arduMission);
   const lat = Math.round(lp.lat * 1e7), lon = Math.round(lp.lon * 1e7);
   const firsts = firstTakeoffIndices(wps).filter((i) => wps[i].lat !== lat || wps[i].lon !== lon);
@@ -396,18 +400,19 @@ export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void 
   arduMission.set(wps.map((w, i) => (firsts.includes(i) ? { ...w, lat, lon } : w)));
 }
 
-/** A user edit that leaves the mission with a first take-off it had not before: that take-off goes to the
- *  start point, in the same undo step. Loads, undo and redo never pass through here. */
+/** A user edit, with the start point rules applied in the same undo step: a new first take-off goes to the
+ *  start point, a first take-off turned into another item stays there. Loads, undo and redo never pass here. */
 export function arduSetEdited(next: ArduWaypoint[]): void {
   const prev = get(arduMission);
-  arduMission.set(launchRules ? placeNewFirstTakeoff(prev, next, get(arduLaunchPoint)) : next);
+  const start = launchRules ? get(arduLaunchPoint) : null;
+  arduMission.set(placeFormerFirstTakeoff(prev, placeNewFirstTakeoff(prev, next, start), start));
 }
 
 let lastTakeoffStored: LatLon | null = null;
 
-/** The point adopts a first take-off's coordinates when THEY change (a load, an edit, a return from PX4) and
- *  is seeded when unset (take-off, FC home, first located item; not during a replay, whose start stands in).
- *  It goes with the mission. A drag of the point changes neither, so the mission stays unmodified. */
+/** The point adopts a first take-off's coordinates when they change (load, edit, slot swap, return from PX4;
+ *  not undo / redo) and is seeded when unset (take-off, FC home, first located item; not in a replay). It
+ *  goes with the mission and is never written into it. */
 function syncArduLaunch(seed = true): void {
   const wps = get(arduMission);
   const cur = get(arduLaunchPoint);
@@ -473,7 +478,7 @@ export function arduTranslateWps(indices: ReadonlySet<number>, dLat1e7: number, 
   const lp = launchRules && firstTakeoffIndices(get(arduMission)).some((i) => indices.has(i)) ? get(arduLaunchPoint) : null;
   arduRecordUndo();
   arduMission.update(wps => translateWaypoints(wps, dLat1e7, dLon1e7, indices));
-  if (lp) arduLaunchPoint.set({ lat: lp.lat + dLat1e7 / 1e7, lon: lp.lon + dLon1e7 / 1e7 });
+  if (lp) arduLaunchPoint.set({ lat: lp.lat + dLat1e7 / 1e7, lon: wrapLng(lp.lon + dLon1e7 / 1e7) });
 }
 
 /** Move a whole group (a location command + its trailing modifiers) so that it lands where the group
@@ -539,6 +544,7 @@ export function arduUndo(): void {
   arduRedoStack.push(cloneWps(get(arduMission)));
   const snap = arduUndoStack.pop() as ArduWaypoint[];
   arduUndoSuspend++;
+  lastTakeoffStored = firstTakeoffStored(snap); // the start point is no part of the history: undo keeps it
   arduMission.set(snap);
   arduUndoSuspend--;
   arduClearWpSelection();
@@ -550,6 +556,7 @@ export function arduRedo(): void {
   arduUndoStack.push(cloneWps(get(arduMission)));
   const snap = arduRedoStack.pop() as ArduWaypoint[];
   arduUndoSuspend++;
+  lastTakeoffStored = firstTakeoffStored(snap);
   arduMission.set(snap);
   arduUndoSuspend--;
   arduClearWpSelection();

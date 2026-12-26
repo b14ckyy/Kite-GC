@@ -49,7 +49,8 @@ const _system = writable<AutopilotSystem>(coerceSystem(get(settings).lastAutopil
 const _pendingSwitch = writable<SystemSwitchRequest | null>(null);
 
 export const autopilotSystem: Readable<AutopilotSystem> = { subscribe: _system.subscribe };
-// The ArduPilot planned start point (rules in missionArdupilot) runs on ArduPilot only, never on PX4.
+// The ArduPilot start point rules (missionArdupilot) run on ArduPilot only; leaving it for PX4 hands the point
+// to the first take-off.
 _system.subscribe(arduSetLaunchSystem);
 export const autopilotLocked: Readable<boolean> = derived(connection, c => c.status === 'connected');
 export const pendingSystemSwitch: Readable<SystemSwitchRequest | null> = { subscribe: _pendingSwitch.subscribe };

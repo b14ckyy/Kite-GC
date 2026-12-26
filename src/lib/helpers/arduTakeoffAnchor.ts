@@ -33,8 +33,8 @@ export function resolveArduTakeoffAnchor(i: ArduAnchorInputs): ArduTakeoffAnchor
   return p ? { ...p, kind: 'standIn' } : null;
 }
 
-/** Where a first take-off without coordinates goes when there is no live anchor: the planned start point
- *  (`arduLaunchPoint`), else the replay's start (`homePosition` source 'replay'). */
+/** No live anchor: a first take-off goes to the planned start point (`arduLaunchPoint`), which wins over its
+ *  own coordinates; the replay's start (`homePosition` source 'replay') only when it has neither. */
 export interface ArduTakeoffFallback { planned: LatLon | null; replayHome: LatLon | null }
 export const NO_TAKEOFF_FALLBACK: ArduTakeoffFallback = { planned: null, replayHome: null };
 
@@ -127,6 +127,18 @@ export function placeNewFirstTakeoff(prev: readonly ArduWaypoint[], next: ArduWa
   const lat = Math.round(start.lat * 1e7), lon = Math.round(start.lon * 1e7);
   const out = [...next];
   for (const i of firsts) out[i] = { ...out[i], lat, lon };
+  return out;
+}
+
+/** A first take-off turned into another location item keeps the place it was shown at, the start point: its
+ *  own coordinates may be stale or 0/0. */
+export function placeFormerFirstTakeoff(prev: readonly ArduWaypoint[], next: ArduWaypoint[], start: LatLon | null): ArduWaypoint[] {
+  if (!start || prev.length !== next.length) return next;
+  const changed = firstTakeoffIndices(prev).filter((i) => cmdHasLocation(next[i].command) && !cmdIsTakeoff(next[i].command));
+  if (changed.length === 0) return next;
+  const lat = Math.round(start.lat * 1e7), lon = Math.round(start.lon * 1e7);
+  const out = [...next];
+  for (const i of changed) out[i] = { ...out[i], lat, lon };
   return out;
 }
 

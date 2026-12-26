@@ -124,8 +124,8 @@
     anchorKind = kind;
   });
 
-  // Planned start point: places a 0/0 first take-off (via the fallback) and, for a mission without a first
-  // take-off, is the draggable "L" of INAV's layer (offline only). A drag moves the point, not the mission.
+  // Planned start point: places the first take-off (via the fallback) and, for a mission without one, is the
+  // draggable "L" of INAV's layer (offline only). A drag moves the point, not the mission.
   let currentFallback = $state<ArduTakeoffFallback>(get(arduTakeoffFallback));
   let currentLaunch = $state(get(arduLaunchPoint));
   let launchShown = $state(get(arduLaunchMarkerShown));
@@ -550,8 +550,9 @@
         // ArduPilot: an offline first take-off is the start point and movable outside edit mode too, like the
         // launch marker. PX4: when it has a coordinate or while offline. Never while the pattern generator is open.
         const startPoint = tkKind === 'stored' || tkKind === 'planned' || tkKind === 'centroid';
+        const offline = !conn && !(home.set && home.source === 'replay');
         const draggable = !patternActive && (tkKind !== undefined
-          ? startPoint
+          ? startPoint && (editing || offline)
           : editing && (!isTakeoff || wp.lat !== 0 || wp.lon !== 0 || !conn));
         const inSel = currentSelSet.has(i); // any selected → red icon (matches the INAV layer)
         const marker = L.marker(latLng, {
@@ -571,14 +572,13 @@
           else { arduSelectWpSingle(i); const p = marker.getLatLng(); focusWaypointOnMap(p.lat, p.lng, 'marker'); }
         });
         if (draggable) {
-          // Group drag: when the dragged marker is part of a multi-selection, every other selected
-          // marker follows live (same offset) and the store commit moves them all in ONE undo step —
-          // Ctrl+A then drag = move the whole mission.
+          // A drag of a multi-selected marker moves the whole selection in one undo step (Ctrl+A, then drag =
+          // the whole mission).
           let groupStart: Map<number, L.LatLng> | null = null;
           let selfStart: L.LatLng | null = null;
           marker.on('dragstart', () => {
             const sel = get(arduSelectedWpIndices);
-            if (sel.has(i) && sel.size > 1) {
+            if (editing && sel.has(i) && sel.size > 1) {
               selfStart = marker.getLatLng();
               groupStart = new Map();
               for (const j of sel) {
