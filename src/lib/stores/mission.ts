@@ -16,6 +16,9 @@ import {
   WpAction, WP_FLAG_NORMAL, WP_FLAG_LAST, WP_FLAG_FBH, hasLocation, isModifier, toDeg, hashWaypoints,
   type Waypoint, type MissionInfo, type Mission,
 } from '$lib/helpers/inavMissionTypes';
+import { createWpSelection } from '$lib/helpers/missionSelection';
+import { createUndoHistory } from '$lib/helpers/missionUndo';
+import { createProvenance, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
 
 export * from '$lib/helpers/inavMissionTypes';
 export { replayActive, showMission } from './missionView';
@@ -43,53 +46,30 @@ export const geoWaypoints = derived(mission, ($m) =>
   $m.waypoints.filter((wp) => hasLocation(wp.action))
 );
 
-/** Primary selected waypoint index (-1 = none / multi-select). Drives the
- *  single-WP editor (panel detail + map bubble). */
-export const selectedWpIndex = writable<number>(-1);
+const selection = createWpSelection();
 
-/** Multi-selection of waypoint indices (edit-mode multi-select / batch ops).
- *  The primary (`selectedWpIndex`) is the sole member when size === 1, else -1.
- *  Insertion order is pick order: the last member is the waypoint picked last (batch editor anchor). */
-export const selectedWpIndices = writable<Set<number>>(new Set());
+/** Drives the single-WP editor (panel detail + map bubble); -1 = none or several. */
+export const selectedWpIndex = selection.primary;
+/** Edit-mode multi-select and batch ops, in pick order. */
+export const selectedWpIndices = selection.indices;
+export const wpListPick = selection.listPick;
 
-/** Raised by the waypoint table before it extends a multi-selection; the map layer consumes it and pans
- *  to the last pick (map picks never pan). */
-export const wpListPick = { pending: false };
-
-function syncPrimary(s: Set<number>): void {
-  selectedWpIndex.set(s.size === 1 ? (s.values().next().value as number) : -1);
-}
-
-/** Replace the selection with a single WP (also the editor primary). */
 export function selectWpSingle(i: number): void {
-  selectedWpIndices.set(new Set([i]));
-  selectedWpIndex.set(i);
+  selection.single(i);
 }
 
-/** Toggle a WP in/out of the multi-selection (Ctrl-click / circle tap / map tap). */
+/** Ctrl-click / circle tap / map tap. */
 export function toggleWpSelection(i: number): void {
-  selectedWpIndices.update((s) => {
-    const n = new Set(s);
-    if (n.has(i)) n.delete(i);
-    else n.add(i);
-    syncPrimary(n);
-    return n;
-  });
+  selection.toggle(i);
 }
 
-/** Select an inclusive index range (Shift-click), built from `a` so the clicked `b` comes last. */
+/** Shift-click: the clicked `b` comes last. */
 export function selectWpRange(a: number, b: number): void {
-  const dir = b >= a ? 1 : -1;
-  const n = new Set<number>();
-  for (let i = a; i !== b + dir; i += dir) n.add(i);
-  selectedWpIndices.set(n);
-  syncPrimary(n);
+  selection.range(a, b);
 }
 
-/** Clear the entire selection. */
 export function clearWpSelection(): void {
-  selectedWpIndices.set(new Set());
-  selectedWpIndex.set(-1);
+  selection.clear();
 }
 
 /** Batch-remove all selected waypoints (descending so indices stay valid). */
@@ -136,72 +116,43 @@ activeMissionIndex.subscribe(() => tempEditWp.set(null));
 /** Cached WP arrays for non-active mission slots (1-based index → waypoints) */
 const missionSlots: Map<number, Waypoint[]> = new Map();
 
-// ── Mission provenance flags (FC / FILE / DB) ───────────────────────
-// A flag is "valid" while the active mission's content still matches the snapshot
-// captured at its sync event — so any edit invalidates the flags and Undo back to a
-// synced state restores them, with no per-mutation bookkeeping.
-// See docs/active/MISSION_TRACKING_AND_PROVENANCE.md.
+// ── Mission provenance flags (FC / FILE / DB), per slot ─────────────
 
-export type MissionFlag = 'fc' | 'file' | 'db';
+export type MissionFlag = SyncFlag;
 
-/** Per-slot sync snapshots: slot index → { flag → content hash at sync time }. */
-const syncRefs: Map<number, Partial<Record<MissionFlag, string>>> = new Map();
-const provVersion = writable(0);
-const bumpProv = () => provVersion.update((n) => n + 1);
+const prov = createProvenance<number, Waypoint>(hashWaypoints);
 
-/** Record the active mission as synced via `flag` (captures current content). For FC it
- *  also clears FC on every other slot — the FC then holds only this mission. */
+/** Marks the active slot; FC also clears FC on every other slot, the FC then holds only this mission. */
 export function markMissionSynced(flag: MissionFlag): void {
-  const idx = get(activeMissionIndex);
-  const h = hashWaypoints(get(mission).waypoints);
-  if (flag === 'fc') {
-    for (const [slot, refs] of syncRefs) if (slot !== idx) delete refs.fc;
-  }
-  const refs = syncRefs.get(idx) ?? {};
-  refs[flag] = h;
-  syncRefs.set(idx, refs);
-  bumpProv();
+  prov.mark(get(activeMissionIndex), flag, get(mission).waypoints, flag === 'fc');
+  prov.bump();
 }
 
-/** Mark EVERY mission slot as synced via `flag` — a multi-mission transfer or a library set covers all
- *  slots at once (unlike `markMissionSynced`, which marks the active one and, for FC, clears the rest). */
+/** A multi-mission transfer or a library set covers every slot at once. */
 export function markAllMissionsSynced(flag: MissionFlag): void {
   const activeIdx = get(activeMissionIndex);
   const count = get(missionCount);
   for (let i = 1; i <= count; i++) {
-    const wps = i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []);
-    const refs = syncRefs.get(i) ?? {};
-    refs[flag] = hashWaypoints(wps);
-    syncRefs.set(i, refs);
+    prov.mark(i, flag, i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []));
   }
-  bumpProv();
+  prov.bump();
 }
 
 /** Drop the FC flag from all slots: the FC's mission is unknown (link gone, transfer broken off). */
 export function clearFcFlags(): void {
-  for (const refs of syncRefs.values()) delete refs.fc;
-  bumpProv();
+  prov.clearFc();
+  prov.bump();
 }
 
-export interface MissionFlags { fc: boolean; file: boolean; db: boolean; }
+export type MissionFlags = SyncFlags;
 
-/** Live provenance flags for the *active* mission (content-compared to the snapshots). */
+/** The active slot's flags. */
 export const missionFlags = derived(
-  [mission, activeMissionIndex, provVersion],
-  ([$m, $idx]): MissionFlags => {
-    const refs = syncRefs.get($idx);
-    if (!refs || $m.waypoints.length === 0) return { fc: false, file: false, db: false };
-    const h = hashWaypoints($m.waypoints);
-    return { fc: refs.fc === h, file: refs.file === h, db: refs.db === h };
-  },
+  [mission, activeMissionIndex, prov.version],
+  ([$m, $idx]): MissionFlags => prov.flags($idx, $m.waypoints),
 );
 
-/** "Modified" = the mission has content but matches none of its sync snapshots (unsaved
- *  relative to FC/FILE/DB). Content-based, so it clears again on Undo — unlike the old
- *  backend `dirty` flag, which stayed set after an edit+undo. */
-export const missionModified = derived([mission, missionFlags], ([$m, $f]) =>
-  $m.waypoints.length > 0 && !$f.fc && !$f.file && !$f.db,
-);
+export const missionModified = derived([mission, missionFlags], ([$m, $f]) => isModified($m.waypoints.length, $f));
 
 // The FC flag is only valid while connected — drop it on any disconnect.
 let prevConnStatus = 'disconnected';
@@ -296,13 +247,9 @@ export async function removeMission(idx: number): Promise<number> {
   }
 
   // The sync snapshots are per slot: they move with their mission, or its badges are lost.
-  for (let i = idx; i < count; i++) {
-    const refs = syncRefs.get(i + 1);
-    if (refs) syncRefs.set(i, refs);
-    else syncRefs.delete(i);
-  }
-  syncRefs.delete(count);
-  bumpProv();
+  for (let i = idx; i < count; i++) prov.move(i + 1, i);
+  prov.delete(count);
+  prov.bump();
 
   const newCount = count - 1;
   missionCount.set(newCount);
@@ -423,23 +370,16 @@ export async function missionWipe(): Promise<void> {
   mission.set(createEmptyMission());
   clearWpSelection();
   loadedMissionId.set(null);
-  syncRefs.clear();
-  bumpProv();
+  prov.clear();
+  prov.bump();
   clearUndoHistory();
   // Else the next `mission_add_wp` appends to the waypoints the backend still holds.
   await invoke('mission_clear');
 }
 
 // ── Undo / Redo ─────────────────────────────────────────────────────
-// Snapshot-based history covering ALL missions (active + cached slots) so
-// cross-mission edits like "Move to Mission N" are undoable. The launch point
-// is intentionally excluded — it is not part of what gets uploaded to the FC.
-//
-// One snapshot = one user action. The primitive mutators (add/insert/remove/
-// update/clear) record a step automatically via pushUndo(). Multi-step
-// actions (batch edit/delete, move, pattern append, terrain correction) wrap
-// their primitives in beginUndoGroup()/endUndoGroup() so the whole action
-// collapses into a single undo step.
+// One step covers every slot, so moves between missions undo too; the launch point is no part of it.
+// Primitive mutators record themselves; a multi-step action wraps them in begin/endUndoGroup.
 
 interface MissionSnapshot {
   activeIdx: number;
@@ -447,29 +387,20 @@ interface MissionSnapshot {
   /** 1-based mission index → deep-copied waypoints, for every slot in use */
   missions: Map<number, Waypoint[]>;
   /** The slots' sync snapshots — put back only when a restore changes the number of slots. */
-  refs: Map<number, Partial<Record<MissionFlag, string>>>;
+  refs: Map<number, SyncRefs>;
 }
 
-const UNDO_LIMIT = 50;
-let undoStack: MissionSnapshot[] = [];
-let redoStack: MissionSnapshot[] = [];
-/** >0 while a group/restore is running — suppresses primitive auto-recording. */
-let undoSuspend = 0;
+const undoHistory = createUndoHistory<MissionSnapshot>(captureState);
 
 /** Reactive flags for the toolbar buttons / shortcut availability. */
-export const canUndo = writable<boolean>(false);
-export const canRedo = writable<boolean>(false);
-function refreshUndoFlags(): void {
-  canUndo.set(undoStack.length > 0);
-  canRedo.set(redoStack.length > 0);
-}
+export const canUndo = undoHistory.canUndo;
+export const canRedo = undoHistory.canRedo;
 
 function cloneWps(wps: Waypoint[]): Waypoint[] {
   return wps.map((w) => ({ ...w }));
 }
 
-/** Capture the full multi-mission state. The active mission is read live from
- *  the `mission` store; the rest come from the slot cache. */
+/** The active mission is read live from the `mission` store, the rest from the slot cache. */
 function captureState(): MissionSnapshot {
   const activeIdx = get(activeMissionIndex);
   const count = get(missionCount);
@@ -478,21 +409,19 @@ function captureState(): MissionSnapshot {
     const wps = i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []);
     missions.set(i, cloneWps(wps));
   }
-  const refs = new Map([...syncRefs].map(([slot, r]) => [slot, { ...r }]));
-  return { activeIdx, count, missions, refs };
+  return { activeIdx, count, missions, refs: prov.snapshotAll() };
 }
 
-/** Restore a captured state to the slot cache + backend (active mission). */
+/** Recording stays suspended across the backend await. */
 async function restoreState(snap: MissionSnapshot): Promise<void> {
-  undoSuspend++; // restoring must not record further steps
+  undoHistory.suspend();
   try {
     // A tab added or removed shifted the slots: their sync snapshots go back with them. A plain edit
     // keeps the current ones — a sync made since the snapshot still holds.
     if (snap.count !== get(missionCount)) {
-      syncRefs.clear();
       // Not `fc`: what the FC holds may have changed since (upload, disconnect), and that flag is trusted.
-      for (const [slot, { fc: _fc, ...r }] of snap.refs) syncRefs.set(slot, r);
-      bumpProv();
+      prov.restoreAll(snap.refs, 'fc');
+      prov.bump();
     }
     missionSlots.clear();
     for (const [i, wps] of snap.missions) missionSlots.set(i, cloneWps(wps));
@@ -502,55 +431,40 @@ async function restoreState(snap: MissionSnapshot): Promise<void> {
     await missionSetWaypoints(cloneWps(activeWps));
     clearWpSelection();
   } finally {
-    undoSuspend--;
+    undoHistory.resume();
   }
 }
 
-/** Push the CURRENT state onto the undo stack (call BEFORE a mutation). No-op
- *  while a group/restore is in progress. Clears the redo stack. */
+/** Call BEFORE a mutation. No-op while a group or a restore runs; clears the redo stack. */
 export function pushUndo(): void {
-  if (undoSuspend > 0) return;
-  undoStack.push(captureState());
-  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
-  redoStack = [];
-  refreshUndoFlags();
+  undoHistory.record();
 }
 
-/** Begin a grouped action: records one snapshot, then suspends primitive
- *  auto-recording so all inner mutations collapse into that single step. */
+/** Records one step, then suspends recording until `endUndoGroup`. */
 export function beginUndoGroup(): void {
-  pushUndo();
-  undoSuspend++;
+  undoHistory.beginGroup();
 }
-/** End a grouped action (must be paired with beginUndoGroup). */
 export function endUndoGroup(): void {
-  if (undoSuspend > 0) undoSuspend--;
+  undoHistory.endGroup();
 }
 
-/** Undo the last recorded action. */
 export async function undo(): Promise<void> {
-  if (undoStack.length === 0) return;
-  redoStack.push(captureState());
-  const snap = undoStack.pop() as MissionSnapshot;
+  const snap = undoHistory.takeUndo();
+  if (!snap) return;
   await restoreState(snap);
-  refreshUndoFlags();
+  undoHistory.refresh();
 }
 
-/** Redo the last undone action. */
 export async function redo(): Promise<void> {
-  if (redoStack.length === 0) return;
-  undoStack.push(captureState());
-  const snap = redoStack.pop() as MissionSnapshot;
+  const snap = undoHistory.takeRedo();
+  if (!snap) return;
   await restoreState(snap);
-  refreshUndoFlags();
+  undoHistory.refresh();
 }
 
-/** Wipe the history (fresh baseline after a load/download/import). */
+/** Fresh baseline after a load / download / import. */
 export function clearUndoHistory(): void {
-  undoStack = [];
-  redoStack = [];
-  undoSuspend = 0;
-  refreshUndoFlags();
+  undoHistory.clear();
 }
 
 // ── Backend Sync ────────────────────────────────────────────────────
@@ -733,7 +647,7 @@ export function splitMultiMission(wps: Waypoint[]): Waypoint[][] {
 async function loadSegments(segments: Waypoint[][], active: number): Promise<Mission> {
   missionSlots.clear();
   const count = Math.max(1, segments.length);
-  for (const slot of [...syncRefs.keys()]) if (slot > count) syncRefs.delete(slot);
+  prov.deleteWhere((slot) => slot > count);
   segments.forEach((seg, i) => missionSlots.set(i + 1, seg));
   missionCount.set(count);
   const idx = Math.min(Math.max(1, active), count);
