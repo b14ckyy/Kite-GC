@@ -1,7 +1,7 @@
 # Helpers
 
-Small scripts for the development loop itself: translating, iterating on the phone UI, and the widget
-pictures of the user docs.
+Small scripts for the development loop itself: translating, the mission golden master, iterating on the
+phone UI, and the widget pictures of the user docs.
 
 ---
 
@@ -34,6 +34,29 @@ node tools/helpers/i18n-check.mjs --strict de,fr    # locales that must be compl
 ```
 
 It does not find hard-coded text in components; that stays a review point.
+
+## `mission-golden.mjs` — golden master for the mission functions
+
+Runs the synthetic missions in `tools/fixtures/missions/` (INAV, ArduPilot, PX4) through the pure
+mission functions (parsers, serialisers, hashes, grouping, take-off placement, stats, detail lines) and
+compares the result with `golden.json` there. A refactor that must not change behaviour leaves it
+identical; an intended change is recorded with `--update` and its diff is reviewed. Exit code 1 on a
+difference, with the differing JSON paths and the old and new value. CI runs it on Linux.
+
+```sh
+npm run check:mission                                  # or: node tools/helpers/mission-golden.mjs
+npm run check:mission -- --update                      # rewrite golden.json
+node tools/helpers/mission-golden.mjs --library rows.json   # recompute library content hashes, counts only
+```
+
+- `mission-golden-entry.ts` is the list of what is called on which fixture. It is bundled with esbuild
+  into the OS temp dir and run in plain Node; nothing may reach Tauri or read a store.
+- Non-integer numbers are rounded to 12 significant digits and object keys sorted, so the file does not depend on
+  the Node version.
+- `--library` takes a JSON array of library rows (`id`, `format`, `waypoints_json`, `content_hash`) and
+  prints per format how many stored hashes match. Use a copy of the database export; INAV rows with an
+  AGL waypoint are skipped (that hash resolves through Rust). Nothing of the rows' content is printed.
+- Not covered: everything reactive (stores, effects, components) and anything on the wire.
 
 ## `phone-emu.ps1` — Android emulator / device loop (Windows)
 
