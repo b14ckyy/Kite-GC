@@ -42,6 +42,12 @@ pub struct MavTarget {
     pub fc_variant: String,
 }
 
+impl MavTarget {
+    pub fn is_px4(&self) -> bool {
+        self.fc_variant.eq_ignore_ascii_case("px4")
+    }
+}
+
 /// Error of every INAV/MSP command on a link without MSP (plain MAVLink, passive telemetry).
 pub(crate) const NO_MSP_ERR: &str = "FC is not running MSP (INAV)";
 

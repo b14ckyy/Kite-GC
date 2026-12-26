@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// MAVLink Mission Microprotocol
-// Implements the MAVLink mission upload/download/clear handshake.
-// Ref: https://mavlink.io/en/services/mission.html
-//
-// This module works entirely through the MavlinkCommand channel — it does NOT
-// hold the AppState mutex during the operation, so disconnect can proceed safely.
+// MAVLink mission microprotocol (upload / download / clear), https://mavlink.io/en/services/mission.html
+// Runs over the handler's command channel and never holds the AppState mutex, so a disconnect can proceed.
 
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -20,6 +16,7 @@ use num_traits::FromPrimitive;
 use serde::{Deserialize, Serialize};
 
 use super::handler::MavlinkCommand;
+use crate::state::MavTarget;
 
 /// Timeout per individual item request/response exchange
 const ITEM_TIMEOUT: Duration = Duration::from_secs(5);
@@ -78,21 +75,16 @@ fn finite_or_zero(v: f32) -> f32 {
 
 // ── Public protocol functions ─────────────────────────────────────────────────
 
-/// Download the mission stored on the FC.
-///
-/// `reserve_home` reflects the firmware's home-slot convention: ArduPilot stores the home location as
-/// mission item 0 (dropped here so the planner only edits real waypoints), while PX4 has no home slot
-/// (item 0 is the first real waypoint). See `ardu_mission_download`.
-/// `progress(current, total)` is invoked once with `(0, count)` as soon as the FC reports its item
-/// count, then after each item is received — so callers can surface an "x of n" download indicator.
-/// Pass `|_, _| {}` when no progress reporting is needed (fence/rally).
+/// Download the mission stored on the FC. `reserve_home`: ArduPilot keeps home in item 0, which is
+/// dropped here (PX4 has no home slot). `progress(current, total)` counts real waypoints: `(0, n)` once
+/// the count is known, then after each item.
 pub fn download(
-    cmd_tx: &mpsc::Sender<MavlinkCommand>,
-    fc_sysid: u8,
+    target: &MavTarget,
     reserve_home: bool,
     mission_type: MavMissionType,
     mut progress: impl FnMut(u16, u16),
 ) -> Result<Vec<ArduWaypoint>, String> {
+    let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
     let rx = register(cmd_tx, fc_sysid)?;
 
     // 1. Request mission list
@@ -120,12 +112,8 @@ pub fn download(
         return Ok(vec![]);
     }
 
-    // 3. Request and receive each item.
-    // ArduPilot mission slot 0 is ALWAYS the home location, not a real waypoint — every item the
-    // operator authored is at seq 1..count. We still request seq 0 (the FC streams items in order),
-    // but drop it from the returned list so the planner shows/edits only real waypoints. `upload`
-    // mirrors this by re-injecting a home placeholder at seq 0. PX4 has no home slot: every item
-    // (including seq 0) is a real waypoint, so when `reserve_home` is false nothing is dropped.
+    // 3. Request and receive each item. Seq 0 is requested even when it is the home slot (the FC
+    // answers in order) and dropped; `upload` puts a home placeholder back at seq 0.
     let mut items = Vec::with_capacity(count.saturating_sub(reserve_home as u16) as usize);
     for seq in 0..count {
         if let Err(e) = send(cmd_tx, MavMessage::MISSION_REQUEST_INT(MISSION_REQUEST_INT_DATA {
@@ -165,14 +153,14 @@ pub fn download(
 // variant instead of `MISSION_REQUEST_INT` — we must answer both or the FC stalls and cancels.
 #[allow(deprecated)]
 pub fn upload(
-    cmd_tx: &mpsc::Sender<MavlinkCommand>,
-    fc_sysid: u8,
+    target: &MavTarget,
     waypoints: &[ArduWaypoint],
     reserve_home: bool,
     mission_type: MavMissionType,
     px4: bool,
     mut progress: impl FnMut(u16, u16),
 ) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
     let rx = register(cmd_tx, fc_sysid)?;
     // Progress is reported in real-waypoint terms (the home slot, seq 0 when reserve_home, is excluded),
     // mirroring `download`. `|_, _| {}` is passed when no reporting is wanted (fence/rally).
@@ -277,11 +265,8 @@ fn respond_item(
 }
 
 /// Clear all missions stored on the FC.
-pub fn clear(
-    cmd_tx: &mpsc::Sender<MavlinkCommand>,
-    fc_sysid: u8,
-    mission_type: MavMissionType,
-) -> Result<(), String> {
+pub fn clear(target: &MavTarget, mission_type: MavMissionType) -> Result<(), String> {
+    let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
     let rx = register(cmd_tx, fc_sysid)?;
 
     if let Err(e) = send(cmd_tx, MavMessage::MISSION_CLEAR_ALL(MISSION_CLEAR_ALL_DATA {
@@ -593,17 +578,18 @@ mod fake_link_tests {
 
     impl FakeLink {
         /// Drops the caller's sender, so the fake drains its queue and ends.
-        fn finish(self, cmd_tx: mpsc::Sender<MavlinkCommand>) -> End {
-            drop(cmd_tx);
+        fn finish(self, target: MavTarget) -> End {
+            drop(target);
             self.join.join().expect("fake handler panicked")
         }
     }
 
-    fn spawn(fc: Fc) -> (mpsc::Sender<MavlinkCommand>, FakeLink) {
+    fn spawn(fc: Fc) -> (MavTarget, FakeLink) {
         let (tx, rx) = mpsc::channel();
         let log = Arc::new(Mutex::new(Vec::new()));
         let fake = Fake { fc, slot: None, upload: None, log, gcs: Vec::new(), replaced: 0 };
-        (tx, FakeLink { join: thread::spawn(move || fake.run(rx)) })
+        let target = MavTarget { cmd_tx: tx, sysid: SYSID, fc_variant: "ArduCopter".into() };
+        (target, FakeLink { join: thread::spawn(move || fake.run(rx)) })
     }
 
     impl Fake {
@@ -776,7 +762,7 @@ mod fake_link_tests {
         ]);
         let (tx, link) = spawn(fc);
         let mut progress = Vec::new();
-        let wps = download(&tx, SYSID, true, MISSION, |c, t| progress.push((c, t))).unwrap();
+        let wps = download(&tx, true, MISSION, |c, t| progress.push((c, t))).unwrap();
         let end = link.finish(tx);
 
         assert_eq!(wps.iter().map(|w| (w.command, w.lat, w.lon)).collect::<Vec<_>>(),
@@ -796,7 +782,7 @@ mod fake_link_tests {
         ]);
         let (tx, link) = spawn(fc);
         let mut progress = Vec::new();
-        let wps = download(&tx, SYSID, false, MISSION, |c, t| progress.push((c, t))).unwrap();
+        let wps = download(&tx, false, MISSION, |c, t| progress.push((c, t))).unwrap();
         let end = link.finish(tx);
 
         assert_eq!(wps.len(), 2);
@@ -811,7 +797,7 @@ mod fake_link_tests {
     fn empty_download_acks_without_item_requests() {
         let (tx, link) = spawn(Fc::default());
         let mut progress = Vec::new();
-        let wps = download(&tx, SYSID, true, FENCE, |c, t| progress.push((c, t))).unwrap();
+        let wps = download(&tx, true, FENCE, |c, t| progress.push((c, t))).unwrap();
         let end = link.finish(tx);
 
         assert!(wps.is_empty());
@@ -827,7 +813,7 @@ mod fake_link_tests {
         let (tx, link) = spawn(fc);
         let wps = [wp(22, 470000000, 80000000, 30.0), wp(16, 470010000, 80010000, 50.0)];
         let mut progress = Vec::new();
-        upload(&tx, SYSID, &wps, true, MISSION, false, |c, t| progress.push((c, t))).unwrap();
+        upload(&tx, &wps, true, MISSION, false, |c, t| progress.push((c, t))).unwrap();
         let end = link.finish(tx);
 
         let got = end.fc.items(MISSION);
@@ -851,7 +837,7 @@ mod fake_link_tests {
         let (tx, link) = spawn(Fc::default());
         let wps = [wp(22, 470000000, 80000000, 30.0), wp(16, 470010000, 80010000, 50.0)];
         let mut progress = Vec::new();
-        upload(&tx, SYSID, &wps, false, MISSION, true, |c, t| progress.push((c, t))).unwrap();
+        upload(&tx, &wps, false, MISSION, true, |c, t| progress.push((c, t))).unwrap();
         let end = link.finish(tx);
 
         let got = end.fc.items(MISSION);
@@ -867,7 +853,7 @@ mod fake_link_tests {
     fn clear_removes_the_fc_store() {
         let fc = Fc::default().with(FENCE, vec![item(5003, 470000000, 80000000, 0.0, 0.0)]);
         let (tx, link) = spawn(fc);
-        clear(&tx, SYSID, FENCE).unwrap();
+        clear(&tx, FENCE).unwrap();
         let end = link.finish(tx);
 
         assert!(end.fc.items(FENCE).is_empty());
@@ -885,7 +871,7 @@ mod fake_link_tests {
         let old = vec![item(16, 1, 1, 10.0, 0.0)];
         let fc = Fc { upload_result: MavMissionResult::MAV_MISSION_NO_SPACE, ..Fc::default() }.with(MISSION, old);
         let (tx, link) = spawn(fc);
-        let err = upload(&tx, SYSID, &[wp(16, 2, 2, 20.0)], true, MISSION, false, |_, _| {}).unwrap_err();
+        let err = upload(&tx, &[wp(16, 2, 2, 20.0)], true, MISSION, false, |_, _| {}).unwrap_err();
         let end = link.finish(tx);
 
         assert_eq!(err, "FC rejected upload: MAV_MISSION_NO_SPACE");
