@@ -115,32 +115,27 @@
     const p = arduConv && arduTk ? arduTk.get(arduConv.srcIdx[j]) : null;
     return p && p.kind !== 'centroid' ? p : null;
   };
-  // Converted indices of the take-offs with a borrowed position: PX4 0/0 (at home), ArduPilot every one not
-  // at its own coordinates.
+  // Converted indices of the ArduPilot take-offs that are not at their own coordinates.
   const takeoffsInPlace = $derived.by(() => {
     const found = new Set<number>();
+    if (!arduTk) return found;
     const src = $arduMission;
-    arduConv?.waypoints.forEach((w, j) => {
+    arduConv?.waypoints.forEach((_, j) => {
       if (src[arduConv.srcIdx[j]]?.command !== MAV_CMD_NAV_TAKEOFF) return;
-      if (arduTk ? arduTkPos(j)?.kind !== 'stored' : w.lat === 0 && w.lon === 0) found.add(j);
+      if (arduTkPos(j)?.kind !== 'stored') found.add(j);
     });
     return found;
   });
-  // PX4: a 0/0 take-off happens at home: the map shows it there, the profile starts there. Without a home it
-  // has no position and stays out of the route.
+  // PX4 flies to a take-off's own coordinates: at 0/0 it is no place for a profile and stays out of the route.
   const effWaypoints = $derived.by(() => {
     if (isInav) return $mission.waypoints;
     const wps = arduConv?.waypoints ?? [];
-    if (arduTk) {
-      return wps.map((w, j) => {
-        if (!takeoffsInPlace.has(j)) return w;
-        const p = arduTkPos(j);
-        return { ...w, lat: p ? fromDeg(p.lat) : 0, lon: p ? fromDeg(p.lon) : 0 };
-      });
-    }
-    const h = $homePosition;
-    if (!h.set || takeoffsInPlace.size === 0) return wps;
-    return wps.map((w, j) => (takeoffsInPlace.has(j) ? { ...w, lat: fromDeg(h.lat), lon: fromDeg(h.lon) } : w));
+    if (!arduTk) return wps;
+    return wps.map((w, j) => {
+      if (!takeoffsInPlace.has(j)) return w;
+      const p = arduTkPos(j);
+      return { ...w, lat: p ? fromDeg(p.lat) : 0, lon: p ? fromDeg(p.lon) : 0 };
+    });
   });
   // Relative altitudes are home-referenced. ArduPilot without an FC home: the first take-off, else the planned
   // start point, so a planned spot gives a terrain analysis without a vehicle. Never the 'manual' home: it
