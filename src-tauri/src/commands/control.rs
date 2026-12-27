@@ -183,10 +183,17 @@ pub fn mav_mission_pause(pause: bool, state: State<'_, AppState>) -> Result<(), 
     )
 }
 
-/// Jump the mission to item `seq` via `MAV_CMD_DO_SET_MISSION_CURRENT`.
+/// Jump the mission to item `seq` (FC item index); PX4 gets the message form (`control::send_mission_set_current`).
 #[tauri::command(async)]
 pub fn mav_mission_set_current(seq: u16, state: State<'_, AppState>) -> Result<(), String> {
     let (cmd_tx, fc_sysid) = mav_handle(&state)?;
+    let px4 = matches!(
+        state.protocol.lock().map_err(|e| e.to_string())?.as_ref(),
+        Some(ActiveProtocol::Mavlink(h)) if h.fc_variant.eq_ignore_ascii_case("px4")
+    );
+    if px4 {
+        return control::send_mission_set_current(&cmd_tx, fc_sysid, seq);
+    }
     control::send_command_long(
         &cmd_tx,
         fc_sysid,

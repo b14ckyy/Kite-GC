@@ -361,7 +361,8 @@
     "guidedTarget": "Guided target",
     "setWpHint": "Sync the mission with the FC (download/upload) to enable.",
     "ack": {
-      "ok": "Accepted"
+      "ok": "Accepted",
+      "sent": "Sent"
     },
     "action": {
       "setMode": "Set mode",

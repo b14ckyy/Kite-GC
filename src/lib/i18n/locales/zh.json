@@ -358,7 +358,8 @@
     "guidedTarget": "引导目标",
     "setWpHint": "与飞控同步任务（下载/上传）以启用。",
     "ack": {
-      "ok": "已接受"
+      "ok": "已接受",
+      "sent": "已发送"
     },
     "action": {
       "setMode": "设置模式",
