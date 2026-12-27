@@ -15,11 +15,11 @@
 import type { Waypoint } from '$lib/stores/mission';
 import { WpAction, hasLocation } from '$lib/stores/mission';
 import { isFlyByHome, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
-import { convertAltitude, convertSpeed } from '$lib/utils/units';
+import { convertAltitude, convertSpeed, type KindUnits } from '$lib/utils/units';
 import type { InterfaceSettings } from '$lib/stores/settings';
 import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT } from '$lib/stores/missionArdupilot';
-import { cmdHasLocation, cmdIsTakeoff, cmdParams, enumLabel, paramValue, type Firmware, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+import { cmdHasLocation, cmdIsTakeoff, cmdParams, enumLabel, paramDisplay, paramUnit, paramValue, type Firmware, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 
 export interface WpDetailLine { label: string; value: string; }
 
@@ -77,9 +77,14 @@ function arduFrameLabel(frame: number): string {
   return 'REL';
 }
 
+export function arduAltShort(m: number, units: Pick<KindUnits, 'altitudeUnit'>): string {
+  const a = convertAltitude(m, units.altitudeUnit);
+  return `${Math.round(a.value)}${a.unit}`;
+}
+
 /** The fields the editor offers for this waypoint (`cmdParams`). Catalog labels stay English, Lat/Lon/Alt are
  *  translated. */
-export function arduWpDetailLines(wp: ArduWaypoint, t: TFn, firmware: Firmware, vehicle: VehicleClass): WpDetailLine[] {
+export function arduWpDetailLines(wp: ArduWaypoint, t: TFn, firmware: Firmware, vehicle: VehicleClass, units: KindUnits): WpDetailLine[] {
   const lines: WpDetailLine[] = [];
   if (cmdHasLocation(wp.command)) {
     // ArduPilot does not fly to a take-off's coordinates: not listed.
@@ -87,7 +92,7 @@ export function arduWpDetailLines(wp: ArduWaypoint, t: TFn, firmware: Firmware, 
       lines.push({ label: t('mission.lat'), value: coord(wp.lat) });
       lines.push({ label: t('mission.lon'), value: coord(wp.lon) });
     }
-    lines.push({ label: t('mission.alt'), value: `${wp.alt.toFixed(0)}m ${arduFrameLabel(wp.frame)}` });
+    lines.push({ label: t('mission.alt'), value: `${arduAltShort(wp.alt, units)} ${arduFrameLabel(wp.frame)}` });
   }
   const params = cmdParams(wp.command, firmware, vehicle);
   if (params) {
@@ -96,7 +101,8 @@ export function arduWpDetailLines(wp: ArduWaypoint, t: TFn, firmware: Firmware, 
       const spec = params[pidx];
       if (!spec) continue;
       const v = paramValue(spec, vals[pidx - 1]);
-      const value = spec.enumStrings && spec.enumValues ? enumLabel(spec, v) : `${v}${spec.units ? ' ' + spec.units : ''}`;
+      const unit = paramUnit(spec, units);
+      const value = spec.enumStrings && spec.enumValues ? enumLabel(spec, v) : `${paramDisplay(spec, v, units)}${unit ? ' ' + unit : ''}`;
       lines.push({ label: spec.label, value });
     }
   }
