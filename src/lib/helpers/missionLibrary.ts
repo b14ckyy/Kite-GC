@@ -56,7 +56,7 @@ export async function missionContentHash(wps: Waypoint[]): Promise<string> {
 export async function rehashLibraryMissions(dbPath: string): Promise<void> {
   // Oldest first: when two entries end up with one hash, the original takes it, not the later copy.
   for (const m of (await missionDbList(dbPath)).reverse()) {
-    if (m.format !== 'inav' && m.format !== 'ardupilot') continue;
+    if (m.format !== 'inav' && m.format !== 'ardupilot' && m.format !== 'px4') continue;
     let wps: unknown;
     try {
       wps = JSON.parse(m.waypoints_json);
@@ -65,7 +65,9 @@ export async function rehashLibraryMissions(dbPath: string): Promise<void> {
     }
     if (!Array.isArray(wps)) continue;
     try {
-      const hash = m.format === 'inav' ? await inavRehash(wps, m.content_hash) : await arduRehash(wps, m.content_hash, m.vehicle_class);
+      const hash = m.format === 'inav'
+        ? await inavRehash(wps, m.content_hash)
+        : await arduRehash(wps, m.content_hash, m.format, m.vehicle_class);
       if (hash && !(await missionDbSetHash(m.id, hash, m.content_hash, dbPath))) {
         console.warn(`[mission] library entry ${m.id} keeps its old hash: another entry holds the new one, or the entry changed meanwhile`);
       }
@@ -81,9 +83,9 @@ async function inavRehash(wps: Waypoint[], current: string): Promise<string | nu
   return hash !== current ? hash : null;
 }
 
-async function arduRehash(wps: ArduWaypoint[], current: string, cls: string | null): Promise<string | null> {
+async function arduRehash(wps: ArduWaypoint[], current: string, format: string, cls: string | null): Promise<string | null> {
   if (current !== (await sha256Hex(arduPlannerKey(wps)))) return null;
-  const hash = await sha256Hex(arduMissionKey(wps, 'ardupilot', cls));
+  const hash = await sha256Hex(arduMissionKey(wps, format, cls));
   return hash !== current ? hash : null;
 }
 
