@@ -316,6 +316,10 @@ vehicle type.
 
 **Open** and **Save** in the mission panel read and write files; you can also drag a file onto the map.
 
+Before a file, a library entry or a download from the flight controller replaces a mission that is saved
+nowhere (it has no **FILE**, **DB** or **FC** badge), Kite asks first: **Discard**, **Save to library** or
+**Cancel**.
+
 | Format | For | |
 |---|---|---|
 | `.mission` (MultiWii XML) | INAV | open and save |
