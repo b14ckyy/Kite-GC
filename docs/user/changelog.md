@@ -50,6 +50,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     - **Mission transfers could overlap** — a second upload or download could start while one was running,
       and the two got in each other's way. The transfer buttons now stay locked until it ends. [#459]
+    - **ArduPilot / PX4: a refused upload no longer drops the FC badge** — when Kite refuses a mission before
+      sending anything, the flight controller still holds what it held, and the badge now says so. [#PRNUM]
     - **ArduPilot mission editor: undo covers the waypoint popup** — moving a waypoint up or down and adding a
       modifier are undo steps now, and removing a waypoint with its modifiers is one step. [#PRNUM]
     - **ArduPilot mission editor: a jump tag stays with its waypoint** — moving a waypoint in the popup or in
