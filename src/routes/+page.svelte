@@ -2892,6 +2892,9 @@
       return;
     }
 
+    // The replay's "track this mission?" question waits for the linked mission: asked before it is on the
+    // map, it would be about the mission the previous screen left there.
+    linkedMissionPending = flightId;
     if (data.hasGpsData) playbackActive = true;
 
     // Replay WP total (X in WP N/X): the linked library mission's count (it is loaded onto the map for the
@@ -2899,6 +2902,7 @@
     replayWpTotal.set(null);
     try {
       const linked = await missionDbForFlight(flightId, activeDbPath);
+      if (selectedFlightId !== flightId) return;
       if (linked) {
         try {
           // The mission layer follows the active system; the switch keeps the other editor's mission.
@@ -2917,6 +2921,8 @@
       }
     } catch {
       replayWpTotal.set(null);
+    } finally {
+      if (linkedMissionPending === flightId) linkedMissionPending = null;
     }
 
     // Pre-load linked partner track for source switching
@@ -3702,9 +3708,12 @@
   // ── Active-WP highlight trust gating (see MISSION_TRACKING_AND_PROVENANCE.md) ──
   // The mission on screen of the active editor. Replay: it has the DB flag (or the user confirmed once for this
   // log/file). Live: armed, and it has the FC flag (or the user confirmed at arm) or the FC reports its own item.
-  let replayTrackConfirmed = $state(false);
+  // Per editor: a confirmation is about the mission that was on screen when it was given.
+  let replayTrackConfirmed = $state({ inav: false, mav: false });
   let liveTrackConfirmed = $state(false);
   let replayAskedFlightId: number | null = null;
+  /** The flight whose linked mission is still being loaded onto the map. */
+  let linkedMissionPending = $state<number | null>(null);
   let prevArmedForTrack = false;
   let prevFileFlagForTrack = { inav: false, mav: false };
   const inavTrackFlags = editorFor('inav').flags;
@@ -3719,7 +3728,12 @@
     return ans === 'track';
   }
 
-  // Gate: surface the active target WP only when in NAV_WP mode AND the mission is trusted.
+  function askReplayTrack(): void {
+    const family = get(activeEditor).family;
+    replayTrackConfirmed = { inav: false, mav: false };
+    void promptTrackMission('replay').then((ok) => { replayTrackConfirmed[family] = ok; });
+  }
+
   $effect(() => {
     const wp = telem.activeWpNumber ?? 0;
     const inWpMode = modeCategory(telem.flightMode.primary) === 'mission';
@@ -3727,7 +3741,7 @@
     const armed = isArmed(telem.armingFlags, telem.lastUpdate);
     const f = $activeMissionFlags;
     let trusted = false;
-    if (isReplay) trusted = f.db || replayTrackConfirmed;
+    if (isReplay) trusted = f.db || replayTrackConfirmed[$activeEditor.family];
     else if (isPrimaryConnected) {
       // ArduPilot/MAVLink reports its own current item (MISSION_CURRENT) — trusted whenever armed in a mission
       // mode. INAV (also over MSP over MAVLink) matches against the planner mission, so it needs FC sync or
@@ -3741,24 +3755,21 @@
   // Replay prompt: once per loaded log, if a mission is on the map but not DB-linked.
   $effect(() => {
     const id = selectedFlightId;
-    if (id == null) { replayAskedFlightId = null; replayTrackConfirmed = false; return; }
-    if (playbackActive && id !== replayAskedFlightId) {
+    if (id == null) { replayAskedFlightId = null; replayTrackConfirmed = { inav: false, mav: false }; return; }
+    if (playbackActive && id !== replayAskedFlightId && linkedMissionPending !== id) {
       replayAskedFlightId = id;
-      replayTrackConfirmed = false;
-      if (get(activeMissionCount) > 0 && !get(activeMissionFlags).db) {
-        void promptTrackMission('replay').then((ok) => { replayTrackConfirmed = ok; });
-      }
+      replayTrackConfirmed = { inav: false, mav: false };
+      if (get(activeMissionCount) > 0 && !get(activeMissionFlags).db) askReplayTrack();
     }
   });
 
-  // Replay prompt: also when a mission file is loaded during a replay (FILE flag rising edge). The edge is kept
-  // per editor: a system switch onto an editor that already holds a file mission loads nothing.
+  // Replay prompt: also when a mission file is loaded during a replay (FILE mark rising edge), kept per editor:
+  // switching onto an editor that already holds a file mission does not ask.
   $effect(() => {
     const file = { inav: $inavTrackFlags.file, mav: $mavTrackFlags.file };
     const family = $activeEditor.family;
     if (file[family] && !prevFileFlagForTrack[family] && playbackActive && !isPrimaryConnected && !$activeMissionFlags.db) {
-      replayTrackConfirmed = false;
-      void promptTrackMission('replay').then((ok) => { replayTrackConfirmed = ok; });
+      askReplayTrack();
     }
     prevFileFlagForTrack = file;
   });
