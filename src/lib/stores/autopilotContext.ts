@@ -5,12 +5,12 @@ import { writable, derived, get, type Readable } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
-import { missionWipe, getTotalWpCount, editMode, tempEditWp } from './mission';
-import { arduMission, arduWipe, arduEditMode, arduTempEditWp } from './missionArdupilot';
+import { editorFor } from './missionEditor';
+import { arduMission } from './missionArdupilot';
 import { pushLocalStatus } from './statusText';
 import { arduTakeoffPositions, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { exitPatternMode } from './surveyPattern.svelte';
-import { autopilotSystem, writeAutopilotSystem, type AutopilotSystem } from './autopilotSystem';
+import { autopilotSystem, writeAutopilotSystem, sameFamily, type AutopilotSystem } from './autopilotSystem';
 
 export { autopilotSystem, type AutopilotSystem };
 
@@ -32,12 +32,7 @@ function variantToSystem(variant: string): AutopilotSystem | null {
 }
 
 function sourceHasMission(system: AutopilotSystem): boolean {
-  if (system === 'inav') return getTotalWpCount() > 0;
-  return get(arduMission).length > 0;
-}
-
-function sameFamily(a: AutopilotSystem, b: AutopilotSystem): boolean {
-  return (a === 'ardupilot' || a === 'px4') && (b === 'ardupilot' || b === 'px4');
+  return !editorFor(system).isEmpty('all');
 }
 
 const _pendingSwitch = writable<SystemSwitchRequest | null>(null);
@@ -77,16 +72,24 @@ export function cancelSystemSwitch(): void {
   _pendingSwitch.set(null);
 }
 
+/** A switch the caller has already asked about: `action` answers a pending question, no dialog shows.
+ *  True when `system` is active afterwards (false while a connected FC locks the system). */
+export function switchAutopilotSystem(system: AutopilotSystem, action: 'keep' | 'clear' = 'keep'): boolean {
+  if (get(autopilotSystem) !== system) {
+    setAutopilotSystem(system);
+    if (get(_pendingSwitch)) confirmSystemSwitch(action);
+  }
+  return get(autopilotSystem) === system;
+}
+
 function _applySwitch(system: AutopilotSystem): void {
   // Edit mode and an open view-mode editor belong to the editor being left: kept, they block map clicks
   // (Fly Here) and come back with it. Off before the set, so no system subscriber sees a stale flag;
   // ArduPilot and PX4 share one editor, which keeps them. The survey pattern ends at every switch.
   exitPatternMode();
   if (!sameFamily(get(autopilotSystem), system)) {
-    editMode.set(false);
-    arduEditMode.set(false);
-    tempEditWp.set(null);
-    arduTempEditWp.set(null);
+    editorFor('inav').endEditing();
+    editorFor('ardupilot').endEditing();
   }
   writeAutopilotSystem(system);
   settings.patch({ lastAutopilotSystem: system });
@@ -104,11 +107,7 @@ export function hintPx4Takeoff(): void {
 }
 
 function _clearSourceMission(from: AutopilotSystem): void {
-  if (from === 'inav') {
-    void missionWipe().catch((e) => console.warn('[mission] backend clear at the system switch failed', e));
-  } else {
-    arduWipe();
-  }
+  void editorFor(from).wipe().catch((e) => console.warn('[mission] backend clear at the system switch failed', e));
 }
 
 let _lastDetectedVariant = '';

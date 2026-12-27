@@ -155,9 +155,11 @@
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
-  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
-  import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduAdopt, arduLibraryHome, markArduMissionSynced, serializeWaypoints, arduVehicleClass, knownVehicleClass, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionImportXml, launchPoint, type Waypoint } from "$lib/stores/mission";
+  import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, switchAutopilotSystem } from "$lib/stores/autopilotContext";
+  import { systemOfFormat } from "$lib/stores/autopilotSystem";
+  import { editorFor } from "$lib/stores/missionEditor";
+  import { arduMission, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduLibraryHome, markArduMissionSynced, serializeWaypoints, arduVehicleClass, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -1744,8 +1746,8 @@
     selectedFlightId = null;
     selectedFlightTrack = [];
     selectedFlightTrackCount = 0;
-    loadedMissionId.set(null);
-    arduLoadedMissionId.set(null);
+    editorFor('inav').loadedId.set(null);
+    editorFor('ardupilot').loadedId.set(null);
     void hiresCleanup(flightLogDbPath).catch(() => {});
   }
 
@@ -2397,8 +2399,8 @@
   /** A dropped library mission goes onto the map only when the map is empty (both editors) and, with a
    *  vehicle connected, only when it is that vehicle's system. Returns the system to show it in, or null. */
   function mapSystemForDrop(m: LibraryMission): 'inav' | 'ardupilot' | 'px4' | null {
-    if (getTotalWpCount() > 0 || get(arduMission).length > 0) return null;
-    const target = m.format === 'ardupilot' || m.format === 'px4' ? m.format : 'inav';
+    if (!editorFor('inav').isEmpty('all') || !editorFor('ardupilot').isEmpty('all')) return null;
+    const target = systemOfFormat(m.format);
     if (get(autopilotSystem) === target) return target;
     return get(autopilotLocked) ? null : target;
   }
@@ -2440,23 +2442,7 @@
     if (!m || !system) return false;
     if (get(autopilotSystem) !== system) setAutopilotSystem(system);
     if (get(autopilotSystem) !== system) return false;
-    if (system === 'inav') {
-      const loaded = await missionLoadLibrary(JSON.parse(m.waypoints_json));
-      loadedMissionId.set(m.id);
-      applyMissionLaunchDefault(
-        loaded,
-        m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lng: m.home_lon } : undefined,
-        true,
-      );
-    } else {
-      arduAdopt(JSON.parse(m.waypoints_json) as ArduWaypoint[], {
-        source: 'db',
-        libraryId: m.id,
-        home: m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null,
-        vehicleClass: knownVehicleClass(m.vehicle_class),
-      });
-    }
-    frameMissionOnMap();
+    await editorFor(system).loadLibrary(m);
     return true;
   }
 
@@ -2470,9 +2456,7 @@
       if (/\.mission$/i.test(path)) {
         if (get(autopilotSystem) !== 'inav') {
           if (get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
-          setAutopilotSystem('inav');
-          if (get(pendingSystemSwitch)) confirmSystemSwitch('keep');
-          if (get(autopilotSystem) !== 'inav') return;
+          if (!switchAutopilotSystem('inav')) return;
         }
         await missionImportXml(content, async (count) => (await showDialog({
           title: $t('missionMgr.replaceTitle'),
@@ -2484,9 +2468,7 @@
         const wps = isPlan ? parsePlanFile(content) : parseWaypoints(content);
         if (get(autopilotSystem) === 'inav') {
           if (get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
-          setAutopilotSystem(isPlan ? planFirmwareTarget(content) : 'ardupilot');
-          if (get(pendingSystemSwitch)) confirmSystemSwitch('keep');
-          if (get(autopilotSystem) === 'inav') return;
+          if (!switchAutopilotSystem(isPlan ? planFirmwareTarget(content) : 'ardupilot')) return;
         }
         loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : waypointsHomePosition(content));
         frameMissionOnMap(); // the INAV import frames in the store
@@ -2919,35 +2901,13 @@
       const linked = await missionDbForFlight(flightId, activeDbPath);
       if (linked) {
         try {
-          const linkedSys = linked.format === 'ardupilot' || linked.format === 'px4' ? linked.format : 'inav';
-          if (linkedSys === 'inav') {
-            switchAutopilotSystemForReplay('inav');
-            await missionLoadLibrary(JSON.parse(linked.waypoints_json));
-            loadedMissionId.set(linked.id);
-            // Launch/home reference for the replay mission (REL waypoint altitudes + 3D height):
-            // the real flown start if known, else the mission's saved home, else its first waypoint.
-            const fl = data.flight;
-            if (fl?.start_lat != null && fl?.start_lon != null) {
-              launchPoint.set({ lat: fl.start_lat, lng: fl.start_lon });
-            } else if (linked.home_lat != null && linked.home_lon != null) {
-              launchPoint.set({ lat: linked.home_lat, lng: linked.home_lon });
-            } else {
-              const fw = get(mission).waypoints.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
-              if (fw) launchPoint.set({ lat: toDeg(fw.lat), lng: toDeg(fw.lon) });
-            }
-          } else {
-            // ArduPilot/PX4 linked mission → render via the AP layer (the mission layer switches on
-            // the active autopilot system).
-            switchAutopilotSystemForReplay(linkedSys);
-            // The replay start stands in for a missing start point: no fresh seed here.
-            arduAdopt(JSON.parse(linked.waypoints_json) as ArduWaypoint[], {
-              source: 'db',
-              libraryId: linked.id,
-              home: linked.home_lat != null && linked.home_lon != null ? { lat: linked.home_lat, lon: linked.home_lon } : null,
-              seedStart: false,
-              vehicleClass: knownVehicleClass(linked.vehicle_class),
-            });
-          }
+          // The mission layer follows the active system; the switch keeps the other editor's mission.
+          const linkedSys = systemOfFormat(linked.format);
+          switchAutopilotSystem(linkedSys);
+          const fl = data.flight;
+          await editorFor(linkedSys).loadLibrary(linked, {
+            replay: { startLat: fl?.start_lat ?? null, startLon: fl?.start_lon ?? null },
+          });
         } catch (e) {
           console.warn('[replay] failed to load linked mission', e);
         }
@@ -3949,15 +3909,6 @@
 
   function onRecordingStarted(): void {
     endedMission = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
-  }
-
-  /** Switch the active autopilot system for replay rendering (the mission layer switches on it),
-   *  keeping any in-editor mission in memory — no destructive clear, no global switch dialog.
-   *  No-op when already on that system or connected (locked). */
-  function switchAutopilotSystemForReplay(sys: 'inav' | 'ardupilot' | 'px4'): void {
-    if (get(autopilotSystem) === sys) return;
-    setAutopilotSystem(sys);
-    if (get(pendingSystemSwitch)) confirmSystemSwitch('keep');
   }
 
   /** Only the active vehicle's session gets the flown mission (the planner follows it); others get an empty

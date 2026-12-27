@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Store sequences of the golden master: drives the exported functions of the INAV and ArduPilot mission
-// stores and records each step's published events in order plus the state after it. Module state is shared
+// stores and of the editor facade, and records each step's published events in order plus the state after it. Module state is shared
 // in the bundle: every sequence starts from a wipe and leaves no vehicle slot behind.
 
 import { get, type Readable } from 'svelte/store';
 import {
   WP_FLAG_LAST, WpAction, activeMissionIndex, addMission, allMissionWaypoints, beginUndoGroup, canRedo, canUndo,
-  clearFcFlags, clearUndoHistory, clearWpSelection, editMode, endUndoGroup, loadedMissionId, markAllMissionsSynced,
+  clearFcFlags, clearUndoHistory, clearWpSelection, editMode, endUndoGroup, launchPoint, loadedMissionId, markAllMissionsSynced,
   markMissionSynced, mission, missionAddWp, missionClear, missionCount, missionFlags, missionModified,
   missionRemoveWp, missionUpdateWp, missionWipe, moveWaypointToMission, redo, removeMission, removeSelectedWps,
   selectWpRange, selectWpSingle, selectedWpIndex, selectedWpIndices, switchMission, tempEditWp,
@@ -23,6 +23,9 @@ import {
   arduSetWpSelection, arduTempEditWp, arduToggleWpSelection, arduTranslateWps, arduUndo, arduUpdateWp, arduWipe,
   arduWpListPick, clearArduFcFlag, markArduMissionSynced, type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
+import { editorFor } from '$lib/stores/missionEditor';
+import { frameMissionSignal } from '$lib/stores/mapCamera';
+import type { LibraryMission } from '$lib/stores/flightlogTypes';
 import { activeVehicleId, vehicles, type VehicleSummary } from '$lib/stores/vehicles';
 import { connection, type ConnectionStatus } from '$lib/stores/connection';
 
@@ -535,6 +538,89 @@ async function inavUndo(): Promise<Section[]> {
   return r.stop();
 }
 
+// ── 7. The MissionEditor facade ──────────────────────────────────────────────
+
+function libraryRow(id: number, format: string, wps: unknown[], home: { lat: number; lon: number } | null = null): LibraryMission {
+  return {
+    id, content_hash: `h${id}`, name: `row ${id}`, format, waypoints_json: JSON.stringify(wps), source_xml: null,
+    wp_count: wps.length, total_distance_m: null, alt_diff_m: null, max_alt_m: null, min_alt_m: null,
+    bndbox_min_lat: null, bndbox_min_lon: null, bndbox_max_lat: null, bndbox_max_lon: null, location_name: null,
+    created_at: '', notes: null, home_lat: home?.lat ?? null, home_lon: home?.lon ?? null, vehicle_class: null,
+    extra_json: null,
+  };
+}
+
+async function facadeSequence(): Promise<Section[]> {
+  await resetInav();
+  resetArdu();
+  launchPoint.set(null);
+  const inav = editorFor('inav');
+  const mav = editorFor('ardupilot');
+  const r = new Recorder([
+    probe('frame', frameMissionSignal, () => 'framed'),
+    probe('inavCount', inav.count),
+    probe('inavFlags', inav.flags),
+    probe('inavLoadedId', inav.loadedId),
+    probe('launchPoint', launchPoint),
+    probe('mavCount', mav.count),
+    probe('mavFlags', mav.flags),
+    probe('mavLoadedId', mav.loadedId),
+    probe('arduLaunchPoint', arduLaunchPoint),
+    probe('editMode', editMode),
+    probe('tempEditWp', tempEditWp),
+    probe('arduEditMode', arduEditMode),
+    probe('arduTempEditWp', arduTempEditWp),
+  ], () => ({
+    ...inavState(), launchPoint: get(launchPoint), editMode: get(editMode), tempEditWp: get(tempEditWp),
+    arduMission: arduText(get(arduMission)), arduMissionFlags: get(arduMissionFlags),
+    arduLoadedMissionId: get(arduLoadedMissionId), arduLaunchPoint: get(arduLaunchPoint),
+    arduEditMode: get(arduEditMode), arduTempEditWp: get(arduTempEditWp),
+  }));
+  const isEmpty = () => ({
+    inav: { screen: inav.isEmpty('screen'), all: inav.isEmpty('all') },
+    mav: { screen: mav.isEmpty('screen'), all: mav.isEmpty('all') },
+  });
+  const plain = libraryRow(21, 'inav', inavWps(1, 2, 3), { lat: 47.1, lon: 8.1 });
+  const set = libraryRow(22, 'inav', [...inavWps(4, 5), ...inavWps(6, 7)]);
+  const takeoffFirst = [ap(TAKEOFF, 0, 30), ap(WP, 1), ap(WP, 2)];
+  const ardu = libraryRow(23, 'ardupilot', takeoffFirst, { lat: -35.3, lon: 149.1 });
+  const arduNoHome = libraryRow(24, 'ardupilot', takeoffFirst);
+
+  await r.step('one editor for ArduPilot and PX4', () => ({
+    same: editorFor('px4') === mav, inavFamily: inav.family, mavFamily: mav.family,
+  }));
+  await r.step('empty', isEmpty);
+  await r.step('INAV plain row', () => inav.loadLibrary(plain));
+  await r.step('INAV set of two', () => inav.loadLibrary(set));
+  await r.step('INAV replay with a flight start', () => inav.loadLibrary(plain, { replay: { startLat: 47.5, startLon: 8.5 } }));
+  await r.step('INAV replay of the set, no start, no home', () => inav.loadLibrary(set, { replay: { startLat: null, startLon: null } }));
+  await r.step('ArduPilot row with a home and a first take-off', () => mav.loadLibrary(ardu));
+  await r.step('the same row in a replay', () => mav.loadLibrary(ardu, { replay: { startLat: -35.4, startLon: 149.2 } }));
+  await r.step('ArduPilot row without a home', () => mav.loadLibrary(arduNoHome));
+  await r.step('the same row in a replay: no seed', () => mav.loadLibrary(arduNoHome, { replay: { startLat: null, startLon: null } }));
+  await r.step('both loaded', isEmpty);
+  await r.step('third INAV tab open, empty', async () => { addMission(); await switchMission(3); return isEmpty(); });
+  await r.step('end editing: INAV in edit mode, ArduPilot with the view-mode editor open', () => {
+    editMode.set(true);
+    tempEditWp.set(1);
+    arduSelectWpSingle(1);
+    arduTempEditWp.set(1);
+    const before = {
+      editMode: get(editMode), tempEditWp: get(tempEditWp), arduEditMode: get(arduEditMode), arduTempEditWp: get(arduTempEditWp),
+    };
+    inav.endEditing();
+    mav.endEditing();
+    return before;
+  });
+  await r.step('ArduPilot wipe', () => {
+    const done = mav.wipe();
+    const emptyAtReturn = get(arduMission).length === 0;
+    return done.then(() => ({ emptyAtReturn, ...isEmpty() }));
+  });
+  await r.step('INAV wipe', async () => { await inav.wipe(); return isEmpty(); });
+  return r.stop();
+}
+
 export async function storeSequences(): Promise<Record<string, Section>> {
   const out: Record<string, Section> = {};
   out['(store-selection)'] = { inav: await inavSelection(), ardupilot: await arduSelection() };
@@ -543,5 +629,6 @@ export async function storeSequences(): Promise<Record<string, Section>> {
   out['(store-ardu-vehicles)'] = { steps: await arduVehicleSlots() };
   out['(store-inav-provenance)'] = { steps: await inavProvenance() };
   out['(store-inav-undo)'] = { steps: await inavUndo() };
+  out['(store-facade)'] = { steps: await facadeSequence() };
   return out;
 }

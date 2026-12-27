@@ -7,9 +7,8 @@
 <script lang="ts">
   import type { TelemetryData } from "$lib/stores/telemetry";
   import { modeLabel, modeColor, modeShort, modeCategory } from "$lib/helpers/flightModeRegistry";
-  import { mission, replayActive } from "$lib/stores/mission";
-  import { arduMission } from "$lib/stores/missionArdupilot";
-  import { autopilotSystem } from "$lib/stores/autopilotContext";
+  import { replayActive } from "$lib/stores/mission";
+  import { activeMissionCount } from "$lib/stores/missionEditor";
   import { replayWpTotal } from "$lib/stores/navStatus";
 
   let { telem, size = 9 }: { telem: TelemetryData; size?: number } = $props();
@@ -23,14 +22,9 @@
   // In a MISSION-category mode, show the FC's current target waypoint as "WP N/X"
   // (N = active waypoint number, X = total waypoints). Only when an active WP number is known.
   let inMission = $derived(modeCategory(primary) === 'mission');
-  // X (total): replay → the flown mission's count (linked library mission or Blackbox header); live → the loaded
-  // planner mission from the INAV store on INAV, else the ArduPilot store (PX4 shares it — 'px4' is its own system
-  // value, so discriminate on 'inav', never on 'ardupilot').
-  let wpTotal = $derived(
-    $replayActive ? ($replayWpTotal ?? 0)
-    : $autopilotSystem === 'inav' ? $mission.waypoints.length
-    : $arduMission.length,
-  );
+  // X (total): replay → the flown mission's count (linked library mission or Blackbox header); live → the mission
+  // on screen of the active editor.
+  let wpTotal = $derived($replayActive ? ($replayWpTotal ?? 0) : $activeMissionCount);
   let wpText = $derived.by(() => {
     if (!inMission) return null;
     const n = telem.activeWpNumber;

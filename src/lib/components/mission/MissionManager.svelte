@@ -23,22 +23,23 @@
   import { serializeWaypointFile, wplHome } from '$lib/stores/missionArdupilot';
   import {
     mission, missionModified, missionLoadLibrary, loadedMissionId, markMissionSynced, markAllMissionsSynced,
-    missionLoadFile, missionReadFile, applyMissionLaunchDefault, missionSetSize, getTotalWpCount, hashWaypoints,
+    missionLoadFile, missionReadFile, missionSetSize, getTotalWpCount, hashWaypoints,
     combineMissions, splitMultiMission,
     combinedMissionWaypoints, hasLocation, toDeg, type Waypoint,
   } from '$lib/stores/mission';
   import {
     arduMission, arduLoadedMissionId, arduAdopt, markArduMissionSynced,
-    parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass,
+    parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition,
     arduVehicleClass, type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import { frameMissionOnMap } from '$lib/stores/mapCamera';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { tick } from 'svelte';
   import {
-    autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch,
-    pendingSystemSwitch, type AutopilotSystem,
+    autopilotSystem, autopilotLocked, switchAutopilotSystem, type AutopilotSystem,
   } from '$lib/stores/autopilotContext';
+  import { systemOfFormat, sameFamily } from '$lib/stores/autopilotSystem';
+  import { editorFor } from '$lib/stores/missionEditor';
   import { missionManagerSelectedId, requestOpenFlightId, missionLibraryRevision } from '$lib/stores/missionManager';
   import { buildMissionInput, findLibraryMission, autoMissionName } from '$lib/helpers/missionLibrary';
   import { importMissionFile } from '$lib/helpers/missionFile';
@@ -110,7 +111,7 @@
 
   /** Missions in an INAV entry (a set stores several, each ending on its terminator); 1 otherwise. */
   function setSize(m: LibraryMission): number {
-    if (formatToSystem(m.format) !== 'inav') return 1;
+    if (systemOfFormat(m.format) !== 'inav') return 1;
     try { return missionSetSize(JSON.parse(m.waypoints_json)); } catch { return 1; }
   }
   let selectedSetSize = $derived(selected ? setSize(selected) : 1);
@@ -176,15 +177,6 @@
     }
   }
 
-  /** The autopilot system a library mission belongs to (its DB `format` → active-system enum). */
-  function formatToSystem(fmt: string): AutopilotSystem {
-    return fmt === 'ardupilot' || fmt === 'px4' ? (fmt as AutopilotSystem) : 'inav';
-  }
-
-  function sameFamily(a: AutopilotSystem, b: AutopilotSystem): boolean {
-    return (a === 'ardupilot' || a === 'px4') && (b === 'ardupilot' || b === 'px4');
-  }
-
   /** Short badge label for a non-INAV mission format. */
   function formatBadge(fmt: string): string {
     if (fmt === 'ardupilot') return 'ArduPilot';
@@ -199,10 +191,8 @@
     return 'INAV';
   }
 
-  /** Cross-format guard: switch the active editor to the system the mission belongs to. INAV and
-   *  ArduPilot keep separate stores, so the switch never destroys data — the user chooses whether to
-   *  keep the current editor's mission in memory or discard it. Returns false if blocked (FC locked
-   *  to another system) or cancelled. */
+  /** Switches to the system of the mission to load; a mission on screen in the other family is kept or
+   *  cleared as the user answers here. False when a connected FC locks the system or the question is cancelled. */
   async function ensureSystemForFormat(targetSys: AutopilotSystem): Promise<boolean> {
     const cur = get(autopilotSystem);
     if (cur === targetSys) return true;
@@ -210,9 +200,7 @@
       statusMessage = $t('missionMgr.systemLocked');
       return false;
     }
-    const curHasMission = cur === 'inav'
-      ? get(mission).waypoints.length > 0
-      : get(arduMission).length > 0;
+    const curHasMission = !editorFor(cur).isEmpty('screen');
     let action: 'keep' | 'clear' = 'keep';
     if (curHasMission && !sameFamily(cur, targetSys)) {
       const ans = await confirmDialog.show({
@@ -226,15 +214,11 @@
       if (ans == null) return false;
       action = ans as 'keep' | 'clear';
     }
-    setAutopilotSystem(targetSys);
-    // setAutopilotSystem defers a cross-family switch to a pending request when the source has a
-    // mission — resolve it synchronously here with the user's choice (no global dialog flashes).
-    if (get(pendingSystemSwitch)) confirmSystemSwitch(action);
-    return get(autopilotSystem) === targetSys;
+    return switchAutopilotSystem(targetSys, action);
   }
 
   async function loadToMap(m: LibraryMission) {
-    const targetSys = formatToSystem(m.format);
+    const targetSys = systemOfFormat(m.format);
     const curSys = get(autopilotSystem);
     const size = setSize(m);
 
@@ -261,24 +245,7 @@
     }
 
     try {
-      if (targetSys === 'inav') {
-        const loaded = await missionLoadLibrary(JSON.parse(m.waypoints_json));
-        loadedMissionId.set(m.id);
-        // Launch/home reference (REL altitude + 3D-preview): UAV HOME → the DB-saved home → WP1.
-        applyMissionLaunchDefault(
-          loaded,
-          m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lng: m.home_lon } : undefined,
-          true, // fresh load → reset to this mission's home/first-WP, don't keep the previous launch
-        );
-      } else {
-        arduAdopt(JSON.parse(m.waypoints_json) as ArduWaypoint[], {
-          source: 'db',
-          libraryId: m.id,
-          home: m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null,
-          vehicleClass: knownVehicleClass(m.vehicle_class),
-        });
-      }
-      frameMissionOnMap(); // standalone library load → frame the mission (not a replay-linked attach)
+      await editorFor(targetSys).loadLibrary(m);
       onBack();
       // After the manager's wide shell is gone: the request measures the panel that is left.
       await tick();

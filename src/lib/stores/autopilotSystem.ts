@@ -14,6 +14,16 @@ function coerceSystem(s: string): AutopilotSystem {
   return 'inav';
 }
 
+/** The system of a library row's `format` column. */
+export function systemOfFormat(format: string): AutopilotSystem {
+  return coerceSystem(format);
+}
+
+/** ArduPilot and PX4 share one editor. */
+export function sameFamily(a: AutopilotSystem, b: AutopilotSystem): boolean {
+  return (a === 'ardupilot' || a === 'px4') && (b === 'ardupilot' || b === 'px4');
+}
+
 const _system = writable<AutopilotSystem>(coerceSystem(get(settings).lastAutopilotSystem));
 
 export const autopilotSystem: Readable<AutopilotSystem> = { subscribe: _system.subscribe };

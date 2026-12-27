@@ -18795,6 +18795,1122 @@
       }
     ]
   },
+  "(store-facade)": {
+    "steps": [
+      {
+        "events": [],
+        "result": {
+          "inavFamily": "inav",
+          "mavFamily": "mav",
+          "same": true
+        },
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": null,
+          "loadedMissionId": null,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            []
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "one editor for ArduPilot and PX4"
+      },
+      {
+        "events": [],
+        "result": {
+          "inav": {
+            "all": true,
+            "screen": true
+          },
+          "mav": {
+            "all": true,
+            "screen": true
+          }
+        },
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": null,
+          "loadedMissionId": null,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            []
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "empty"
+      },
+      {
+        "events": [
+          [
+            "inavCount",
+            3
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavLoadedId",
+            21
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 47.1,
+              "lng": 8.1
+            }
+          ],
+          [
+            "frame",
+            "framed"
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.1,
+            "lng": 8.1
+          },
+          "loadedMissionId": 21,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f0 m0",
+              "#3 1 470003000,80003000,5300 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "INAV plain row"
+      },
+      {
+        "events": [
+          [
+            "inavCount",
+            2
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavLoadedId",
+            22
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 47.0004,
+              "lng": 8.0004
+            }
+          ],
+          [
+            "frame",
+            "framed"
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 2,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "INAV set of two"
+      },
+      {
+        "events": [
+          [
+            "inavCount",
+            3
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavLoadedId",
+            21
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 47.5,
+              "lng": 8.5
+            }
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.5,
+            "lng": 8.5
+          },
+          "loadedMissionId": 21,
+          "missionCount": 2,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f0 m0",
+              "#3 1 470003000,80003000,5300 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "INAV replay with a flight start"
+      },
+      {
+        "events": [
+          [
+            "inavCount",
+            2
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavLoadedId",
+            22
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 47.0004,
+              "lng": 8.0004
+            }
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 2,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "INAV replay of the set, no start, no home"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.362,
+              "lon": 149.164
+            }
+          ],
+          [
+            "mavCount",
+            3
+          ],
+          [
+            "mavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.3,
+              "lon": 149.1
+            }
+          ],
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "mavLoadedId",
+            23
+          ],
+          [
+            "frame",
+            "framed"
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": {
+            "lat": -35.3,
+            "lon": 149.1
+          },
+          "arduLoadedMissionId": 23,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 2,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "ArduPilot row with a home and a first take-off"
+      },
+      {
+        "events": [
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.3,
+              "lon": 149.1
+            }
+          ],
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": {
+            "lat": -35.3,
+            "lon": 149.1
+          },
+          "arduLoadedMissionId": 23,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 2,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "the same row in a replay"
+      },
+      {
+        "events": [
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "arduLaunchPoint",
+            null
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.362,
+              "lon": 149.164
+            }
+          ],
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "mavLoadedId",
+            24
+          ],
+          [
+            "frame",
+            "framed"
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": {
+            "lat": -35.362,
+            "lon": 149.164
+          },
+          "arduLoadedMissionId": 24,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 2,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "ArduPilot row without a home"
+      },
+      {
+        "events": [
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "arduLaunchPoint",
+            null
+          ],
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": 24,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 2,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "the same row in a replay: no seed"
+      },
+      {
+        "events": [],
+        "result": {
+          "inav": {
+            "all": false,
+            "screen": false
+          },
+          "mav": {
+            "all": false,
+            "screen": false
+          }
+        },
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": 24,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 2,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "both loaded"
+      },
+      {
+        "events": [
+          [
+            "inavCount",
+            0
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "frame",
+            "framed"
+          ]
+        ],
+        "result": {
+          "inav": {
+            "all": false,
+            "screen": true
+          },
+          "mav": {
+            "all": false,
+            "screen": false
+          }
+        },
+        "state": {
+          "activeMissionIndex": 3,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": 24,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": true,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 3,
+          "missionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ],
+            []
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "third INAV tab open, empty"
+      },
+      {
+        "events": [
+          [
+            "editMode",
+            true
+          ],
+          [
+            "tempEditWp",
+            1
+          ],
+          [
+            "arduTempEditWp",
+            1
+          ],
+          [
+            "editMode",
+            false
+          ],
+          [
+            "tempEditWp",
+            null
+          ],
+          [
+            "arduTempEditWp",
+            null
+          ]
+        ],
+        "result": {
+          "arduEditMode": false,
+          "arduTempEditWp": 1,
+          "editMode": true,
+          "tempEditWp": 1
+        },
+        "state": {
+          "activeMissionIndex": 3,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": 24,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": true,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 3,
+          "missionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ],
+            []
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "end editing: INAV in edit mode, ArduPilot with the view-mode editor open"
+      },
+      {
+        "events": [
+          [
+            "mavCount",
+            0
+          ],
+          [
+            "mavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "mavLoadedId",
+            null
+          ],
+          [
+            "mavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "result": {
+          "emptyAtReturn": true,
+          "inav": {
+            "all": false,
+            "screen": true
+          },
+          "mav": {
+            "all": true,
+            "screen": true
+          }
+        },
+        "state": {
+          "activeMissionIndex": 3,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": true,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": 22,
+          "missionCount": 3,
+          "missionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470004000,80004000,5400 p0,0,0 f0 m0",
+              "#2 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ],
+            [
+              "#1 1 470006000,80006000,5600 p0,0,0 f0 m0",
+              "#2 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ],
+            []
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "ArduPilot wipe"
+      },
+      {
+        "events": [
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavLoadedId",
+            null
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "result": {
+          "inav": {
+            "all": true,
+            "screen": true
+          },
+          "mav": {
+            "all": true,
+            "screen": true
+          }
+        },
+        "state": {
+          "activeMissionIndex": 1,
+          "arduEditMode": false,
+          "arduLaunchPoint": null,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "arduTempEditWp": null,
+          "canRedo": false,
+          "canUndo": false,
+          "editMode": false,
+          "launchPoint": {
+            "lat": 47.0004,
+            "lng": 8.0004
+          },
+          "loadedMissionId": null,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            []
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": [],
+          "tempEditWp": null
+        },
+        "step": "INAV wipe"
+      }
+    ]
+  },
   "(store-inav-provenance)": {
     "steps": [
       {
