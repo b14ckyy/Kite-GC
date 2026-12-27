@@ -2339,7 +2339,7 @@ it will land (bottom).</p>
 </tr>
 <tr>
 <td><strong>Home</strong></td>
-<td>an arrow to home relative to the aircraft's heading, with distance and bearing</td>
+<td>an arrow to home relative to the aircraft's heading, with distance and bearing; N/A until the flight controller reports its home (in a replay: the flight's start)</td>
 </tr>
 <tr>
 <td><strong>Battery</strong></td>
@@ -2402,9 +2402,9 @@ wind the flight controller estimates:</p>
   altitude.</li>
 <li><strong>Sizes</strong>: the wide size adds the wind at the same height <strong>30, 60 and 90 minutes</strong> ahead; the small
   size shows only the rose and the speed.</li>
-<li><strong>Needs internet.</strong> The data is fetched every five minutes for the aircraft's position (home without
-  a GPS fix), sent rounded to about 1 km. Older than 30 minutes, the icon and arrows turn grey and the
-  last values stay as a reference.</li>
+<li><strong>Needs internet.</strong> The data is fetched every five minutes for the aircraft's position (without a GPS
+  fix: home, else the mission's <a href="../missions/#the-start-point">start point</a>), sent rounded to about
+  1 km. Older than 30 minutes, the icon and arrows turn grey and the last values stay as a reference.</li>
 <li><strong>Recorded with the flight</strong>, also without the widget, unless <strong>Record Weather with Flights</strong> is off
   (<a href="../../reference/settings/#flight-logbook">Settings → Data → Flight Logbook</a>). In replay the widget
   shows the recorded weather at the replayed moment; a flight without it shows N/A.</li>

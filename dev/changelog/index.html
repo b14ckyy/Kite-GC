@@ -1774,15 +1774,78 @@ inside the box of the feature release they belong to, so the notes for one relea
   bar's width free on both sides, so the content stays centred when the bar appears. <a href="https://github.com/b14ckyy/Kite-GC/pull/433">#433</a></li>
 <li><strong>Progress bars where Kite waits</strong> — connecting shows its steps below the Connect button,
   mission transfers and the airspace download show a bar in their panel. <a href="https://github.com/b14ckyy/Kite-GC/pull/455">#455</a></li>
+<li><strong>One planned start point for INAV, ArduPilot and PX4</strong> — it appears with the first waypoint, is saved with
+  the mission, comes back with undo and goes with Clear. Connected with a GPS fix, the vehicle is the reference. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>"Keep in memory" when a vehicle of another flight stack connects</strong> — a mission on the map no longer has
+  to be cleared to stay connected; it is kept for its own planner, as with the manual switch. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Home is the flight controller's home only</strong> — the planned start point is no longer shown as Home; the
+  Home widget fills once the flight controller reports its home. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>PX4 fixed wing: the take-off is a direction</strong> — route, distance and terrain profile start at the start
+  point and go straight to the next waypoint, as PX4 flies it; a dashed line shows the climb-out direction. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Terrain profile shows the whole ArduPilot / PX4 route</strong> — spline waypoints, VTOL take-off and landing,
+  Loiter to Altitude and items without their own position are on the profile, as on the map. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>One library entry per flight stack</strong> — the same mission saved for ArduPilot and for PX4 is kept as two
+  entries, and saving an entry loaded for the other one adds a new entry instead of changing it. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Clear feedback in the mission panel</strong> — saving, loading and clearing are confirmed in a green banner, a
+  refusal or failure shows in amber, in the place of the distance line so nothing moves. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Loading asks before it replaces an unsaved mission</strong> — a file, a library entry, a download from the flight
+  controller or a logbook flight's mission no longer overwrites one that is saved nowhere: Discard, Save or Cancel. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>The map shows a mission after every load</strong> — also after the download offered at connect and after
+  "Map only" import; a dropped INAV file moves the map once instead of twice. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Connecting the other MAVLink system keeps the mission</strong> — a PX4 vehicle with an ArduPilot mission in
+  the planner (or the other way round) no longer asks to clear it or disconnect, like the manual switch. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
 <li><strong>ArduPilot take-offs are shown where they happen</strong> — ArduPilot ignores a take-off's position, so it
   marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See <a href="../guides/missions/#take-off-and-start-point-on-ardupilot-and-px4">Take-off and start point on ArduPilot and PX4</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/462">#462</a></li>
+<li><strong>PX4: a warning when the mission lacks a required take-off or landing</strong> — a PX4 plane or VTOL does not
+  arm for a mission without a landing by default. The mission panel says so while such an aircraft is
+  connected. See <a href="../guides/missions/#take-off-and-start-point-on-ardupilot-and-px4">Missions</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
 </ul>
 <p><strong>Fixed</strong></p>
 <ul>
 <li><strong>Mission transfers could overlap</strong> — a second upload or download could start while one was running,
   and the two got in each other's way. The transfer buttons now stay locked until it ends. <a href="https://github.com/b14ckyy/Kite-GC/pull/459">#459</a></li>
-<li><strong>Mission summary with an ArduPilot take-off without coordinates</strong> — distance and flight time
-  included a leg from 0° / 0°. <a href="https://github.com/b14ckyy/Kite-GC/pull/462">#462</a></li>
+<li><strong>ArduPilot / PX4: a refused upload no longer drops the FC badge</strong> — when Kite refuses a mission before
+  sending anything, the flight controller still holds what it held, and the badge now says so. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>ArduPilot mission editor: undo covers the waypoint popup</strong> — moving a waypoint up or down and adding a
+  modifier are undo steps now, and removing a waypoint with its modifiers is one step. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>ArduPilot mission editor: a jump tag stays with its waypoint</strong> — moving a waypoint in the popup or in
+  the list left its jump tag behind, or took a tag at the end of the mission along. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>ArduPilot mission editor: items stayed selected</strong> — after loading another mission, or after moving or
+  removing a waypoint in its popup, items you never picked could be drawn selected. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>ArduPilot missions: File and DB badges</strong> — a mission shown from a replay, loaded with "Map only" or
+  saved to a file now shows where it is stored, and a replay sets the vehicle type saved with it. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>"Clear &amp; Switch" left the mission behind</strong> — after changing the autopilot system with Clear, an INAV
+  mission came back with the next waypoint you added, an ArduPilot mission with Ctrl+Z. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Undo after loading a library mission (INAV)</strong> — Ctrl+Z after "Load to map" brought back the mission
+  that was replaced. Loading a mission starts a fresh undo history now. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Mission Manager: importing an INAV file</strong> — the file went onto the map before Kite asked, and with
+  ArduPilot selected into the hidden INAV editor. It asks first now, and <strong>Import to library</strong> leaves the map alone. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Replay: the "Mission" switch for ArduPilot / PX4 flights</strong> — the button was missing in the player, and
+  the 2D map ignored it. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>ArduPilot / PX4: mission, geofence and rally transfers at the same time</strong> — a second transfer on the
+  same link broke the running one ("MAVLink handler stopped"), for example a mission download started
+  while the geofence still loaded after connecting. They wait for each other now. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>ArduPilot / PX4: a transfer could take the previous one's late answer</strong> — an upload started right after
+  another transfer could report success although nothing was sent. Late answers are ignored now. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>ArduPilot on a MAVLink 1 port: slow connect</strong> — geofence and rally points need MAVLink 2. Kite waited
+  ten seconds for each list after connecting; it takes the flight controller's refusal at once now. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Edit mode after switching between INAV and ArduPilot / PX4</strong> — the edit mode of the editor you left
+  stayed on unseen: Fly Here clicks on the map did nothing and geofence and rally points showed with
+  their layer off. The switch ends it now. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>PX4: a take-off or waypoint without a position</strong> — Kite drew such a take-off at home, but PX4 flies to
+  0°/0°. Items at 0°/0° are shown there now, with a warning at the top of the mission panel. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>ArduPilot: a waypoint without a position</strong> — a landing or loiter "where the aircraft is" (0°/0°) was
+  drawn at 0°/0° with a line across the map. It sits at the waypoint before it now and counts in the figures. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>INAV: a point of interest counted as a flown waypoint</strong> — the mission's distance, time and altitude
+  figures, in the panel and in the library, leave a POI out now. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Selection box (ArduPilot / PX4)</strong> — Ctrl+drag skipped a take-off without coordinates of its own. The
+  box picks every item where the map shows it. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Active waypoint in a replay</strong> — for an ArduPilot / PX4 log the highlight looked at the INAV mission; the
+  "track this mission?" question was asked about the mission left on the map before the linked one loaded. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Save to library</strong> — INAV asked for a name and then "saved" a mission the library already held; ArduPilot
+  / PX4 asked New or Overwrite for an unchanged one. Both say at once that the library holds it. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>Mission of a flight (ArduPilot / PX4)</strong> — a mission in sync with the flight controller is linked to its
+  flight without asking, as on INAV; <strong>Link mission</strong> no longer links a changed mission's old entry. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
 </ul>
 </details>
 <details class="note">
