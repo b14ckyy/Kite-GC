@@ -223,6 +223,12 @@
     const lang = get(locale) ?? 'en';
     const fmt = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
     const id = get(arduLoadedMissionId);
+    // Only while the saved mission is still the one on screen: a download can end while a dialog is open.
+    const link = (savedId: number) => {
+      if (get(arduMission) !== wps) return;
+      arduLoadedMissionId.set(savedId);
+      markArduMissionSynced('db', wps);
+    };
     try {
       if (id != null) {
         const ans = await confirmDialog.show({
@@ -239,14 +245,12 @@
           const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt });
           const collide = await missionDbFindByHash(input.content_hash, dbPath);
           if (collide && collide.id !== id) {
-            arduLoadedMissionId.set(collide.id);
-            markArduMissionSynced('db', wps);
+            link(collide.id);
             statusMessage = $t('mission.saveLibDuplicate');
             return;
           }
           await missionDbUpdate(id, input, dbPath);
-          arduLoadedMissionId.set(id);
-          markArduMissionSynced('db', wps);
+          link(id);
           void missionDbGeocode(id, lang, dbPath).catch(() => {});
           statusMessage = $t('mission.saveLibUpdated');
           return;
@@ -256,8 +260,7 @@
       const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt });
       const collide = await missionDbFindByHash(input.content_hash, dbPath);
       if (collide) {
-        arduLoadedMissionId.set(collide.id);
-        markArduMissionSynced('db', wps);
+        link(collide.id);
         statusMessage = $t('mission.saveLibDuplicate');
         return;
       }
@@ -265,8 +268,7 @@
       if (!res) return;
       const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt });
       const newId = await missionDbSave(named, dbPath);
-      arduLoadedMissionId.set(newId);
-      markArduMissionSynced('db', wps);
+      link(newId);
       void missionDbGeocode(newId, lang, dbPath).catch(() => {});
       statusMessage = $t('mission.saveLibSaved');
     } catch (e) {

@@ -487,16 +487,17 @@ export function arduClearUndoHistory(): void {
 /** Replace the working mission with the FC's and mark it FC-synced (gates "Set active WP"). Camera framing
  *  stays with the caller. */
 export async function downloadArduMissionFromFc(): Promise<number> {
-  // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
-  const shown = get(arduMissionFlags).db && get(arduLoadedMissionId) != null
-    ? { id: get(arduLoadedMissionId) as number, wps: get(arduMission) }
-    : null;
+  let shown: { id: number; wps: ArduWaypoint[] } | null = null;
   const wps = await withArduFcTransfer(async () => {
     const got = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId: get(activeVehicleId) });
+    // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
+    // Read after the transfer: the entry may have been edited and saved while it ran.
+    const id = get(arduLoadedMissionId);
+    if (id != null && get(arduMissionFlags).db) shown = { id, wps: get(arduMission) };
     arduMission.set(got);
     arduClearWpSelection();
     arduLoadedMissionId.set(null);
-    arduClearUndoHistory();        // downloaded mission = fresh undo baseline
+    arduClearUndoHistory();
     markArduMissionSynced('fc', got);
     return got;
   });
