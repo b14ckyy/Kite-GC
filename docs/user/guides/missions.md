@@ -80,11 +80,11 @@ shows no **L**: the take-off marker stands for the start point, see
 How the start point comes and goes:
 
 - **It appears with the first waypoint**: on ArduPilot at a first take-off that has coordinates,
-  otherwise at the flight controller's home when one is known, else at the first waypoint with a
-  position. Without a waypoint there is none.
-- **It is saved with the mission**: in the library and its `.kmission` export, in a `.mission` file
-  saved from the mission panel, and as the home line of a `.waypoints` file. The flight controller's
-  home is never saved in its place.
+  otherwise at the first waypoint with a position, also while an aircraft is connected (a mission is
+  often planned for another place than where the aircraft sits). Without a waypoint there is none.
+- **It is saved with the mission**: in the library and its exports, in a `.mission` file and as the
+  home line of a `.waypoints` file. The flight controller's home is never saved in its place. Moved
+  alone, **Save to library** writes it into the entry that holds the mission.
 - **Loading a mission brings its start point back.** A mission that carries none, such as a download
   from the flight controller, gets a new one by the rule above; a download that matches a library entry
   takes that entry's.
