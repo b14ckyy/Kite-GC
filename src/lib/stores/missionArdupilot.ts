@@ -432,21 +432,37 @@ async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
   return wps.length;
 }
 
+/** System and class of the vehicle a transfer is for, not of whatever is active or connected when it
+ *  runs; the planner's own while that vehicle is not known. */
+function uploadFormFor(vehicleId: string | null): { system: 'ardupilot' | 'px4'; cls: VehicleClass | null } {
+  const v = vehicleId ? get(vehicles).get(vehicleId) : undefined;
+  const variant = v?.fcVariant.toLowerCase() ?? '';
+  if (v && (variant === 'px4' || variant.startsWith('ardu'))) {
+    return { system: variant === 'px4' ? 'px4' : 'ardupilot', cls: detectVehicleClass(v.fcVariant, v.mavType) };
+  }
+  return { system: get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot', cls: arduFcVehicleClass() };
+}
+
 /** The FC mark runs after the transfer lock is released, inside the busy window (the FC reports its mission
- *  size before it); both flags only while `vehicleId` is still the active vehicle. */
+ *  size before it). Both flags go to `vehicleId`, also when it is parked by then; with no vehicle, to the
+ *  planner while still none is active. */
 export async function uploadArduMissionToFc(wps: ArduWaypoint[], vehicleId: string | null): Promise<void> {
-  const stillActive = () => get(activeVehicleId) === vehicleId;
-  const waypoints = missionForUpload(wps, get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot', arduFcVehicleClass());
+  const noVehicle = () => vehicleId == null && get(activeVehicleId) == null;
+  const { system, cls } = uploadFormFor(vehicleId);
+  const waypoints = missionForUpload(wps, system, cls);
   await withArduFcTransfer(async () => {
     await runMissionTransfer('upload', async () => {
       try {
         await invoke<void>('ardu_mission_upload', { waypoints, vehicleId });
       } catch (e) {
-        if (stillActive()) clearArduFcFlag(); // what the FC holds after a broken upload is unknown
+        // What the FC holds after a broken upload is unknown.
+        if (vehicleId) arduDropVehicleFcFlag(vehicleId);
+        else if (noVehicle()) clearArduFcFlag();
         throw e;
       }
     }, vehicleId);
-    if (stillActive()) markArduMissionSynced('fc', wps);
+    if (vehicleId) arduMarkVehicleFcSynced(vehicleId, wps);
+    else if (noVehicle()) markArduMissionSynced('fc', wps);
   });
 }
 
@@ -632,6 +648,16 @@ export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fc
   const was = prev ? firstTakeoffStored(prev.wps) : null;
   const launch = fresh ? null : tk && (tk.lat !== was?.lat || tk.lon !== was?.lon) ? tk : (prev?.launch ?? null);
   arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: fresh ? null : (prev?.loadedId ?? null), undo: [], redo: [], launch });
+  publishArduMissions();
+}
+
+/** `vehicleId` holds `wps` now: its FC mark, on the planner or on its parked plan. A parked plan that was
+ *  edited meanwhile stays unmarked, the mark compares content. No slot for a vehicle that has none. */
+export function arduMarkVehicleFcSynced(vehicleId: string, wps: ArduWaypoint[]): void {
+  if (vehicleId === arduSlotOwner) { markArduMissionSynced('fc', wps); return; }
+  const slot = arduSlots.get(vehicleId);
+  if (!slot) return;
+  slot.syncRefs.fc = serializeWaypoints(wps);
   publishArduMissions();
 }
 
