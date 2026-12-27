@@ -42,6 +42,9 @@ function geocode(id: number, lang: string, dbPath: string): void {
   void missionDbGeocode(id, lang, dbPath).catch(() => {});
 }
 
+const sameSpot = (aLat: number | null, bLat: number, aLon: number | null, bLon: number): boolean =>
+  aLat != null && aLon != null && Math.abs(aLat - bLat) < 1e-7 && Math.abs(aLon - bLon) < 1e-7;
+
 async function entryOf(target: LibraryTarget, hash: string, dbPath: string): Promise<number | null> {
   return (await missionDbFindByHash(hash, dbPath))?.id ?? (await target.loadedEntry(dbPath));
 }
@@ -53,6 +56,14 @@ export async function saveToLibrary(target: LibraryTarget, ui: SaveUi, dbPath: s
   const same = await entryOf(target, input.content_hash, dbPath);
   if (same != null) {
     target.link(same);
+    // The start point is not part of the identity: moved alone, it is written into the entry.
+    const row = await missionDbGet(same, dbPath);
+    if (row && row.content_hash === input.content_hash && input.home_lat != null && input.home_lon != null
+      && !sameSpot(row.home_lat, input.home_lat, row.home_lon, input.home_lon)) {
+      await missionDbUpdate(same, { ...input, name: row.name, notes: row.notes ?? '' }, dbPath);
+      geocode(same, lang, dbPath);
+      return { status: 'updated', id: same };
+    }
     const own = same === (await target.loadedEntry(dbPath)) || same === (await target.overwriteId(dbPath));
     return { status: own ? 'already' : 'duplicate', id: same };
   }

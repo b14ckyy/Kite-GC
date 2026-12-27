@@ -19,6 +19,8 @@ import {
 import { createWpSelection } from '$lib/helpers/missionSelection';
 import { createUndoHistory } from '$lib/helpers/missionUndo';
 import { createProvenance, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
+import { nextStartPoint } from '$lib/helpers/startPoint';
+import { replayActive } from './missionView';
 
 export * from '$lib/helpers/inavMissionTypes';
 export { replayActive, showMission } from './missionView';
@@ -88,11 +90,12 @@ export async function removeSelectedWps(): Promise<void> {
 /** Edit mode toggle */
 export const editMode = writable<boolean>(false);
 
-/** Planning-time launch/home reference point (GCS-side). Used as the base
- *  altitude for REL↔AGL conversions and terrain clearance of REL missions.
- *  Auto-placed when entering edit mode; user-movable. null = not set. */
+/** The planned start point of every tab (life cycle at `syncLaunch`). Readers of a reference read
+ *  `startReference` (stores/startPoint.ts); the library and the `.mission` meta store this point. */
 export interface LaunchPoint { lat: number; lng: number; }
 export const launchPoint = writable<LaunchPoint | null>(null);
+/** Set by a replay load and during any load; dropped by the next load, a user edit or the end of the replay. */
+let launchHeld = false;
 
 // ── Multi-Mission Management ────────────────────────────────────────
 // INAV multi-mission: up to 9 missions stored as sequential WP list on FC,
@@ -202,10 +205,12 @@ export function normalizeSlot(wps: Waypoint[]): Waypoint[] {
 }
 
 /** Sent whole via `mission_set`: a `mission_add_wp` rebuild drops the flag (fly-by-home) and the altitude
- *  mode (AGL). */
+ *  mode (AGL). The index goes first: `mission` subscribers count the tabs by it. */
 async function loadSlot(idx: number): Promise<void> {
   const waypoints = normalizeSlot(missionSlots.get(idx) ?? []);
-  mission.set(await invoke<Mission>('mission_set', { waypoints }));
+  const m = await invoke<Mission>('mission_set', { waypoints });
+  activeMissionIndex.set(idx);
+  mission.set(m);
 }
 
 export async function switchMission(newIdx: number): Promise<void> {
@@ -214,7 +219,6 @@ export async function switchMission(newIdx: number): Promise<void> {
 
   saveCurrentToSlot();
   await loadSlot(newIdx);
-  activeMissionIndex.set(newIdx);
   clearWpSelection();
   frameMissionOnMap(); // switching the active multi-mission reframes the map (free pan only)
 }
@@ -273,7 +277,6 @@ export async function removeMission(idx: number): Promise<number> {
   }
 
   await loadSlot(newActive);
-  activeMissionIndex.set(newActive);
   clearWpSelection();
   return newActive;
   } finally {
@@ -377,7 +380,7 @@ export function missionSetSize(wps: Waypoint[]): number {
 }
 
 /** "Clear" at a system switch: every slot, the Rust store, selection, history and provenance; not undoable.
- *  The frontend is wiped before the first await. The launch point stays. */
+ *  The frontend is wiped before the first await. */
 export async function missionWipe(): Promise<void> {
   missionSlots.clear();
   missionCount.set(1);
@@ -393,8 +396,8 @@ export async function missionWipe(): Promise<void> {
 }
 
 // ── Undo / Redo ─────────────────────────────────────────────────────
-// One step covers every slot, so moves between missions undo too; the launch point is no part of it.
-// Primitive mutators record themselves; a multi-step action wraps them in begin/endUndoGroup.
+// One step covers every slot, so moves between missions undo too, and the start point (a drag of it alone is
+// no step). Primitive mutators record themselves; a multi-step action wraps them in begin/endUndoGroup.
 
 interface MissionSnapshot {
   activeIdx: number;
@@ -403,6 +406,7 @@ interface MissionSnapshot {
   missions: Map<number, Waypoint[]>;
   /** The slots' sync snapshots — put back only when a restore changes the number of slots. */
   refs: Map<number, SyncRefs>;
+  launch: LaunchPoint | null;
 }
 
 const undoHistory = createUndoHistory<MissionSnapshot>(captureState);
@@ -423,12 +427,15 @@ function captureState(): MissionSnapshot {
     const wps = i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []);
     missions.set(i, cloneWps(wps));
   }
-  return { activeIdx, count, missions, refs: prov.snapshotAll() };
+  return { activeIdx, count, missions, refs: prov.snapshotAll(), launch: get(launchPoint) };
 }
 
-/** Recording stays suspended across the backend await. */
+/** Recording stays suspended across the backend await; the start point is held there and set from the snapshot
+ *  after it, so no seed runs over it. */
 async function restoreState(snap: MissionSnapshot): Promise<void> {
   undoHistory.suspend();
+  const held = launchHeld;
+  launchHeld = true;
   try {
     // A tab added or removed shifted the slots: their sync snapshots go back with them. A plain edit
     // keeps the current ones — a sync made since the snapshot still holds.
@@ -445,12 +452,16 @@ async function restoreState(snap: MissionSnapshot): Promise<void> {
     await missionSetWaypoints(cloneWps(activeWps));
     clearWpSelection();
   } finally {
+    launchHeld = held;
     undoHistory.resume();
   }
+  syncLaunch(snap.launch);
 }
 
-/** Call BEFORE a mutation. No-op while a group or a restore runs; clears the redo stack. */
+/** Call BEFORE a mutation. No-op while a group or a restore runs; clears the redo stack. A user edit ends the
+ *  hold of a replay load on the start point. */
 export function pushUndo(): void {
+  launchHeld = false;
   undoHistory.record();
 }
 
@@ -705,16 +716,17 @@ async function downloadFromFc(fromEeprom: boolean): Promise<Mission> {
     if (fromEeprom) clearFcFlags(); // the FC may have loaded its stored mission before the read broke off
     throw e;
   }
-  let m = await loadSegments(splitMultiMission(full.waypoints), activeIdx);
-
-  // The library entry of what the FC holds, if there is one. Its own form replaces the download where
-  // the two differ: the entry has the AGL waypoints the upload resolved to AMSL.
-  const downloaded = hashWaypoints(combinedMissionWaypoints());
-  let entry = await libraryEntryOfDownload();
-  if (hashWaypoints(combinedMissionWaypoints()) !== downloaded) entry = null; // edited during the lookup
-  if (entry && !entry.sameForm) m = await loadSegments(splitMultiMission(entry.waypoints), activeIdx);
-
-  applyMissionLaunchDefault(m, undefined, true); // FC has no embedded home → UAV HOME, else WP1
+  // The FC keeps no planned start point: the matching entry's saved home, else a fresh seed.
+  const { m, entry } = await loadWithLaunch((out) => out.entry?.home ?? null, false, async () => {
+    let loaded = await loadSegments(splitMultiMission(full.waypoints), activeIdx);
+    // The library entry of what the FC holds, if there is one. Its own form replaces the download where
+    // the two differ: the entry has the AGL waypoints the upload resolved to AMSL.
+    const downloaded = hashWaypoints(combinedMissionWaypoints());
+    let found = await libraryEntryOfDownload();
+    if (hashWaypoints(combinedMissionWaypoints()) !== downloaded) found = null; // edited during the lookup
+    if (found && !found.sameForm) loaded = await loadSegments(splitMultiMission(found.waypoints), activeIdx);
+    return { m: loaded, entry: found };
+  });
   clearUndoHistory();
   markAllMissionsSynced('fc');
   loadedMissionId.set(entry?.id ?? null);
@@ -725,7 +737,7 @@ async function downloadFromFc(fromEeprom: boolean): Promise<Mission> {
 
 /** Several missions are looked up as ONE set, like the library stores them. A failed lookup is no
  *  reason to fail the download. */
-async function libraryEntryOfDownload(): Promise<{ id: number; waypoints: Waypoint[]; sameForm: boolean } | null> {
+async function libraryEntryOfDownload(): Promise<{ id: number; waypoints: Waypoint[]; sameForm: boolean; home: LaunchPoint | null } | null> {
   const filled = filledMissionCount();
   const wps = filled > 1 ? combinedMissionWaypoints() : get(mission).waypoints;
   if (wps.length === 0) return null;
@@ -779,42 +791,53 @@ function launchHomeArg(): [number, number] | undefined {
   return lp ? [lp.lat, lp.lng] : undefined;
 }
 
-/**
- * Default the planning launch/home point after loading a mission (DB / file / FC) so REL waypoint
- * altitudes resolve correctly even before editing.
- *  1. A home embedded WITH the mission (file `<mwp>` meta / DB row) is authoritative → always applied.
- *  2. Otherwise an existing launch point (e.g. user-placed in edit mode) is KEPT — loading a mission
- *     without its own home must not reset it.
- *  3. Only when none exists is one generated: live UAV HOME, else the first geo-waypoint (WP1).
- */
-export function applyMissionLaunchDefault(m: Mission, embeddedHome?: { lat: number; lng: number }, resetLaunch = false) {
-  // An authoritative FC home wins over everything: keep the launch reference pinned to the real home.
-  const hp = get(homePosition);
-  if (hp.set && hp.source === 'fc') { launchPoint.set({ lat: hp.lat, lng: hp.lon }); return; }
-  if (embeddedHome) { launchPoint.set(embeddedHome); return; }
-  if (m.home) { launchPoint.set({ lat: m.home.lat, lng: m.home.lon }); return; }
-  // Keep a user-placed launch — but NOT across a fresh mission load (`resetLaunch`): each loaded mission
-  // has its own home/first-WP reference, so a stale launch from a previous mission must not stick.
-  if (!resetLaunch && get(launchPoint)) return;
-  // Non-FC home fallback. On a fresh load this is SKIPPED: the only authoritative home (source 'fc') was
-  // already handled above; what remains here is the 'manual' home, which just MIRRORS the previous
-  // launchPoint (set via the launchPoint→homePosition link in +page) — using it would resurrect the
-  // exact stale launch we're trying to reset (e.g. a Germany launch sticking to a Macedonia mission).
-  const h = get(homePosition);
-  if (!resetLaunch && h.set && (h.lat !== 0 || h.lon !== 0)) { launchPoint.set({ lat: h.lat, lng: h.lon }); return; }
-  const fw = m.waypoints.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
-  if (fw) launchPoint.set({ lat: toDeg(fw.lat), lng: toDeg(fw.lon) });
-  else if (resetLaunch) launchPoint.set(null); // fresh load with no usable reference → drop the stale launch
+/** The start point rule (helpers/startPoint.ts) over every tab; `from` is the point a load carried. */
+function syncLaunch(from: LaunchPoint | null = get(launchPoint)): void {
+  const fw = get(mission).waypoints.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
+  const next = nextStartPoint(from && { lat: from.lat, lon: from.lng }, {
+    empty: getTotalWpCount() === 0,
+    held: launchHeld,
+    home: get(homePosition),
+    firstLocated: fw ? { lat: toDeg(fw.lat), lon: toDeg(fw.lon) } : null,
+  });
+  const cur = get(launchPoint);
+  if (next?.lat !== cur?.lat || next?.lon !== cur?.lng) launchPoint.set(next && { lat: next.lat, lng: next.lon });
 }
+
+/** Seeds nothing from the half-loaded mission, then sets the point the source carried (`home`, or read from the
+ *  load's result), else a fresh seed. `hold`: a replay, whose flight start stands in. */
+export async function loadWithLaunch<T>(
+  home: LaunchPoint | null | ((out: T) => LaunchPoint | null), hold: boolean, load: () => Promise<T>,
+): Promise<T> {
+  launchHeld = true;
+  try {
+    const out = await load();
+    launchHeld = hold;
+    syncLaunch(typeof home === 'function' ? home(out) : home);
+    return out;
+  } catch (e) {
+    launchHeld = false;
+    throw e;
+  }
+}
+
+mission.subscribe(() => syncLaunch());
+homePosition.subscribe(() => syncLaunch());
+replayActive.subscribe((on) => {
+  if (on || !launchHeld) return;
+  launchHeld = false;
+  syncLaunch();
+});
 
 /** A file with several missions (each ending on 0xA5) replaces ALL slots, a plain one only the active
  *  slot. Returns the waypoints as a library entry would hold them. */
 async function adoptMissionFile(m: Mission): Promise<Waypoint[]> {
   const segments = splitMultiMission(m.waypoints);
   const isSet = segments.length > 1;
-  const active = isSet ? await loadSegments(segments, 1) : m;
-  if (!isSet) { mission.set(m); clearWpSelection(); }
-  applyMissionLaunchDefault(active, undefined, true);
+  await loadWithLaunch(m.home ? { lat: m.home.lat, lng: m.home.lon } : null, false, async () => {
+    if (isSet) await loadSegments(segments, 1);
+    else { mission.set(m); clearWpSelection(); }
+  });
   clearUndoHistory();
   if (isSet) markAllMissionsSynced('file');
   else markMissionSynced('file');

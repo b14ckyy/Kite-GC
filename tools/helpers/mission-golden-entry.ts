@@ -395,6 +395,9 @@ function arduRoute(): Section {
   for (const [k, wps] of Object.entries(ROUTE_CASES)) {
     const ctx: Record<string, ArduPosContext> = {
       px4: arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned),
+      'px4/copter': arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned, { vehicleClass: 'copter', start: PLANNED }),
+      'px4/plane': arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned, { vehicleClass: 'plane', start: PLANNED }),
+      'px4/plane, no start': arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned, { vehicleClass: 'plane', start: null }),
       'ardupilot/planned': arduPosContext('ardupilot', wps, null, FALLBACKS.planned),
       'ardupilot/neither': arduPosContext('ardupilot', wps, null),
       'ardupilot/standIn': arduPosContext('ardupilot', wps, ANCHORS.standIn),
@@ -411,6 +414,8 @@ function arduRoute(): Section {
       computeArduMissionStats: each((c) => computeArduMissionStats(wps, c)),
       computeArduMissionMetadata: {
         px4: computeArduMissionMetadata(wps, arduLibraryPosContext('px4', wps, PLANNED)),
+        'px4/copter': computeArduMissionMetadata(wps, arduLibraryPosContext('px4', wps, PLANNED, 'copter')),
+        'px4/plane': computeArduMissionMetadata(wps, arduLibraryPosContext('px4', wps, PLANNED, 'plane')),
         'ardupilot/no start': computeArduMissionMetadata(wps, arduLibraryPosContext('ardupilot', wps, null)),
         'ardupilot/planned': computeArduMissionMetadata(wps, arduLibraryPosContext('ardupilot', wps, PLANNED)),
       },
@@ -457,6 +462,9 @@ function arduTerrain(): Section {
   for (const [k, wps] of Object.entries(TERRAIN_CASES)) {
     const ctx: Record<string, ArduPosContext> = {
       px4: arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned),
+      'px4/copter': arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned, { vehicleClass: 'copter', start: PLANNED }),
+      'px4/plane': arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned, { vehicleClass: 'plane', start: PLANNED }),
+      'px4/plane, no start': arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned, { vehicleClass: 'plane', start: null }),
       'ardupilot/planned': arduPosContext('ardupilot', wps, null, FALLBACKS.planned),
       'ardupilot/neither': arduPosContext('ardupilot', wps, null),
       'ardupilot/standIn': arduPosContext('ardupilot', wps, ANCHORS.standIn),

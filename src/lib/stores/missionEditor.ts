@@ -7,7 +7,7 @@
 import { derived, get, type Readable, type Writable } from 'svelte/store';
 import {
   mission, missionFlags, loadedMissionId, editMode, tempEditWp, launchPoint, missionWipe, missionLoadLibrary,
-  applyMissionLaunchDefault, getTotalWpCount, hasLocation, toDeg, activeMissionIndex, combinedMissionWaypoints,
+  loadWithLaunch, getTotalWpCount, activeMissionIndex, combinedMissionWaypoints,
   missionSetSize, markMissionSynced, markAllMissionsSynced, hashWaypoints, missionModified, anyMissionModified,
   missionDownload, missionLoadFile, type Waypoint,
 } from './mission';
@@ -27,7 +27,7 @@ import type { LibraryMission, LibraryMissionInput } from './flightlogTypes';
 
 export interface LibraryLoadOptions {
   /** A replay's linked mission: the flight start stands in for the start point, no framing. */
-  replay?: { startLat: number | null; startLon: number | null };
+  replay?: boolean;
 }
 
 /** A mission captured for the library when it is created: a dialog may stay open long after. */
@@ -220,25 +220,13 @@ const inavEditor: InavMissionEditor = {
   },
   wipe: missionWipe,
   async loadLibrary(row, opts) {
-    const loaded = await missionLoadLibrary(JSON.parse(row.waypoints_json));
-    loadedMissionId.set(row.id);
-    const rowHome = row.home_lat != null && row.home_lon != null ? { lat: row.home_lat, lng: row.home_lon } : undefined;
-    const replay = opts?.replay;
-    if (replay) {
-      // REL altitudes and the 3D height: the real flown start, else the saved home, else the first waypoint.
-      if (replay.startLat != null && replay.startLon != null) {
-        launchPoint.set({ lat: replay.startLat, lng: replay.startLon });
-      } else if (rowHome) {
-        launchPoint.set(rowHome);
-      } else {
-        const fw = get(mission).waypoints.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
-        if (fw) launchPoint.set({ lat: toDeg(fw.lat), lng: toDeg(fw.lon) });
-      }
-      return;
-    }
-    // FC home, else the saved home, else the first waypoint; the previous mission's launch is dropped.
-    applyMissionLaunchDefault(loaded, rowHome, true);
-    frameMissionOnMap();
+    const rowHome = row.home_lat != null && row.home_lon != null ? { lat: row.home_lat, lng: row.home_lon } : null;
+    // In a replay the flight start stands in for a missing start point: no fresh seed.
+    await loadWithLaunch(rowHome, !!opts?.replay, async () => {
+      await missionLoadLibrary(JSON.parse(row.waypoints_json));
+      loadedMissionId.set(row.id);
+    });
+    if (!opts?.replay) frameMissionOnMap();
   },
   libraryTarget: (scope) => (scope === 'all' ? inavSetTarget() : inavTabTarget(get(mission).waypoints)),
   snapshotFlown() {

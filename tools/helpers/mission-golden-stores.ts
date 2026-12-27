@@ -20,7 +20,7 @@ import {
   arduMissionClear, arduMissionFcSynced, arduMissionFlags, arduMissionModified, arduMissionStatusByVehicle,
   arduMissionsByVehicle, arduRedo, arduRemoveWp, arduReplaceWps, arduSelectAllWps, arduSelectWpRange,
   arduSelectWpSingle, arduSelectedWpIndex, arduSelectedWpIndices, arduSetLaunchSystem, arduSetVehicleMission,
-  arduSetWpSelection, arduTempEditWp, arduToggleWpSelection, arduTranslateWps, arduUndo, arduUpdateWp, arduWipe,
+  arduSetWpSelection, arduTempEditWp, arduToggleWpSelection, arduTranslateWps, arduUndo, arduUpdateWp, arduWipe, arduLibraryHome, arduFileHome,
   arduWpListPick, clearArduFcFlag, markArduMissionSynced, type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
 import { editorFor, type FlownMission, type LibraryTarget } from '$lib/stores/missionEditor';
@@ -31,6 +31,10 @@ import { frameMissionSignal } from '$lib/stores/mapCamera';
 import type { LibraryMission } from '$lib/stores/flightlogTypes';
 import { activeVehicleId, vehicles, type VehicleSummary } from '$lib/stores/vehicles';
 import { connection, type ConnectionStatus } from '$lib/stores/connection';
+import { clearHome, homePosition } from '$lib/stores/home';
+import { telemetry } from '$lib/stores/telemetry';
+import { startMarker, startReference } from '$lib/stores/startPoint';
+import { replayActive } from '$lib/stores/missionView';
 
 type Section = Record<string, unknown>;
 
@@ -264,10 +268,10 @@ async function arduUndoSequence(): Promise<Section[]> {
 
   await r.step('adopt take-off and waypoint', () => arduAdopt([ap(TAKEOFF, 20, 30), ap(WP, 21)], { source: 'none' }));
   await r.step('drag the first take-off', () => arduUpdateWp(0, ap(TAKEOFF, 25, 30)));
-  await r.step('undo the drag: start point stays', () => arduUndo());
+  await r.step('undo the drag: the start point goes back with it', () => arduUndo());
   await r.step('redo the drag', () => arduRedo());
   await r.step('move the start point', () => arduLaunchPoint.set({ lat: -35.3, lon: 149.1 }));
-  await r.step('undo after the move: start point stays', () => arduUndo());
+  await r.step('undo after the move: the point the step holds', () => arduUndo());
   await r.step('translate the take-off', () => arduTranslateWps(new Set([0]), 2000, -1000));
   await r.step('undo the translation', () => arduUndo());
   await r.step('redo the translation', () => arduRedo());
@@ -394,11 +398,11 @@ async function arduVehicleSlots(): Promise<Section[]> {
   await r.step('B to A again', () => activeVehicleId.set('A'));
   await r.step('fleet record for parked B: its first take-off moved', () =>
     arduSetVehicleMission('B', [ap(TAKEOFF, 40), ap(WP, 41)], true));
-  await r.step('A to B: the start point went with the take-off', () => activeVehicleId.set('B'));
-  await r.step('B to A: its own start point is back', () => activeVehicleId.set('A'));
+  await r.step('A to B: one start point, it stays', () => activeVehicleId.set('B'));
+  await r.step('B to A: the start point stays', () => activeVehicleId.set('A'));
   await r.step('fleet record for parked B: same take-off, other waypoints', () =>
     arduSetVehicleMission('B', [ap(TAKEOFF, 40), ap(WP, 42)], false));
-  await r.step('move the start point on A, then A to B: B keeps its own', () => {
+  await r.step('move the start point on A, then A to B: the moved point stays', () => {
     arduLaunchPoint.set({ lat: -35.2, lon: 149.2 });
     activeVehicleId.set('B');
   });
@@ -595,12 +599,12 @@ async function facadeSequence(): Promise<Section[]> {
   await r.step('empty', isEmpty);
   await r.step('INAV plain row', () => inav.loadLibrary(plain));
   await r.step('INAV set of two', () => inav.loadLibrary(set));
-  await r.step('INAV replay with a flight start', () => inav.loadLibrary(plain, { replay: { startLat: 47.5, startLon: 8.5 } }));
-  await r.step('INAV replay of the set, no start, no home', () => inav.loadLibrary(set, { replay: { startLat: null, startLon: null } }));
+  await r.step('INAV replay with a flight start', () => inav.loadLibrary(plain, { replay: true }));
+  await r.step('INAV replay of the set, no start, no home', () => inav.loadLibrary(set, { replay: true }));
   await r.step('ArduPilot row with a home and a first take-off', () => mav.loadLibrary(ardu));
-  await r.step('the same row in a replay', () => mav.loadLibrary(ardu, { replay: { startLat: -35.4, startLon: 149.2 } }));
+  await r.step('the same row in a replay', () => mav.loadLibrary(ardu, { replay: true }));
   await r.step('ArduPilot row without a home', () => mav.loadLibrary(arduNoHome));
-  await r.step('the same row in a replay: no seed', () => mav.loadLibrary(arduNoHome, { replay: { startLat: null, startLon: null } }));
+  await r.step('the same row in a replay: no seed', () => mav.loadLibrary(arduNoHome, { replay: true }));
   await r.step('both loaded', isEmpty);
   await r.step('third INAV tab open, empty', async () => { addMission(); await switchMission(3); return isEmpty(); });
   await r.step('end editing: INAV in edit mode, ArduPilot with the view-mode editor open', () => {
@@ -798,6 +802,129 @@ async function facadeUnsavedSequence(): Promise<Section[]> {
   return steps;
 }
 
+// ── 10. The start point: life cycle and reference ────────────────────────────
+
+async function startPointSequence(): Promise<Section[]> {
+  const system = get(autopilotSystem);
+  const setFix = (lat: number, lon: number, fixType: number) =>
+    telemetry.update((t) => ({ ...t, lat, lon, fixType, lastUpdate: 1 }));
+  const noTelemetry = () => telemetry.update((t) => ({ ...t, lat: 0, lon: 0, fixType: 0, lastUpdate: 0 }));
+  const fcHome = (lat: number, lon: number) => homePosition.set({ lat, lon, alt: 400, set: true, source: 'fc' });
+  setConnection('disconnected');
+  clearHome();
+  noTelemetry();
+  writeAutopilotSystem('inav');
+  await resetInav();
+  resetArdu();
+  const inav = editorFor('inav');
+  const mav = editorFor('ardupilot');
+  const r = new Recorder([
+    probe('launchPoint', launchPoint),
+    probe('arduLaunchPoint', arduLaunchPoint),
+    probe('startReference', startReference),
+    probe('startMarker', startMarker),
+  ], () => ({
+    launchPoint: get(launchPoint), arduLaunchPoint: get(arduLaunchPoint), startReference: get(startReference),
+    startMarker: get(startMarker), inavCount: get(mission).waypoints.length, arduCount: get(arduMission).length,
+  }));
+  const withHome = libraryRow(71, 'inav', inavWps(5, 6), { lat: 46.9, lon: 7.9 });
+  const noHome = libraryRow(72, 'inav', inavWps(7, 8));
+
+  await r.step('INAV: no waypoint, no start point', () => undefined);
+  await r.step('INAV: the first waypoint placed offline seeds it', () => addInav(1));
+  await r.step('INAV: a second waypoint keeps it', () => addInav(2));
+  await r.step('INAV: the marker moved', () => launchPoint.set({ lat: 47.3, lng: 8.3 }));
+  await r.step('INAV: a tab added and opened: the point stays', async () => { addMission(); await switchMission(2); });
+  await r.step('INAV: back to tab 1: the point stays', () => switchMission(1));
+  await r.step('INAV: the empty tab removed: the point stays', () => removeMission(2));
+  await r.step('INAV: connected with a 3D fix: the vehicle is the reference, the point stays', () => {
+    setConnection('connected');
+    setFix(47.6, 8.6, 2);
+  });
+  await r.step('INAV: a move inside the dead band', () => setFix(47.60001, 8.6, 2));
+  await r.step('INAV: the FC reports home: home is the reference, the point stays', () => fcHome(47.61, 8.61));
+  await r.step('INAV: disconnected: the manual point is back', () => {
+    setConnection('disconnected');
+    clearHome();
+    noTelemetry();
+  });
+  await r.step('INAV: connected without a 3D fix: the point stays movable', () => {
+    setConnection('connected');
+    setFix(47.6, 8.6, 1);
+  });
+  await r.step('INAV: disconnected', () => { setConnection('disconnected'); noTelemetry(); });
+  await r.step('INAV: a row with a saved home', () => inav.loadLibrary(withHome));
+  await r.step('INAV: cleared by mistake', () => removeMission(1));
+  await r.step('INAV: undo: the saved home is back', () => undo());
+  await r.step('INAV: a waypoint, then the marker moved', async () => { await addInav(9); launchPoint.set({ lat: 46.8, lng: 7.8 }); });
+  await r.step('INAV: undo the waypoint: the point it had before', () => undo());
+  await r.step('INAV: redo: the moved point', () => redo());
+  await r.step('INAV: a row without a home: a fresh seed', () => inav.loadLibrary(noHome));
+  await r.step('INAV: the same row in a replay: no seed', () => inav.loadLibrary(noHome, { replay: true }));
+  await r.step('INAV: the replay ends: seeded', () => { replayActive.set(true); replayActive.set(false); });
+  await r.step('INAV: clear deletes it', () => removeMission(1));
+  await r.step('INAV: undo the clear: a fresh seed', () => undo());
+  await r.step('INAV: wipe deletes it', () => missionWipe());
+
+  writeAutopilotSystem('ardupilot');
+  await r.step('ArduPilot: the first waypoint placed offline seeds it', () => arduAddWp(ap(WP, 0)));
+  await r.step('ArduPilot: connected, 3D fix, FC home: the point stays, a file saves it', () => {
+    setConnection('connected');
+    setFix(-35.36, 149.17, 2);
+    fcHome(-35.361, 149.171);
+    return { fileHome: arduFileHome(get(arduMission)) };
+  });
+  await r.step('ArduPilot: disconnected: the manual point is back', () => {
+    setConnection('disconnected');
+    clearHome();
+    noTelemetry();
+  });
+  await r.step('ArduPilot: a row with a saved home', () => mav.loadLibrary(libraryRow(73, 'ardupilot', [ap(WP, 5), ap(WP, 6)], { lat: -35.35, lon: 149.15 })));
+  await r.step('ArduPilot: cleared by mistake', () => arduMissionClear());
+  await r.step('ArduPilot: undo: the saved home is back', () => arduUndo());
+  setVehicles(['A', 'B']);
+  await r.step('ArduPilot: fleet, none to A', () => activeVehicleId.set('A'));
+  await r.step('ArduPilot: fleet, A to B and another plan on B', () => {
+    activeVehicleId.set('B');
+    arduReplaceWps([ap(WP, 10), ap(WP, 11)]);
+  });
+  await r.step('ArduPilot: fleet, B to A: the point stays', () => activeVehicleId.set('A'));
+  dropVehicleSlots();
+  await r.step('ArduPilot: clear deletes it', () => arduMissionClear());
+  writeAutopilotSystem('px4');
+  const px4State = () => ({ mission: arduText(get(arduMission)), libraryHome: arduLibraryHome('px4', get(arduMission)) });
+  await r.step('PX4: a take-off placed first seeds the point at it', () => { arduAddWp(ap(TAKEOFF, 20, 30)); return px4State(); });
+  await r.step('PX4: the marker moved, the take-off stays', () => { arduLaunchPoint.set({ lat: -35.37, lon: 149.17 }); return px4State(); });
+  await r.step('PX4: a waypoint: take-off and point stay', () => { arduAddWp(ap(WP, 21)); return px4State(); });
+  await r.step('PX4: the take-off moved: the point stays', () => { arduUpdateWp(0, ap(TAKEOFF, 22, 30)); return px4State(); });
+  await r.step('PX4: connected with a 3D fix: the vehicle is the reference, the point stays', () => {
+    setConnection('connected');
+    setFix(-35.36, 149.17, 2);
+  });
+  await r.step('PX4: disconnected: the manual point is back', () => { setConnection('disconnected'); noTelemetry(); });
+  await r.step('PX4: clear deletes it', () => arduMissionClear());
+  await r.step('PX4: undo the clear: the point is back', () => { arduUndo(); return px4State(); });
+  await r.step('PX4: a row with a saved home', () => {
+    void mav.loadLibrary(libraryRow(74, 'px4', [ap(TAKEOFF, 30, 30), ap(WP, 31)], { lat: -35.34, lon: 149.14 }));
+    return px4State();
+  });
+  await r.step('PX4: a row without a home: seeded at its first located item', () => {
+    void mav.loadLibrary(libraryRow(75, 'px4', [ap(TAKEOFF, 40, 30), ap(WP, 41)]));
+    return px4State();
+  });
+  await r.step('PX4 to ArduPilot: the take-off goes onto the start point, the point stays', () => {
+    arduLaunchPoint.set({ lat: -35.37, lon: 149.17 });
+    writeAutopilotSystem('ardupilot');
+    return px4State();
+  });
+  await r.step('undo of that switch step: the take-off is back where PX4 had it', () => { arduUndo(); return px4State(); });
+  const steps = r.stop();
+  writeAutopilotSystem(system);
+  resetArdu();
+  await resetInav();
+  return steps;
+}
+
 export async function storeSequences(): Promise<Record<string, Section>> {
   const out: Record<string, Section> = {};
   out['(store-selection)'] = { inav: await inavSelection(), ardupilot: await arduSelection() };
@@ -809,5 +936,6 @@ export async function storeSequences(): Promise<Record<string, Section>> {
   out['(store-facade)'] = { steps: await facadeSequence() };
   out['(store-facade-library)'] = { steps: await facadeLibrarySequence() };
   out['(store-facade-unsaved)'] = { steps: await facadeUnsavedSequence() };
+  out['(store-start-point)'] = { steps: await startPointSequence() };
   return out;
 }

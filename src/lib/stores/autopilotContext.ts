@@ -6,7 +6,7 @@ import { t } from 'svelte-i18n';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { editorFor } from './missionEditor';
-import { arduMission } from './missionArdupilot';
+import { arduMission, arduVehicleClass } from './missionArdupilot';
 import { pushLocalStatus } from './statusText';
 import { arduTakeoffPositions, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { exitPatternMode } from './surveyPattern.svelte';
@@ -100,10 +100,10 @@ function _applySwitch(system: AutopilotSystem): void {
 const SEVERITY_WARNING = 4;
 
 /** After a switch from ArduPilot to PX4 that kept the mission: a take-off placed for ArduPilot, which ignores
- *  its position, is flown to on PX4. */
+ *  its position, is flown to on PX4; on a PX4 plane it only gives the climb-out direction. */
 export function hintPx4Takeoff(): void {
   if (firstTakeoffPos(arduTakeoffPositions(get(arduMission), null))?.kind === 'stored') {
-    pushLocalStatus(SEVERITY_WARNING, get(t)('mission.px4TakeoffHint'));
+    pushLocalStatus(SEVERITY_WARNING, get(t)(get(arduVehicleClass) === 'plane' ? 'mission.px4PlaneTakeoffHint' : 'mission.px4TakeoffHint'));
   }
 }
 

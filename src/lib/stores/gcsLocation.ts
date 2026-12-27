@@ -1,22 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Ground-station (GCS) location — the marker on the map + the radar / FormationFlight reference point.
-//
-// It is NOT a second location detector: the OS detection lives in `userGeoLocation` ("Your Location",
-// shared with Night-Mode). The GCS location is just a VIEW of that, per mode:
-//  - off:        no marker, no reference.
-//  - manual:     the resolved OS location, which the user may override by dragging / "set GCS here";
-//                "Reset" clears the override and snaps back to the OS location (no re-detect).
-//  - continuous: follows the OS location API live; the marker only moves on a > 20 m change (anti-jitter).
-//                Falls back to the last known position while the watch has delivered nothing, so a
-//                platform that denies or lacks the Geolocation API still shows a marker.
-//
-// Precedence (manual / continuous): a manual override (manual mode only) or a delivered watch fix
-// (continuous) > `userGeoLocation` (OS fix or the value persisted from the last session) > the home
-// position (FC home, or the manual launch/home reference; never a replay's start point). The home
-// fallback only fills an otherwise empty position and never replaces one of the sources above it; it
-// carries no accuracy. The aircraft's own GPS fix is never used as the GCS location.
+// The GCS location: a view of `userGeoLocation` per GCS mode. The FC home only fills an empty position;
+// never the aircraft's own fix, never a replay's start.
 
 import { writable, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
@@ -57,8 +43,6 @@ function clearWatch() {
  *  point is excluded — it is where a past flight began, not where the operator stands now. */
 function homeFallback(): LatLon | null {
   const h = get(homePosition);
-  // Only the FLIGHT CONTROLLER's home counts: a 'manual' home is the launch point, which the mission
-  // editor may place at the first waypoint or the map centre — that must never move the GCS marker.
   if (!h.set || h.source !== 'fc' || !isValidGpsCoordinate(h.lat, h.lon)) return null;
   return { lat: h.lat, lon: h.lon };
 }

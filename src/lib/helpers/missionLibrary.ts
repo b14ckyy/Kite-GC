@@ -104,11 +104,12 @@ async function arduRehash(wps: ArduWaypoint[], current: string, format: string, 
 export async function findLibraryMission(
   wps: Waypoint[],
   dbPath: string,
-): Promise<{ id: number; waypoints: Waypoint[]; sameForm: boolean } | null> {
+): Promise<{ id: number; waypoints: Waypoint[]; sameForm: boolean; home: { lat: number; lng: number } | null } | null> {
   const m = await missionDbFindByHash(await missionContentHash(wps), dbPath);
   if (!m) return null;
   const waypoints: Waypoint[] = JSON.parse(m.waypoints_json);
-  return { id: m.id, waypoints, sameForm: hashWaypoints(waypoints) === hashWaypoints(wps) };
+  const home = m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lng: m.home_lon } : null;
+  return { id: m.id, waypoints, sameForm: hashWaypoints(waypoints) === hashWaypoints(wps), home };
 }
 
 /** Geometry metadata over the flown waypoints, a POI is not one (legs only; launch→WP1 not included). */

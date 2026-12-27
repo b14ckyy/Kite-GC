@@ -110,8 +110,8 @@ export async function buildArduMissionInput(
   opts: BuildArduMissionOpts = {},
 ): Promise<LibraryMissionInput> {
   const format = opts.format ?? 'ardupilot';
-  const m = computeArduMissionMetadata(wps, arduLibraryPosContext(format, wps, opts.home ?? null));
   const vehicleClass = opts.vehicleClass !== undefined ? opts.vehicleClass : editorVehicleClass(format);
+  const m = computeArduMissionMetadata(wps, arduLibraryPosContext(format, wps, opts.home ?? null, vehicleClass));
   return {
     content_hash: await arduMissionContentHash(wps, format, vehicleClass),
     name: opts.name ?? '',

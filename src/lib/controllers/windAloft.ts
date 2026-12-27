@@ -7,8 +7,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { derived, get, writable } from 'svelte/store';
-import { homePosition } from '$lib/stores/home';
 import { replayActive } from '$lib/stores/mission';
+import { startReference } from '$lib/stores/startPoint';
 import type { WindAloft } from '$lib/helpers/windAloft';
 
 export interface WindAloftState {
@@ -34,9 +34,9 @@ void invoke('weather_watch', { on: false }).catch(warn);
 
 function start(): void {
   unlisten = listen<WindAloftState>('weather-wind-aloft', (ev) => windAloft.set(ev.payload));
-  // No reference while a replay is open: opening one moves the home store to the replayed flight.
-  unsubscribeHome = derived([homePosition, replayActive], ([h, replay]) =>
-    h.set && h.source !== 'replay' && !replay ? { lat: h.lat, lon: h.lon } : NO_REFERENCE,
+  // No reference while a replay is open: its start is a past flight's.
+  unsubscribeHome = derived([startReference, replayActive], ([r, replay]) =>
+    r && r.kind !== 'replay' && !replay ? { lat: r.lat, lon: r.lon } : NO_REFERENCE,
   ).subscribe((ref) => void invoke('weather_set_reference', ref).catch(warn));
   void invoke<WindAloftState>('weather_watch', { on: true })
     .then((s) => windAloft.set(s))

@@ -38,7 +38,7 @@ A mission is an ordered list of two kinds of items:
 | **ArduPilot / PX4** | the MAVLink navigation commands: take-off, waypoint, loiter, land, RTL … | `DO_` and `CONDITION_` commands |
 
 On INAV the editor's *Add modifier* list also offers **Fly By Home**: it inserts a waypoint with the FBH
-flag at the [launch point](#the-inav-launch-point), and the editor shows it in its own section (type
+flag at the [start reference](#the-start-point), and the editor shows it in its own section (type
 Waypoint, PosHold or Land, and altitude).
 
 ### In the list and on the map
@@ -56,13 +56,42 @@ Numbering differs per stack; each counts the way its flight controller does:
 | **ArduPilot** | item 0 is **Home**: a fixed slot shown as the home marker, **not** an editable waypoint; see [Take-off and start point on ArduPilot and PX4](#take-off-and-start-point-on-ardupilot-and-px4) | every item, modifiers included, from **1** |
 | **PX4** | none: item 0 is already a real waypoint | every item, modifiers included, as the flight controller lists them |
 
-### The INAV launch point
+### The start point
 
-An orange **L** marker is the launch / home reference of an INAV plan. Kite places it at the flight
-controller's home, else at the first waypoint, else at the map centre; **drag it to where you launch**.
-REL altitudes, their conversion to and from AGL and the terrain clearance of a REL mission start from
-it; an RTH modifier's dashed line ends at it and a Fly By Home waypoint is placed on it. While the flight controller reports its
-home, the green **H** home marker takes its place.
+Every plan has one **start point**: where you plan to launch, on INAV, ArduPilot and PX4 alike. Until
+Kite knows something better it measures from there. This **start reference** is the base of relative
+altitudes and their conversion to and from AGL, of the terrain clearance, of the heights in the 3D view
+and of [Terrain Analysis](terrain-analysis.md). An orange dashed line runs from it to the first waypoint;
+on INAV an RTH modifier's dashed line ends at it and a Fly By Home waypoint is placed on it.
+
+| Situation | Start reference | On the map |
+|---|---|---|
+| **Not connected**, or connected without a home and without a 3D GPS fix | the start point | the orange **L**: **drag it to where you launch**, also outside edit mode |
+| **Connected with a 3D fix**, before the flight controller reports its home | the aircraft's position | the **L** at the aircraft; it cannot be dragged |
+| **The flight controller has reported its home** (at the latest when it arms with a fix) | home | the green **H**, no **L** |
+| **Replay** | the start of the replayed flight | the **H** at that start, no **L** |
+
+Home is only what the flight controller reports, or a replay's start: the start point is never shown
+as home, and the Home widget shows N/A until then. A live position never moves the start point: after
+a disconnect the **L** is back where you planned it. On ArduPilot a mission that begins with a take-off
+shows no **L**: the take-off marker stands for the start point, see
+[below](#take-off-and-start-point-on-ardupilot-and-px4).
+
+How the start point comes and goes:
+
+- **It appears with the first waypoint**: on ArduPilot at a first take-off that has coordinates,
+  otherwise at the first waypoint with a position, also while an aircraft is connected (a mission is
+  often planned for another place than where the aircraft sits). Without a waypoint there is none.
+- **It is saved with the mission**: in the library and its exports, in a `.mission` file and as the
+  home line of a `.waypoints` file. The flight controller's home is never saved in its place. Moved
+  alone, **Save to library** writes it into the entry that holds the mission.
+- **Loading a mission brings its start point back.** A mission that carries none, such as a download
+  from the flight controller, gets a new one by the rule above; a download that matches a library entry
+  takes that entry's.
+- **It goes with the last waypoint**: **Clear** removes it (on INAV once no mission tab holds a
+  waypoint any more), and **undo** brings it back. Moving it alone is no undo step, and the mission does
+  not count as changed by it.
+- **One for the whole plan**: on INAV every mission tab shares it.
 
 ### Take-off and start point on ArduPilot and PX4
 
@@ -71,7 +100,7 @@ for the next waypoint. Kite shows the take-off where it will happen:
 
 | Situation | On the 2D map |
 |---|---|
-| **Not connected** | a take-off marker you can **drag to where you plan to launch**, also outside edit mode. The mission does not count as changed by it, and the editor has no coordinate fields: the coordinates are not flown |
+| **Not connected**, or connected before the aircraft reports its position or home | the take-off marker at the [start point](#the-start-point). **Drag it to where you plan to launch**, also outside edit mode: the drag moves the start point. The mission does not count as changed by it, and the editor has no coordinate fields: the coordinates are not flown |
 | **Connected, disarmed** | a small round take-off marker under the aircraft |
 | **Armed** | the green **H** home marker stands for the take-off; the path starts there |
 
@@ -80,16 +109,26 @@ take-off is drawn at its climb altitude above that spot. The same goes for any o
 position** (0°/0°), such as a landing or a loiter "where the aircraft is": ArduPilot does it in place, so
 Kite shows it at the item before it.
 
-A mission **without** a take-off has an orange **L** marker as its start point while you plan offline.
-Kite places it at the flight controller's home, else at the first waypoint; drag it to where you launch.
-Turning a waypoint into the mission's take-off puts it on the start point. Offline, the 3D view and
-[Terrain Analysis](terrain-analysis.md) take the take-off or the start point as home for relative altitudes.
+On ArduPilot, turning a waypoint into the mission's take-off puts it on the start point.
 
-**PX4 is different:** a PX4 multicopter flies to the take-off item after the climb, so there the take-off
-stays an ordinary waypoint with coordinates. When the planner goes from ArduPilot to PX4, the take-off
-takes the place of the start point, and Kite reminds you to check where it sits. PX4 knows no item **without a
-position**: a take-off or waypoint at 0°/0°, as some ground stations save it, is shown at 0°/0° and the
-mission panel warns about it, because PX4 would fly there. Give it coordinates in the waypoint editor.
+**PX4 is different:** the take-off keeps its own coordinates, and the **L** marks the start point next
+to it. What the take-off means depends on the vehicle type:
+
+| Vehicle type | Take-off item | On the map |
+|---|---|---|
+| **Plane** | PX4 climbs out towards it until it reaches the take-off altitude, then turns for the next item: the take-off sets only the climb-out direction | the route runs from the start reference straight to the next item; a thin dashed line points from the start to the take-off marker. The mission distance, the library distance and [Terrain Analysis](terrain-analysis.md) count the route the same way |
+| **Multicopter, VTOL** and every other type | PX4 flies to it after the climb: an ordinary waypoint | the take-off marker is a point of the route |
+
+The plane rule applies when the vehicle type is **Plane**: the connected aircraft's, offline the one
+set for ArduPilot (see [Choosing the flight stack](#choosing-the-flight-stack)).
+
+**Switching the planner between ArduPilot and PX4** puts the first take-off onto the start point, in
+both directions and as one undo step; the start point stays. After a switch from ArduPilot to PX4 a
+message reminds you to check the take-off: where it sits, or on a plane which way it should climb out.
+
+PX4 knows no item **without a position**: a take-off or waypoint at 0°/0°, as some ground stations save
+it, is shown at 0°/0° and the mission panel warns about it, because PX4 would fly there. Give it
+coordinates in the waypoint editor.
 
 **PX4 can require a take-off or a landing.** By default a PX4 plane or VTOL does not arm in Mission mode
 for a mission without a landing item (its parameter `MIS_TKO_LAND_REQ`); an RTL or a loiter at the end does
@@ -102,7 +141,7 @@ Each waypoint has an altitude against a **reference**:
 
 | Stack | References |
 |---|---|
-| **INAV** | **REL** relative to the launch point (the usual default) · **AMSL** above mean sea level · **AGL** above ground (terrain-following) |
+| **INAV** | **REL** relative to home, planned from the [start reference](#the-start-point) (the usual default) · **AMSL** above mean sea level · **AGL** above ground (terrain-following) |
 | **ArduPilot / PX4** | a MAVLink altitude frame per item: **relative** (to home) · **absolute** (AMSL) · **terrain** |
 
 On INAV, **AGL is a planning aid**: INAV stores only REL and AMSL, so Kite converts each AGL point to an
@@ -333,10 +372,10 @@ first: **Discard**, **Save to library** or **Cancel**.
 | `.kmission` | all three | Kite's own library file, see [below](#the-mission-library-mission-manager) |
 
 The first line of a `.waypoints` file is the **home position**, as Mission Planner and MAVProxy write
-it. **Save** in the mission panel writes the flight controller's home there; without one, and in an
-export from the library, an ArduPilot mission's
-[start point](#take-off-and-start-point-on-ardupilot-and-px4), else the position of the first waypoint.
-On import that line is not a waypoint: for ArduPilot it becomes the mission's start point.
+it. **Save** in the mission panel and the export from the library write the mission's
+[start point](#the-start-point) there, else the position of the first waypoint. On import that line is
+not a waypoint: it becomes the mission's start point, on ArduPilot and PX4, as does a `.plan` file's
+planned home position.
 
 All formats at a glance: **[File formats](../reference/file-formats.md#missions)**. A `.plan` file comes
 in with these limits:
@@ -378,7 +417,7 @@ off) opens the **Mission Manager**:
 
 | Export | Holds | Use it for |
 |---|---|---|
-| **`.kmission`** | everything the entry holds: name, notes, target system, planned home, vehicle class | moving the mission to another Kite installation |
+| **`.kmission`** | everything the entry holds: name, notes, target system, start point, vehicle class | moving the mission to another Kite installation |
 | **`.mission` / `.waypoints`** | the waypoints (a `.waypoints` also the start point as its home line) | other tools |
 
 **Import** takes both kinds and QGroundControl `.plan` files. For a `.mission`, `.waypoints` or `.plan`
