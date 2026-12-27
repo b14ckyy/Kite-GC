@@ -366,6 +366,12 @@ fn recv_own(
     }
 }
 
+/// A refusal instead of the list: ArduPilot answers a fence or rally request on a MAVLink 1 port with
+/// MAV_MISSION_UNSUPPORTED ("Need mavlink2 for item transfer").
+fn rejected_download(result: MavMissionResult) -> String {
+    format!("FC rejected download: {:?}", result)
+}
+
 fn wait_for_count(
     rx: &mpsc::Receiver<MissionFrame>,
     mission_type: MavMissionType,
@@ -379,6 +385,9 @@ fn wait_for_count(
         }
         match recv_own(rx, mission_type, remaining) {
             Ok(MavMessage::MISSION_COUNT(mc)) => return Ok(mc.count),
+            Ok(MavMessage::MISSION_ACK(a)) if a.mavtype != MavMissionResult::MAV_MISSION_ACCEPTED => {
+                return Err(rejected_download(a.mavtype));
+            }
             Ok(_) => continue,
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 return Err("Timeout waiting for MISSION_COUNT from FC".into());
@@ -405,6 +414,9 @@ fn wait_for_item(
         match recv_own(rx, mission_type, remaining) {
             Ok(MavMessage::MISSION_ITEM_INT(item)) if item.seq == expected_seq => {
                 return Ok(item_to_wp(&item));
+            }
+            Ok(MavMessage::MISSION_ACK(a)) if a.mavtype != MavMissionResult::MAV_MISSION_ACCEPTED => {
+                return Err(rejected_download(a.mavtype));
             }
             Ok(_) => continue, // wrong seq or other mission msg — skip
             Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -1454,6 +1466,21 @@ mod fake_link_tests {
 
         assert_eq!(wps.iter().map(|w| w.command).collect::<Vec<_>>(), vec![5003, 5000]);
         assert_eq!(count_sent(&end.gcs, REQ_INT::ID), 2);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn fence_download_refused_on_a_mavlink1_port_reports_the_rejection() {
+        let fc = Fc {
+            v1: true,
+            inject: late(MISSION_REQUEST_LIST_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_UNSUPPORTED, FENCE)]),
+            ..Fc::default()
+        }.with(FENCE, fence2());
+        let (t, link) = spawn(fc);
+        let err = download(&t, false, FENCE, |_, _| {}).unwrap_err();
+        let end = link.finish(t);
+
+        assert_eq!(err, "FC rejected download: MAV_MISSION_UNSUPPORTED");
         assert_clean(&end);
     }
 
