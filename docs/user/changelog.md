@@ -925,6 +925,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **ArduPilot: the waypoint editor offered fields the firmware throws away** — a radius on a timed
       loiter, a hold time on a plane's waypoint, yaw on waypoints and take-off. It shows what ArduPilot
       keeps for the selected vehicle type, and a timed loiter has a direction instead. PX4 is unchanged. [#473]
+    - **ArduPilot / PX4: Save to library while a download finishes** — when a mission download ended with the
+      save dialog still open, the saved entry stayed linked to the downloaded mission and the next save offered to overwrite it. [#477]
 
     **Removed**
 
@@ -1392,3 +1394,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#468]: https://github.com/b14ckyy/Kite-GC/pull/468
 [#473]: https://github.com/b14ckyy/Kite-GC/pull/473
 [#474]: https://github.com/b14ckyy/Kite-GC/pull/474
+[#477]: https://github.com/b14ckyy/Kite-GC/pull/477
