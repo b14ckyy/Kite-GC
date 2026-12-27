@@ -571,9 +571,10 @@
     const locked = editLocked();
     // View mode: only the panel's pencil opens an editor (of the waypoint the selected item hangs on).
     const popupOn = (editing || (selIdx >= 0 && $tempEditWp === selIdx)) && !locked;
-    // A modifier or fly-by-home child is edited in the popup of the waypoint it hangs on.
+    // A modifier or fly-by-home child is edited in the popup of the waypoint it hangs on: the popup is keyed by
+    // that waypoint, so selecting one of its items keeps it open.
     const popupOwner = selIdx >= 0 ? inavEditorOwner(m.waypoints, selIdx) : -1;
-    const keepPopup = popupOn && popupState.popup && popupState.anchorKey === selIdx && selIdx >= 0;
+    const keepPopup = popupOn && popupState.popup && popupOwner >= 0 && popupState.anchorKey === popupOwner;
     missionGroup.clearLayers();
     wpMarkers = []; modifierLines = []; paramLabels = [];
     markersByWpNumber.clear();
@@ -664,7 +665,7 @@
 
         if (popupOn && primaryForPopup && !greyed) {
           renderEditorPopup(
-            map, popupState, selIdx, latLng,
+            map, popupState, popupOwner, latLng,
             buildEditorHtml(wp, i, m.waypoints.length, dn, modifiers, fbhChild, editing),
             (popup) => attachEditorEvents(popup, wp, i, modifiers, fbhChild),
             {

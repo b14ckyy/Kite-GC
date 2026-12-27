@@ -1648,7 +1648,6 @@
     "clearConfirmMsg": "移除此任务的所有航点？可通过 Ctrl+Z 撤销。",
     "clearConfirmYes": "清除",
     "selectAllHint": "Ctrl+A 选择所有航点；拖动一个已选标记即可移动全部。在地图上 Ctrl+拖动可绘制选择框。",
-    "dragReorderHint": "拖动一行以更改顺序",
     "uploadInvalidTitle": "上传包含不支持指令的任务？",
     "uploadInvalidMsg": "此计划中有 {count} 条指令不受所连接的飞行器类型支持，可能会被拒绝或忽略。仍要上传？",
     "uploadInvalidYes": "上传",

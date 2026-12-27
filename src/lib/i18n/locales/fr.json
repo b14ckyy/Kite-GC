@@ -1648,7 +1648,6 @@
     "clearConfirmMsg": "Retirer tous les waypoints de cette mission ? Annulable avec Ctrl+Z.",
     "clearConfirmYes": "Effacer",
     "selectAllHint": "Ctrl+A sélectionne tous les waypoints ; faites glisser un marqueur sélectionné pour tous les déplacer. Ctrl+glisser sur la carte trace un rectangle de sélection.",
-    "dragReorderHint": "Faites glisser une ligne pour changer l'ordre",
     "uploadInvalidTitle": "Téléverser avec des commandes non prises en charge ?",
     "uploadInvalidMsg": "{count} commande(s) de ce plan ne sont pas prises en charge par le type de véhicule connecté et peuvent être rejetées ou ignorées. Téléverser quand même ?",
     "uploadInvalidYes": "Téléverser",

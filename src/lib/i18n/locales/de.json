@@ -1752,7 +1752,6 @@
     "clearConfirmMsg": "Alle Wegpunkte dieser Mission entfernen? Kann mit Strg+Z rückgängig gemacht werden.",
     "clearConfirmYes": "Löschen",
     "selectAllHint": "Strg+A wählt alle Wegpunkte aus; einen ausgewählten Marker ziehen, um alle zu verschieben. Strg+Ziehen auf der Karte zieht einen Auswahlrahmen auf.",
-    "dragReorderHint": "Zeile ziehen, um die Reihenfolge zu ändern",
     "selectAllListHint": "Strg+A wählt alle Wegpunkte aus.",
     "transferLocked": "Gesperrt, solange eine Missionsübertragung läuft",
     "summaryCount": "{count} WPs",

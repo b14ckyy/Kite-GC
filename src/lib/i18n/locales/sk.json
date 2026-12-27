@@ -1648,7 +1648,6 @@
     "clearConfirmMsg": "Odstrániť všetky body trasy tejto misie? Dá sa to vrátiť pomocou Ctrl+Z.",
     "clearConfirmYes": "Vymazať",
     "selectAllHint": "Ctrl+A vyberie všetky body trasy; potiahnutím jedného vybraného bodu presuniete všetky. Ctrl+ťahanie na mape nakreslí výberový obdĺžnik.",
-    "dragReorderHint": "Potiahnutím riadku zmeníte poradie",
     "uploadInvalidTitle": "Nahrať s nepodporovanými príkazmi?",
     "uploadInvalidMsg": "Počet príkazov v tomto pláne, ktoré pripojený typ stroja nepodporuje: {count}. Môžu byť odmietnuté alebo ignorované. Nahrať aj tak?",
     "uploadInvalidYes": "Nahrať",

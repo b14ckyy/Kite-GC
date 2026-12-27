@@ -47,12 +47,12 @@
   import MissionTransferSlot from './MissionTransferSlot.svelte';
   import MissionSyncSummary from './MissionSyncSummary.svelte';
   import WpDetailCard, { type WpDetail } from './WpDetailCard.svelte';
-  import { RowDrag, type RowCtl } from './WpRow.svelte';
+  import type { RowCtl } from './WpRow.svelte';
 
   let {
     editing, ontoggleedit,
     canUndo, canRedo, onundo, onredo,
-    selection, primary, selectionSize, onremoveselected, focusRow, onreorder,
+    selection, primary, selectionSize, onremoveselected, focusRow,
     onclear, clearDisabled = false,
     empty, hint, patternKey = '',
     safehomeButton = false, safehomeView = false,
@@ -73,8 +73,6 @@
     onremoveselected: () => void;
     /** Brings a row's item into view on the map. */
     focusRow: (i: number) => void;
-    /** A group's head row dropped in front of (`after`: behind) another's. */
-    onreorder: (from: number, to: number, after: boolean) => void;
     onclear: () => void;
     clearDisabled?: boolean;
     empty: boolean;
@@ -197,11 +195,7 @@
     else { selection.single(i); focusRow(i); }
     selAnchor = i;
   }
-  const rowCtl: RowCtl = {
-    click: rowClick,
-    badge: badgeClick,
-    drag: new RowDrag(() => editing && !$transferRunning, (from, to, after) => onreorder(from, to, after)),
-  };
+  const rowCtl: RowCtl = { click: rowClick, badge: badgeClick };
 </script>
 
 <svelte:window onkeydown={onKeydown} />

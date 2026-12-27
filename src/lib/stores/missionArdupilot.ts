@@ -360,21 +360,6 @@ export function moveArduGroup(wps: ArduWaypoint[], from: number, before: number)
   return [...head, ...block, ...tail];
 }
 
-/** List drag-reorder: the group anchored at `fromAnchorIdx` lands in front of the one at `toAnchorIdx`
- *  (`after` = behind it). One undo step. */
-export function arduMoveGroup(fromAnchorIdx: number, toAnchorIdx: number, after = false): void {
-  if (fromAnchorIdx === toAnchorIdx) return;
-  const wps = get(arduMission);
-  const groups = groupArduMission(wps);
-  const from = groups.findIndex(g => g.anchorIdx === fromAnchorIdx);
-  const to = groups.findIndex(g => g.anchorIdx === toAnchorIdx);
-  if (from < 0 || to < 0) return;
-  const next = moveArduGroup(wps, from, after ? to + 1 : to);
-  if (next === wps) return;
-  arduReplaceWps(next);
-  arduClearWpSelection();
-}
-
 // ── Undo / redo ────────────────────────────────────────────────────────────
 // Mutators record BEFORE they change the array; a multi-step action (batch edit, terrain correction)
 // wraps them in a begin/end group to make one step. Undo and redo are synchronous.

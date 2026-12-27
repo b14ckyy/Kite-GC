@@ -54,6 +54,7 @@
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { startMarker, arduClimbOut } from '$lib/stores/startPoint';
   import type { StartMarker } from '$lib/helpers/startPoint';
+  import { convertArduAltM } from '$lib/helpers/altConvert';
   import { arduPosContext, arduMarkerPos, arduPosSource, isClimbOutTakeoff, locatedAtZero, type ArduPosContext, type ClimbOutInput, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
 
   interface Props { map: L.Map; }
@@ -365,9 +366,16 @@
       arduUpdateWp(idx, { ...cur, alt: Number((e.target as HTMLInputElement).value) });
     });
 
-    (el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null)?.addEventListener('click', () => {
-      const cur = wp(); if (!cur) return;
-      arduUpdateWp(idx, { ...cur, frame: nextFrame(cur.frame) });
+    // Keeps the height: without a ground reference the number stays, as on INAV.
+    (el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null)?.addEventListener('click', async () => {
+      const wps = get(arduMission);
+      const cur = wps[idx]; if (!cur) return;
+      const frame = nextFrame(cur.frame);
+      const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
+      const alt = (await convertArduAltM(wps, idx, frame, ctx)) ?? cur.alt;
+      // Changed while the elevations were read: the converted number is stale.
+      if (wp() !== cur) return;
+      arduUpdateWp(idx, { ...cur, frame, alt });
     });
 
     const latInput = el.querySelector('input[data-field="lat"]') as HTMLInputElement | null;

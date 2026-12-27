@@ -1648,7 +1648,6 @@
     "clearConfirmMsg": "¿Quitar todos los puntos de ruta de esta misión? Se puede deshacer con Ctrl+Z.",
     "clearConfirmYes": "Borrar",
     "selectAllHint": "Ctrl+A selecciona todos los puntos de ruta; arrastra un marcador seleccionado para moverlos todos. Ctrl+arrastrar sobre el mapa dibuja un cuadro de selección.",
-    "dragReorderHint": "Arrastra una fila para cambiar el orden",
     "uploadInvalidTitle": "¿Subir con comandos no compatibles?",
     "uploadInvalidMsg": "{count} comando(s) de este plan no son compatibles con el tipo de vehículo conectado y pueden ser rechazados o ignorados. ¿Subir de todos modos?",
     "uploadInvalidYes": "Subir",

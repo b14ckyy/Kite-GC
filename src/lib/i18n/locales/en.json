@@ -1752,7 +1752,6 @@
     "clearConfirmMsg": "Remove all waypoints of this mission? This can be undone with Ctrl+Z.",
     "clearConfirmYes": "Clear",
     "selectAllHint": "Ctrl+A selects every waypoint; drag one selected marker to move them all. Ctrl+drag on the map draws a selection box.",
-    "dragReorderHint": "Drag a row to change the order",
     "selectAllListHint": "Ctrl+A selects every waypoint.",
     "transferLocked": "Locked while a mission transfer runs",
     "summaryCount": "{count} WPs",

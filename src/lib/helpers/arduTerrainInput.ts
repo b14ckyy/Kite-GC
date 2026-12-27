@@ -6,7 +6,7 @@
 import { WpAction, ALT_MODE_AGL, ALT_MODE_AMSL, ALT_MODE_REL, fromDeg, type Waypoint } from './inavMissionTypes';
 import { MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT, MAV_CMD_DO_SET_ROI, type ArduWaypoint } from './arduMissionTypes';
 import { CMD, cmdHasLocation } from './arduCommandCatalog';
-import { arduRoutePos, isClimbOutTakeoff, outOfFit, type ArduPosContext } from './arduTakeoffAnchor';
+import { arduRoutePos, isClimbOutTakeoff, outOfFit, type ArduPosContext, type LatLon } from './arduTakeoffAnchor';
 
 /** `srcIdx[j]`: the index in the source mission of `waypoints[j]`; `correctable[j]`: terrain correction may
  *  rewrite its altitude. */
@@ -41,8 +41,14 @@ function takeoffBorrowed(i: number, ctx: ArduPosContext): boolean {
   return (ctx.system === 'ardupilot' && !!ctx.takeoffs && ctx.takeoffs.get(i)?.kind !== 'stored') || isClimbOutTakeoff(i, ctx);
 }
 
-/** One waypoint per located item, RTL, ROI and jump; every other item is dropped. No route position (an
- *  estimate, nothing located before it, a PX4 item at 0/0) gives 0/0, which the engine leaves off the route. */
+/** Where the terrain profile places located item `i`. null: an estimate, nothing located before it, a PX4 item
+ *  at 0/0. */
+export function arduTerrainPos(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): LatLon | null {
+  return outOfFit(wps[i], ctx) && !isClimbOutTakeoff(i, ctx) ? null : arduRoutePos(wps, i, ctx);
+}
+
+/** One waypoint per located item, RTL, ROI and jump; every other item is dropped. No route position
+ *  (`arduTerrainPos`) gives 0/0, which the engine leaves off the route. */
 export function arduTerrainInput(wps: readonly ArduWaypoint[], ctx: ArduPosContext): ArduTerrainInput {
   const waypoints: Waypoint[] = [];
   const srcIdx: number[] = [];
@@ -55,7 +61,7 @@ export function arduTerrainInput(wps: readonly ArduWaypoint[], ctx: ArduPosConte
       ({ action, correctable: canCorrect } = locatedAction(w.command));
       if (w.command === CMD.NAV_TAKEOFF && takeoffBorrowed(i, ctx)) canCorrect = false;
       if (action === WpAction.PosholdTime) p1 = Math.round(w.param1);
-      const p = outOfFit(w, ctx) && !isClimbOutTakeoff(i, ctx) ? null : arduRoutePos(wps, i, ctx);
+      const p = arduTerrainPos(wps, i, ctx);
       if (p) { lat = fromDeg(p.lat); lon = fromDeg(p.lon); }
     } else if (w.command === CMD.NAV_RETURN_TO_LAUNCH) {
       action = WpAction.Rth;

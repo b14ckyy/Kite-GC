@@ -36,6 +36,7 @@
     fromDeg,
   } from '$lib/stores/mission';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
+  import { transferRunning } from '$lib/stores/missionTransfer';
   import {
     arduMission, arduUpdateWp, arduInsertWp, arduBeginUndoGroup, arduEndUndoGroup,
     MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
@@ -418,14 +419,14 @@
   let applying = $state(false);
   async function applyCorrection() {
     const c = correction;
-    if (!c || c.changedCount === 0) return;
+    if (!c || c.changedCount === 0 || get(transferRunning)) return;
     if (confirm) {
       const ans = await confirm({
         title: $t('terrain.applyTitle'),
         message: $t('terrain.applyConfirm', { values: { changed: c.changedCount } }),
         buttons: [{ label: $t('terrain.apply'), value: 'apply', primary: true }],
       });
-      if (ans !== 'apply') return;
+      if (ans !== 'apply' || get(transferRunning)) return;
     }
     applying = true;
     try {
@@ -486,7 +487,7 @@
   // altitude (AMSL). The user then re-runs Terrain Follow to adjust it. Works for all autopilots.
   async function addWaypointAtMarker() {
     const p = get(terrainCursor).placed;
-    if (!p || !data || placedDist == null) return;
+    if (!p || !data || placedDist == null || get(transferRunning)) return;
     const m = data.markers;
     let leftIdx = -1;
     for (let i = 0; i < m.length - 1; i++) {
@@ -810,7 +811,8 @@
             {/if}
 
             <div class="addwp-row">
-              <button class="addwp-btn" disabled={!canAddWp} onclick={addWaypointAtMarker}>
+              <button class="addwp-btn" disabled={!canAddWp || $transferRunning} onclick={addWaypointAtMarker}
+                title={$transferRunning ? $t('mission.transferLocked') : undefined}>
                 ＋ {$t('terrain.addWp')}
               </button>
               {#if !canAddWp}<span class="addwp-hint">{$t('terrain.addWpHint')}</span>{/if}
@@ -825,7 +827,8 @@
               {#if correction.changedCount > 0 && correction.unresolvableLeg}<p class="corr-warn">{$t('terrain.warnUnresolvable')}</p>{/if}
               <button
                 class="apply-btn"
-                disabled={applying || correction.changedCount === 0}
+                disabled={applying || correction.changedCount === 0 || $transferRunning}
+                title={$transferRunning ? $t('mission.transferLocked') : undefined}
                 onclick={applyCorrection}
               >
                 {$t('terrain.apply')}

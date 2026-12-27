@@ -9,7 +9,7 @@
   import {
     mission, selectedWpIndex, selectedWpIndices, editMode,
     selectWpSingle, toggleWpSelection, selectWpRange, clearWpSelection, selectAllWps, removeSelectedWps,
-    missionUpload, missionClearFc, missionMoveGroup,
+    missionUpload, missionClearFc,
     missionSaveFile,
     activeMissionIndex, missionCount,
     switchMission, addMission, removeMission, totalWpCount,
@@ -397,7 +397,7 @@
       <WpRow idx={i} {ctl} selected={currentSel.has(i)} greyed={greyedAt(i)} kind="inav-mod"
         type={`↳ ${shortType(wp.action)}`} alt="—" param={formatParam(wp)} paramWarn={jumpError ? jumpErrorText(jumpError) : ''} />
     {:else}
-      <WpRow idx={i} {ctl} handle selected={currentSel.has(i)} greyed={greyedAt(i)}
+      <WpRow idx={i} {ctl} selected={currentSel.has(i)} greyed={greyedAt(i)}
         badge={String(displayNums.get(i) ?? '')} type={shortType(wp.action)}
         alt={hasLocation(wp.action) ? formatAltShort(wp) : '—'} altWarn={$aglTerrainGapsActive.has(i + 1)} param={formatParam(wp)} />
     {/if}
@@ -420,10 +420,10 @@
   editing={currentEditing} ontoggleedit={() => editMode.update(v => !v)}
   canUndo={canUndoNow} canRedo={canRedoNow} onundo={() => undo()} onredo={() => redo()}
   {selection} primary={currentSelIdx} selectionSize={currentSel.size} onremoveselected={removeSelected}
-  focusRow={(i) => focusRowOnMap(i)} onreorder={(from, to, after) => { void missionMoveGroup(from, to, after); }}
+  focusRow={(i) => focusRowOnMap(i)}
   onclear={handleClear}
   empty={currentMission.waypoints.length === 0}
-  hint={`${$t('mission.dragReorderHint')} · ${$t('mission.selectAllListHint')}`}
+  hint={$t('mission.selectAllListHint')}
   safehomeButton={showSafehomeBtn} safehomeView
   {detail} {transfer}
   libraryDisabled={$totalWpCount === 0} onsavelibrary={handleSaveToLibrary}

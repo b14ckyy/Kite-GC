@@ -13,7 +13,7 @@
   import {
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode,
     arduMissionClear, arduSelectWpSingle, arduToggleWpSelection, arduSelectWpRange,
-    arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced,
+    arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, groupArduMission, markArduMissionSynced,
     arduMissionFlags, arduMissionModified, uploadArduMissionToFc, clearArduFcMission,
     arduUndo, arduRedo, arduCanUndo, arduCanRedo,
     arduVehicleClass, setArduVehicleClass,
@@ -335,7 +335,7 @@
 {#snippet rows(ctl: RowCtl)}
   {#each groups as g}
     {#if g.anchor}
-      <WpRow idx={g.anchorIdx} {ctl} handle selected={currentSel.has(g.anchorIdx)}
+      <WpRow idx={g.anchorIdx} {ctl} selected={currentSel.has(g.anchorIdx)}
         badge={String(g.anchorIdx + 1)} type={cmdShort(g.anchor.command)}
         typeWarn={cmdInvalid(g.anchor.command) ? $t('arduMission.cmdInvalidForVehicle') : ''}
         alt={formatAltShort(g.anchor)} param={paramSummary(g.anchor)} />
@@ -353,10 +353,10 @@
   editing={currentEditing} ontoggleedit={() => arduEditMode.update(v => !v)}
   canUndo={$arduCanUndo} canRedo={$arduCanRedo} onundo={() => arduUndo()} onredo={() => arduRedo()}
   {selection} primary={currentSelIdx} selectionSize={currentSel.size} onremoveselected={removeSelected}
-  focusRow={(i) => focusRowOnMap(i)} onreorder={arduMoveGroup}
+  focusRow={(i) => focusRowOnMap(i)}
   onclear={handleClear} clearDisabled={currentMission.length === 0}
   empty={currentMission.length === 0}
-  hint={`${$t('mission.dragReorderHint')} · ${$t('mission.selectAllHint')}`}
+  hint={$t('mission.selectAllHint')}
   patternKey={currentSystem}
   {detail} {transfer}
   libraryDisabled={currentMission.length === 0} onsavelibrary={handleSaveToLibrary}

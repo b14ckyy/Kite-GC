@@ -19,6 +19,10 @@
     CMD, cmdHasLocation, cmdStandaloneCoordinate, cmdDefaultCoordParams, modifierCommandsByCategory,
   } from '$lib/helpers/arduCommandCatalog';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
+  import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
+  import { arduClimbOut } from '$lib/stores/startPoint';
+  import { arduPosContext } from '$lib/helpers/arduTakeoffAnchor';
+  import { convertArduAltM } from '$lib/helpers/altConvert';
   import { settings } from '$lib/stores/settings';
   import type { ArduAction } from '$lib/stores/surveyPattern.svelte';
   import UnitStepper from '$lib/components/UnitStepper.svelte';
@@ -79,18 +83,34 @@
     pendingAction = null;
   }
 
-  // Sets every selected location WP to one frame, one undo step; a mixed selection goes to REL first.
-  function cycleFrame() {
+  // Converts every selected location WP to one frame, one undo step; a mixed selection goes to REL first.
+  // Without a ground reference the number is kept, as on INAV.
+  async function cycleFrame() {
     if (busy || locWps.length === 0) return;
     busy = true;
-    arduBeginUndoGroup();
     try {
       const target: MavFrame = frameMixed
         ? MAV_FRAME_GLOBAL_RELATIVE_ALT
         : nextFrame(frameCommon ?? MAV_FRAME_GLOBAL_RELATIVE_ALT);
-      for (const { i, wp } of locWps) arduUpdateWp(i, { ...wp, frame: target });
+      const wps = get(arduMission);
+      const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback), get(arduClimbOut));
+      const sel = locWps;
+      const edits: { i: number; wp: ArduWaypoint }[] = [];
+      for (const { i, wp } of sel) {
+        const alt = (await convertArduAltM(wps, i, target, ctx)) ?? wp.alt;
+        edits.push({ i, wp: { ...wp, frame: target, alt } });
+      }
+      // An item changed while the elevations were read: the converted numbers are stale.
+      const now = get(arduMission);
+      if (sel.every(({ i, wp }) => now[i] === wp)) {
+        arduBeginUndoGroup();
+        try {
+          for (const { i, wp } of edits) arduUpdateWp(i, wp);
+        } finally {
+          arduEndUndoGroup();
+        }
+      }
     } finally {
-      arduEndUndoGroup();
       busy = false;
     }
     load();
