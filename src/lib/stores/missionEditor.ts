@@ -19,6 +19,7 @@ import { frameMissionOnMap } from './mapCamera';
 import { missionDbGet } from './flightlog';
 import { buildMissionInput, missionContentHash } from '$lib/helpers/missionLibrary';
 import { buildArduMissionInput, editorVehicleClass } from '$lib/helpers/missionLibraryArdu';
+import { arduPlannerKey } from '$lib/helpers/arduStoredForm';
 import type { SyncFlags } from '$lib/helpers/missionProvenance';
 import type { LibraryMission, LibraryMissionInput } from './flightlogTypes';
 
@@ -35,6 +36,9 @@ export interface LibraryTarget {
   buildInput(name: string, notes?: string | null): Promise<LibraryMissionInput>;
   /** The entry an "Overwrite" may replace: the one this mission was loaded from, when it is one. */
   overwriteId(dbPath: string): Promise<number | null>;
+  /** The entry it was loaded from while that still holds exactly these waypoints. Its hash can differ from
+   *  this mission's: AGL hashed without terrain, an ArduPilot row saved under another vehicle class. */
+  loadedEntry(dbPath: string): Promise<number | null>;
   /** Library id and DB mark onto the mission on screen, only while that still is the captured one. */
   link(id: number): void;
 }
@@ -71,6 +75,13 @@ export interface MissionEditor {
 const isSetRow = (row: LibraryMission | null): boolean =>
   row != null && missionSetSize(JSON.parse(row.waypoints_json)) > 1;
 
+/** `loadedEntry` of a target: `sameAs` compares the row's waypoints with the captured ones. */
+async function rowIfSame(id: number | null, dbPath: string, sameAs: (rowWps: unknown) => boolean): Promise<number | null> {
+  if (id == null) return null;
+  const row = await missionDbGet(id, dbPath);
+  return row && sameAs(JSON.parse(row.waypoints_json)) ? id : null;
+}
+
 /** The open tab. The link compares content, so it holds for a copy of the waypoints as well. */
 function inavTabTarget(wps: Waypoint[]): LibraryTarget {
   const tab = get(activeMissionIndex);
@@ -89,6 +100,7 @@ function inavTabTarget(wps: Waypoint[]): LibraryTarget {
       if (dbMarked && row?.content_hash !== (await missionContentHash(wps))) return null;
       return loadedId;
     },
+    loadedEntry: (dbPath) => rowIfSame(loadedId, dbPath, (row) => hashWaypoints(row as Waypoint[]) === key),
     link(id) {
       if (get(activeMissionIndex) !== tab || hashWaypoints(get(mission).waypoints) !== key) return;
       loadedMissionId.set(id);
@@ -109,6 +121,7 @@ function inavSetTarget(): LibraryTarget {
       if (loadedId == null) return null;
       return isSetRow(await missionDbGet(loadedId, dbPath)) ? loadedId : null;
     },
+    loadedEntry: (dbPath) => rowIfSame(loadedId, dbPath, (row) => hashWaypoints(row as Waypoint[]) === key),
     link(id) {
       if (hashWaypoints(combinedMissionWaypoints()) !== key) return;
       loadedMissionId.set(id);
@@ -127,10 +140,12 @@ function mavTarget(
 ): LibraryTarget {
   const home = arduLibraryHome(format, wps);
   const loadedId = get(arduLoadedMissionId);
+  const plannerKey = arduPlannerKey(wps);
   return {
     empty: wps.length === 0,
     buildInput: (name, notes) => buildArduMissionInput(wps, { name, notes, format, vehicleClass, home }),
     overwriteId: () => Promise.resolve(loadedId),
+    loadedEntry: (dbPath) => rowIfSame(loadedId, dbPath, (row) => arduPlannerKey(row as ArduWaypoint[]) === plannerKey),
     link(id) {
       if (!stillOnScreen()) return;
       arduLoadedMissionId.set(id);

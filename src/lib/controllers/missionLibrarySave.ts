@@ -42,14 +42,20 @@ function geocode(id: number, lang: string, dbPath: string): void {
   void missionDbGeocode(id, lang, dbPath).catch(() => {});
 }
 
+/** The entry that holds the mission: by its hash, else the one it was loaded from and still equals. */
+async function entryOf(target: LibraryTarget, hash: string, dbPath: string): Promise<number | null> {
+  return (await missionDbFindByHash(hash, dbPath))?.id ?? (await target.loadedEntry(dbPath));
+}
+
 /** An entry that already holds the mission is linked before any dialog: the backend's save would return it and
  *  drop the typed name. */
 export async function saveToLibrary(target: LibraryTarget, ui: SaveUi, dbPath: string, lang: string): Promise<SaveOutcome> {
   const input = await target.buildInput(autoMissionName());
-  const same = await missionDbFindByHash(input.content_hash, dbPath);
-  if (same) {
-    target.link(same.id);
-    return { status: same.id === (await target.overwriteId(dbPath)) ? 'already' : 'duplicate', id: same.id };
+  const same = await entryOf(target, input.content_hash, dbPath);
+  if (same != null) {
+    target.link(same);
+    const own = same === (await target.overwriteId(dbPath)) || same === (await target.loadedEntry(dbPath));
+    return { status: own ? 'already' : 'duplicate', id: same };
   }
 
   const ow = await target.overwriteId(dbPath);
@@ -84,10 +90,10 @@ export async function saveToLibrary(target: LibraryTarget, ui: SaveUi, dbPath: s
 /** No dialog: the entry that holds this mission, saved under an auto name when there is none. */
 export async function ensureInLibrary(target: LibraryTarget, dbPath: string, lang: string): Promise<number> {
   const input = await target.buildInput(autoMissionName());
-  const same = await missionDbFindByHash(input.content_hash, dbPath);
-  if (same) {
-    target.link(same.id);
-    return same.id;
+  const same = await entryOf(target, input.content_hash, dbPath);
+  if (same != null) {
+    target.link(same);
+    return same;
   }
   const id = await missionDbSave(input, dbPath);
   target.link(id);
