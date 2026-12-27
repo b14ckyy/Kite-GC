@@ -32,6 +32,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       mission transfers and the airspace download show a bar in their panel. [#455]
     - **One planned start point for INAV, ArduPilot and PX4** — it appears with the first waypoint, is saved with
       the mission, comes back with undo and goes with Clear. Connected with a GPS fix, the vehicle is the reference. [#PRNUM]
+    - **"Keep in memory" when a vehicle of another flight stack connects** — a mission on the map no longer has
+      to be cleared to stay connected; it is kept for its own planner, as with the manual switch. [#PRNUM]
     - **Home is the flight controller's home only** — the planned start point is no longer shown as Home; the
       Home widget fills once the flight controller reports its home. [#PRNUM]
     - **PX4 fixed wing: the take-off is a direction** — route, distance and terrain profile start at the start
