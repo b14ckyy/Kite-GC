@@ -361,7 +361,8 @@
     "guidedTarget": "Guided-Ziel",
     "setWpHint": "Mission mit dem FC synchronisieren (Download/Upload), um zu aktivieren.",
     "ack": {
-      "ok": "Angenommen"
+      "ok": "Angenommen",
+      "sent": "Gesendet"
     },
     "action": {
       "setMode": "Modus setzen",

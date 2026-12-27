@@ -347,7 +347,8 @@
     "guidedTarget": "Cible Guided",
     "setWpHint": "Synchronisez la mission avec le FC (téléchargement) pour activer.",
     "ack": {
-      "ok": "Accepté"
+      "ok": "Accepté",
+      "sent": "Envoyé"
     },
     "action": {
       "setMode": "Définir le mode",
