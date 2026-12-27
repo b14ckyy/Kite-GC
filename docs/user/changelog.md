@@ -62,6 +62,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       while the geofence still loaded after connecting. They wait for each other now. [#PRNUM]
     - **ArduPilot / PX4: a transfer could take the previous one's late answer** — an upload started right after
       another transfer could report success although nothing was sent. Late answers are ignored now. [#PRNUM]
+    - **ArduPilot on a MAVLink 1 port: slow connect** — geofence and rally points need MAVLink 2. Kite waited
+      ten seconds for each list after connecting; it takes the flight controller's refusal at once now. [#PRNUM]
     - **Edit mode after switching between INAV and ArduPilot / PX4** — the edit mode of the editor you left
       stayed on unseen: Fly Here clicks on the map did nothing and geofence and rally points showed with
       their layer off. The switch ends it now. [#PRNUM]
