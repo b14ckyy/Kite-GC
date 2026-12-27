@@ -34,7 +34,8 @@ export async function findArduLibraryMissionId(
 ): Promise<number | null> {
   const hash = await arduMissionContentHash(wps, format, vehicleClass);
   const m = await missionDbFindByHash(hash, dbPath);
-  return m ? m.id : null;
+  // The hash is unique over all formats, and a plain mission has one stored form under both rules.
+  return m && m.format === format ? m.id : null;
 }
 
 export type ArduMissionMetadata = MissionMetadata;

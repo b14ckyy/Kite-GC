@@ -982,6 +982,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       no longer offered for PX4. [#481]
     - **PX4: a mission with RTL or "Landing Sequence Start" could not be uploaded** — PX4 refused the whole
       mission. "Set Home" is no longer offered for PX4: it cannot work there as a mission item. [#483]
+    - **PX4 1.18: a mission with a pass radius or a take-off pitch was refused** — PX4 1.18 rejects an upload
+      with a value in a field it does not use. Kite sends those fields empty to PX4 now. [#485]
 
     **Removed**
 
@@ -1458,3 +1460,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#480]: https://github.com/b14ckyy/Kite-GC/pull/480
 [#481]: https://github.com/b14ckyy/Kite-GC/pull/481
 [#483]: https://github.com/b14ckyy/Kite-GC/pull/483
+[#485]: https://github.com/b14ckyy/Kite-GC/pull/485
