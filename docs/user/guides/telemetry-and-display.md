@@ -148,7 +148,7 @@ it will land (bottom).
 | **Altitude** | barometric / navigation altitude, relative to home |
 | **Compass** | a rose with the heading in the centre. An amber **course-over-ground** bug on the rim while moving (the gap to the nose is your **crab angle**), the COG value above the heading. With wind reported, a blue **wind arrow** (pointing downwind) and the wind speed; which firmware sends wind live: **Wind estimate** in [Settings → Data → Telemetry](../reference/settings.md#telemetry) |
 | **GPS** | latitude / longitude, satellites, fix type (No fix / 2D / 3D / 3D DGPS) and HDOP. On MAVLink the position is the autopilot's fused estimate, and the fix type can also read **RTK FLT**, **RTK FIX** and **NO GPS** (a detected receiver stopped reporting). Two receivers: see below |
-| **Home** | an arrow to home relative to the aircraft's heading, with distance and bearing |
+| **Home** | an arrow to home relative to the aircraft's heading, with distance and bearing; N/A until the flight controller reports its home (in a replay: the flight's start) |
 | **Battery** | charge bar (FC % when reported), voltage, current, **power (V × A)** and charge drawn. On multi-battery aircraft (ArduPilot / PX4) it follows the pack with the highest draw, or the one you pin; a second **Battery 2** widget watches two packs at once. See **[Batteries](batteries.md)** |
 | **Flight Mode** | the flight mode as a badge coloured by mode category (the same colours as the track), with sub-mode chips and waypoint progress in a mission |
 | **RC Link** | what the protocol provides: LQ, RSSI %/dBm and SNR on CRSF, SmartPort and INAV 9.1+; RSSI only on MAVLink, LTM and INAV before 9.1 |
@@ -189,9 +189,9 @@ wind the flight controller estimates:
   altitude.
 - **Sizes**: the wide size adds the wind at the same height **30, 60 and 90 minutes** ahead; the small
   size shows only the rose and the speed.
-- **Needs internet.** The data is fetched every five minutes for the aircraft's position (home without
-  a GPS fix), sent rounded to about 1 km. Older than 30 minutes, the icon and arrows turn grey and the
-  last values stay as a reference.
+- **Needs internet.** The data is fetched every five minutes for the aircraft's position (without a GPS
+  fix: home, else the mission's [start point](missions.md#the-start-point)), sent rounded to about
+  1 km. Older than 30 minutes, the icon and arrows turn grey and the last values stay as a reference.
 - **Recorded with the flight**, also without the widget, unless **Record Weather with Flights** is off
   ([Settings → Data → Flight Logbook](../reference/settings.md#flight-logbook)). In replay the widget
   shows the recorded weather at the replayed moment; a flight without it shows N/A.

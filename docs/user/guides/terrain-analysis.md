@@ -123,9 +123,11 @@ ground station. Switch on one or more methods and pick the **band** your link us
 - **Logged RSSI** (Track mode, only when the flight carries RSSI) overlays the link strength actually
   recorded, to compare the model with reality.
 
-**The origin** (the ground-station antenna) is the launch point, the FC home, or on ArduPilot the take-off
-or the mission's start point in Waypoints mode, and the **first fix** in Track mode. In Waypoints mode without any of them, a
-hint asks you to connect or add a take-off waypoint: a wrong origin would give misleading shadows.
+**The origin** (the ground-station antenna) is the mission's
+[start reference](missions.md#the-start-point) in Waypoints mode (on ArduPilot the first take-off where
+the map shows it), and the **first fix** in Track mode. When there is none (no home, no GPS fix and no
+waypoint with a position), a hint asks for a launch reference instead, because a wrong origin would
+give misleading shadows.
 
 !!! warning "What the estimate is — and isn't"
     This is a **terrain-only** estimate from the launch point. It **excludes** near-field effects,
