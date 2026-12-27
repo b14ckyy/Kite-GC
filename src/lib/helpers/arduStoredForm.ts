@@ -348,7 +348,13 @@ export function arduPlannerKey(wps: readonly ArduWaypoint[]): string {
   );
 }
 
-/** The library identity of a MAVLink mission: what the firmware returns of it. */
+/** The PX4 identity before it carried its system: library rows written by that rule are re-hashed. */
+export function px4BareKey(wps: readonly ArduWaypoint[]): string {
+  return arduPlannerKey(px4StoredForm(wps));
+}
+
+/** The library identity of a MAVLink mission: what the firmware returns of it. A PX4 mission carries its
+ *  system: a plain mission has the same stored form under both rules and the library's hash is unique. */
 export function arduMissionKey(wps: readonly ArduWaypoint[], format: string, cls: string | null | undefined): string {
-  return arduPlannerKey(format === 'px4' ? px4StoredForm(wps) : arduStoredForm(wps, cls));
+  return format === 'px4' ? `px4:${px4BareKey(wps)}` : arduPlannerKey(arduStoredForm(wps, cls));
 }

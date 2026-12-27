@@ -216,9 +216,12 @@
 
   async function loadToMap(m: LibraryMission) {
     const sys = systemOfFormat(m.format);
-    if (systemLocked(sys)) return;
+    // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the entry still loads,
+    // and saving it there makes that system's own entry.
+    const inFamily = () => get(autopilotLocked) && sameFamily(get(autopilotSystem), sys);
+    if (!inFamily() && systemLocked(sys)) return;
     try {
-      if (!(await loadLibraryRowToMap(m, () => ensureSystemForFormat(sys)))) return;
+      if (!(await loadLibraryRowToMap(m, () => inFamily() || ensureSystemForFormat(sys)))) return;
       onBack();
       // After the manager's wide shell is gone: the request measures the panel that is left.
       await tick();
@@ -381,7 +384,10 @@
       } else if (kind === 'plan' || kind === 'waypoints') {
         // The plan names its firmware: a PX4 plan must not be forced onto the ArduPilot tab (locked while a
         // PX4 vehicle is connected).
-        await importArduMission(parseArduMissionFile(await readText(), kind), stem || autoMissionName());
+        const file = parseArduMissionFile(await readText(), kind);
+        // A `.waypoints` file names no firmware: on the PX4 editor it is a PX4 mission.
+        const px4 = kind === 'waypoints' && get(autopilotSystem) === 'px4';
+        await importArduMission(px4 ? { ...file, system: 'px4' } : file, stem || autoMissionName());
       } else {
         await importInavFile(path, stem || autoMissionName());
       }

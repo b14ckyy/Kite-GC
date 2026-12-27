@@ -173,7 +173,8 @@ function mavTarget(
   return {
     empty: wps.length === 0,
     buildInput: (name, notes) => buildArduMissionInput(wps, { name, notes, format, vehicleClass, home }),
-    overwriteId: () => Promise.resolve(loadedId),
+    // Never an entry of the other MAVLink system: overwritten from here it would become this system's.
+    overwriteId: (dbPath) => rowIfSame(loadedId, dbPath, (row) => row.format === format),
     // The identity of this format and class, as a download's library link compares it; never a row of the
     // other MAVLink system, whose entry is a different one.
     loadedEntry: (dbPath) => rowIfSame(loadedId, dbPath, (row) =>

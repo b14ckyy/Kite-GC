@@ -493,11 +493,15 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
   try {
     // Imported here: the helper imports this store.
     const { findArduLibraryMissionId } = await import('$lib/helpers/missionLibraryArdu');
+    const { missionDbGet } = await import('$lib/stores/flightlog');
     const format = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
     const cls = get(arduVehicleClass);
-    let id = await findArduLibraryMissionId(wps, get(settings).flightLogDbPath, format, cls);
+    const dbPath = get(settings).flightLogDbPath;
+    let id = await findArduLibraryMissionId(wps, dbPath, format, cls);
     // An entry saved without a class (or with another one) carries a hash this FC's form does not give.
-    if (id == null && shown && arduMissionKey(shown.wps, format, cls) === arduMissionKey(wps, format, cls)) id = shown.id;
+    // Not an entry of the other MAVLink system, loaded into the shared editor.
+    if (id == null && shown && arduMissionKey(shown.wps, format, cls) === arduMissionKey(wps, format, cls)
+      && (await missionDbGet(shown.id, dbPath))?.format === format) id = shown.id;
     if (id == null || get(arduMission) !== wps) return;
     arduLoadedMissionId.set(id);
     markArduMissionSynced('db', wps);

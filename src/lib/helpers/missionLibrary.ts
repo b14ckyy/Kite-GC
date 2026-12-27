@@ -8,12 +8,12 @@ import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { hashWaypoints, toDeg, altToM, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
-import { missionDbFindByHash, missionDbList, missionDbSetHash } from '$lib/stores/flightlog';
+import { missionDbFindByHash, missionDbList, missionDbMerge, missionDbSetHash } from '$lib/stores/flightlog';
 import {
   computeRouteMetadata, computeRouteStats, metadataColumns, simulateRoute,
   type MetadataPoint, type MissionMetadata, type RouteCommand,
 } from '$lib/helpers/missionRoute';
-import { arduMissionKey, arduPlannerKey } from '$lib/helpers/arduStoredForm';
+import { arduMissionKey, arduPlannerKey, px4BareKey } from '$lib/helpers/arduStoredForm';
 import { isFlightPathWp } from '$lib/helpers/missionGeometry';
 import type { ArduWaypoint } from '$lib/helpers/arduMissionTypes';
 
@@ -51,9 +51,11 @@ export async function missionContentHash(wps: Waypoint[]): Promise<string> {
 }
 
 /** Entries hashed by an older rule (INAV: the AGL form; ArduPilot / PX4: the planner's values instead of
- *  the stored form) are found by exactly that hash and re-hashed. One that cannot be (no terrain, or another
- *  entry already holds the new hash) keeps its old hash and is tried again on the next run. */
-export async function rehashLibraryMissions(dbPath: string): Promise<void> {
+ *  the stored form; PX4: without its system) are found by exactly that hash and re-hashed. One that cannot be
+ *  (no terrain, or another entry already holds the new hash) keeps its old hash and is tried again on the next
+ *  run. `imported`: rows a `.kflight` import just added; such a row is merged into the entry that holds its
+ *  new hash, as the import does for a file hashed by today's rule. */
+export async function rehashLibraryMissions(dbPath: string, imported?: ReadonlySet<number>): Promise<void> {
   // Oldest first: when two entries end up with one hash, the original takes it, not the later copy.
   for (const m of (await missionDbList(dbPath)).reverse()) {
     if (m.format !== 'inav' && m.format !== 'ardupilot' && m.format !== 'px4') continue;
@@ -68,7 +70,11 @@ export async function rehashLibraryMissions(dbPath: string): Promise<void> {
       const hash = m.format === 'inav'
         ? await inavRehash(wps, m.content_hash)
         : await arduRehash(wps, m.content_hash, m.format, m.vehicle_class);
-      if (hash && !(await missionDbSetHash(m.id, hash, m.content_hash, dbPath))) {
+      if (!hash || (await missionDbSetHash(m.id, hash, m.content_hash, dbPath))) continue;
+      const holder = imported?.has(m.id) ? await missionDbFindByHash(hash, dbPath) : null;
+      if (holder && holder.id !== m.id && holder.format === m.format) {
+        await missionDbMerge(m.id, holder.id, dbPath);
+      } else {
         console.warn(`[mission] library entry ${m.id} keeps its old hash: another entry holds the new one, or the entry changed meanwhile`);
       }
     } catch (e) {
@@ -84,7 +90,9 @@ async function inavRehash(wps: Waypoint[], current: string): Promise<string | nu
 }
 
 async function arduRehash(wps: ArduWaypoint[], current: string, format: string, cls: string | null): Promise<string | null> {
-  if (current !== (await sha256Hex(arduPlannerKey(wps)))) return null;
+  const old = current === (await sha256Hex(arduPlannerKey(wps)))
+    || (format === 'px4' && current === (await sha256Hex(px4BareKey(wps))));
+  if (!old) return null;
   const hash = await sha256Hex(arduMissionKey(wps, format, cls));
   return hash !== current ? hash : null;
 }

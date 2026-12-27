@@ -2618,6 +2618,16 @@ pub fn set_mission_hash(conn: &Connection, id: i64, content_hash: &str, old_hash
     Ok(n > 0)
 }
 
+/// The flights of mission `id` move to `into`, then `id` is deleted. `into` keeps its own columns.
+pub fn merge_mission(conn: &Connection, id: i64, into: i64) -> SqlResult<()> {
+    if id == into || get_mission(conn, into)?.is_none() {
+        return Ok(());
+    }
+    conn.execute("UPDATE flights SET mission_id = ?1 WHERE mission_id = ?2", params![into, id])?;
+    conn.execute("DELETE FROM missions WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
 /// Update only a mission's name + notes (rename / notes edit in the Manager; content unchanged).
 pub fn update_mission_meta(
     conn: &Connection,
@@ -5921,6 +5931,15 @@ mod tests {
         plain.created_at = None;
         let id3 = upsert_mission(&conn, &plain).unwrap();
         assert!(!get_mission(&conn, id3).unwrap().unwrap().created_at.is_empty());
+
+        // A merge moves the flights and deletes the source; a missing target changes nothing.
+        conn.execute("INSERT INTO flights (start_time, source, mission_id) VALUES ('2026-01-01 00:00:00', 'live', ?1)", params![id3]).unwrap();
+        merge_mission(&conn, id3, 9999).unwrap();
+        assert!(get_mission(&conn, id3).unwrap().is_some());
+        merge_mission(&conn, id3, id).unwrap();
+        assert!(get_mission(&conn, id3).unwrap().is_none());
+        let linked: i64 = conn.query_row("SELECT mission_id FROM flights", [], |r| r.get(0)).unwrap();
+        assert_eq!(linked, id);
     }
 
 

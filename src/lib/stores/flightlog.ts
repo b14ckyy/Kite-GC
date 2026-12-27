@@ -90,6 +90,11 @@ export async function missionDbSetHash(id: number, contentHash: string, oldHash:
   return invoke<boolean>('mission_db_set_hash', { id, contentHash, oldHash, dbPath: dbPath || undefined });
 }
 
+/** The flights of entry `id` move to entry `into`, which keeps its own name, notes and data; `id` is deleted. */
+export async function missionDbMerge(id: number, into: number, dbPath: string): Promise<void> {
+  return invoke<void>('mission_db_merge', { id, into, dbPath: dbPath || undefined });
+}
+
 /** Update a mission's name + notes (Manager rename / notes edit). */
 export async function missionDbSetMeta(id: number, name: string, notes: string | null, dbPath: string): Promise<void> {
   return invoke<void>('mission_db_set_meta', {

@@ -121,7 +121,7 @@
   import { vehicleManagerOpen, vehicleManagerCreatePrefill, vehicleManagerSelectedId } from '$lib/stores/vehicleManager';
   import { settleEndFlightVehicle } from '$lib/controllers/vehicleLinkController';
   import type { BlackboxImportStatus } from '$lib/stores/flightlog';
-  import { missionDbGet, missionDbForFlight, flightLoggedWpCount, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear, applyTrackHeights, type TrackHeightList } from '$lib/stores/flightlog';
+  import { missionDbGet, missionDbList, missionDbForFlight, flightLoggedWpCount, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear, applyTrackHeights, type TrackHeightList } from '$lib/stores/flightlog';
   import EndFlightDialog from "$lib/components/logbook/EndFlightDialog.svelte";
   import type { EndFlightStats, EndFlightIdentity } from "$lib/components/logbook/EndFlightDialog.svelte";
   import RecoveryPrompt from "$lib/components/logbook/RecoveryPrompt.svelte";
@@ -2265,9 +2265,13 @@
   }
 
   async function performKflightImport(filePath: string) {
+    const libraryIds = async () => new Set((await missionDbList(flightLogDbPath)).map((m) => m.id));
+    const before = await libraryIds().catch(() => null);
     const result = await withImportProgress(dbTransferUi, () =>
       logbookCtrl.importFromKflight(filePath, flightLogDbPath));
-    void rehashLibraryMissions(flightLogDbPath).catch(() => {});
+    // A file written under an older hash rule: its mission rows join the entries the library already holds.
+    const added = before ? new Set([...(await libraryIds().catch(() => new Set<number>()))].filter((id) => !before.has(id))) : undefined;
+    await rehashLibraryMissions(flightLogDbPath, added).catch(() => {});
     await loadLogbook();
     let msg = $t('logbook.importKflightResult', {
       values: { imported: result.imported, skipped: result.skipped },

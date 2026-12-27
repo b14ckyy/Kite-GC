@@ -652,7 +652,8 @@ async function facadeLibrarySequence(): Promise<Section[]> {
   const plain = { ...libraryRow(31, 'inav', plainWps), content_hash: await missionContentHash(plainWps) };
   const otherHash = libraryRow(32, 'inav', plainWps);
   const set = libraryRow(33, 'inav', [...inavWps(4, 5), ...inavWps(6, 7)]);
-  setLibraryRows([plain, otherHash, set]);
+  // The ArduPilot rows the MAVLink steps link: an overwrite needs the entry's system.
+  setLibraryRows([plain, otherHash, set, ...[51, 53, 55].map((id) => libraryRow(id, 'ardupilot', []))]);
   const r = new Recorder([
     probe('inavFlags', inav.flags),
     probe('inavLoadedId', inav.loadedId),
