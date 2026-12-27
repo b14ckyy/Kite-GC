@@ -2,11 +2,13 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Stands in for `@tauri-apps/api/core` in the golden-master bundle: the INAV mission commands the store
-// sequences reach, on one in-memory list. Wire shape only, not the Rust store's renumbering.
+// sequences reach, on one in-memory list, and `mission_db_get` on given rows. Wire shape only, not the Rust
+// store's renumbering.
 
 import type { Mission, Waypoint } from '$lib/helpers/inavMissionTypes';
 
 interface StubArgs {
+  id?: number;
   waypoints?: Waypoint[];
   index?: number;
   action?: number;
@@ -21,6 +23,13 @@ interface StubArgs {
 }
 
 let stored: Waypoint[] = [];
+const libraryRows = new Map<number, unknown>();
+
+/** The rows `mission_db_get` answers with. */
+export function setLibraryRows(rows: { id: number }[]): void {
+  libraryRows.clear();
+  for (const r of rows) libraryRows.set(r.id, r);
+}
 
 const copy = (wps: Waypoint[]): Waypoint[] => wps.map((w) => ({ ...w }));
 
@@ -38,6 +47,7 @@ function reply(): Mission {
 export async function invoke<T>(cmd: string, args: StubArgs = {}): Promise<T> {
   const index = args.index ?? 0;
   switch (cmd) {
+    case 'mission_db_get': return (libraryRows.get(args.id ?? -1) ?? null) as T;
     case 'mission_set': stored = copy(args.waypoints ?? []); break;
     case 'mission_clear': stored = []; break;
     case 'mission_add_wp': stored.push(fromArgs(args, stored.length + 1)); break;

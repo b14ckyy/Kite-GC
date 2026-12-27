@@ -86,13 +86,18 @@ export function computeArduMissionStats(wps: ArduWaypoint[], ctx: ArduPosContext
   };
 }
 
+/** The editor's class for a row of `format`. PX4 only while connected: offline it has no class selector, the
+ *  store holds ArduPilot's choice. */
+export function editorVehicleClass(format: string): string | null {
+  return format === 'px4' && get(connection).status !== 'connected' ? null : get(arduVehicleClass);
+}
+
 export interface BuildArduMissionOpts {
   name?: string;
   notes?: string | null;
   /** Concrete system stored in the DB `format` column ('ardupilot' | 'px4'). */
   format?: string;
-  /** Left out = the editor's class (PX4: only while connected — offline it has no class selector, the
-   *  store holds ArduPilot's choice); null = unknown (a file that does not say). */
+  /** Left out = `editorVehicleClass(format)`; null = unknown (a file that does not say). */
   vehicleClass?: string | null;
   /** The planned start point (degrees); outside the identity hash. */
   home?: { lat: number; lon: number } | null;
@@ -105,9 +110,7 @@ export async function buildArduMissionInput(
 ): Promise<LibraryMissionInput> {
   const format = opts.format ?? 'ardupilot';
   const m = computeArduMissionMetadata(wps, arduLibraryPosContext(format, wps, opts.home ?? null));
-  const vehicleClass = opts.vehicleClass !== undefined
-    ? opts.vehicleClass
-    : format === 'px4' && get(connection).status !== 'connected' ? null : get(arduVehicleClass);
+  const vehicleClass = opts.vehicleClass !== undefined ? opts.vehicleClass : editorVehicleClass(format);
   return {
     content_hash: await arduMissionContentHash(wps, format, vehicleClass),
     name: opts.name ?? '',

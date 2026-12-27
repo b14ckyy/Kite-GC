@@ -7,20 +7,36 @@
 import { derived, get, type Readable, type Writable } from 'svelte/store';
 import {
   mission, missionFlags, loadedMissionId, editMode, tempEditWp, launchPoint, missionWipe, missionLoadLibrary,
-  applyMissionLaunchDefault, getTotalWpCount, hasLocation, toDeg,
+  applyMissionLaunchDefault, getTotalWpCount, hasLocation, toDeg, activeMissionIndex, combinedMissionWaypoints,
+  missionSetSize, markMissionSynced, markAllMissionsSynced, hashWaypoints, type Waypoint,
 } from './mission';
 import {
   arduMission, arduMissionFlags, arduLoadedMissionId, arduEditMode, arduTempEditWp, arduWipe, arduAdopt,
-  knownVehicleClass, type ArduWaypoint,
+  knownVehicleClass, markArduMissionSynced, arduLibraryHome, type ArduWaypoint,
 } from './missionArdupilot';
 import { autopilotSystem, type AutopilotSystem } from './autopilotSystem';
 import { frameMissionOnMap } from './mapCamera';
+import { missionDbGet } from './flightlog';
+import { buildMissionInput, missionContentHash } from '$lib/helpers/missionLibrary';
+import { buildArduMissionInput, editorVehicleClass } from '$lib/helpers/missionLibraryArdu';
 import type { SyncFlags } from '$lib/helpers/missionProvenance';
-import type { LibraryMission } from './flightlogTypes';
+import type { LibraryMission, LibraryMissionInput } from './flightlogTypes';
 
 export interface LibraryLoadOptions {
   /** A replay's linked mission: the flight start stands in for the start point, no framing. */
   replay?: { startLat: number | null; startLon: number | null };
+}
+
+/** A mission captured for the library when it is created: a dialog may stay open long after. */
+export interface LibraryTarget {
+  /** Nothing to save. */
+  readonly empty: boolean;
+  /** Row payload of the captured mission: hash, waypoints, metadata, home, class. */
+  buildInput(name: string, notes?: string | null): Promise<LibraryMissionInput>;
+  /** The entry an "Overwrite" may replace: the one this mission was loaded from, when it is one. */
+  overwriteId(dbPath: string): Promise<number | null>;
+  /** Library id and DB mark onto the mission on screen, only while that still is the captured one. */
+  link(id: number): void;
 }
 
 export interface MissionEditor {
@@ -38,6 +54,79 @@ export interface MissionEditor {
   wipe(): Promise<void>;
   /** A library row onto the map; the caller has switched to the row's system. Framing comes last. */
   loadLibrary(row: LibraryMission, opts?: LibraryLoadOptions): Promise<void>;
+  /** 'all' on INAV: every filled tab as one set. */
+  libraryTarget(scope: 'screen' | 'all'): LibraryTarget;
+}
+
+const isSetRow = (row: LibraryMission | null): boolean =>
+  row != null && missionSetSize(JSON.parse(row.waypoints_json)) > 1;
+
+/** The open tab. The link compares content, so it holds for a copy of the waypoints as well. */
+function inavTabTarget(wps: Waypoint[]): LibraryTarget {
+  const tab = get(activeMissionIndex);
+  const key = hashWaypoints(wps);
+  const home = get(launchPoint);
+  const loadedId = get(loadedMissionId);
+  const dbMarked = get(missionFlags).db;
+  return {
+    empty: wps.length === 0,
+    buildInput: (name, notes) => buildMissionInput(wps, { name, notes, home }),
+    async overwriteId(dbPath) {
+      if (loadedId == null) return null;
+      const row = await missionDbGet(loadedId, dbPath);
+      // A single tab never overwrites a set; its DB badge can stem from another entry than the loaded one.
+      if (isSetRow(row)) return null;
+      if (dbMarked && row?.content_hash !== (await missionContentHash(wps))) return null;
+      return loadedId;
+    },
+    link(id) {
+      if (get(activeMissionIndex) !== tab || hashWaypoints(get(mission).waypoints) !== key) return;
+      loadedMissionId.set(id);
+      markMissionSynced('db');
+    },
+  };
+}
+
+function inavSetTarget(): LibraryTarget {
+  const wps = combinedMissionWaypoints();
+  const key = hashWaypoints(wps);
+  const home = get(launchPoint);
+  const loadedId = get(loadedMissionId);
+  return {
+    empty: wps.length === 0,
+    buildInput: (name, notes) => buildMissionInput(wps, { name, notes, home }),
+    async overwriteId(dbPath) {
+      if (loadedId == null) return null;
+      return isSetRow(await missionDbGet(loadedId, dbPath)) ? loadedId : null;
+    },
+    link(id) {
+      if (hashWaypoints(combinedMissionWaypoints()) !== key) return;
+      loadedMissionId.set(id);
+      markAllMissionsSynced('db');
+    },
+  };
+}
+
+const mavFormat = (): 'ardupilot' | 'px4' => (get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot');
+
+function mavTarget(
+  wps: ArduWaypoint[],
+  format: 'ardupilot' | 'px4',
+  vehicleClass: string | null,
+  stillOnScreen: () => boolean,
+): LibraryTarget {
+  const home = arduLibraryHome(format, wps);
+  const loadedId = get(arduLoadedMissionId);
+  return {
+    empty: wps.length === 0,
+    buildInput: (name, notes) => buildArduMissionInput(wps, { name, notes, format, vehicleClass, home }),
+    overwriteId: () => Promise.resolve(loadedId),
+    link(id) {
+      if (!stillOnScreen()) return;
+      arduLoadedMissionId.set(id);
+      markArduMissionSynced('db', wps);
+    },
+  };
 }
 
 const inavEditor: MissionEditor = {
@@ -72,6 +161,7 @@ const inavEditor: MissionEditor = {
     applyMissionLaunchDefault(loaded, rowHome, true);
     frameMissionOnMap();
   },
+  libraryTarget: (scope) => (scope === 'all' ? inavSetTarget() : inavTabTarget(get(mission).waypoints)),
 };
 
 const mavEditor: MissionEditor = {
@@ -100,6 +190,12 @@ const mavEditor: MissionEditor = {
     });
     if (!opts?.replay) frameMissionOnMap();
     return Promise.resolve();
+  },
+  libraryTarget() {
+    const wps = get(arduMission);
+    const format = mavFormat();
+    // By identity: the store's array is replaced on every change.
+    return mavTarget(wps, format, editorVehicleClass(format), () => get(arduMission) === wps);
   },
 };
 

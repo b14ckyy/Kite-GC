@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Marc Hoffmann (b14ckyy)
+
+// "Save to library" for both mission editors, one rule set (Dev-Docs active/MISSION_EDITOR_UNIFICATION.md D8).
+// No UI here: the caller passes its dialogs and keeps its own error handling.
+
+import { get } from 'svelte/store';
+import { t } from 'svelte-i18n';
+import type { DialogOptions } from '$lib/components/ConfirmDialog.svelte';
+import { missionDbFindByHash, missionDbGeocode, missionDbGet, missionDbSave, missionDbUpdate } from '$lib/stores/flightlog';
+import { autoMissionName } from '$lib/helpers/missionLibrary';
+import type { LibraryTarget } from '$lib/stores/missionEditor';
+
+export interface SaveUi {
+  /** `ConfirmDialog.show`. */
+  confirm(opts: DialogOptions): Promise<string | null>;
+  /** `MissionSaveDialog.show`. */
+  askName(defaultName: string): Promise<{ name: string; notes: string | null } | null>;
+}
+
+export type SaveStatus = 'saved' | 'updated' | 'already' | 'duplicate' | 'cancelled';
+
+export interface SaveOutcome {
+  status: SaveStatus;
+  id: number | null;
+}
+
+const STATUS_KEY: Record<Exclude<SaveStatus, 'cancelled'>, string> = {
+  saved: 'mission.saveLibSaved',
+  updated: 'mission.saveLibUpdated',
+  already: 'mission.saveLibAlready',
+  duplicate: 'mission.saveLibDuplicate',
+};
+
+export function saveStatusKey(status: SaveStatus): string | null {
+  return status === 'cancelled' ? null : STATUS_KEY[status];
+}
+
+const CANCELLED: SaveOutcome = { status: 'cancelled', id: null };
+
+function geocode(id: number, lang: string, dbPath: string): void {
+  void missionDbGeocode(id, lang, dbPath).catch(() => {});
+}
+
+/** An entry that already holds the mission is linked before any dialog: the backend's save would return it and
+ *  drop the typed name. */
+export async function saveToLibrary(target: LibraryTarget, ui: SaveUi, dbPath: string, lang: string): Promise<SaveOutcome> {
+  const input = await target.buildInput(autoMissionName());
+  const same = await missionDbFindByHash(input.content_hash, dbPath);
+  if (same) {
+    target.link(same.id);
+    return { status: same.id === (await target.overwriteId(dbPath)) ? 'already' : 'duplicate', id: same.id };
+  }
+
+  const ow = await target.overwriteId(dbPath);
+  const existing = ow != null ? await missionDbGet(ow, dbPath) : null;
+  if (ow != null && existing) {
+    const tr = get(t);
+    const ans = await ui.confirm({
+      title: tr('mission.saveLibUpdateTitle'),
+      message: tr('mission.saveLibUpdateMsg'),
+      buttons: [
+        { label: tr('mission.saveLibNew'), value: 'new' },
+        { label: tr('mission.saveLibOverwrite'), value: 'overwrite', primary: true },
+      ],
+    });
+    if (ans == null) return CANCELLED;
+    if (ans === 'overwrite') {
+      await missionDbUpdate(ow, { ...input, name: existing.name, notes: existing.notes ?? '' }, dbPath);
+      target.link(ow);
+      geocode(ow, lang, dbPath);
+      return { status: 'updated', id: ow };
+    }
+  }
+
+  const named = await ui.askName(autoMissionName());
+  if (!named) return CANCELLED;
+  const id = await missionDbSave({ ...input, name: named.name || autoMissionName(), notes: named.notes }, dbPath);
+  target.link(id);
+  geocode(id, lang, dbPath);
+  return { status: 'saved', id };
+}

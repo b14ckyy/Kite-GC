@@ -23,7 +23,10 @@ import {
   arduSetWpSelection, arduTempEditWp, arduToggleWpSelection, arduTranslateWps, arduUndo, arduUpdateWp, arduWipe,
   arduWpListPick, clearArduFcFlag, markArduMissionSynced, type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
-import { editorFor } from '$lib/stores/missionEditor';
+import { editorFor, type LibraryTarget } from '$lib/stores/missionEditor';
+import { autopilotSystem, writeAutopilotSystem } from '$lib/stores/autopilotSystem';
+import { missionContentHash } from '$lib/helpers/missionLibrary';
+import { setLibraryRows } from './mission-golden-tauri';
 import { frameMissionSignal } from '$lib/stores/mapCamera';
 import type { LibraryMission } from '$lib/stores/flightlogTypes';
 import { activeVehicleId, vehicles, type VehicleSummary } from '$lib/stores/vehicles';
@@ -621,6 +624,104 @@ async function facadeSequence(): Promise<Section[]> {
   return r.stop();
 }
 
+// ── 8. Library targets of the facade ─────────────────────────────────────────
+
+async function describeTarget(t: LibraryTarget): Promise<Section> {
+  const i = await t.buildInput('name', 'notes');
+  return {
+    empty: t.empty, overwriteId: await t.overwriteId(''),
+    input: {
+      content_hash: i.content_hash, format: i.format, home: [i.home_lat, i.home_lon], vehicle_class: i.vehicle_class,
+      wp_count: i.wp_count, name: i.name, notes: i.notes,
+    },
+  };
+}
+
+async function facadeLibrarySequence(): Promise<Section[]> {
+  const system = get(autopilotSystem);
+  setConnection('disconnected');
+  await resetInav();
+  resetArdu();
+  launchPoint.set({ lat: 47.2, lng: 8.2 });
+  const inav = editorFor('inav');
+  const mav = editorFor('ardupilot');
+  const setContent = (wps: Waypoint[]) => mission.update((m) => ({ ...m, waypoints: wps }));
+  const plainWps = inavWps(1, 2, 3);
+  const plain = { ...libraryRow(31, 'inav', plainWps), content_hash: await missionContentHash(plainWps) };
+  const otherHash = libraryRow(32, 'inav', plainWps);
+  const set = libraryRow(33, 'inav', [...inavWps(4, 5), ...inavWps(6, 7)]);
+  setLibraryRows([plain, otherHash, set]);
+  const r = new Recorder([
+    probe('inavFlags', inav.flags),
+    probe('inavLoadedId', inav.loadedId),
+    probe('mavFlags', mav.flags),
+    probe('mavLoadedId', mav.loadedId),
+  ], () => ({
+    ...inavState(), launchPoint: get(launchPoint), arduMission: arduText(get(arduMission)),
+    arduMissionFlags: get(arduMissionFlags), arduLoadedMissionId: get(arduLoadedMissionId),
+  }));
+
+  await r.step('empty', async () => ({
+    inavScreen: await describeTarget(inav.libraryTarget('screen')), inavAll: await describeTarget(inav.libraryTarget('all')),
+    mav: await describeTarget(mav.libraryTarget('screen')),
+  }));
+  await r.step('INAV set loaded: this tab, all tabs', async () => {
+    await inav.loadLibrary(set);
+    return { screen: await describeTarget(inav.libraryTarget('screen')), all: await describeTarget(inav.libraryTarget('all')) };
+  });
+  await r.step('all tabs, link after an edit: nothing', async () => {
+    const t = inav.libraryTarget('all');
+    setContent(inavWps(4, 5, 8));
+    t.link(40);
+  });
+  await r.step('all tabs, link without an edit', () => inav.libraryTarget('all').link(41));
+  await r.step('this tab, link after an edit: nothing', () => {
+    const t = inav.libraryTarget('screen');
+    setContent(inavWps(4, 9));
+    t.link(42);
+  });
+  await r.step('this tab, link after a tab switch: nothing', async () => {
+    const t = inav.libraryTarget('screen');
+    await switchMission(2);
+    t.link(43);
+    await switchMission(1);
+  });
+  await r.step('this tab, link without an edit', () => inav.libraryTarget('screen').link(44));
+  await r.step('INAV plain row loaded', async () => {
+    await resetInav();
+    await inav.loadLibrary(plain);
+    return describeTarget(inav.libraryTarget('screen'));
+  });
+  await r.step('INAV row whose hash is another one\'s', async () => {
+    await inav.loadLibrary(otherHash);
+    return describeTarget(inav.libraryTarget('screen'));
+  });
+  await r.step('INAV loaded id without a DB mark', async () => {
+    setContent(inavWps(1, 2));
+    return describeTarget(inav.libraryTarget('screen'));
+  });
+
+  writeAutopilotSystem('ardupilot');
+  await r.step('ArduPilot mission from the library', () => {
+    arduAdopt([ap(TAKEOFF, 0, 30), ap(WP, 1), ap(WP, 2)], { source: 'db', libraryId: 51 });
+    return describeTarget(mav.libraryTarget('screen'));
+  });
+  await r.step('ArduPilot, link after an edit: nothing', () => {
+    const t = mav.libraryTarget('screen');
+    arduAddWp(ap(WP, 3));
+    t.link(52);
+  });
+  await r.step('ArduPilot, link without an edit', () => mav.libraryTarget('screen').link(53));
+  writeAutopilotSystem('px4');
+  await r.step('PX4 offline', () => describeTarget(mav.libraryTarget('screen')));
+  const steps = r.stop();
+  writeAutopilotSystem(system);
+  resetArdu();
+  await resetInav();
+  setLibraryRows([]);
+  return steps;
+}
+
 export async function storeSequences(): Promise<Record<string, Section>> {
   const out: Record<string, Section> = {};
   out['(store-selection)'] = { inav: await inavSelection(), ardupilot: await arduSelection() };
@@ -630,5 +731,6 @@ export async function storeSequences(): Promise<Record<string, Section>> {
   out['(store-inav-provenance)'] = { steps: await inavProvenance() };
   out['(store-inav-undo)'] = { steps: await inavUndo() };
   out['(store-facade)'] = { steps: await facadeSequence() };
+  out['(store-facade-library)'] = { steps: await facadeLibrarySequence() };
   return out;
 }

@@ -18,8 +18,7 @@
     MAX_MISSIONS, MAX_WAYPOINTS_TOTAL,
     type Waypoint, type Mission, WpAction, WP_ACTION_KEYS,
     hasLocation, isModifier, missionFlags, missionModified, toDeg,
-    loadedMissionId, markMissionSynced, markAllMissionsSynced,
-    filledMissionCount, combinedMissionWaypoints, missionSetSize,
+    filledMissionCount,
     tempEditWp, wpListPick,
   } from '$lib/stores/mission';
   import { missionTransfer } from '$lib/stores/missionTransfer';
@@ -36,8 +35,9 @@
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { aglTerrainGaps, aglTerrainGapsActive } from '$lib/stores/missionTerrain';
   import { jumpErrors, jumpErrorsActive } from '$lib/stores/missionJumps';
-  import { buildMissionInput, missionContentHash, computeMissionStats, autoMissionName } from '$lib/helpers/missionLibrary';
-  import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
+  import { computeMissionStats } from '$lib/helpers/missionLibrary';
+  import { editorFor } from '$lib/stores/missionEditor';
+  import { saveToLibrary, saveStatusKey, type SaveUi } from '$lib/controllers/missionLibrarySave';
   import { locale } from 'svelte-i18n';
   import { isFlyByHome, findPreviousGeoWp, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
@@ -215,115 +215,35 @@
     }
   }
 
-  async function saveSetToLibrary(loadedSetId: number | null) {
-    const dbPath = get(settings).flightLogDbPath;
-    const lang = get(locale) ?? 'en';
-    const wps = combinedMissionWaypoints();
-    const same = await missionDbFindByHash(await missionContentHash(wps), dbPath);
-    if (same) {
-      loadedMissionId.set(same.id);
-      markAllMissionsSynced('db');
-      statusMessage = $t('mission.saveLibAlready');
-      return;
-    }
-    if (loadedSetId != null) {
-      const ans = await confirmDialog.show({
-        title: $t('mission.saveLibUpdateTitle'),
-        message: $t('mission.saveLibUpdateMsg'),
-        buttons: [
-          { label: $t('mission.saveLibNew'), value: 'new' },
-          { label: $t('mission.saveLibOverwrite'), value: 'overwrite', primary: true },
-        ],
-      });
-      if (ans == null) return;
-      if (ans === 'overwrite') {
-        const existing = await missionDbGet(loadedSetId, dbPath);
-        const input = await buildMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '' });
-        await missionDbUpdate(loadedSetId, input, dbPath);
-        markAllMissionsSynced('db');
-        void missionDbGeocode(loadedSetId, lang, dbPath).catch(() => {});
-        statusMessage = $t('mission.saveLibUpdated');
-        return;
-      }
-    }
-    const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
-    if (!res) return;
-    const input = await buildMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes });
-    const newId = await missionDbSave(input, dbPath);
-    loadedMissionId.set(newId);
-    markAllMissionsSynced('db');
-    void missionDbGeocode(newId, lang, dbPath).catch(() => {});
-    statusMessage = $t('mission.saveLibSaved');
-  }
+  const saveUi: SaveUi = {
+    confirm: (opts) => confirmDialog.show(opts),
+    askName: (defaultName) => missionSaveDialog.show({ defaultName }),
+  };
 
-  /** Dedup by content hash; with several filled tabs the user picks this tab or the whole set. */
+  /** With several filled tabs the user picks this tab or the whole set. */
   async function handleSaveToLibrary() {
-    const wps = currentMission.waypoints;
+    const tabFilled = currentMission.waypoints.length > 0;
     const filled = filledMissionCount();
     if (filled === 0) return;
-    const dbPath = get(settings).flightLogDbPath;
-    const lang = get(locale) ?? 'en';
-    let id = get(loadedMissionId);
-    const flags = get(missionFlags);
     try {
-      // A loaded set is one entry over all slots: a single slot must never overwrite it.
-      const loaded = id != null ? await missionDbGet(id, dbPath) : null;
-      const loadedIsSet = loaded != null && missionSetSize(JSON.parse(loaded.waypoints_json)) > 1;
+      let scope: 'screen' | 'all' = 'screen';
       if (filled > 1) {
         const ans = await confirmDialog.show({
           title: $t('mission.saveLibTitle'),
           message: $t('mission.saveLibScopeMsg', { values: { count: String(filled), index: String(currentMissionIdx) } }),
           buttons: [
-            ...(wps.length > 0 ? [{ label: $t('mission.saveLibScopeOne', { values: { index: String(currentMissionIdx) } }), value: 'one' }] : []),
+            ...(tabFilled ? [{ label: $t('mission.saveLibScopeOne', { values: { index: String(currentMissionIdx) } }), value: 'one' }] : []),
             { label: $t('mission.saveLibScopeAll', { values: { count: String(filled) } }), value: 'all', primary: true },
           ],
         });
         if (ans == null) return;
-        if (ans === 'all') { await saveSetToLibrary(loadedIsSet ? id : null); return; }
+        if (ans === 'all') scope = 'all';
       }
-      if (wps.length === 0) return;
-      // A tab's DB badge can stem from another entry than the loaded one (a set, or a mission loaded later).
-      if (loadedIsSet || (flags.db && loaded?.content_hash !== await missionContentHash(wps))) id = null;
-
-      if (id != null && flags.db) { statusMessage = $t('mission.saveLibAlready'); return; }
-
-      if (id != null && !flags.db) {
-        const ans = await confirmDialog.show({
-          title: $t('mission.saveLibUpdateTitle'),
-          message: $t('mission.saveLibUpdateMsg'),
-          buttons: [
-            { label: $t('mission.saveLibNew'), value: 'new' },
-            { label: $t('mission.saveLibOverwrite'), value: 'overwrite', primary: true },
-          ],
-        });
-        if (ans == null) return;
-        if (ans === 'overwrite') {
-          const existing = await missionDbGet(id, dbPath);
-          const input = await buildMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '' });
-          const collide = await missionDbFindByHash(input.content_hash, dbPath);
-          if (collide && collide.id !== id) {
-            loadedMissionId.set(collide.id);
-            markMissionSynced('db');
-            statusMessage = $t('mission.saveLibDuplicate');
-            return;
-          }
-          await missionDbUpdate(id, input, dbPath);
-          loadedMissionId.set(id);
-          markMissionSynced('db');
-          void missionDbGeocode(id, lang, dbPath).catch(() => {});
-          statusMessage = $t('mission.saveLibUpdated');
-          return;
-        }
-      }
-
-      const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
-      if (!res) return;
-      const input = await buildMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes });
-      const newId = await missionDbSave(input, dbPath);
-      loadedMissionId.set(newId);
-      markMissionSynced('db');
-      void missionDbGeocode(newId, lang, dbPath).catch(() => {});
-      statusMessage = $t('mission.saveLibSaved');
+      const target = editorFor('inav').libraryTarget(scope);
+      if (target.empty) return;
+      const { status } = await saveToLibrary(target, saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
+      const key = saveStatusKey(status);
+      if (key) statusMessage = $t(key);
     } catch (e) {
       statusMessage = $t('mission.saveLibFailed', { values: { error: String(e) } });
     }

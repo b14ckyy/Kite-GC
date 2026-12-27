@@ -14,7 +14,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { t, locale } from 'svelte-i18n';
   import {
-    arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduLoadedMissionId,
+    arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode,
     arduMissionClear, arduSelectWpSingle, arduToggleWpSelection, arduSelectWpRange,
     arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced,
     arduMissionFlags, arduMissionModified, downloadArduMissionFromFc, uploadArduMissionToFc,
@@ -23,7 +23,7 @@
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     serializeWaypointFile, arduFileHome, parseWaypoints, waypointsHomePosition, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
     type ArduWaypoint,
-    arduTempEditWp, arduWpListPick, arduLibraryHome,
+    arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
   import { missionTransfer } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdParams, paramValue, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
@@ -37,12 +37,12 @@
   import { activeVehicleId } from '$lib/stores/vehicles';
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { missionManagerOpen } from '$lib/stores/missionManager';
-  import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
-  import { autoMissionName } from '$lib/helpers/missionLibrary';
+  import { computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
+  import { editorFor } from '$lib/stores/missionEditor';
+  import { saveToLibrary, saveStatusKey, type SaveUi } from '$lib/controllers/missionLibrarySave';
   import { arduPosContext, arduItemPos, locatedAtZero } from '$lib/helpers/arduTakeoffAnchor';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
-  import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
   import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
@@ -216,63 +216,18 @@
   // events — file drops arrive as the native `tauri://drag-drop` event, routed in +page.svelte
   // (mission files import from anywhere over the app).
 
-  /** Save the current ArduPilot/PX4 mission to the DB library (dedup by content hash). Mirrors the
-   *  INAV panel's save-to-library: NEW vs OVERWRITE driven by `arduLoadedMissionId`. */
-  async function handleSaveToLibrary() {
-    const wps = get(arduMission);
-    if (wps.length === 0) return;
-    const dbPath = get(settings).flightLogDbPath;
-    const lang = get(locale) ?? 'en';
-    const fmt = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
-    const id = get(arduLoadedMissionId);
-    // Only while the saved mission is still the one on screen: a download can end while a dialog is open.
-    const link = (savedId: number) => {
-      if (get(arduMission) !== wps) return;
-      arduLoadedMissionId.set(savedId);
-      markArduMissionSynced('db', wps);
-    };
-    try {
-      if (id != null) {
-        const ans = await confirmDialog.show({
-          title: $t('mission.saveLibUpdateTitle'),
-          message: $t('mission.saveLibUpdateMsg'),
-          buttons: [
-            { label: $t('mission.saveLibNew'), value: 'new' },
-            { label: $t('mission.saveLibOverwrite'), value: 'overwrite', primary: true },
-          ],
-        });
-        if (ans == null) return;
-        if (ans === 'overwrite') {
-          const existing = await missionDbGet(id, dbPath);
-          const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt, home: arduLibraryHome(fmt, wps) });
-          const collide = await missionDbFindByHash(input.content_hash, dbPath);
-          if (collide && collide.id !== id) {
-            link(collide.id);
-            statusMessage = $t('mission.saveLibDuplicate');
-            return;
-          }
-          await missionDbUpdate(id, input, dbPath);
-          link(id);
-          void missionDbGeocode(id, lang, dbPath).catch(() => {});
-          statusMessage = $t('mission.saveLibUpdated');
-          return;
-        }
-      }
+  const saveUi: SaveUi = {
+    confirm: (opts) => confirmDialog.show(opts),
+    askName: (defaultName) => missionSaveDialog.show({ defaultName }),
+  };
 
-      const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: arduLibraryHome(fmt, wps) });
-      const collide = await missionDbFindByHash(input.content_hash, dbPath);
-      if (collide) {
-        link(collide.id);
-        statusMessage = $t('mission.saveLibDuplicate');
-        return;
-      }
-      const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
-      if (!res) return;
-      const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt, home: arduLibraryHome(fmt, wps) });
-      const newId = await missionDbSave(named, dbPath);
-      link(newId);
-      void missionDbGeocode(newId, lang, dbPath).catch(() => {});
-      statusMessage = $t('mission.saveLibSaved');
+  async function handleSaveToLibrary() {
+    const target = editorFor('ardupilot').libraryTarget('screen');
+    if (target.empty) return;
+    try {
+      const { status } = await saveToLibrary(target, saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
+      const key = saveStatusKey(status);
+      if (key) statusMessage = $t(key);
     } catch (e) {
       statusMessage = $t('mission.saveLibFailed', { values: { error: String(e) } });
     }
