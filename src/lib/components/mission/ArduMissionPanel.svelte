@@ -425,6 +425,8 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="miss-dropzone">
     {#if px4ItemAtZero}<div class="top-warn">{$t('arduMission.itemAtZero')}</div>{/if}
+    {#if invalidCount > 0}<div class="top-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
+    {#if px4ReqGap}<div class="top-warn">⚠ {$t(PX4_REQ_KEY[px4ReqGap])}</div>{/if}
     {#if showPatternPanel}
       {#await import('./SurveyPatternPanel.svelte')}
         <div class="wp-empty">{$t('survey.loading')}</div>
@@ -523,8 +525,6 @@
       <Button variant="standard" icon="save" full onclick={handleSaveFile}>{$t('mission.save')}</Button>
     </div>
 
-    {#if invalidCount > 0}<div class="mission-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
-    {#if px4ReqGap}<div class="mission-warn">⚠ {$t(PX4_REQ_KEY[px4ReqGap])}</div>{/if}
     {#if stats.geoCount >= 2 || $missionTransfer || statusMessage}
       <div class="mission-slot">
         {#if stats.geoCount >= 2}
@@ -645,7 +645,6 @@
   .mission-slot > .mission-stats, .mission-slot > .mission-progress, .mission-slot > .mission-status { grid-area: 1 / 1; }
   .mission-stats.covered { visibility: hidden; }
   .mission-progress { padding: 0 6px; }
-  .mission-warn { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
   .mission-stats { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 3px 0; font-size: 12px; color: #9ad0e8; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
   .mission-stats .stat { white-space: nowrap; cursor: default; }
   .mission-summary { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 3px; font-size: 12px; color: #888; flex-wrap: wrap; }
