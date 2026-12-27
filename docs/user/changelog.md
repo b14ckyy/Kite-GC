@@ -62,6 +62,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     - **INAV: an upload in flight could report success although nothing was stored** — INAV ignores waypoints
       while its waypoint mode is active (before 8.0: while armed). **FC Upload** is locked then and says why. [#PRNUM]
+    - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number** — 800 m AMSL became
+      800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. [#PRNUM]
     - **Batch edit: Apply without a change took an undo step** — and emptied the redo history. It does nothing
       now; after removing a waypoint the multi-selection follows the list (ArduPilot / PX4). [#PRNUM]
     - **Mission transfers could overlap** — a second upload or download could start while one was running,

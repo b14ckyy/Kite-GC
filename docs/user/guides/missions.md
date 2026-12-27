@@ -179,8 +179,10 @@ Press **Edit** in the mission toolbar to switch edit mode on, then:
   a marker to move it.
 - **Edit** a waypoint (type, altitude, parameters) in its popup or in the list. The **trash can**
   buttons in the popup remove the waypoint or one of its modifiers.
-- **Reorder** with **▲ / ▼** in the waypoint editor. On ArduPilot / PX4 you can also drag a row in the
-  list; the waypoint moves together with its modifiers.
+- **Reorder** with **▲ / ▼** in the waypoint editor; the waypoint moves together with its modifiers.
+- **Switch the altitude reference** of a waypoint (or of a selection in the batch editor) and Kite
+  converts the number, so the waypoint stays at the same height, on every flight stack. Without the
+  terrain data it needs for that, the reference changes and the number is kept.
 - **Undo / redo** with **Ctrl+Z** / **Ctrl+Y** (or **Ctrl+Shift+Z**); **clear** removes the whole
   mission.
 - **Survey patterns** fill an area for you, see [below](#survey-patterns).
