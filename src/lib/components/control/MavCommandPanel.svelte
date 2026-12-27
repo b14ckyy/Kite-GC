@@ -445,7 +445,7 @@
     {#if feedback}
       <div class="cc-feedback" class:ok={feedback.ok} class:err={!feedback.ok}>
         <span class="cc-fb-action">{actionLabel(feedback.action)}</span>
-        <span class="cc-fb-msg">{feedback.ok ? $t('control.ack.ok') : feedback.message}</span>
+        <span class="cc-fb-msg">{feedback.ok ? (feedback.message || $t('control.ack.ok')) : feedback.message}</span>
       </div>
     {/if}
   {/snippet}
