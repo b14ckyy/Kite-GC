@@ -181,7 +181,7 @@ pub fn upload(
         if Instant::now() > deadline {
             return Err("Upload timed out waiting for FC".into());
         }
-        match recv_own(rx, mission_type, ITEM_TIMEOUT) {
+        match recv_own(rx, mission_type, ITEM_TIMEOUT, true) {
             Ok(MavMessage::MISSION_REQUEST_INT(req)) => {
                 respond_item(cmd_tx, req.seq, waypoints, fc_sysid, reserve_home, mission_type, px4)?;
                 last_requested |= req.seq + 1 == count;
@@ -256,7 +256,7 @@ pub fn clear(target: &MavTarget, mission_type: MavMissionType) -> Result<(), Str
         mission_type,
     }))?;
 
-    match recv_own(&session.rx, mission_type, ITEM_TIMEOUT) {
+    match recv_own(&session.rx, mission_type, ITEM_TIMEOUT, true) {
         Ok(MavMessage::MISSION_ACK(ack)) => {
             if ack.mavtype == MavMissionResult::MAV_MISSION_ACCEPTED {
                 Ok(())
@@ -343,18 +343,19 @@ fn mission_type_of(msg: &MavMessage) -> Option<MavMissionType> {
     }
 }
 
-/// Next message of this transfer within `timeout`. ArduPilot and PX4 stamp every MAVLink 2 reply with the
-/// transfer's `mission_type`, so another type is a late frame of the previous transfer. Passed regardless:
-/// a MAVLink 1 frame (no type field) and a rejecting MISSION_ACK typed MISSION (PX4 refuses with type 0).
+/// Next message of this transfer within `timeout`. ArduPilot and PX4 stamp a MAVLink 2 reply with the
+/// transfer's `mission_type`; another type belongs to another transfer. Passed regardless: a MAVLink 1 frame
+/// (no type field) and, for an upload or clear (`type0_refusal`), a non-accepted ACK typed MISSION (PX4).
 fn recv_own(
     rx: &mpsc::Receiver<MissionFrame>,
     mission_type: MavMissionType,
     timeout: Duration,
+    type0_refusal: bool,
 ) -> Result<MavMessage, mpsc::RecvTimeoutError> {
     let deadline = Instant::now() + timeout;
     loop {
         let (msg, version) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))?;
-        let rejection = matches!(&msg, MavMessage::MISSION_ACK(a)
+        let rejection = type0_refusal && matches!(&msg, MavMessage::MISSION_ACK(a)
             if a.mavtype != MavMissionResult::MAV_MISSION_ACCEPTED
                 && a.mission_type == MavMissionType::MAV_MISSION_TYPE_MISSION);
         match mission_type_of(&msg) {
@@ -366,8 +367,8 @@ fn recv_own(
     }
 }
 
-/// A refusal instead of the list: ArduPilot answers a fence or rally request on a MAVLink 1 port with
-/// MAV_MISSION_UNSUPPORTED ("Need mavlink2 for item transfer").
+/// A refusal instead of the list or an item: ArduPilot answers a fence or rally request on a MAVLink 1 port
+/// with MAV_MISSION_UNSUPPORTED ("Need mavlink2 for item transfer").
 fn rejected_download(result: MavMissionResult) -> String {
     format!("FC rejected download: {:?}", result)
 }
@@ -383,7 +384,7 @@ fn wait_for_count(
         if remaining.is_zero() {
             return Err("Timeout waiting for MISSION_COUNT from FC".into());
         }
-        match recv_own(rx, mission_type, remaining) {
+        match recv_own(rx, mission_type, remaining, false) {
             Ok(MavMessage::MISSION_COUNT(mc)) => return Ok(mc.count),
             Ok(MavMessage::MISSION_ACK(a)) if a.mavtype != MavMissionResult::MAV_MISSION_ACCEPTED => {
                 return Err(rejected_download(a.mavtype));
@@ -411,7 +412,7 @@ fn wait_for_item(
         if remaining.is_zero() {
             return Err(format!("Timeout waiting for MISSION_ITEM_INT seq={}", expected_seq));
         }
-        match recv_own(rx, mission_type, remaining) {
+        match recv_own(rx, mission_type, remaining, false) {
             Ok(MavMessage::MISSION_ITEM_INT(item)) if item.seq == expected_seq => {
                 return Ok(item_to_wp(&item));
             }
@@ -1466,6 +1467,21 @@ mod fake_link_tests {
 
         assert_eq!(wps.iter().map(|w| w.command).collect::<Vec<_>>(), vec![5003, 5000]);
         assert_eq!(count_sent(&end.gcs, REQ_INT::ID), 2);
+        assert_clean(&end);
+    }
+
+    #[test]
+    fn fence_download_ignores_a_mavlink2_refusal_typed_mission() {
+        // ArduPilot stamps a refusal with the request's type: this one belongs to another transfer.
+        let fc = Fc {
+            inject: late(MISSION_REQUEST_LIST_DATA::ID, vec![Fake::ack(MavMissionResult::MAV_MISSION_DENIED, MISSION)]),
+            ..Fc::default()
+        }.with(FENCE, fence2());
+        let (t, link) = spawn(fc);
+        let wps = download(&t, false, FENCE, |_, _| {}).expect("the fence, not the stray refusal");
+        let end = link.finish(t);
+
+        assert_eq!(wps.len(), 2);
         assert_clean(&end);
     }
 
