@@ -55,10 +55,11 @@ export async function missionContentHash(wps: Waypoint[]): Promise<string> {
  *  `imported` (just added by a `.kflight` import) is merged into that entry instead. */
 export async function rehashLibraryMissions(dbPath: string, imported?: ReadonlySet<number>): Promise<void> {
   // Oldest first, imported rows last (they carry the file's date): of two entries that end up with one hash,
-  // the library's own takes it.
+  // the library's own takes it. ArduPilot / PX4 before INAV: theirs is computed at once, an INAV row may wait
+  // for a terrain tile, and a save in between would not find a row still under its old hash.
   const rows = (await missionDbList(dbPath)).reverse();
-  const late = (id: number) => (imported?.has(id) ? 1 : 0);
-  for (const m of rows.sort((a, b) => late(a.id) - late(b.id))) {
+  const rank = (m: { id: number; format: string }) => (m.format === 'inav' ? 2 : 0) + (imported?.has(m.id) ? 1 : 0);
+  for (const m of rows.sort((a, b) => rank(a) - rank(b))) {
     if (m.format !== 'inav' && m.format !== 'ardupilot' && m.format !== 'px4') continue;
     let wps: unknown;
     try {
