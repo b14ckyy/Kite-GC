@@ -31,6 +31,7 @@
   import BatchRow from './BatchRow.svelte';
 
   const firmware = $derived($autopilotSystem === 'px4' ? 'px4' : 'ardupilot');
+  const units = $derived($settings.interface);
   // Same modifier set as the single-waypoint editor's "+ Add modifier" (includes Change Speed, servo,
   // relay, camera, delay …) — flattened to ids for the picker dropdown.
   const actionCmds = $derived(
@@ -194,9 +195,10 @@
     >
       <UnitStepper
         kind="altitude"
-        settings={$settings.interface}
+        settings={units}
         bind:value={altM}
         min={0}
+        displayStep={1}
         decimals={0}
         allowEmpty
         placeholder="---"
@@ -204,7 +206,7 @@
       />
     </BatchRow>
     <BatchRow label={$t('batch.relAlt')}>
-      <UnitStepper kind="altitude" settings={$settings.interface} bind:value={relM} decimals={0} disabled={busy} />
+      <UnitStepper kind="altitude" settings={units} bind:value={relM} displayStep={1} decimals={0} disabled={busy} />
     </BatchRow>
 
     <div class="bp-action">
