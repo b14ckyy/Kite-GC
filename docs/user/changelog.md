@@ -890,6 +890,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       save dialog still open, the saved entry stayed linked to the downloaded mission and the next save offered to overwrite it. [#477]
     - **ArduPilot / PX4: the replay of a recorded flight never showed its active waypoint** — a flight recorded
       over MAVLink stored no waypoint number, so there was nothing to highlight. New recordings carry it. [#479]
+    - **PX4: the active waypoint was one behind** — the mode widget and the highlight on the map showed the
+      waypoint before the one the aircraft was flying to. PX4 counts its mission items from 0. [#480]
+    - **PX4: "Set WP" and "Restart Mission" did nothing** — PX4 does not take the command Kite sent for them.
+      It gets the matching message now. [#480]
 
     **Removed**
 
@@ -1359,3 +1363,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#474]: https://github.com/b14ckyy/Kite-GC/pull/474
 [#477]: https://github.com/b14ckyy/Kite-GC/pull/477
 [#479]: https://github.com/b14ckyy/Kite-GC/pull/479
+[#480]: https://github.com/b14ckyy/Kite-GC/pull/480
