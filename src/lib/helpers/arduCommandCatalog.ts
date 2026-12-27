@@ -98,11 +98,9 @@ export const CMD = {
   JUMP_TAG: 600, DO_JUMP_TAG: 601, DO_GIMBAL_MANAGER_PITCHYAW: 1000, DO_VTOL_TRANSITION: 3000,
 } as const;
 
-// MAV_CMDs PX4 accepts in a mission, each one a case of `parse_mavlink_mission_item` in PX4's
-// `mavlink_mission.cpp` (1.15.4, 1.16.2, 1.18.0); anything else gets MAV_MISSION_UNSUPPORTED at upload, so
-// this set stays tight. No DO_SET_SERVO: PX4 takes DO_SET_ACTUATOR instead. DO_AUTOTUNE_ENABLE is in the
-// parser from 1.18 on. One interpreter for all airframes: the VTOL commands are offered for every PX4
-// vehicle, a soft warning flags them on a non-VTOL one.
+// MAV_CMDs PX4's `parse_mavlink_mission_item` has a case for; anything else is refused as
+// MAV_MISSION_UNSUPPORTED at upload. No DO_SET_SERVO (PX4 has DO_SET_ACTUATOR); DO_AUTOTUNE_ENABLE from 1.18.
+// One set for all airframes: a VTOL command gets a soft warning on a non-VTOL vehicle.
 const PX4_COMMANDS = new Set<number>([
   CMD.NAV_WAYPOINT, CMD.NAV_LOITER_UNLIM, CMD.NAV_LOITER_TIME, CMD.NAV_LOITER_TO_ALT,
   CMD.NAV_TAKEOFF, CMD.NAV_LAND, CMD.NAV_RETURN_TO_LAUNCH, CMD.NAV_DELAY,

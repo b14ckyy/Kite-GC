@@ -50,8 +50,8 @@ export async function missionContentHash(wps: Waypoint[]): Promise<string> {
   return sha256Hex(hashWaypoints(resolved));
 }
 
-/** Entries hashed by an older rule (INAV: the AGL form; ArduPilot: the planner's values instead of the
- *  stored form) are found by exactly that hash and re-hashed. One that cannot be (no terrain, or another
+/** Entries hashed by an older rule (INAV: the AGL form; ArduPilot / PX4: the planner's values instead of
+ *  the stored form) are found by exactly that hash and re-hashed. One that cannot be (no terrain, or another
  *  entry already holds the new hash) keeps its old hash and is tried again on the next run. */
 export async function rehashLibraryMissions(dbPath: string): Promise<void> {
   // Oldest first: when two entries end up with one hash, the original takes it, not the later copy.

@@ -543,7 +543,6 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
 }
 
 // ── Upload framing ────────────────────────────────────────────────────
-export { framesForUpload };
 
 /** What a MISSION upload sends: to ArduPilot the stored form, so the FC holds exactly what the identity
  *  compares (the planner keeps its own values); to PX4 the planner's values. `cls` must be the FC's
