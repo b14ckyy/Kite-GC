@@ -76,7 +76,9 @@ for the next waypoint. Kite shows the take-off where it will happen:
 | **Armed** | the green **H** home marker stands for the take-off; the path starts there |
 
 A take-off later in the mission, after a landing, is shown at the item before it. In the 3D view a
-take-off is drawn at its climb altitude above that spot.
+take-off is drawn at its climb altitude above that spot. The same goes for any other item **without a
+position** (0°/0°), such as a landing or a loiter "where the aircraft is": ArduPilot does it in place, so
+Kite shows it at the item before it.
 
 A mission **without** a take-off has an orange **L** marker as its start point while you plan offline.
 Kite places it at the flight controller's home, else at the first waypoint; drag it to where you launch.
@@ -85,9 +87,9 @@ Turning a waypoint into the mission's take-off puts it on the start point. Offli
 
 **PX4 is different:** a PX4 multicopter flies to the take-off item after the climb, so there the take-off
 stays an ordinary waypoint with coordinates. When the planner goes from ArduPilot to PX4, the take-off
-takes the place of the start point, and Kite reminds you to check where it sits. A take-off **without a
-position** (0°/0°, as some ground stations save it) is shown at 0°/0° and the mission panel warns about it:
-PX4 would fly there after the climb. Give it coordinates in the waypoint editor.
+takes the place of the start point, and Kite reminds you to check where it sits. PX4 knows no item **without a
+position**: a take-off or waypoint at 0°/0°, as some ground stations save it, is shown at 0°/0° and the
+mission panel warns about it, because PX4 would fly there. Give it coordinates in the waypoint editor.
 
 ## Altitudes
 
