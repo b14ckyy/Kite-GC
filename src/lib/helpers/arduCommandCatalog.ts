@@ -98,17 +98,15 @@ export const CMD = {
   JUMP_TAG: 600, DO_JUMP_TAG: 601, DO_GIMBAL_MANAGER_PITCHYAW: 1000, DO_VTOL_TRANSITION: 3000,
 } as const;
 
-// MAV_CMDs PX4 accepts in a mission. Verified against the PX4 docs ("Mission Mode" supported-command
-// list) + the authoritative source `MavlinkMissionManager::parse_mavlink_mission_item` in
-// firmware/src/modules/mavlink/mavlink_mission.cpp. PX4 implements a smaller, standard subset than
-// ArduPilot (no JUMP_TAG, no extra LOITER variants, no relay/parachute/fence/condition commands) and
-// has no per-vehicle command split — one interpreter for all airframes. The VTOL commands are offered
-// for any PX4 airframe; a soft-warning at connect flags them on a non-VTOL vehicle (mirrors ArduPilot).
-// PX4 rejects unsupported commands at upload (mission feasibility checker), so this set must stay tight.
+// MAV_CMDs PX4 accepts in a mission, each one a case of `parse_mavlink_mission_item` in PX4's
+// `mavlink_mission.cpp` (1.15.4, 1.16.2, 1.18.0); anything else gets MAV_MISSION_UNSUPPORTED at upload, so
+// this set stays tight. No DO_SET_SERVO: PX4 takes DO_SET_ACTUATOR instead. DO_AUTOTUNE_ENABLE is in the
+// parser from 1.18 on. One interpreter for all airframes: the VTOL commands are offered for every PX4
+// vehicle, a soft warning flags them on a non-VTOL one.
 const PX4_COMMANDS = new Set<number>([
   CMD.NAV_WAYPOINT, CMD.NAV_LOITER_UNLIM, CMD.NAV_LOITER_TIME, CMD.NAV_LOITER_TO_ALT,
   CMD.NAV_TAKEOFF, CMD.NAV_LAND, CMD.NAV_RETURN_TO_LAUNCH, CMD.NAV_DELAY,
-  CMD.DO_JUMP, CMD.DO_CHANGE_SPEED, CMD.DO_SET_HOME, CMD.DO_SET_SERVO, CMD.DO_LAND_START,
+  CMD.DO_JUMP, CMD.DO_CHANGE_SPEED, CMD.DO_SET_HOME, CMD.DO_LAND_START,
   CMD.DO_SET_ROI_LOCATION, CMD.DO_SET_ROI_NONE, CMD.DO_DIGICAM_CONTROL, CMD.DO_SET_CAM_TRIGG_DIST,
   CMD.DO_GIMBAL_MANAGER_PITCHYAW, CMD.DO_AUTOTUNE_ENABLE,
   CMD.NAV_VTOL_TAKEOFF, CMD.NAV_VTOL_LAND, CMD.DO_VTOL_TRANSITION,
