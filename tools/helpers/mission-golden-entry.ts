@@ -195,9 +195,10 @@ async function arduCase(name: string, text: string, fx: ArduFixture): Promise<Se
     vehicleClass: fx.vehicleClass,
     home: arduEffectiveStart(wps, start),
   });
+  const METRIC = { altitudeUnit: 'm', distanceUnit: 'metric', speedUnit: 'ms', verticalSpeedUnit: 'ms' } as const;
   out.arduWpDetailLines = {
-    ardupilot: wps.map((w) => detailText(arduWpDetailLines(w, stubT, 'ardupilot', fx.vehicleClass))),
-    px4: wps.map((w) => detailText(arduWpDetailLines(w, stubT, 'px4', fx.vehicleClass))),
+    ardupilot: wps.map((w) => detailText(arduWpDetailLines(w, stubT, 'ardupilot', fx.vehicleClass, METRIC))),
+    px4: wps.map((w) => detailText(arduWpDetailLines(w, stubT, 'px4', fx.vehicleClass, METRIC))),
   };
   out.arduToInavIndexed = arduToInavIndexed(wps);
   return out;
