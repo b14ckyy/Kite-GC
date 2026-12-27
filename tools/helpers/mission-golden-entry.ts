@@ -38,6 +38,7 @@ import {
   jumpTargetDisplayNum, jumpTargetFromDisplayNum,
 } from '$lib/helpers/missionGeometry';
 import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionRoute';
+import { px4RequirementUnmet } from '$lib/helpers/px4MissionRequirement';
 import { storeSequences } from './mission-golden-stores';
 
 type Section = Record<string, unknown>;
@@ -417,6 +418,23 @@ function arduRoute(): Section {
   return out;
 }
 
+// A land as the first item and an RTL at the end count as no landing; 6 and null are unknown values.
+function px4Requirement(): Section {
+  const lists: Record<string, ArduWaypoint[]> = {
+    empty: [],
+    'take-off only': [item(22, ...RA, 30), item(16, ...RB, 60)],
+    'VTOL take-off only': [item(84, ...RA, 30), item(16, ...RB, 60)],
+    'landing only': [item(16, ...RA, 60), item(21, ...RB, 0)],
+    'landing as the first item': [item(21, ...RA, 0), item(16, ...RB, 60)],
+    'take-off and landing': [item(22, ...RA, 30), item(16, ...RB, 60), item(21, ...RC, 0)],
+    'take-off and VTOL landing': [item(84, ...RA, 30), item(16, ...RB, 60), item(85, ...RC, 0)],
+    'take-off, ends with RTL': [item(22, ...RA, 30), item(16, ...RB, 60), item(20, 0, 0, 0)],
+  };
+  return Object.fromEntries(Object.entries(lists).map(([k, wps]) => [
+    k, Object.fromEntries([0, 1, 2, 3, 4, 5, 6, null].map((req) => [String(req), px4RequirementUnmet(req, wps)])),
+  ]));
+}
+
 const inavWp = (number: number, action: WpAction, lat: number, lon: number, altitude: number, flag = 0): Waypoint => ({
   number, action, lat, lon, altitude, p1: 0, p2: 0, p3: 0, flag,
 });
@@ -601,6 +619,7 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   out['(ardu-stored-form)'] = storedFormEdges();
   out['(ardu-anchor)'] = arduAnchor();
   out['(ardu-route)'] = arduRoute();
+  out['(px4-requirement)'] = px4Requirement();
   out['(inav-route)'] = inavRoute();
   out['(ardu-group-move)'] = arduGroupMove();
   out['(ardu-wpl-edges)'] = wplEdges(read('mp-style.waypoints'));

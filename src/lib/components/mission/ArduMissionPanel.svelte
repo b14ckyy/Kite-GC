@@ -42,6 +42,8 @@
   import { saveToLibrary, saveStatusKey, type SaveUi } from '$lib/controllers/missionLibrarySave';
   import { downloadToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
   import { arduPosContext, arduItemPos, locatedAtZero } from '$lib/helpers/arduTakeoffAnchor';
+  import { px4RequirementUnmet, type Px4RequirementGap } from '$lib/helpers/px4MissionRequirement';
+  import { px4TakeoffLandReq } from '$lib/controllers/vehicleControl';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
@@ -166,6 +168,14 @@
 
   // FC transfers need a MAVLink link to ArduPilot/PX4 — not an INAV MSP-over-MAVLink link.
   const isMavlinkConnected = $derived(linkIsArduPilot(currentConn));
+
+  const PX4_REQ_KEY: Record<Px4RequirementGap, string> = {
+    takeoff: 'arduMission.px4NeedsTakeoff',
+    landing: 'arduMission.px4NeedsLanding',
+    both: 'arduMission.px4NeedsTakeoffAndLanding',
+    pair: 'arduMission.px4NeedsPair',
+  };
+  const px4ReqGap = $derived(currentSystem === 'px4' && isMavlinkConnected ? px4RequirementUnmet($px4TakeoffLandReq, currentMission) : null);
 
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubConn(); unsubVehicle(); unsubSystem(); });
 
@@ -508,6 +518,7 @@
 
     {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
     {#if invalidCount > 0}<div class="mission-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
+    {#if px4ReqGap}<div class="mission-warn">⚠ {$t(PX4_REQ_KEY[px4ReqGap])}</div>{/if}
     {#if stats.geoCount >= 2 || $missionTransfer}
       <div class="mission-slot">
         {#if stats.geoCount >= 2}
