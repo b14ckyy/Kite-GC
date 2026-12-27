@@ -888,6 +888,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       keeps for the selected vehicle type, and a timed loiter has a direction instead. PX4 is unchanged. [#473]
     - **ArduPilot / PX4: Save to library while a download finishes** — when a mission download ended with the
       save dialog still open, the saved entry stayed linked to the downloaded mission and the next save offered to overwrite it. [#477]
+    - **ArduPilot / PX4: the replay of a recorded flight never showed its active waypoint** — a flight recorded
+      over MAVLink stored no waypoint number, so there was nothing to highlight. New recordings carry it. [#479]
 
     **Removed**
 
@@ -1356,3 +1358,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#473]: https://github.com/b14ckyy/Kite-GC/pull/473
 [#474]: https://github.com/b14ckyy/Kite-GC/pull/474
 [#477]: https://github.com/b14ckyy/Kite-GC/pull/477
+[#479]: https://github.com/b14ckyy/Kite-GC/pull/479
