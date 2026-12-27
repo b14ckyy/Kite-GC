@@ -21,10 +21,13 @@
   } from '$lib/helpers/arduCommandCatalog';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import type { ArduAction } from '$lib/stores/surveyPattern.svelte';
-  import NumberStepper from '$lib/components/NumberStepper.svelte';
+  import { settings } from '$lib/stores/settings';
+  import { isBaseUnit } from '$lib/utils/units';
+  import UnitStepper from '$lib/components/UnitStepper.svelte';
   import SurveyArduAction from '$lib/components/mission/SurveyArduAction.svelte';
 
   const firmware = $derived($autopilotSystem === 'px4' ? 'px4' : 'ardupilot');
+  const units = $derived($settings.interface);
   // Same modifier set as the single-waypoint editor's "+ Add modifier" (includes Change Speed, servo,
   // relay, camera, delay …) — flattened to ids for the picker dropdown.
   const actionCmds = $derived(
@@ -174,9 +177,11 @@
       // Altitude: relative delta wins if given, else absolute set (frames must be uniform).
       const relDelta = !Number.isNaN(relM) && relM !== 0 ? relM : 0;
       const absChanged = !frameMixed && !Number.isNaN(altM) && altM !== initAlt;
+      // Entered in feet: the result to centimetres, so 100 ft stays 100 ft.
+      const cm = (m: number) => isBaseUnit('altitude', units) ? m : Math.round(m * 100) / 100;
       for (const { i, wp } of targets) {
-        if (relDelta !== 0) arduUpdateWp(i, { ...wp, alt: wp.alt + relDelta });
-        else if (absChanged) arduUpdateWp(i, { ...wp, alt: altM });
+        if (relDelta !== 0) arduUpdateWp(i, { ...wp, alt: cm(wp.alt + relDelta) });
+        else if (absChanged) arduUpdateWp(i, { ...wp, alt: cm(altM) });
       }
       // Action append (after the alt edits → indices unchanged; append shifts indices last).
       if (pendingAction) { appendAction(pendingAction, selAnchors); structural = true; }
@@ -207,12 +212,13 @@
     {#if locWps.length}
       <div class="bp-row">
         <span class="bp-label">{$t('missionLayer.alt')}</span>
-        <NumberStepper
+        <UnitStepper
+          kind="altitude"
+          settings={units}
           bind:value={altM}
           min={0}
-          step={1}
+          displayStep={1}
           decimals={0}
-          unit="m"
           allowEmpty
           placeholder="---"
           disabled={frameMixed || busy}
@@ -226,7 +232,7 @@
       {/if}
       <div class="bp-row">
         <span class="bp-label">{$t('batch.relAlt')}</span>
-        <NumberStepper bind:value={relM} step={1} decimals={0} unit="m" disabled={busy} />
+        <UnitStepper kind="altitude" settings={units} bind:value={relM} displayStep={1} decimals={0} disabled={busy} />
       </div>
 
       <div class="bp-action">

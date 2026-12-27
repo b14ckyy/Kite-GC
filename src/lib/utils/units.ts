@@ -4,6 +4,7 @@
 import type {
   AltitudeUnit,
   DistanceUnit,
+  InterfaceSettings,
   SpeedUnit,
   TemperatureUnit,
   VerticalSpeedUnit,
@@ -107,6 +108,46 @@ export function toSpeedMs(value: number, unit: SpeedUnit): number {
     default:
       return value;
   }
+}
+
+export function toVerticalSpeedMs(value: number, unit: VerticalSpeedUnit): number {
+  return unit === 'fts' ? value / 3.280839895 : value;
+}
+
+/** What an edited value is: picks the interface unit that applies. Lengths stay in m / ft. */
+export type UnitKind = 'altitude' | 'length' | 'speed' | 'vspeed';
+export type KindUnits = Pick<InterfaceSettings, 'altitudeUnit' | 'distanceUnit' | 'speedUnit' | 'verticalSpeedUnit'>;
+
+export function convertKind(base: number, kind: UnitKind, u: KindUnits): ConvertedValue {
+  if (kind === 'altitude') return convertAltitude(base, u.altitudeUnit);
+  if (kind === 'length') return convertLength(base, u.distanceUnit);
+  if (kind === 'speed') return convertSpeed(base, u.speedUnit);
+  return convertVerticalSpeed(base, u.verticalSpeedUnit);
+}
+
+export function isBaseUnit(kind: UnitKind, u: KindUnits): boolean {
+  if (kind === 'altitude') return u.altitudeUnit === 'm';
+  if (kind === 'length') return u.distanceUnit === 'metric';
+  if (kind === 'speed') return u.speedUnit === 'ms';
+  return u.verticalSpeedUnit === 'ms';
+}
+
+/** A stored value (m, m/s) for an input field: in another unit rounded to `decimals`, in the base unit untouched. */
+export function displayKind(base: number, kind: UnitKind, u: KindUnits, decimals: number): number {
+  if (isBaseUnit(kind, u)) return base;
+  const f = 10 ** decimals;
+  return Math.round(convertKind(base, kind, u).value * f) / f;
+}
+
+/** An entered value back to m / m/s, rounded to centimetres; in the base unit untouched. */
+export function fromDisplayKind(value: number, kind: UnitKind, u: KindUnits): number {
+  if (isBaseUnit(kind, u)) return value;
+  const base =
+    kind === 'altitude' ? toAltitudeM(value, u.altitudeUnit)
+    : kind === 'length' ? toLengthM(value, u.distanceUnit)
+    : kind === 'speed' ? toSpeedMs(value, u.speedUnit)
+    : toVerticalSpeedMs(value, u.verticalSpeedUnit);
+  return Math.round(base * 100) / 100;
 }
 
 export function toTemperatureC(value: number, unit: TemperatureUnit): number {

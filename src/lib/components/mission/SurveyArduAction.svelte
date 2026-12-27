@@ -12,8 +12,10 @@
   import { t } from 'svelte-i18n';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import {
-    CMD, cmdName, cmdParams, cmdDefaultParams, cmdSupportedByPx4, type ParamSpec,
+    CMD, cmdName, cmdParams, cmdDefaultParams, cmdSupportedByPx4, paramDisplay, paramFromDisplay, paramDisplayRange, paramUnit,
+    type ParamSpec,
   } from '$lib/helpers/arduCommandCatalog';
+  import { settings } from '$lib/stores/settings';
   import type { ArduAction } from '$lib/stores/surveyPattern.svelte';
 
   let { label, value = null, firmware = 'ardupilot', commands, onchange }: {
@@ -33,18 +35,30 @@
   ];
   const options = $derived((commands ?? ACTION_CMDS).filter((id) => firmware !== 'px4' || cmdSupportedByPx4(id)));
 
-  // Local working copy — synced from the value prop, emitted on every edit.
+  // A derived: `settings` also changes with every map pan, which must not reset a field being typed in.
+  const units = $derived($settings.interface);
+  // Local working copy, synced from the value prop and emitted on every edit. `shown` is the steppers'
+  // mirror in the user's units, `params` holds the stored values.
   let cmd = $state(0);
   let params = $state<[number, number, number, number]>([0, 0, 0, 0]);
+  let shown = $state<number[]>([0, 0, 0, 0]);
   $effect(() => {
-    cmd = value?.command ?? 0;
-    params = value ? [value.param1, value.param2, value.param3, value.param4] : [0, 0, 0, 0];
+    const c = value?.command ?? 0;
+    const p: [number, number, number, number] = value ? [value.param1, value.param2, value.param3, value.param4] : [0, 0, 0, 0];
+    const d = c ? cmdParams(c, firmware, null) : undefined;
+    cmd = c;
+    params = p;
+    shown = p.map((v, k) => { const s = d?.[(k + 1) as 1 | 2 | 3 | 4]; return s ? paramDisplay(s, v, units) : v; });
   });
 
   // Action commands keep the same params on every ArduPilot vehicle class.
   const def = $derived(cmd ? cmdParams(cmd, firmware, null) : undefined);
   const paramIdx = $derived(def ? ([1, 2, 3, 4] as const).filter((i) => def[i]) : []);
   const spec = (i: number): ParamSpec | undefined => def?.[i as 1 | 2 | 3 | 4];
+  function onParamChange(i: number, s: ParamSpec) {
+    params[i - 1] = paramFromDisplay(s, shown[i - 1], units);
+    emit();
+  }
 
   function emit() {
     onchange(cmd ? { command: cmd, param1: params[0], param2: params[1], param3: params[2], param4: params[3] } : null);
@@ -88,15 +102,17 @@
               </select>
             </label>
           {:else}
+            {@const unit = paramUnit(s, units)}
+            {@const range = paramDisplayRange(s, units)}
             <div class="aa-row">
-              <span class="aa-pl">{s.label}{s.units ? ` (${s.units})` : ''}</span>
+              <span class="aa-pl">{s.label}{unit ? ` (${unit})` : ''}</span>
               <NumberStepper
-                bind:value={params[i - 1]}
-                min={s.min ?? -Infinity}
-                max={s.max ?? Infinity}
+                bind:value={shown[i - 1]}
+                min={range.min ?? -Infinity}
+                max={range.max ?? Infinity}
                 step={1}
                 decimals={s.decimals ?? 0}
-                onchange={emit}
+                onchange={() => onParamChange(i, s)}
               />
             </div>
           {/if}

@@ -26,11 +26,11 @@
     missionForUpload, arduFcVehicleClass, arduTempEditWp, arduWpListPick, withArduFcTransfer,
   } from '$lib/stores/missionArdupilot';
   import { onMissionDownloadProgress, onMissionUploadProgress } from '$lib/stores/mission';
-  import { cmdName, cmdShort, cmdHasLocation, cmdParams, paramValue, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+  import { cmdName, cmdShort, cmdHasLocation, cmdParams, paramValue, paramDisplay, paramUnit, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
   import { requestMapAccess } from '$lib/stores/panelYield';
-  import { arduWpDetailLines } from '$lib/helpers/missionWpDetails';
+  import { arduWpDetailLines, arduAltShort } from '$lib/helpers/missionWpDetails';
   import { frameMissionOnMap, focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { connection, linkIsArduPilot } from '$lib/stores/connection';
   import { settings } from '$lib/stores/settings';
@@ -414,8 +414,9 @@
     return `${stats.hasUnlimitedHold ? '≥ ' : ''}${fmtDuration(stats.estTimeS)}`;
   });
 
+  const units = $derived($settings.interface);
   function formatAltShort(wp: ArduWaypoint): string {
-    return cmdHasLocation(wp.command) ? `${wp.alt.toFixed(0)}m ${frameLabel(wp.frame)}` : '—';
+    return cmdHasLocation(wp.command) ? `${arduAltShort(wp.alt, units)} ${frameLabel(wp.frame)}` : '—';
   }
 
   /** Catalog-driven one-line param summary (enum labels / value+unit; non-zero numbers only). */
@@ -430,7 +431,7 @@
       if (spec.advanced) continue;
       const v = paramValue(spec, vals[pidx - 1]);
       if (spec.enumStrings && spec.enumValues) parts.push(enumLabel(spec, v));
-      else if (v !== 0) parts.push(`${v}${spec.units ?? ''}`);
+      else if (v !== 0) parts.push(`${paramDisplay(spec, v, units)}${paramUnit(spec, units) ?? ''}`);
     }
     return parts.slice(0, 3).join(' · ');
   }
@@ -553,7 +554,7 @@
               onclick={() => { const on = $arduTempEditWp !== currentSelIdx; arduTempEditWp.set(on ? currentSelIdx : null); if (on) { requestMapAccess(); focusRowOnMap(currentSelIdx, 'edit'); } }} />
           {/if}
         </div>
-        {#each arduWpDetailLines(wp, $t, currentSystem === 'px4' ? 'px4' : 'ardupilot', currentVehicle) as p}
+        {#each arduWpDetailLines(wp, $t, currentSystem === 'px4' ? 'px4' : 'ardupilot', currentVehicle, units) as p}
           <div class="detail-row"><span class="detail-label">{p.label}</span><span class="detail-value">{p.value}</span></div>
         {/each}
         {#if currentEditing}<div class="detail-hint">{$t('mission.clickMarkerHint')}</div>{/if}
