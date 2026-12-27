@@ -34,6 +34,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       Loiter to Altitude and items without their own position are on the profile, as on the map. [#PRNUM]
     - **One library entry per flight stack** — the same mission saved for ArduPilot and for PX4 is kept as two
       entries, and saving an entry loaded for the other one adds a new entry instead of changing it. [#PRNUM]
+    - **Clear feedback in the mission panel** — saving, loading and clearing are confirmed in a green banner, a
+      refusal or failure shows in amber, in the place of the distance line so nothing moves. [#PRNUM]
     - **Loading asks before it replaces an unsaved mission** — a file, a library entry, a download from the flight
       controller or a logbook flight's mission no longer overwrites one that is saved nowhere: Discard, Save or Cancel. [#PRNUM]
     - **The map shows a mission after every load** — also after the download offered at connect and after
