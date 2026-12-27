@@ -30,6 +30,12 @@ inside the box of the feature release they belong to, so the notes for one relea
       bar's width free on both sides, so the content stays centred when the bar appears. [#433]
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
       mission transfers and the airspace download show a bar in their panel. [#455]
+    - **One planned start point for INAV, ArduPilot and PX4** — it appears with the first waypoint, is saved with
+      the mission, comes back with undo and goes with Clear. Connected with a GPS fix, the vehicle is the reference. [#PRNUM]
+    - **Home is the flight controller's home only** — the planned start point is no longer shown as Home; the
+      Home widget fills once the flight controller reports its home. [#PRNUM]
+    - **PX4 fixed wing: the take-off is a direction** — route, distance and terrain profile start at the start
+      point and go straight to the next waypoint, as PX4 flies it; a dashed line shows the climb-out direction. [#PRNUM]
     - **Terrain profile shows the whole ArduPilot / PX4 route** — spline waypoints, VTOL take-off and landing,
       Loiter to Altitude and items without their own position are on the profile, as on the map. [#PRNUM]
     - **One library entry per flight stack** — the same mission saved for ArduPilot and for PX4 is kept as two
