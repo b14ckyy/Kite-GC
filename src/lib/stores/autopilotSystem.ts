@@ -14,7 +14,7 @@ function coerceSystem(s: string): AutopilotSystem {
   return 'inav';
 }
 
-/** The system of a library row's `format` column. */
+/** Of a library row's `format` column: anything but 'ardupilot' / 'px4' is INAV. */
 export function systemOfFormat(format: string): AutopilotSystem {
   return coerceSystem(format);
 }

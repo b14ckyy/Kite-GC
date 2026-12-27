@@ -72,12 +72,13 @@ export function cancelSystemSwitch(): void {
   _pendingSwitch.set(null);
 }
 
-/** A switch the caller has already asked about: `action` answers a pending question, no dialog shows.
- *  True when `system` is active afterwards (false while a connected FC locks the system). */
+/** A switch the caller has already asked about: `action` answers its own pending question, no dialog shows;
+ *  a question a connect opened stays. True when `system` is active afterwards (false while an FC locks it). */
 export function switchAutopilotSystem(system: AutopilotSystem, action: 'keep' | 'clear' = 'keep'): boolean {
   if (get(autopilotSystem) !== system) {
     setAutopilotSystem(system);
-    if (get(_pendingSwitch)) confirmSystemSwitch(action);
+    const pending = get(_pendingSwitch);
+    if (pending?.trigger === 'manual' && pending.to === system) confirmSystemSwitch(action);
   }
   return get(autopilotSystem) === system;
 }

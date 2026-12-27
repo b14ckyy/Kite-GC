@@ -19,8 +19,6 @@
   let color = $derived(modeColor(primary));
   let modifiers = $derived(telem.flightMode.modifiers);
 
-  // In a MISSION-category mode, show the FC's current target waypoint as "WP N/X"
-  // (N = active waypoint number, X = total waypoints). Only when an active WP number is known.
   let inMission = $derived(modeCategory(primary) === 'mission');
   // X (total): replay → the flown mission's count (linked library mission or Blackbox header); live → the mission
   // on screen of the active editor.

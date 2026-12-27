@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Store sequences of the golden master: drives the exported functions of the INAV and ArduPilot mission
-// stores and of the editor facade, and records each step's published events in order plus the state after it. Module state is shared
-// in the bundle: every sequence starts from a wipe and leaves no vehicle slot behind.
+// stores and of the editor facade, and records each step's published events in order plus the state after
+// it. Module state is shared in the bundle: every sequence starts from a wipe and leaves no slot behind.
 
 import { get, type Readable } from 'svelte/store';
 import {

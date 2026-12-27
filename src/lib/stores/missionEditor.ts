@@ -111,6 +111,16 @@ export function editorFor(system: AutopilotSystem): MissionEditor {
 /** Resolve it reactively: a system switch changes the editor under a component that stays mounted. */
 export const activeEditor: Readable<MissionEditor> = derived(autopilotSystem, (s) => editorFor(s));
 
-export const activeMissionFlags: Readable<SyncFlags> = derived(activeEditor, (e, set) => e.flags.subscribe(set));
+/** Follows `pick(editor)` of the active editor. A value the editor that was left still has queued is dropped:
+ *  svelte runs a queued notification even after its unsubscribe. */
+function ofActive<T>(pick: (e: MissionEditor) => Readable<T>): Readable<T> {
+  return derived(activeEditor, (e, set: (v: T) => void) => {
+    let live = true;
+    const stop = pick(e).subscribe((v) => { if (live) set(v); });
+    return () => { live = false; stop(); };
+  });
+}
 
-export const activeMissionCount: Readable<number> = derived(activeEditor, (e, set) => e.count.subscribe(set));
+export const activeMissionFlags: Readable<SyncFlags> = ofActive((e) => e.flags);
+
+export const activeMissionCount: Readable<number> = ofActive((e) => e.count);
