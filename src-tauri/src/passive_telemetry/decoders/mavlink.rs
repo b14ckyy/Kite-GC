@@ -30,7 +30,7 @@ struct Vehicle {
 pub struct MavlinkDecoder {
     parser: MavParser,
     vehicle: Option<Vehicle>,
-    /// Only read for HEARTBEAT mode decoding, which happens after the lock that sets it.
+    /// Empty until the HEARTBEAT lock: frames before it decode as a non-PX4 vehicle (mode, MISSION_CURRENT numbering).
     fc_variant: String,
     analog: AnalogState,
     batteries: BTreeMap<u8, BatteryInstanceData>,
