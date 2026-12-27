@@ -397,14 +397,6 @@ pub async fn mission_save_file_from_json(
     crate::user_file::with_write_path(&path, |p| std::fs::write(p, &xml).map_err(|e| format!("Failed to save: {e}")))
 }
 
-/// Import mission from MW XML string
-#[tauri::command]
-pub fn mission_import_xml(xml: String, store: State<'_, MissionStore>) -> Result<Mission, String> {
-    let mission = mission_from_xml(&xml)?;
-    store.set(mission.clone());
-    Ok(mission)
-}
-
 /// Save mission to a .mission file (AGL waypoints resolved to AMSL).
 /// `home` is the planning-time launch point [lat, lon], written as <mwp> meta.
 #[tauri::command]
