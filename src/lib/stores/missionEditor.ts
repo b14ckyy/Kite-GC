@@ -12,7 +12,7 @@ import {
   missionDownload, missionLoadFile, type Waypoint,
 } from './mission';
 import {
-  arduMission, arduMissionFlags, arduLoadedMissionId, arduEditorSystem, arduEditMode, arduTempEditWp, arduWipe, arduAdopt,
+  arduMission, arduMissionFlags, arduLoadedMissionId, arduEditorSystem, arduEditMode, arduTempEditWp, arduWipe, arduAdopt, arduReplaceWps,
   knownVehicleClass, markArduMissionSynced, arduLibraryHome, arduVehicleClass, arduContentText, arduMissionModified,
   downloadArduMissionFromFc, type ArduWaypoint, type ArduMissionFile,
 } from './missionArdupilot';
@@ -22,6 +22,7 @@ import { missionDbGet } from './flightlog';
 import { buildMissionInput, findLibraryMission, missionContentHash } from '$lib/helpers/missionLibrary';
 import { buildArduMissionInput, editorVehicleClass } from '$lib/helpers/missionLibraryArdu';
 import { arduMissionKey } from '$lib/helpers/arduStoredForm';
+import { hasArduAgl } from '$lib/helpers/arduAltRef';
 import type { SyncFlags } from '$lib/helpers/missionProvenance';
 import type { LibraryMission, LibraryMissionInput } from './flightlogTypes';
 
@@ -41,6 +42,9 @@ export interface LibraryTarget {
   loadedEntry(dbPath: string): Promise<number | null>;
   /** Library id and DB mark onto the mission on screen, only while that still is the captured one. */
   link(id: number): void;
+  /** Before `link(id)`: an ArduPilot / PX4 entry with AGL items whose resolved copy is on screen replaces it (one
+   *  undo step) and is linked here. 'same': link as usual; 'skip': the mission changed meanwhile, no link. */
+  adoptEntry?(id: number, dbPath: string): Promise<'same' | 'adopted' | 'skip'>;
 }
 
 /** The mission on screen at the end of a flight, a copy. */
@@ -90,6 +94,22 @@ export interface InavMissionEditor extends MissionEditor {
 export interface MavFileOptions {
   /** The library entry that holds this file. */
   libraryId?: number | null;
+  /** That entry's own form (`mavEntryForm`): loaded instead of the file, which holds its AGL items resolved. */
+  entry?: ArduWaypoint[] | null;
+}
+
+/** The waypoints of `row` when they hold AGL items that `wps` has resolved (same identity, another form): shown
+ *  in the entry's form, as on INAV, or a save would write the AMSL copy over the entry. */
+export function mavEntryForm(row: LibraryMission | null, wps: readonly ArduWaypoint[]): ArduWaypoint[] | null {
+  if (!row || row.format === 'inav') return null;
+  let entry: ArduWaypoint[];
+  try {
+    entry = JSON.parse(row.waypoints_json) as ArduWaypoint[];
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(entry) || !hasArduAgl(entry)) return null;
+  return arduMissionKey(entry, row.format, row.vehicle_class) === arduMissionKey(wps, row.format, row.vehicle_class) ? null : entry;
 }
 
 export interface MavMissionEditor extends MissionEditor {
@@ -184,6 +204,15 @@ function mavTarget(
       arduLoadedMissionId.set(id);
       markArduMissionSynced('db', wps);
     },
+    async adoptEntry(id, dbPath) {
+      const entry = mavEntryForm(await missionDbGet(id, dbPath).catch(() => null), wps);
+      if (!entry) return 'same';
+      if (!stillOnScreen()) return 'skip';
+      arduReplaceWps(entry);
+      arduLoadedMissionId.set(id);
+      markArduMissionSynced('db', get(arduMission));
+      return 'adopted';
+    },
   };
 }
 
@@ -250,8 +279,10 @@ const mavEditor: MavMissionEditor = {
   },
   loadFile(file, opts) {
     const libraryId = opts?.libraryId ?? null;
-    arduAdopt(file.wps, { source: 'file', libraryId, home: file.home, vehicleClass: file.vehicleClass });
-    if (libraryId != null) markArduMissionSynced('db', file.wps);
+    // The entry's form is not the file's: marked DB only, as on INAV.
+    const entry = libraryId != null ? opts?.entry ?? null : null;
+    arduAdopt(entry ?? file.wps, { source: entry ? 'db' : 'file', libraryId, home: file.home, vehicleClass: file.vehicleClass });
+    if (libraryId != null && !entry) markArduMissionSynced('db', file.wps);
     frameMissionOnMap();
   },
   endEditing() {

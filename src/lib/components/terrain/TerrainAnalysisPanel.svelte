@@ -42,7 +42,7 @@
     MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
-  import { arduAltRef, withArduRef } from '$lib/helpers/arduAltRef';
+  import { arduAltRef, takeoffAltFloor, withArduRef } from '$lib/helpers/arduAltRef';
   import { convertArduAltM } from '$lib/helpers/altConvert';
   import { cmdIsTakeoff } from '$lib/helpers/arduCommandCatalog';
   import { arduTerrainInput } from '$lib/helpers/arduTerrainInput';
@@ -460,7 +460,7 @@
             const ref = arduAltRef(wp) === 'amsl' ? 'amsl' : 'rel';
             const probe = before.map((w, k) => (k === srcIdx ? withArduRef(w, 'agl', ch.aglValue) : w));
             const alt = await convertArduAltM(probe, srcIdx, ref, ctx);
-            if (alt != null) edits.push({ i: srcIdx, wp: withArduRef(wp, ref, alt) });
+            if (alt != null) edits.push({ i: srcIdx, wp: withArduRef(wp, ref, takeoffAltFloor(wp, alt, interfaceSettings)) });
           }
           // Edited while the take-off heights were converted: the correction is stale.
           if (get(arduMission) === before) {

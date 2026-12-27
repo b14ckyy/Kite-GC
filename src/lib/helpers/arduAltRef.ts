@@ -9,6 +9,7 @@ import {
   MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT, type ArduWaypoint, type MavFrame,
 } from './arduMissionTypes';
 import { cmdHasLocation, cmdIsTakeoff } from './arduCommandCatalog';
+import { fromDisplayKind, type KindUnits } from '$lib/utils/units';
 
 /** `trn`: the firmware's terrain frame, flown from the FC's own terrain data. `agl`: Kite resolves it to AMSL. */
 export type ArduAltRef = 'rel' | 'amsl' | 'agl' | 'trn';
@@ -55,7 +56,14 @@ export function nextArduRef(cur: ArduAltRef, system: 'ardupilot' | 'px4', takeof
   return k < 0 ? 'rel' : cycle[(k + 1) % cycle.length];
 }
 
-export const arduIsTakeoffItem = (w: ArduWaypoint): boolean => cmdIsTakeoff(w.command);
+/** The lowest take-off altitude (m): 1 in the user's unit, as the editor's stepper allows. PX4 rejects a take-off
+ *  at or below 0, Plane ends it at once. */
+export const takeoffMinM = (units: KindUnits): number => fromDisplayKind(1, 'altitude', units);
+
+/** `alt` for item `w`: a take-off is raised to `takeoffMinM`, any other item keeps it (negative is below home). */
+export function takeoffAltFloor(w: ArduWaypoint, alt: number, units: KindUnits): number {
+  return cmdIsTakeoff(w.command) ? Math.max(takeoffMinM(units), alt) : alt;
+}
 
 const REF_FRAME: Readonly<Record<ArduAltRef, MavFrame>> = {
   rel: MAV_FRAME_GLOBAL_RELATIVE_ALT, amsl: MAV_FRAME_GLOBAL, agl: MAV_FRAME_GLOBAL_TERRAIN_ALT, trn: MAV_FRAME_GLOBAL_TERRAIN_ALT,

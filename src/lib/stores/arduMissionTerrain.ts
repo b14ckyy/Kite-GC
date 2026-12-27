@@ -29,8 +29,9 @@ export const arduAglTerrainGaps: Readable<number[]> = readable<number[]>([], (se
     cur = next;
     set(next);
   };
-  // A dragged item writes the mission many times a second.
+  // Edits arrive in bursts (stepper clicks, undo, anchor moves): one lookup after they settle.
   const stop = inputs.subscribe(() => {
+    run++;
     clearTimeout(timer);
     timer = setTimeout(() => void check(), 300);
   });

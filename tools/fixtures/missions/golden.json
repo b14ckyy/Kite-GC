@@ -18417,6 +18417,147 @@
       "truncated": true
     }
   },
+  "(store-ardu-agl-entry)": {
+    "steps": [
+      {
+        "result": true,
+        "state": {
+          "agl": [
+            1
+          ],
+          "arduCanUndo": false,
+          "arduLoadedMissionId": 81,
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/10 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,60"
+          ]
+        },
+        "step": "file of the AGL entry, linked: the entry's form is loaded"
+      },
+      {
+        "result": true,
+        "state": {
+          "agl": [],
+          "arduCanUndo": false,
+          "arduLoadedMissionId": 82,
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": true
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,60"
+          ]
+        },
+        "step": "file of a plain entry, linked: the file as it is"
+      },
+      {
+        "result": true,
+        "state": {
+          "agl": [],
+          "arduCanUndo": false,
+          "arduLoadedMissionId": null,
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": true
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/0 0,0,0,0 -353619000,1491641000,631",
+            "16/3 0,0,0,0 -353618000,1491642000,60"
+          ]
+        },
+        "step": "file without a link"
+      },
+      {
+        "result": "adopted",
+        "state": {
+          "agl": [
+            1
+          ],
+          "arduCanUndo": true,
+          "arduLoadedMissionId": 81,
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/10 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,60"
+          ]
+        },
+        "step": "save: the AGL entry takes the place of its copy"
+      },
+      {
+        "state": {
+          "agl": [],
+          "arduCanUndo": false,
+          "arduLoadedMissionId": 81,
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": true
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/0 0,0,0,0 -353619000,1491641000,631",
+            "16/3 0,0,0,0 -353618000,1491642000,60"
+          ]
+        },
+        "step": "undo: the copy is back"
+      },
+      {
+        "result": "same",
+        "state": {
+          "agl": [],
+          "arduCanUndo": false,
+          "arduLoadedMissionId": 81,
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": true
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/0 0,0,0,0 -353619000,1491641000,631",
+            "16/3 0,0,0,0 -353618000,1491642000,60"
+          ]
+        },
+        "step": "save: a plain entry, the caller links it"
+      },
+      {
+        "result": "skip",
+        "state": {
+          "agl": [],
+          "arduCanUndo": true,
+          "arduLoadedMissionId": 81,
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/0 0,0,0,0 -353619000,1491641000,631",
+            "16/3 0,0,0,0 -353618000,1491642000,60",
+            "16/3 0,0,0,0 -353617000,1491643000,50"
+          ]
+        },
+        "step": "save: the mission changed under the lookup"
+      }
+    ]
+  },
   "(store-ardu-provenance)": {
     "steps": [
       {

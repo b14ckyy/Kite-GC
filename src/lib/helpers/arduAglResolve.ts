@@ -42,7 +42,8 @@ async function elevations(points: (LatLon | null)[]): Promise<(number | null)[]>
   let got: (number | null)[];
   try {
     got = await invoke<(number | null)[]>('terrain_elevations', { points: asked.map((p) => [p.lat, p.lon]) });
-  } catch {
+  } catch (e) {
+    console.warn('[mission] terrain lookup for AGL items failed, treated as no terrain data', e);
     return points.map(() => null);
   }
   let k = 0;

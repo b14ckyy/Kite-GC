@@ -227,6 +227,8 @@
     const wps = get(arduMission);
     const vehicleId = get(activeVehicleId);
     if (wps.length === 0) { setStatus($t('mission.noWpToUpload')); return; }
+    // Placed as this plan is shown now: the question below can outlast an edit.
+    const ctx = arduPosContext(currentSystem, wps, $arduTakeoffAnchor, $arduTakeoffFallback, $arduClimbOut);
     // Commands the connected vehicle type doesn't support get rejected or silently skipped by the FC —
     // say so before sending rather than after.
     const invalid = wps.filter((w) => cmdInvalid(w.command)).length;
@@ -241,7 +243,7 @@
     }
     setStatus('');
     try {
-      await uploadArduMissionToFc(wps, vehicleId, posCtx);
+      await uploadArduMissionToFc(wps, vehicleId, ctx);
     } catch (e) {
       setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
     }
@@ -269,7 +271,7 @@
   // INAV-style grouped list: each location (NAV) command is a primary row; its trailing non-location
   // commands are its modifiers (indented sub-rows, numbered — ArduPilot numbers every item).
   let groups = $derived(groupArduMission(currentMission));
-  // Where the map shows each item (stats, list focus).
+  // Where the map shows each item: stats, list focus, and the ground AGL items are resolved over.
   const posCtx = $derived(arduPosContext(currentSystem, currentMission, $arduTakeoffAnchor, $arduTakeoffFallback, $arduClimbOut));
 
   // Time only when WP speeds are set (see helper).

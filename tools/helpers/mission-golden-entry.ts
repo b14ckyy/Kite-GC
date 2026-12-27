@@ -683,10 +683,11 @@ async function arduAgl(): Promise<Section> {
     fileUnresolved: attempt(() => serializeWaypointFile(mission, null)),
     file: serializeWaypointFile(r, null),
   };
-  setTerrain(null);
   // No terrain: the AGL form is hashed, the form `rehashLibraryMissions` recognises.
+  setTerrain(() => null);
   out.hashWithoutTerrain = (await arduMissionContentHash(mission, 'ardupilot', 'plane', PLANNED))
     === (await sha256Hex(arduMissionKey(mission, 'ardupilot', 'plane')));
+  setTerrain(null);
 
   const METRIC = { altitudeUnit: 'm', distanceUnit: 'metric', speedUnit: 'ms', verticalSpeedUnit: 'ms' } as const;
   out.arduWpDetailLines = mission.map((w) => detailText(arduWpDetailLines(w, stubT, 'ardupilot', 'plane', METRIC)));

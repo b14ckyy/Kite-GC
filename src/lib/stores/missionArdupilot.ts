@@ -3,6 +3,7 @@
 
 import { writable, derived, get, type Readable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
+import { t } from 'svelte-i18n';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { missionDbGet } from './flightlog';
@@ -559,9 +560,7 @@ export function missionForUpload(wps: readonly ArduWaypoint[], system: 'ardupilo
 /** AGL items resolved to AMSL (`resolveArduAgl`); throws, naming the item, where terrain data is missing. */
 export async function resolvedForUpload(wps: readonly ArduWaypoint[], ctx: ArduPosContext): Promise<ArduWaypoint[]> {
   const r = await resolveArduAgl(wps, ctx);
-  if (r.missing != null) {
-    throw new Error(`No terrain data for item ${r.missing}: its AGL altitude cannot be resolved. Nothing was sent.`);
-  }
+  if (r.missing != null) throw new Error(get(t)('mission.noTerrainWp', { values: { number: String(r.missing) } }));
   return r.wps;
 }
 

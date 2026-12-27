@@ -18,9 +18,8 @@
   import {
     CMD, cmdHasLocation, cmdIsTakeoff, cmdStandaloneCoordinate, cmdDefaultCoordParams, modifierCommandsByCategory,
   } from '$lib/helpers/arduCommandCatalog';
-  import { ARDU_REF_LABEL, arduAltRef, withArduRef, type ArduAltRef } from '$lib/helpers/arduAltRef';
+  import { ARDU_REF_LABEL, arduAltRef, takeoffAltFloor, takeoffMinM, withArduRef, type ArduAltRef } from '$lib/helpers/arduAltRef';
   import { nextArduRefChecked } from '$lib/helpers/arduAglResolve';
-  import { fromDisplayKind } from '$lib/utils/units';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduClimbOut } from '$lib/stores/startPoint';
@@ -53,8 +52,8 @@
   const frames = $derived(new Set(locWps.map((x) => arduAltRef(x.wp))));
   const frameMixed = $derived(frames.size > 1);
   const frameCommon = $derived(frames.size === 1 ? [...frames][0] : null);
-  // Negative is a waypoint below home; a take-off keeps a height above 0 (1 in the user's unit).
-  const takeoffMinM = $derived(fromDisplayKind(1, 'altitude', units));
+  // Negative is a waypoint below home; a take-off keeps a height above 0 (`takeoffMinM`).
+  const takeoffMin = $derived(takeoffMinM(units));
   const hasTakeoff = $derived(locWps.some((x) => cmdIsTakeoff(x.wp.command)));
 
   // ── Editable field state (metres; NaN = "mixed/empty") ──────────────
@@ -79,7 +78,7 @@
     pendingAction = null;
   }
 
-  // Converts every selected location WP to one frame, one undo step; a mixed selection goes to REL first.
+  // Converts every selected location WP to one reference, one undo step; a mixed selection goes to REL first.
   // Without a ground reference the number is kept, as on INAV.
   async function cycleFrame() {
     if (busy || locWps.length === 0) return;
@@ -95,7 +94,7 @@
       const edits: { i: number; wp: ArduWaypoint }[] = [];
       for (const { i, wp } of sel) {
         const alt = (await convertArduAltM(wps, i, target, ctx)) ?? wp.alt;
-        edits.push({ i, wp: withArduRef(wp, target, alt) });
+        edits.push({ i, wp: withArduRef(wp, target, takeoffAltFloor(wp, alt, units)) });
       }
       // An item changed while the elevations were read: the converted numbers are stale.
       const now = get(arduMission);
@@ -155,10 +154,9 @@
     const absChanged = !frameMixed && !Number.isNaN(altM) && altM !== initAlt;
     const altEdits = targets.flatMap(({ i, wp }) => {
       if (relDelta !== 0) {
-        const alt = wp.alt + relDelta;
-        return [{ i, wp: { ...wp, alt: cmdIsTakeoff(wp.command) ? Math.max(cm(takeoffMinM), alt) : alt } }];
+        return [{ i, wp: { ...wp, alt: takeoffAltFloor(wp, wp.alt + relDelta, units) } }];
       }
-      if (absChanged && wp.alt !== absAlt) return [{ i, wp: { ...wp, alt: absAlt } }];
+      if (absChanged && wp.alt !== absAlt) return [{ i, wp: { ...wp, alt: takeoffAltFloor(wp, absAlt, units) } }];
       return [];
     });
     // Nothing to change: no undo step, redo kept.
@@ -196,7 +194,7 @@
         kind="altitude"
         settings={units}
         bind:value={altM}
-        min={hasTakeoff ? takeoffMinM : undefined}
+        min={hasTakeoff ? takeoffMin : undefined}
         displayStep={1}
         decimals={0}
         allowEmpty

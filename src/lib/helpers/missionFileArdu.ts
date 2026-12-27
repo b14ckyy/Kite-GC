@@ -49,8 +49,8 @@ function num(s: string): number {
 /** Home of a `.waypoints` file: line 0 in Mission Planner, MAVProxy and QGC files (degrees, metres AMSL). */
 export interface WplHome { lat: number; lon: number; alt: number }
 
-/** Without the home line Mission Planner and MAVProxy take the first item as home. `serializeWaypoints`
- *  stays the identity text (items only). */
+/** Without the home line Mission Planner and MAVProxy take the first item as home. The identity text
+ *  (`arduContentText`) has none. */
 export function serializeWaypointFile(wps: ArduWaypoint[], home: WplHome | null): string {
   // The file has no AGL: written as it is, the number would be read as a terrain altitude.
   if (arduAglIndices(wps).length > 0) throw new Error('AGL items must be resolved before a file export');

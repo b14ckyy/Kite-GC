@@ -13,7 +13,7 @@ import {
   missionReadFile, missionSetSize, switchMission, type Mission, type Waypoint,
 } from '$lib/stores/mission';
 import {
-  editorFor, type InavFileOptions, type LibraryLoadOptions, type MavFileOptions, type MissionEditor,
+  editorFor, mavEntryForm, type InavFileOptions, type LibraryLoadOptions, type MavFileOptions, type MissionEditor,
 } from '$lib/stores/missionEditor';
 import { autopilotSystem, systemOfFormat, type AutopilotSystem } from '$lib/stores/autopilotSystem';
 import type { ArduMissionFile } from '$lib/helpers/missionFileArdu';
@@ -133,10 +133,18 @@ export async function loadInavFileToMap(
   return editorFor('inav').loadFile(path, opts);
 }
 
+/** A file the library holds with AGL items loads as that entry (`mavEntryForm`). */
 export async function loadMavFileToMap(file: ArduMissionFile, opts?: MavFileOptions, prepare?: Prepare): Promise<boolean> {
   const editor = editorFor('ardupilot');
   if (!(await confirmReplace(editor, 'screen'))) return false;
   if (!(await prepared(prepare))) return false;
-  editor.loadFile(file, opts);
+  let load = opts;
+  if (opts?.libraryId != null) {
+    // Read after `prepare`: it may have found another entry, a "Save" in the question may have written this one.
+    const row = await missionDbGet(opts.libraryId, get(settings).flightLogDbPath).catch(() => null);
+    if (get(transferRunning)) throw get(t)('mission.transferLocked');
+    load = { ...opts, entry: mavEntryForm(row, file.wps) };
+  }
+  editor.loadFile(file, load);
   return true;
 }

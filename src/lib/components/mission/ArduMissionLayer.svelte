@@ -56,7 +56,7 @@
   import { startMarker, arduClimbOut } from '$lib/stores/startPoint';
   import type { StartMarker } from '$lib/helpers/startPoint';
   import { convertArduAltM } from '$lib/helpers/altConvert';
-  import { arduAltRef, arduRefLabel, withArduRef } from '$lib/helpers/arduAltRef';
+  import { arduAltRef, arduRefLabel, takeoffAltFloor, withArduRef } from '$lib/helpers/arduAltRef';
   import { arduHasGround, nextArduRefChecked } from '$lib/helpers/arduAglResolve';
   import { arduAglTerrainGaps } from '$lib/stores/arduMissionTerrain';
   import { arduPosContext, arduMarkerPos, arduPosSource, isClimbOutTakeoff, locatedAtZero, type ArduPosContext, type ClimbOutInput, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
@@ -290,7 +290,7 @@
 
     if (def?.specifiesCoordinate) {
       html += `<div class="wpe-row"><label>${$t('missionLayer.alt')}</label>`
-        // Negative is a waypoint below home (a launch from a hill); a take-off at or below 0 is never flown.
+        // Negative is a waypoint below home (a launch from a hill); a take-off keeps a height above 0 (PX4 rejects it, Plane ends it at once).
         + numInputHtml('data-field="alt"', displayKind(wp.alt, 'altitude', units, 0), { step: 1, min: def.isTakeoff ? 1 : undefined, decimals: 0, unit: convertAltitude(0, units.altitudeUnit).unit })
         + `<button data-field="frameToggle" class="wpe-toggle">${arduRefLabel(wp)}</button></div>`;
       // ArduPilot ignores a take-off's coordinates: no fields. PX4 flies to them, 0/0 too.
@@ -387,12 +387,12 @@
         next = withArduRef(next, 'rel', (await convertArduAltM(wps, idx, 'rel', ctx)) ?? cur.alt);
         if (wp() !== cur) return;
       }
-      arduUpdateWp(idx, next);
+      arduUpdateWp(idx, { ...next, alt: takeoffAltFloor(next, next.alt, units) });
     });
 
     (el.querySelector('input[data-field="alt"]') as HTMLInputElement | null)?.addEventListener('change', (e) => {
       const cur = wp(); if (!cur) return;
-      arduUpdateWp(idx, { ...cur, alt: fromDisplayKind(Number((e.target as HTMLInputElement).value), 'altitude', units) });
+      arduUpdateWp(idx, { ...cur, alt: takeoffAltFloor(cur, fromDisplayKind(Number((e.target as HTMLInputElement).value), 'altitude', units), units) });
     });
 
     // Keeps the height: without a ground reference the number stays, as on INAV.
@@ -405,7 +405,7 @@
       const alt = (await convertArduAltM(wps, idx, ref, ctx)) ?? cur.alt;
       // Changed while the elevations were read: the converted number is stale.
       if (wp() !== cur) return;
-      arduUpdateWp(idx, withArduRef(cur, ref, alt));
+      arduUpdateWp(idx, withArduRef(cur, ref, takeoffAltFloor(cur, alt, units)));
     });
     flagRefToggle(refToggle, idx);
 

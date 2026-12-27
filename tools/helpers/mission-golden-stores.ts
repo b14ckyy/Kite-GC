@@ -35,6 +35,8 @@ import { clearHome, homePosition } from '$lib/stores/home';
 import { telemetry } from '$lib/stores/telemetry';
 import { startMarker, startReference } from '$lib/stores/startPoint';
 import { replayActive } from '$lib/stores/missionView';
+import { loadMavFileToMap } from '$lib/controllers/missionLoad';
+import { arduAglIndices, withArduRef } from '$lib/helpers/arduAltRef';
 
 type Section = Record<string, unknown>;
 
@@ -925,6 +927,42 @@ async function startPointSequence(): Promise<Section[]> {
   return steps;
 }
 
+// ── 11. A resolved copy of an AGL library entry ──────────────────────────────
+
+async function arduAglEntrySequence(): Promise<Section[]> {
+  const system = get(autopilotSystem);
+  writeAutopilotSystem('ardupilot');
+  resetArdu();
+  const mav = editorFor('ardupilot');
+  const r = new Recorder([], () => ({
+    mission: arduText(get(arduMission)), agl: arduAglIndices(get(arduMission)), arduMissionFlags: get(arduMissionFlags),
+    arduLoadedMissionId: get(arduLoadedMissionId), arduCanUndo: get(arduCanUndo),
+  }));
+  // The entry holds AGL items; the file is their resolved (AMSL) copy, as a `.waypoints` export writes it.
+  const entry = [ap(TAKEOFF, 0, 30), withArduRef(ap(WP, 1, 50), 'agl'), ap(WP, 2, 60)];
+  const copy = [ap(TAKEOFF, 0, 30), withArduRef(ap(WP, 1, 631), 'amsl'), ap(WP, 2, 60)];
+  const plain = [ap(TAKEOFF, 0, 30), ap(WP, 1, 50), ap(WP, 2, 60)];
+  setLibraryRows([libraryRow(81, 'ardupilot', entry), libraryRow(82, 'ardupilot', plain)]);
+  const file = (wps: ArduWaypoint[]) => ({ wps, vehicleClass: null, home: null, system: 'ardupilot' as const });
+
+  await r.step('file of the AGL entry, linked: the entry\'s form is loaded', () => loadMavFileToMap(file(copy), { libraryId: 81 }), false);
+  await r.step('file of a plain entry, linked: the file as it is', () => loadMavFileToMap(file(plain), { libraryId: 82 }), false);
+  await r.step('file without a link', () => loadMavFileToMap(file(copy)), false);
+  await r.step('save: the AGL entry takes the place of its copy', () => mav.libraryTarget('screen').adoptEntry?.(81, ''), false);
+  await r.step('undo: the copy is back', () => arduUndo(), false);
+  await r.step('save: a plain entry, the caller links it', () => mav.libraryTarget('screen').adoptEntry?.(82, ''), false);
+  await r.step('save: the mission changed under the lookup', () => {
+    const t = mav.libraryTarget('screen');
+    arduAddWp(ap(WP, 3));
+    return t.adoptEntry?.(81, '');
+  }, false);
+  const steps = r.stop();
+  setLibraryRows([]);
+  writeAutopilotSystem(system);
+  resetArdu();
+  return steps;
+}
+
 export async function storeSequences(): Promise<Record<string, Section>> {
   const out: Record<string, Section> = {};
   out['(store-selection)'] = { inav: await inavSelection(), ardupilot: await arduSelection() };
@@ -937,5 +975,6 @@ export async function storeSequences(): Promise<Record<string, Section>> {
   out['(store-facade-library)'] = { steps: await facadeLibrarySequence() };
   out['(store-facade-unsaved)'] = { steps: await facadeUnsavedSequence() };
   out['(store-start-point)'] = { steps: await startPointSequence() };
+  out['(store-ardu-agl-entry)'] = { steps: await arduAglEntrySequence() };
   return out;
 }
