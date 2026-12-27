@@ -120,14 +120,13 @@
   import { vehicleManagerOpen, vehicleManagerCreatePrefill, vehicleManagerSelectedId } from '$lib/stores/vehicleManager';
   import { settleEndFlightVehicle } from '$lib/controllers/vehicleLinkController';
   import type { BlackboxImportStatus } from '$lib/stores/flightlog';
-  import { missionDbGet, missionDbForFlight, flightLoggedWpCount, missionDbSave, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear, applyTrackHeights, type TrackHeightList } from '$lib/stores/flightlog';
+  import { missionDbGet, missionDbForFlight, flightLoggedWpCount, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear, applyTrackHeights, type TrackHeightList } from '$lib/stores/flightlog';
   import EndFlightDialog from "$lib/components/logbook/EndFlightDialog.svelte";
   import type { EndFlightStats, EndFlightIdentity } from "$lib/components/logbook/EndFlightDialog.svelte";
   import RecoveryPrompt from "$lib/components/logbook/RecoveryPrompt.svelte";
   import DisconnectArmedDialog from "$lib/components/logbook/DisconnectArmedDialog.svelte";
   import { haversineDistance, bearing, destinationPoint } from '$lib/utils/geo';
-  import { buildMissionInput } from '$lib/helpers/missionLibrary';
-  import { buildArduMissionInput } from '$lib/helpers/missionLibraryArdu';
+  import { ensureInLibrary } from '$lib/controllers/missionLibrarySave';
   import { homePosition, setVehicleHome } from '$lib/stores/home';
   import { isActive, links, activeVehicleId, refreshLinks } from '$lib/stores/vehicles';
   import { parseVehicleId } from '$lib/helpers/vehicleId';
@@ -155,11 +154,11 @@
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
-  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionImportXml, launchPoint, type Waypoint } from "$lib/stores/mission";
+  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionDownload, missionUpload, missionFcInfo, missionImportXml, launchPoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, switchAutopilotSystem } from "$lib/stores/autopilotContext";
   import { systemOfFormat } from "$lib/stores/autopilotSystem";
-  import { editorFor, activeEditor, activeMissionFlags, activeMissionCount } from "$lib/stores/missionEditor";
-  import { arduMission, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduLibraryHome, markArduMissionSynced, serializeWaypoints, arduVehicleClass, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { editorFor, activeEditor, activeMissionFlags, activeMissionCount, type FlownMission } from "$lib/stores/missionEditor";
+  import { arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
@@ -3862,78 +3861,44 @@
   });
 
   // ── Mission recording link (deferred commit, ADR-041) ────────────────
-  // Captured at disarm, linked at commit. INAV links silently when FC-synced; ArduPilot / PX4 only on opt-in (the capture sets no FC flag).
-  interface EndedMissionSnapshot {
-    system: 'inav' | 'ardupilot' | 'px4';
-    inavWps: Waypoint[];
-    arduWps: ArduWaypoint[];
-    fc: boolean;
-    /** Vehicle class of the ArduPilot / PX4 editor at capture: the prompt may be answered much later. */
-    cls: string | null;
-    /** ArduPilot: the mission's start point, stored as the library row's home. */
-    home: { lat: number; lon: number } | null;
-  }
-  let endedMission: EndedMissionSnapshot = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
+  // Captured at disarm, linked at commit: silently when FC-synced, else only on opt-in.
+  let endedMission: FlownMission | null = null;
 
   /** Snapshot the flown mission from the active autopilot system (at disarm / interrupt). */
   function captureEndedMission(): void {
-    endedMission = currentMissionSnapshot();
+    endedMission = get(activeEditor).snapshotFlown();
   }
 
-  function currentMissionSnapshot(): EndedMissionSnapshot {
-    const sys = get(autopilotSystem);
-    if (sys === 'inav') {
-      return { system: 'inav', inavWps: [...get(mission).waypoints], arduWps: [], fc: get(missionFlags).fc, cls: null, home: null };
-    }
-    const arduWps = [...get(arduMission)];
-    const home = arduLibraryHome(sys, arduWps);
-    return { system: sys, inavWps: [], arduWps, fc: false, cls: get(arduVehicleClass), home };
+  function endedMissionHasWps(flown: FlownMission | null): flown is FlownMission {
+    return flown != null && !flown.empty;
   }
 
-  function endedMissionHasWps(snap: EndedMissionSnapshot): boolean {
-    return snap.system === 'inav' ? snap.inavWps.length > 0 : snap.arduWps.length > 0;
-  }
-
-  /** missionDbSave dedups by content hash: the id may be an existing row. */
-  async function linkCapturedMission(flightId: number, snap: EndedMissionSnapshot): Promise<void> {
-    let id: number;
-    if (snap.system === 'inav') {
-      id = await missionDbSave(await buildMissionInput(snap.inavWps), flightLogDbPath);
-      markMissionSynced('db');
-      loadedMissionId.set(id);
-    } else {
-      const fmt = snap.system === 'px4' ? 'px4' : 'ardupilot';
-      id = await missionDbSave(await buildArduMissionInput(snap.arduWps, { format: fmt, vehicleClass: snap.cls, home: snap.home }), flightLogDbPath);
-      // The prompt may be answered long after the capture: only the mission that was saved takes the id and mark.
-      if (serializeWaypoints(get(arduMission)) === serializeWaypoints(snap.arduWps)) {
-        arduLoadedMissionId.set(id);
-        markArduMissionSynced('db', snap.arduWps);
-      }
-    }
+  async function linkCapturedMission(flightId: number, flown: FlownMission): Promise<void> {
+    const id = await ensureInLibrary(flown.target, flightLogDbPath, $locale ?? 'en');
     await flightLinkMission(flightId, id, flightLogDbPath);
-    void missionDbGeocode(id, $locale ?? 'en', flightLogDbPath).catch(() => {});
   }
 
   /** Link the captured flown mission to a freshly committed flight: FC-synced → silently;
    *  otherwise only when the user opted in via the dialog checkbox. */
   async function linkEndedMission(flightId: number, userOptedIn: boolean): Promise<void> {
-    if (!endedMissionHasWps(endedMission)) return;
-    if (!endedMission.fc && !userOptedIn) return;
-    try { await linkCapturedMission(flightId, endedMission); }
+    const flown = endedMission;
+    if (!endedMissionHasWps(flown)) return;
+    if (!flown.fc && !userOptedIn) return;
+    try { await linkCapturedMission(flightId, flown); }
     catch (e) { console.warn('[end-flight] mission link failed', e); }
   }
 
   function onRecordingStarted(): void {
-    endedMission = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
+    endedMission = null;
   }
 
-  /** Only the active vehicle's session gets the flown mission (the planner follows it); others get an empty
-   *  snapshot. No active vehicle (a recorder reports before its announcement) → captured as well. Taken when
-   *  the recording ends; its dialog may open later (flightDialogQueue). */
-  function endedMissionFor(vehicleId: string | null): EndedMissionSnapshot {
+  /** Only the active vehicle's session gets the flown mission (the planner follows it); others get none.
+   *  No active vehicle (a recorder reports before its announcement) → captured as well. Taken when the
+   *  recording ends; its dialog may open later (flightDialogQueue). */
+  function endedMissionFor(vehicleId: string | null): FlownMission | null {
     const active = get(activeVehicleId);
-    if (vehicleId == null || active == null || vehicleId === active) return currentMissionSnapshot();
-    return { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
+    if (vehicleId == null || active == null || vehicleId === active) return get(activeEditor).snapshotFlown();
+    return null;
   }
 
   /** The backend had no pending session to commit (nothing was recorded, or a re-arm resolved it) —
@@ -3981,7 +3946,7 @@
     }
   }
 
-  async function onRecordingEnded(stats: EndFlightStats, identity: EndFlightIdentity, vehicleId: string | null, flown: EndedMissionSnapshot): Promise<void> {
+  async function onRecordingEnded(stats: EndFlightStats, identity: EndFlightIdentity, vehicleId: string | null, flown: FlownMission | null): Promise<void> {
     awaitingResumeReconnect = false; // a recovered session that came back disarmed is now in the dialog
     recordingOwner = vehicleId;
     // The flown mission captured at disarm belongs to this dialog's session from now on.
@@ -4054,7 +4019,7 @@
   // Disconnect while the UAV was still armed (ADR-042): the recovery prompt (Discard / Save /
   // Continue on Reconnect), NOT the End-Flight dialog — the flight may not be over (port change,
   // switch to telemetry). The session is already stashed as pending in the backend.
-  async function onRecordingInterrupted(info: { temp_path: string; craft_name: string; start_time: string; duration_sec: number; sample_count: number }, vehicleId: string | null, flown: EndedMissionSnapshot): Promise<void> {
+  async function onRecordingInterrupted(info: { temp_path: string; craft_name: string; start_time: string; duration_sec: number; sample_count: number }, vehicleId: string | null, flown: FlownMission | null): Promise<void> {
     recordingOwner = vehicleId;
     // The flown mission (FC-sync) captured at the interrupt, for a later commit.
     endedMission = flown;

@@ -12,7 +12,7 @@ import {
 } from './mission';
 import {
   arduMission, arduMissionFlags, arduLoadedMissionId, arduEditMode, arduTempEditWp, arduWipe, arduAdopt,
-  knownVehicleClass, markArduMissionSynced, arduLibraryHome, type ArduWaypoint,
+  knownVehicleClass, markArduMissionSynced, arduLibraryHome, arduVehicleClass, serializeWaypoints, type ArduWaypoint,
 } from './missionArdupilot';
 import { autopilotSystem, type AutopilotSystem } from './autopilotSystem';
 import { frameMissionOnMap } from './mapCamera';
@@ -39,6 +39,15 @@ export interface LibraryTarget {
   link(id: number): void;
 }
 
+/** The mission on screen at the end of a flight, a copy. */
+export interface FlownMission {
+  readonly system: AutopilotSystem;
+  readonly empty: boolean;
+  /** FC-synced at capture: the flight links it without asking. */
+  readonly fc: boolean;
+  readonly target: LibraryTarget;
+}
+
 export interface MissionEditor {
   readonly family: 'inav' | 'mav';
   /** Marks of the mission on screen (INAV: the open tab). */
@@ -56,6 +65,7 @@ export interface MissionEditor {
   loadLibrary(row: LibraryMission, opts?: LibraryLoadOptions): Promise<void>;
   /** 'all' on INAV: every filled tab as one set. */
   libraryTarget(scope: 'screen' | 'all'): LibraryTarget;
+  snapshotFlown(): FlownMission;
 }
 
 const isSetRow = (row: LibraryMission | null): boolean =>
@@ -162,6 +172,10 @@ const inavEditor: MissionEditor = {
     frameMissionOnMap();
   },
   libraryTarget: (scope) => (scope === 'all' ? inavSetTarget() : inavTabTarget(get(mission).waypoints)),
+  snapshotFlown() {
+    const target = inavTabTarget([...get(mission).waypoints]);
+    return { system: 'inav', empty: target.empty, fc: get(missionFlags).fc, target };
+  },
 };
 
 const mavEditor: MissionEditor = {
@@ -196,6 +210,14 @@ const mavEditor: MissionEditor = {
     const format = mavFormat();
     // By identity: the store's array is replaced on every change.
     return mavTarget(wps, format, editorVehicleClass(format), () => get(arduMission) === wps);
+  },
+  snapshotFlown() {
+    const wps = [...get(arduMission)];
+    const format = mavFormat();
+    const key = serializeWaypoints(wps);
+    // The editor's class as it is, PX4 offline too.
+    const target = mavTarget(wps, format, get(arduVehicleClass), () => serializeWaypoints(get(arduMission)) === key);
+    return { system: format, empty: target.empty, fc: get(arduMissionFlags).fc, target };
   },
 };
 

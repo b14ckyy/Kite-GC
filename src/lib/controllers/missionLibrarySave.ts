@@ -80,3 +80,17 @@ export async function saveToLibrary(target: LibraryTarget, ui: SaveUi, dbPath: s
   geocode(id, lang, dbPath);
   return { status: 'saved', id };
 }
+
+/** No dialog: the entry that holds this mission, saved under an auto name when there is none. */
+export async function ensureInLibrary(target: LibraryTarget, dbPath: string, lang: string): Promise<number> {
+  const input = await target.buildInput(autoMissionName());
+  const same = await missionDbFindByHash(input.content_hash, dbPath);
+  if (same) {
+    target.link(same.id);
+    return same.id;
+  }
+  const id = await missionDbSave(input, dbPath);
+  target.link(id);
+  geocode(id, lang, dbPath);
+  return id;
+}

@@ -20602,6 +20602,190 @@
       {
         "events": [
           [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": true,
+              "file": false
+            }
+          ],
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "result": {
+          "target": {
+            "empty": false,
+            "input": {
+              "content_hash": "b360b7d29a5e9eea02ffba565a64cfe82734e0875462e359f471bebfbbde259e",
+              "format": "inav",
+              "home": [
+                47.0001,
+                8.0001
+              ],
+              "name": "name",
+              "notes": "notes",
+              "vehicle_class": "<undefined>",
+              "wp_count": 2
+            },
+            "overwriteId": 32
+          },
+          "withFc": {
+            "empty": false,
+            "fc": true,
+            "system": "inav"
+          },
+          "withoutFc": {
+            "empty": false,
+            "fc": false,
+            "system": "inav"
+          }
+        },
+        "state": {
+          "activeMissionIndex": 1,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "canRedo": false,
+          "canUndo": false,
+          "launchPoint": {
+            "lat": 47.0001,
+            "lng": 8.0001
+          },
+          "loadedMissionId": 32,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": true,
+          "missions": [
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": []
+        },
+        "step": "INAV flown with and without the FC mark"
+      },
+      {
+        "events": [
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "canRedo": false,
+          "canUndo": false,
+          "launchPoint": {
+            "lat": 47.0001,
+            "lng": 8.0001
+          },
+          "loadedMissionId": 32,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": true,
+          "missions": [
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f0 m0",
+              "#3 1 470007000,80007000,5700 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": []
+        },
+        "step": "INAV flown, link after an edit: nothing"
+      },
+      {
+        "events": [
+          [
+            "inavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "inavLoadedId",
+            46
+          ],
+          [
+            "inavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduLoadedMissionId": null,
+          "arduMission": [],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "canRedo": false,
+          "canUndo": false,
+          "launchPoint": {
+            "lat": 47.0001,
+            "lng": 8.0001
+          },
+          "loadedMissionId": 46,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": []
+        },
+        "step": "INAV flown, link once the content is back: content compared"
+      },
+      {
+        "events": [
+          [
             "mavFlags",
             {
               "db": false,
@@ -20657,14 +20841,14 @@
             "lat": 47.0001,
             "lng": 8.0001
           },
-          "loadedMissionId": 32,
+          "loadedMissionId": 46,
           "missionCount": 1,
           "missionFlags": {
-            "db": false,
+            "db": true,
             "fc": false,
             "file": false
           },
-          "missionModified": true,
+          "missionModified": false,
           "missions": [
             [
               "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
@@ -20707,14 +20891,14 @@
             "lat": 47.0001,
             "lng": 8.0001
           },
-          "loadedMissionId": 32,
+          "loadedMissionId": 46,
           "missionCount": 1,
           "missionFlags": {
-            "db": false,
+            "db": true,
             "fc": false,
             "file": false
           },
-          "missionModified": true,
+          "missionModified": false,
           "missions": [
             [
               "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
@@ -20761,14 +20945,14 @@
             "lat": 47.0001,
             "lng": 8.0001
           },
-          "loadedMissionId": 32,
+          "loadedMissionId": 46,
           "missionCount": 1,
           "missionFlags": {
-            "db": false,
+            "db": true,
             "fc": false,
             "file": false
           },
-          "missionModified": true,
+          "missionModified": false,
           "missions": [
             [
               "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
@@ -20781,22 +20965,35 @@
         "step": "ArduPilot, link without an edit"
       },
       {
-        "events": [],
+        "events": [
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": true,
+              "file": false
+            }
+          ],
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
         "result": {
-          "empty": false,
-          "input": {
-            "content_hash": "6857005757c45f6d8cca2c94e5818c616c9a496ed0a3f2b132a3b58084f87c5a",
-            "format": "px4",
-            "home": [
-              null,
-              null
-            ],
-            "name": "name",
-            "notes": "notes",
-            "vehicle_class": null,
-            "wp_count": 4
+          "withFc": {
+            "empty": false,
+            "fc": true,
+            "system": "ardupilot"
           },
-          "overwriteId": 53
+          "withoutFc": {
+            "empty": false,
+            "fc": false,
+            "system": "ardupilot"
+          }
         },
         "state": {
           "activeMissionIndex": 1,
@@ -20818,14 +21015,14 @@
             "lat": 47.0001,
             "lng": 8.0001
           },
-          "loadedMissionId": 32,
+          "loadedMissionId": 46,
           "missionCount": 1,
           "missionFlags": {
-            "db": false,
+            "db": true,
             "fc": false,
             "file": false
           },
-          "missionModified": true,
+          "missionModified": false,
           "missions": [
             [
               "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
@@ -20835,7 +21032,200 @@
           "selectedWpIndex": -1,
           "selectedWpIndices": []
         },
-        "step": "PX4 offline"
+        "step": "ArduPilot flown with and without the FC mark"
+      },
+      {
+        "events": [
+          [
+            "mavFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduLoadedMissionId": 53,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50",
+            "16/3 0,0,0,0 -353617000,1491643000,50",
+            "16/3 0,0,0,0 -353616000,1491644000,50"
+          ],
+          "arduMissionFlags": {
+            "db": false,
+            "fc": false,
+            "file": false
+          },
+          "canRedo": false,
+          "canUndo": false,
+          "launchPoint": {
+            "lat": 47.0001,
+            "lng": 8.0001
+          },
+          "loadedMissionId": 46,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": []
+        },
+        "step": "ArduPilot flown, link after an edit: nothing"
+      },
+      {
+        "events": [
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "mavLoadedId",
+            55
+          ],
+          [
+            "mavFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": false
+            }
+          ]
+        ],
+        "state": {
+          "activeMissionIndex": 1,
+          "arduLoadedMissionId": 55,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50",
+            "16/3 0,0,0,0 -353617000,1491643000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "canRedo": false,
+          "canUndo": false,
+          "launchPoint": {
+            "lat": 47.0001,
+            "lng": 8.0001
+          },
+          "loadedMissionId": 46,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": []
+        },
+        "step": "ArduPilot flown, link after the undo: content compared"
+      },
+      {
+        "events": [],
+        "result": {
+          "flown": {
+            "empty": false,
+            "fc": false,
+            "system": "px4"
+          },
+          "flownTarget": {
+            "empty": false,
+            "input": {
+              "content_hash": "6857005757c45f6d8cca2c94e5818c616c9a496ed0a3f2b132a3b58084f87c5a",
+              "format": "px4",
+              "home": [
+                null,
+                null
+              ],
+              "name": "name",
+              "notes": "notes",
+              "vehicle_class": "plane",
+              "wp_count": 4
+            },
+            "overwriteId": 55
+          },
+          "screen": {
+            "empty": false,
+            "input": {
+              "content_hash": "6857005757c45f6d8cca2c94e5818c616c9a496ed0a3f2b132a3b58084f87c5a",
+              "format": "px4",
+              "home": [
+                null,
+                null
+              ],
+              "name": "name",
+              "notes": "notes",
+              "vehicle_class": null,
+              "wp_count": 4
+            },
+            "overwriteId": 55
+          }
+        },
+        "state": {
+          "activeMissionIndex": 1,
+          "arduLoadedMissionId": 55,
+          "arduMission": [
+            "22/3 0,0,0,0 -353620000,1491640000,30",
+            "16/3 0,0,0,0 -353619000,1491641000,50",
+            "16/3 0,0,0,0 -353618000,1491642000,50",
+            "16/3 0,0,0,0 -353617000,1491643000,50"
+          ],
+          "arduMissionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "canRedo": false,
+          "canUndo": false,
+          "launchPoint": {
+            "lat": 47.0001,
+            "lng": 8.0001
+          },
+          "loadedMissionId": 46,
+          "missionCount": 1,
+          "missionFlags": {
+            "db": true,
+            "fc": false,
+            "file": false
+          },
+          "missionModified": false,
+          "missions": [
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
+            ]
+          ],
+          "selectedWpIndex": -1,
+          "selectedWpIndices": []
+        },
+        "step": "PX4 offline: the flown mission keeps the class"
       }
     ]
   },

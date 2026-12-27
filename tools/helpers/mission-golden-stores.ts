@@ -23,7 +23,7 @@ import {
   arduSetWpSelection, arduTempEditWp, arduToggleWpSelection, arduTranslateWps, arduUndo, arduUpdateWp, arduWipe,
   arduWpListPick, clearArduFcFlag, markArduMissionSynced, type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
-import { editorFor, type LibraryTarget } from '$lib/stores/missionEditor';
+import { editorFor, type FlownMission, type LibraryTarget } from '$lib/stores/missionEditor';
 import { autopilotSystem, writeAutopilotSystem } from '$lib/stores/autopilotSystem';
 import { missionContentHash } from '$lib/helpers/missionLibrary';
 import { setLibraryRows } from './mission-golden-tauri';
@@ -637,6 +637,8 @@ async function describeTarget(t: LibraryTarget): Promise<Section> {
   };
 }
 
+const flownInfo = (f: FlownMission): Section => ({ system: f.system, empty: f.empty, fc: f.fc });
+
 async function facadeLibrarySequence(): Promise<Section[]> {
   const system = get(autopilotSystem);
   setConnection('disconnected');
@@ -700,6 +702,21 @@ async function facadeLibrarySequence(): Promise<Section[]> {
     setContent(inavWps(1, 2));
     return describeTarget(inav.libraryTarget('screen'));
   });
+  await r.step('INAV flown with and without the FC mark', async () => {
+    markMissionSynced('fc');
+    const withFc = inav.snapshotFlown();
+    clearFcFlags();
+    return { withFc: flownInfo(withFc), withoutFc: flownInfo(inav.snapshotFlown()), target: await describeTarget(withFc.target) };
+  });
+  let flown = inav.snapshotFlown();
+  await r.step('INAV flown, link after an edit: nothing', () => {
+    setContent(inavWps(1, 2, 7));
+    flown.target.link(45);
+  });
+  await r.step('INAV flown, link once the content is back: content compared', () => {
+    setContent(inavWps(1, 2));
+    flown.target.link(46);
+  });
 
   writeAutopilotSystem('ardupilot');
   await r.step('ArduPilot mission from the library', () => {
@@ -712,8 +729,26 @@ async function facadeLibrarySequence(): Promise<Section[]> {
     t.link(52);
   });
   await r.step('ArduPilot, link without an edit', () => mav.libraryTarget('screen').link(53));
+  await r.step('ArduPilot flown with and without the FC mark', () => {
+    markArduMissionSynced('fc', get(arduMission));
+    const withFc = mav.snapshotFlown();
+    clearArduFcFlag();
+    return { withFc: flownInfo(withFc), withoutFc: flownInfo(mav.snapshotFlown()) };
+  });
+  flown = mav.snapshotFlown();
+  await r.step('ArduPilot flown, link after an edit: nothing', () => {
+    arduAddWp(ap(WP, 4));
+    flown.target.link(54);
+  });
+  await r.step('ArduPilot flown, link after the undo: content compared', () => {
+    arduUndo();
+    flown.target.link(55);
+  });
   writeAutopilotSystem('px4');
-  await r.step('PX4 offline', () => describeTarget(mav.libraryTarget('screen')));
+  await r.step('PX4 offline: the flown mission keeps the class', async () => {
+    const f = mav.snapshotFlown();
+    return { screen: await describeTarget(mav.libraryTarget('screen')), flown: flownInfo(f), flownTarget: await describeTarget(f.target) };
+  });
   const steps = r.stop();
   writeAutopilotSystem(system);
   resetArdu();
