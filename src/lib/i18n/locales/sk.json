@@ -1738,9 +1738,9 @@
     "infiniteRepeatTip": "Misia sa opakuje donekonečna (nekonečná slučka JUMP). Zobrazená vzdialenosť a čas platia pre jeden celý prechod",
     "notConnected": "Nepripojené",
     "noMspLink": "Toto spojenie nemá prístup MSP k letovému kontroléru INAV",
-    "downloading": "Sťahujú sa body trasy…",
+    "downloading": "Sťahuje sa misia z FC…",
     "downloadFailed": "Stiahnutie zlyhalo: {error}",
-    "uploading": "Nahrávajú sa body trasy…",
+    "uploading": "Nahráva sa misia do FC…",
     "uploadFailed": "Nahranie zlyhalo: {error}",
     "eepromSaveArmedMsg": "Pri aktivovaných motoroch nemožno ukladať do EEPROM",
     "eepromSaveFailed": "Uloženie do EEPROM zlyhalo: {error}",
@@ -2220,9 +2220,7 @@
     "descentspeed": "Rýchlosť klesania",
     "speed": "Rýchlosť",
     "throttle": "Plyn (−1=ponechať)",
-    "delay": "Oneskorenie",
-    "downloading": "Sťahuje sa misia z FC…",
-    "uploading": "Nahráva sa misia do FC…"
+    "delay": "Oneskorenie"
   },
   "wpAction": {
     "waypoint": "Bod trasy",

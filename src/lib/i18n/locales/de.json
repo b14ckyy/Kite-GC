@@ -1862,10 +1862,11 @@
     "fcClearedInav": "FC-Mission durch einen einzelnen RTH-Wegpunkt ersetzt",
     "fcClearFailed": "Löschen der FC-Mission fehlgeschlagen: {error}",
     "fcClearPx4Locked": "PX4 fliegt gerade seine Mission: erst nach Verlassen des Missionsmodus löschen",
-    "downloading": "Wegpunkte werden heruntergeladen…",
+    "downloading": "Mission vom FC wird heruntergeladen…",
     "downloadFailed": "Download fehlgeschlagen: {error}",
     "fcEmpty": "Der Flugcontroller hat keine Mission",
-    "uploading": "Wegpunkte werden hochgeladen…",
+    "uploading": "Mission wird zum FC hochgeladen…",
+    "clearing": "FC-Mission wird gelöscht…",
     "uploadFailed": "Upload fehlgeschlagen: {error}",
     "eepromSaveArmedMsg": "EEPROM kann nicht im Scharf-Zustand gespeichert werden",
     "eepromSaveFailed": "EEPROM speichern fehlgeschlagen: {error}",
@@ -2361,9 +2362,7 @@
     "descentspeed": "Sinkgeschw.",
     "speed": "Geschw.",
     "throttle": "Drossel (−1=beibehalten)",
-    "delay": "Verzögerung",
-    "downloading": "Mission vom FC wird heruntergeladen…",
-    "uploading": "Mission wird zum FC hochgeladen…"
+    "delay": "Verzögerung"
   },
   "wpAction": {
     "waypoint": "Wegpunkt",

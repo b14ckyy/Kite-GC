@@ -1738,9 +1738,9 @@
     "infiniteRepeatTip": "La misión se repite indefinidamente (bucle JUMP infinito) — la distancia/tiempo mostrados corresponden a una vuelta completa",
     "notConnected": "No conectado",
     "noMspLink": "Este enlace no tiene acceso MSP a una controladora de vuelo INAV",
-    "downloading": "Descargando puntos de ruta…",
+    "downloading": "Descargando la misión de la FC…",
     "downloadFailed": "Error en la descarga: {error}",
-    "uploading": "Subiendo puntos de ruta…",
+    "uploading": "Subiendo la misión a la FC…",
     "uploadFailed": "Error en la subida: {error}",
     "eepromSaveArmedMsg": "No se puede guardar la EEPROM estando armado",
     "eepromSaveFailed": "Error al guardar la EEPROM: {error}",
@@ -2220,9 +2220,7 @@
     "descentspeed": "Vel. de descenso",
     "speed": "Velocidad",
     "throttle": "Acelerador (−1=mantener)",
-    "delay": "Retardo",
-    "downloading": "Descargando la misión de la FC…",
-    "uploading": "Subiendo la misión a la FC…"
+    "delay": "Retardo"
   },
   "wpAction": {
     "waypoint": "Punto de ruta",

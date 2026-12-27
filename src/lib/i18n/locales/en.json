@@ -1862,10 +1862,11 @@
     "fcClearedInav": "FC mission replaced by a single RTH waypoint",
     "fcClearFailed": "Clearing the FC mission failed: {error}",
     "fcClearPx4Locked": "PX4 is flying its mission: clear it after leaving the mission mode",
-    "downloading": "Downloading waypoints…",
+    "downloading": "Downloading mission from FC…",
     "downloadFailed": "Download failed: {error}",
     "fcEmpty": "The flight controller holds no mission",
-    "uploading": "Uploading waypoints…",
+    "uploading": "Uploading mission to FC…",
+    "clearing": "Clearing FC mission…",
     "uploadFailed": "Upload failed: {error}",
     "eepromSaveArmedMsg": "Cannot save EEPROM while armed",
     "eepromSaveFailed": "EEPROM save failed: {error}",
@@ -2361,9 +2362,7 @@
     "descentspeed": "Descent speed",
     "speed": "Speed",
     "throttle": "Throttle (−1=keep)",
-    "delay": "Delay",
-    "downloading": "Downloading mission from FC…",
-    "uploading": "Uploading mission to FC…"
+    "delay": "Delay"
   },
   "wpAction": {
     "waypoint": "Waypoint",

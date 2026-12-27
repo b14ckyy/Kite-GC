@@ -500,7 +500,7 @@ export async function clearArduFcMission(vehicleId: string | null): Promise<void
       throw e;
     }
     dropMark();
-  }, vehicleId));
+  }, vehicleId, true));
 }
 
 /** Set while Kite transfers a mission: the size the FC reports changes before the plan counts as FC-synced. */

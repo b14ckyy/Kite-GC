@@ -615,7 +615,7 @@
           <div class="mission-progress">
             <ProgressBar
               value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
-              label={$t($missionTransfer.kind === 'download' ? 'mission.downloading' : 'mission.uploading')}
+              label={$t($missionTransfer.clearing ? 'mission.clearing' : $missionTransfer.kind === 'download' ? 'mission.downloading' : 'mission.uploading')}
               counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
             />
           </div>

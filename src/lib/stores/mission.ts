@@ -799,7 +799,7 @@ export function missionClearFc(): Promise<MissionInfo> {
     }
     clearFcFlags();
     return info;
-  });
+  }, null, true);
 }
 
 /** Current launch point as [lat, lon] for export, or undefined if unset. */

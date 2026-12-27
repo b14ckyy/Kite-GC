@@ -1738,9 +1738,9 @@
     "infiniteRepeatTip": "Мисията се повтаря завинаги (безкраен JUMP цикъл) — показаното разстояние/време са за едно пълно преминаване",
     "notConnected": "Не е свързан",
     "noMspLink": "Тази връзка няма MSP достъп до полетен контролер INAV",
-    "downloading": "Изтегляне на маршрутни точки…",
+    "downloading": "Изтегля се мисия от FC…",
     "downloadFailed": "Неуспешно изтегляне: {error}",
-    "uploading": "Качване на маршрутни точки…",
+    "uploading": "Качване на мисия във FC…",
     "uploadFailed": "Неуспешно качване: {error}",
     "eepromSaveArmedMsg": "EEPROM не може да се запази при активен апарат",
     "eepromSaveFailed": "Неуспешно записване на EEPROM: {error}",
@@ -2220,9 +2220,7 @@
     "descentspeed": "Скорост на спускане",
     "speed": "Скорост",
     "throttle": "Газ (−1=запазване)",
-    "delay": "Закъснение",
-    "downloading": "Изтегля се мисия от FC…",
-    "uploading": "Качване на мисия във FC…"
+    "delay": "Закъснение"
   },
   "wpAction": {
     "waypoint": "Маршрутна точка",

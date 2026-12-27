@@ -6,6 +6,8 @@ import { listen } from '@tauri-apps/api/event';
 
 export interface MissionTransfer {
   kind: 'download' | 'upload';
+  /** A clear runs as an upload; only its label differs. */
+  clearing?: boolean;
   current: number;
   total: number;
 }
@@ -28,14 +30,15 @@ export async function runMissionTransfer<T>(
   kind: MissionTransfer['kind'],
   task: () => Promise<T>,
   vehicleId: string | null = null,
+  clearing = false,
 ): Promise<T> {
   if (get(missionTransfer)) throw new Error('another mission transfer is running');
-  missionTransfer.set({ kind, current: 0, total: 0 });
+  missionTransfer.set({ kind, clearing, current: 0, total: 0 });
   let unlisten: (() => void) | undefined;
   try {
     unlisten = await listen<{ current: number; total: number; vehicleId?: string }>(`mission-${kind}-progress`, (e) => {
       if (vehicleId && e.payload.vehicleId && e.payload.vehicleId !== vehicleId) return;
-      missionTransfer.set({ kind, current: e.payload.current, total: e.payload.total });
+      missionTransfer.set({ kind, clearing, current: e.payload.current, total: e.payload.total });
     });
     return await task();
   } finally {
