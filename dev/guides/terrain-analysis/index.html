@@ -2061,8 +2061,9 @@ route passes twice keeps one altitude. Tune it with:</p>
 <div class="admonition note">
 <p class="admonition-title">How the corrected altitude is stored</p>
 <p>INAV stores corrected waypoints as <strong>AGL</strong>, resolved to an absolute height from the terrain at
-upload. ArduPilot / PX4 store them in the <strong>terrain</strong> frame: the aircraft follows them as intended
-only with terrain following / a terrain database enabled on the flight controller.</p>
+upload. ArduPilot stores them in the <strong>terrain</strong> frame: the aircraft follows them as intended
+only with a terrain database on the flight controller. PX4 does not take that frame: there the
+corrected height is written as an <strong>absolute</strong> (AMSL) altitude.</p>
 </div>
 <hr>
 <h2 id="rf-link-analysis-msl-view">RF link analysis (MSL view)<a class="headerlink" href="#rf-link-analysis-msl-view" title="Permanent link">¶</a></h2>
