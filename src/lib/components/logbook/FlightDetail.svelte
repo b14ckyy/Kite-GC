@@ -7,21 +7,20 @@
   import { t } from 'svelte-i18n';
   import { invoke } from '@tauri-apps/api/core';
   import { convertAltitude, convertDistance, convertSpeed, convertTemperature, formatConverted } from '$lib/utils/units';
-  import { formatDurationSec, formatFlightDateTime, flightTzLabel, flightDataSizes, type FlightDataSize, flightVideos, type FlightVideo, missionDbForFlight, flightLoggedWpCount, flightLinkMission, flightUnlinkMission, missionDbSave, missionDbFindByHash, missionDbGeocode, flightSetBatterySerial, batteryDbFindBySerial, batteryDbList, vehicleDbList, flightSetVehicle, getFlight } from '$lib/stores/flightlog';
+  import { formatDurationSec, formatFlightDateTime, flightTzLabel, flightDataSizes, type FlightDataSize, flightVideos, type FlightVideo, missionDbForFlight, flightLoggedWpCount, flightLinkMission, flightUnlinkMission, flightSetBatterySerial, batteryDbFindBySerial, batteryDbList, vehicleDbList, flightSetVehicle, getFlight } from '$lib/stores/flightlog';
   import type { Flight, LibraryMission, BatteryPack, Vehicle } from '$lib/stores/flightlogTypes';
   import type { InterfaceSettings } from '$lib/stores/settings';
-  import { mission, missionFlags, loadedMissionId, markMissionSynced, filledMissionCount } from '$lib/stores/mission';
-  import { arduMission, arduLoadedMissionId, arduLaunchPoint } from '$lib/stores/missionArdupilot';
-  import { arduEffectiveStart } from '$lib/helpers/arduTakeoffAnchor';
+  import { mission, missionFlags } from '$lib/stores/mission';
+  import { arduMission } from '$lib/stores/missionArdupilot';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
+  import { activeEditor } from '$lib/stores/missionEditor';
+  import { ensureInLibrary } from '$lib/controllers/missionLibrarySave';
   import { batteryManagerOpen, batteryManagerSelectedId, normalizeSerial, normalizeSerialInput, normalizeSerialList, serialTokens } from '$lib/stores/batteryManager';
   import { vehicleManagerOpen, vehicleManagerSelectedId, vehicleManagerCreatePrefill, normalizeCraftName, vehicleLibraryChanged } from '$lib/stores/vehicleManager';
   import FcUidChip from '../FcUidChip.svelte';
   import { vehiclePickLabel } from '$lib/controllers/vehicleLinkController';
   import { requestOpenMissionId } from '$lib/stores/missionManager';
   import { replayWpTotal } from '$lib/stores/navStatus';
-  import { buildMissionInput } from '$lib/helpers/missionLibrary';
-  import { buildArduMissionInput } from '$lib/helpers/missionLibraryArdu';
   import { compassPointKey } from '$lib/helpers/compassPoint';
   import { flightFirmware } from '$lib/helpers/flightlogHelpers';
   import { get } from 'svelte/store';
@@ -225,43 +224,12 @@
     void refreshLink(flight.id);
   });
 
-  function defaultMissionName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
-
-  /** Link the currently map-loaded mission to this flight. DB mission → link directly;
-   *  FILE/FC mission not yet in the library → save it first, then link. */
   async function linkMission() {
     if (linkBusy || !canLink) return;
     linkBusy = true;
-    const lang = get(locale) ?? 'en';
     try {
-      let missionId: number | null;
-      if (get(autopilotSystem) === 'inav') {
-        const flags = get(missionFlags);
-        missionId = get(loadedMissionId);
-        // With several tabs in use the loaded entry can be a set: a flight links the mission of the open tab.
-        if (!(flags.db && missionId != null) || filledMissionCount() > 1) {
-          const input = await buildMissionInput(get(mission).waypoints, { name: defaultMissionName() });
-          missionId = await missionDbSave(input, dbPath);
-          loadedMissionId.set(missionId);
-          markMissionSynced('db');
-          void missionDbGeocode(missionId, lang, dbPath).catch(() => {});
-        }
-      } else {
-        const fmt = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
-        missionId = get(arduLoadedMissionId);
-        if (missionId == null) {
-          const home = fmt === 'ardupilot' ? arduEffectiveStart(get(arduMission), get(arduLaunchPoint)) : null;
-          const input = await buildArduMissionInput(get(arduMission), { name: defaultMissionName(), format: fmt, home });
-          const collide = await missionDbFindByHash(input.content_hash, dbPath);
-          missionId = collide ? collide.id : await missionDbSave(input, dbPath);
-          arduLoadedMissionId.set(missionId);
-          if (!collide) void missionDbGeocode(missionId, lang, dbPath).catch(() => {});
-        }
-      }
+      // A flight links the mission of the open tab, never a set.
+      const missionId = await ensureInLibrary(get(activeEditor).libraryTarget('screen'), dbPath, get(locale) ?? 'en');
       await flightLinkMission(flight.id, missionId, dbPath);
       await refreshLink(flight.id);
       replayWpTotal.set(linkedMission?.wp_count ?? loggedWpCount ?? null);

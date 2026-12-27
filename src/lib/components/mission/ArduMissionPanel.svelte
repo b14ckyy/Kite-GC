@@ -14,34 +14,39 @@
   import { invoke } from '@tauri-apps/api/core';
   import { t, locale } from 'svelte-i18n';
   import {
-    arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduLoadedMissionId,
+    arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode,
     arduMissionClear, arduSelectWpSingle, arduToggleWpSelection, arduSelectWpRange,
-    arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced, clearArduFcFlag,
-    arduMissionFlags, arduMissionModified, downloadArduMissionFromFc,
-    arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
+    arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced,
+    arduMissionFlags, arduMissionModified, uploadArduMissionToFc,
+    arduUndo, arduRedo, arduCanUndo, arduCanRedo,
     arduVehicleClass, setArduVehicleClass,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    serializeWaypointFile, arduFileHome, parseWaypoints, waypointsHomePosition, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
+    serializeWaypointFile, arduFileHome, parseArduMissionFile,
     type ArduWaypoint,
-    missionForUpload, arduFcVehicleClass, arduTempEditWp, arduWpListPick, arduLaunchPoint, withArduFcTransfer,
+    arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
-  import { missionTransfer, runMissionTransfer } from '$lib/stores/missionTransfer';
+  import { missionTransfer } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdParams, paramValue, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { arduWpDetailLines } from '$lib/helpers/missionWpDetails';
-  import { frameMissionOnMap, focusWaypointOnMap } from '$lib/stores/mapCamera';
+  import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { connection, linkIsArduPilot } from '$lib/stores/connection';
   import { settings } from '$lib/stores/settings';
   import { activeVehicleId } from '$lib/stores/vehicles';
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { missionManagerOpen } from '$lib/stores/missionManager';
-  import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
-  import { arduTakeoffPositions, arduItemPos, arduEffectiveStart } from '$lib/helpers/arduTakeoffAnchor';
+  import { computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
+  import { editorFor } from '$lib/stores/missionEditor';
+  import { saveToLibrary, saveStatusKey, type SaveUi } from '$lib/controllers/missionLibrarySave';
+  import { downloadToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
+  import { arduPosContext, arduItemPos, locatedAtZero } from '$lib/helpers/arduTakeoffAnchor';
+  import { px4RequirementUnmet, type Px4RequirementGap } from '$lib/helpers/px4MissionRequirement';
+  import { px4TakeoffLandReq } from '$lib/controllers/vehicleControl';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
+  import { arduClimbOut } from '$lib/stores/startPoint';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
-  import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
   import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
@@ -57,6 +62,12 @@
   let currentEditing  = $state<boolean>(get(arduEditMode));
   let currentConn     = $state(get(connection));
   let statusMessage   = $state('');
+  // A result that worked is confirmed in green, a refusal or failure in amber.
+  let statusOk = $state(false);
+  function setStatus(text: string, ok = false) {
+    statusOk = ok;
+    statusMessage = text;
+  }
   let confirmDialog: ReturnType<typeof ConfirmDialog>;
   let missionSaveDialog: ReturnType<typeof MissionSaveDialog>;
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
@@ -134,7 +145,8 @@
   });
   const unsubConn     = connection.subscribe(c => { currentConn = c; });
   const unsubVehicle  = arduVehicleClass.subscribe(v => { currentVehicle = v; });
-  const unsubSystem   = autopilotSystem.subscribe(s => { currentSystem = s; });
+  // The pattern mode ends at every system switch; edit mode, which would close the panel, stays inside the family.
+  const unsubSystem   = autopilotSystem.subscribe(s => { if (s !== currentSystem) showPatternPanel = false; currentSystem = s; });
 
   // Vehicle-class selector (ArduPilot only; PX4 uses the same panel but has no class palette yet).
   // Offline it is selectable; while connected it is locked to the detected FC.
@@ -159,27 +171,39 @@
       : !cmdValidForVehicle(cmd, currentVehicle);
   }
   const invalidCount = $derived(currentMission.filter((w) => cmdInvalid(w.command)).length);
+  const px4ItemAtZero = $derived(currentSystem === 'px4' && currentMission.some(locatedAtZero));
 
   // FC transfers need a MAVLink link to ArduPilot/PX4 — not an INAV MSP-over-MAVLink link.
   const isMavlinkConnected = $derived(linkIsArduPilot(currentConn));
+
+  const PX4_REQ_KEY: Record<Px4RequirementGap, string> = {
+    takeoff: 'arduMission.px4NeedsTakeoff',
+    landing: 'arduMission.px4NeedsLanding',
+    both: 'arduMission.px4NeedsTakeoffAndLanding',
+    pair: 'arduMission.px4NeedsPair',
+  };
+  const px4ReqGap = $derived(currentSystem === 'px4' && isMavlinkConnected ? px4RequirementUnmet($px4TakeoffLandReq, currentMission) : null);
 
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubConn(); unsubVehicle(); unsubSystem(); });
 
   async function handleSaveFile() {
     try {
+      let written: ArduWaypoint[] = [];
       const path = await exportFile({
         title: $t('mission.saveMissionTitle'),
         name: 'mission.waypoints',
         filters: [{ name: 'Waypoints', extensions: ['waypoints'] }],
         write: (p) => {
           const wps = get(arduMission);
+          written = wps;
           return invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, arduFileHome(wps)) });
         },
       });
       if (!path) return;
-      statusMessage = $t('mission.missionSaved');
+      markArduMissionSynced('file', written);
+      setStatus($t('mission.missionSaved'), true);
     } catch (e) {
-      statusMessage = $t('mission.saveFailed', { values: { error: String(e) } });
+      setStatus($t('mission.saveFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -193,16 +217,11 @@
         filters: openFilters('Missions', ['waypoints', 'txt', 'plan']),
       });
       if (!path) return;
-      const content = await invoke<string>('read_text_file', { path });
-      // By content, not by name: an Android document URI need not end in the file name. A plan is JSON,
-      // WPL text never starts with a brace.
-      const isPlan = content.trimStart().startsWith('{');
-      const wps = isPlan ? parsePlanFile(content) : parseWaypoints(content);
-      loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : waypointsHomePosition(content));
-      statusMessage = $t('mission.loaded', { values: { count: wps.length } });
-      frameMissionOnMap();
+      const file = parseArduMissionFile(await invoke<string>('read_text_file', { path }));
+      if (!(await loadMavFileToMap(file))) return;
+      setStatus($t('mission.loaded', { values: { count: file.wps.length } }), true);
     } catch (e) {
-      statusMessage = $t('mission.openFailed', { values: { error: String(e) } });
+      setStatus($t('mission.openFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -210,77 +229,20 @@
   // events — file drops arrive as the native `tauri://drag-drop` event, routed in +page.svelte
   // (mission files import from anywhere over the app).
 
-  /** Auto-name for fresh missions: "New Mission - YYYY-MM-DD HH:MM". */
-  function autoMissionName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
+  const saveUi: SaveUi = {
+    confirm: (opts) => confirmDialog.show(opts),
+    askName: (defaultName) => missionSaveDialog.show({ defaultName }),
+  };
 
-  /** The library row's home: the planned start point (ArduPilot only; PX4 keeps none). */
-  function startHome(fmt: string, wps: ArduWaypoint[]) {
-    return fmt === 'ardupilot' ? arduEffectiveStart(wps, get(arduLaunchPoint)) : null;
-  }
-
-  /** Save the current ArduPilot/PX4 mission to the DB library (dedup by content hash). Mirrors the
-   *  INAV panel's save-to-library: NEW vs OVERWRITE driven by `arduLoadedMissionId`. */
   async function handleSaveToLibrary() {
-    const wps = get(arduMission);
-    if (wps.length === 0) return;
-    const dbPath = get(settings).flightLogDbPath;
-    const lang = get(locale) ?? 'en';
-    const fmt = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
-    const id = get(arduLoadedMissionId);
-    // Only while the saved mission is still the one on screen: a download can end while a dialog is open.
-    const link = (savedId: number) => {
-      if (get(arduMission) !== wps) return;
-      arduLoadedMissionId.set(savedId);
-      markArduMissionSynced('db', wps);
-    };
+    const target = editorFor('ardupilot').libraryTarget('screen');
+    if (target.empty) return;
     try {
-      if (id != null) {
-        const ans = await confirmDialog.show({
-          title: $t('mission.saveLibUpdateTitle'),
-          message: $t('mission.saveLibUpdateMsg'),
-          buttons: [
-            { label: $t('mission.saveLibNew'), value: 'new' },
-            { label: $t('mission.saveLibOverwrite'), value: 'overwrite', primary: true },
-          ],
-        });
-        if (ans == null) return;
-        if (ans === 'overwrite') {
-          const existing = await missionDbGet(id, dbPath);
-          const input = await buildArduMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '', format: fmt, home: startHome(fmt, wps) });
-          const collide = await missionDbFindByHash(input.content_hash, dbPath);
-          if (collide && collide.id !== id) {
-            link(collide.id);
-            statusMessage = $t('mission.saveLibDuplicate');
-            return;
-          }
-          await missionDbUpdate(id, input, dbPath);
-          link(id);
-          void missionDbGeocode(id, lang, dbPath).catch(() => {});
-          statusMessage = $t('mission.saveLibUpdated');
-          return;
-        }
-      }
-
-      const input = await buildArduMissionInput(wps, { name: autoMissionName(), format: fmt, home: startHome(fmt, wps) });
-      const collide = await missionDbFindByHash(input.content_hash, dbPath);
-      if (collide) {
-        link(collide.id);
-        statusMessage = $t('mission.saveLibDuplicate');
-        return;
-      }
-      const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
-      if (!res) return;
-      const named = await buildArduMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes, format: fmt, home: startHome(fmt, wps) });
-      const newId = await missionDbSave(named, dbPath);
-      link(newId);
-      void missionDbGeocode(newId, lang, dbPath).catch(() => {});
-      statusMessage = $t('mission.saveLibSaved');
+      const { status } = await saveToLibrary(target, saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
+      const key = saveStatusKey(status);
+      if (key) setStatus($t(key), true);
     } catch (e) {
-      statusMessage = $t('mission.saveLibFailed', { values: { error: String(e) } });
+      setStatus($t('mission.saveLibFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -294,7 +256,7 @@
     });
     if (ans !== 'clear') return;
     arduMissionClear();
-    statusMessage = $t('mission.missionCleared');
+    setStatus($t('mission.missionCleared'), true);
   }
   // List selection (mirrors the INAV panel). Plain click = single; Ctrl/⌘ = toggle; Shift = range; a tap
   // on the number badge toggles. Multi-select gestures are edit-mode only.
@@ -320,8 +282,8 @@
    *  take-off is where the map shows it. */
   function focusRowOnMap(i: number, source: 'list' | 'edit' = 'list') {
     const anchorIdx = groups.find((g) => g.modifiers.some((m) => m.idx === i))?.anchorIdx;
-    const p = arduItemPos(currentMission, i, takeoffPositions)
-      ?? (anchorIdx !== undefined ? arduItemPos(currentMission, anchorIdx, takeoffPositions) : null);
+    const p = arduItemPos(currentMission, i, posCtx)
+      ?? (anchorIdx !== undefined ? arduItemPos(currentMission, anchorIdx, posCtx) : null);
     if (p) focusWaypointOnMap(p.lat, p.lon, source);
   }
   function onBadgeClick(e: MouseEvent, i: number) {
@@ -334,19 +296,19 @@
   function removeSelected() { if (currentSel.size > 0) arduRemoveSelectedWps(); }
 
   async function handleFcDownload() {
-    statusMessage = '';
+    setStatus('');
     try {
       // An empty download shows neither badge nor count: say that the FC holds nothing.
-      if ((await downloadArduMissionFromFc()) === 0) statusMessage = $t('mission.fcEmpty');
-      frameMissionOnMap();
+      if ((await downloadToMap(currentSystem)) === 0) setStatus($t('mission.fcEmpty'));
     } catch (e) {
-      statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.downloadFailed', { values: { error: String(e) } }));
     }
   }
 
   async function handleFcUpload() {
     const wps = get(arduMission);
-    if (wps.length === 0) { statusMessage = $t('mission.noWpToUpload'); return; }
+    const vehicleId = get(activeVehicleId);
+    if (wps.length === 0) { setStatus($t('mission.noWpToUpload')); return; }
     // Commands the connected vehicle type doesn't support get rejected or silently skipped by the FC —
     // say so before sending rather than after.
     const invalid = wps.filter((w) => cmdInvalid(w.command)).length;
@@ -356,36 +318,22 @@
         message: $t('mission.uploadInvalidMsg', { values: { count: String(invalid) } }),
         buttons: [{ label: $t('mission.uploadInvalidYes'), value: 'upload', danger: true }],
       });
-      if (ans !== 'upload') return;
+      // Another vehicle became active under the question: this plan is not its plan.
+      if (ans !== 'upload' || get(activeVehicleId) !== vehicleId) return;
     }
-    statusMessage = '';
-    // The flags belong to the active vehicle: touch them only while it is still the one uploaded to.
-    const vehicleId = get(activeVehicleId);
-    const stillActive = () => get(activeVehicleId) === vehicleId;
-    const waypoints = missionForUpload(wps, get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot', arduFcVehicleClass());
+    setStatus('');
     try {
-      // The FC-synced mark belongs inside the busy window: the FC reports its mission size before it.
-      await withArduFcTransfer(async () => {
-        await runMissionTransfer('upload', async () => {
-          try {
-            await invoke<void>('ardu_mission_upload', { waypoints, vehicleId });
-          } catch (e) {
-            if (stillActive()) clearArduFcFlag(); // what the FC holds after a broken upload is unknown
-            throw e;
-          }
-        });
-        if (stillActive()) markArduMissionSynced('fc', wps);
-      });
+      await uploadArduMissionToFc(wps, vehicleId);
     } catch (e) {
-      statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
     }
   }
 
   // INAV-style grouped list: each location (NAV) command is a primary row; its trailing non-location
   // commands are its modifiers (indented sub-rows, numbered — ArduPilot numbers every item).
   let groups = $derived(groupArduMission(currentMission));
-  // ArduPilot take-offs where the map shows them (stats, list focus); null on PX4.
-  const takeoffPositions = $derived(currentSystem === 'ardupilot' ? arduTakeoffPositions(currentMission, $arduTakeoffAnchor, $arduTakeoffFallback) : null);
+  // Where the map shows each item (stats, list focus).
+  const posCtx = $derived(arduPosContext(currentSystem, currentMission, $arduTakeoffAnchor, $arduTakeoffFallback, $arduClimbOut));
 
   function frameLabel(frame: number): string {
     if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
@@ -394,7 +342,7 @@
   }
 
   // Time only when WP speeds are set (see helper).
-  const stats = $derived(computeArduMissionStats(currentMission, takeoffPositions));
+  const stats = $derived(computeArduMissionStats(currentMission, posCtx));
   function fmtDist(m: number): string {
     return formatConverted(convertDistance(m, $settings.interface.distanceUnit), m >= 1000 ? 2 : 0);
   }
@@ -476,6 +424,9 @@
 {#snippet body()}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="miss-dropzone">
+    {#if px4ItemAtZero}<div class="top-warn">{$t('arduMission.itemAtZero')}</div>{/if}
+    {#if invalidCount > 0}<div class="top-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
+    {#if px4ReqGap}<div class="top-warn">⚠ {$t(PX4_REQ_KEY[px4ReqGap])}</div>{/if}
     {#if showPatternPanel}
       {#await import('./SurveyPatternPanel.svelte')}
         <div class="wp-empty">{$t('survey.loading')}</div>
@@ -574,12 +525,10 @@
       <Button variant="standard" icon="save" full onclick={handleSaveFile}>{$t('mission.save')}</Button>
     </div>
 
-    {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
-    {#if invalidCount > 0}<div class="mission-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
-    {#if stats.geoCount >= 2 || $missionTransfer}
+    {#if stats.geoCount >= 2 || $missionTransfer || statusMessage}
       <div class="mission-slot">
         {#if stats.geoCount >= 2}
-          <div class="mission-stats" class:covered={!!$missionTransfer}>
+          <div class="mission-stats" class:covered={!!$missionTransfer || !!statusMessage}>
             <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
             {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
             <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
@@ -588,6 +537,7 @@
             {/if}
           </div>
         {/if}
+        {#if statusMessage && !$missionTransfer}<div class="mission-status" class:ok={statusOk}>{statusMessage}</div>{/if}
         {#if $missionTransfer}
           <div class="mission-progress">
             <ProgressBar
@@ -650,6 +600,8 @@
   .ap-vehicle-select:disabled { opacity: 0.55; cursor: not-allowed; color: #f39c12; }
 
   .miss-dropzone { position: relative; min-height: 100%; }
+  /* Same look as the INAV panel's geozone warnings above its list. */
+  .top-warn { padding: 4px 8px; font-size: 11.5px; font-weight: 600; border-radius: 4px; margin-bottom: 4px; background: rgba(245, 166, 35, 0.16); color: #f5a623; border: 1px solid rgba(245, 166, 35, 0.45); }
 
   .wp-empty { padding: 16px; text-align: center; color: #888; font-size: 13px; }
   .wp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -683,13 +635,16 @@
   .detail-value { color: #ccc; font-size: 12px; }
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
-  .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
-  /* One grid cell for the stats and the bar: the bar covers the stats instead of adding a row. */
+  .mission-status {
+    margin: 0 6px; padding: 3px 8px; font-size: 12px; text-align: center; border-radius: 4px;
+    color: #f5b041; background: rgba(243, 156, 18, 0.14); border: 1px solid rgba(243, 156, 18, 0.5);
+  }
+  .mission-status.ok { color: #8fd45f; background: rgba(89, 170, 41, 0.16); border-color: rgba(89, 170, 41, 0.55); }
+  /* One grid cell for the stats, the status banner and the bar: they cover the stats instead of adding a row. */
   .mission-slot { display: grid; align-items: center; min-height: 26px; }
-  .mission-slot > .mission-stats, .mission-slot > .mission-progress { grid-area: 1 / 1; }
+  .mission-slot > .mission-stats, .mission-slot > .mission-progress, .mission-slot > .mission-status { grid-area: 1 / 1; }
   .mission-stats.covered { visibility: hidden; }
   .mission-progress { padding: 0 6px; }
-  .mission-warn { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
   .mission-stats { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 3px 0; font-size: 12px; color: #9ad0e8; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
   .mission-stats .stat { white-space: nowrap; cursor: default; }
   .mission-summary { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 3px; font-size: 12px; color: #888; flex-wrap: wrap; }

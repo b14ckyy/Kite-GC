@@ -29,23 +29,25 @@ fn apply_alt_mode(wp: &mut Waypoint, alt_mode: Option<u8>) {
 }
 use crate::msp::types::{MSP_WP, MSP_WP_GETINFO, MSP_WP_MISSION_LOAD, MSP_WP_MISSION_SAVE, MSP_SET_WP};
 use crate::state::{with_msp, with_msp_blocking, AppState};
-
-/// Waypoint-transfer progress, emitted as `mission-download-progress` / `mission-upload-progress`
-/// during an FC download/upload (both MSP and MAVLink) so the Mission Manager shows an "x of n"
-/// counter for each direction.
-#[derive(Clone, serde::Serialize)]
-struct MissionTransferProgress {
-    current: u16,
-    total: u16,
-}
+use crate::vehicle_registry::emitter::{FIELD_LINK, FIELD_VEHICLE};
+use crate::vehicle_registry::VehicleId;
 
 const MISSION_DOWNLOAD_PROGRESS: &str = "mission-download-progress";
 const MISSION_UPLOAD_PROGRESS: &str = "mission-upload-progress";
 
-/// Get the current mission snapshot
-#[tauri::command]
-pub fn mission_get(store: State<'_, MissionStore>) -> Mission {
-    store.snapshot()
+/// "x of n" of an FC transfer, both protocols: `{ current, total }`. A MAVLink transfer adds the ids the
+/// way `VehicleEmitter` stamps them, so a listener can tell a fleet transfer from its own.
+fn progress_payload(current: u16, total: u16, vehicle: Option<&VehicleId>) -> serde_json::Value {
+    let mut v = serde_json::json!({ "current": current, "total": total });
+    if let Some(id) = vehicle {
+        v[FIELD_VEHICLE] = id.to_key().into();
+        v[FIELD_LINK] = id.link.into();
+    }
+    v
+}
+
+fn emit_progress(app: &tauri::AppHandle, event: &str, current: u16, total: u16, vehicle: Option<&VehicleId>) {
+    let _ = app.emit(event, progress_payload(current, total, vehicle));
 }
 
 /// Clear the current mission
@@ -152,14 +154,6 @@ pub fn mission_update_wp(
     store.snapshot()
 }
 
-/// Reorder a waypoint from one index to another
-#[tauri::command]
-pub fn mission_reorder_wp(from: usize, to: usize, store: State<'_, MissionStore>) -> Mission {
-    store.reorder(from, to);
-    store.snapshot()
-}
-
-/// Download mission from FC via MSP
 /// Runs on a blocking worker (`with_msp_blocking`) — each MSP_WP request blocks on the scheduler, so a
 /// large mission over a slow telemetry link would otherwise freeze the UI / park an async worker.
 #[tauri::command]
@@ -167,12 +161,10 @@ pub async fn mission_download(from_eeprom: bool, app: tauri::AppHandle) -> Resul
     // Direct MSP or the MSP-over-MAVLink tunnel (INAV 10.0+); a plain MAVLink link uses ardu_mission_*.
     with_msp_blocking(&app, move |app, handle| {
         let store = app.state::<MissionStore>();
-        // Optional: load from EEPROM first
         if from_eeprom {
             handle.msp_request(MSP_WP_MISSION_LOAD, &[0])?;
         }
 
-        // Get mission info
         let info_payload = handle.msp_request(MSP_WP_GETINFO, &[])?;
         let info = codec::decode_wp_getinfo(&info_payload)?;
 
@@ -181,18 +173,17 @@ pub async fn mission_download(from_eeprom: bool, app: tauri::AppHandle) -> Resul
             info.max_waypoints, info.is_valid, info.wp_count
         );
 
-        // Download each waypoint
         let mut mission = Mission::new();
         mission.info = info.clone();
 
         let total = info.wp_count as u16;
-        let _ = app.emit(MISSION_DOWNLOAD_PROGRESS, MissionTransferProgress { current: 0, total });
+        emit_progress(app, MISSION_DOWNLOAD_PROGRESS, 0, total, None);
         for i in 1..=info.wp_count {
             let wp_payload = handle.msp_request(MSP_WP, &[i])?;
             let wp = codec::decode_wp(&wp_payload)?;
             log::debug!("MSP download WP {i}/{total}: {wp:?}");
             mission.waypoints.push(wp);
-            let _ = app.emit(MISSION_DOWNLOAD_PROGRESS, MissionTransferProgress { current: i as u16, total });
+            emit_progress(app, MISSION_DOWNLOAD_PROGRESS, i as u16, total, None);
         }
         mission.dirty = false;
         log::info!("MSP mission download complete: {} waypoints", mission.waypoints.len());
@@ -212,56 +203,6 @@ pub fn mission_fc_info(state: State<'_, AppState>) -> Result<MissionInfo, String
         let info_payload = handle.msp_request(MSP_WP_GETINFO, &[])?;
         codec::decode_wp_getinfo(&info_payload)
     })
-}
-
-/// Upload mission to FC via MSP (AGL waypoints resolved to AMSL first)
-#[tauri::command]
-pub async fn mission_upload(
-    save_eeprom: bool,
-    app: tauri::AppHandle,
-    store: State<'_, MissionStore>,
-    terrain: State<'_, TerrainProvider>,
-) -> Result<Mission, String> {
-    let mission = store.snapshot();
-    if mission.waypoints.is_empty() {
-        return Err("No waypoints to upload".into());
-    }
-
-    // Resolve AGL → AMSL before touching the serial handle (async terrain lookup).
-    let resolved = resolve_agl(&mission, &terrain).await?;
-
-    with_msp_blocking(&app, move |app, handle| {
-        let store = app.state::<MissionStore>();
-        let total = resolved.waypoints.len();
-        log::info!("MSP mission upload start: {total} waypoints, save_eeprom={save_eeprom}");
-
-        // Upload each waypoint, emitting live "x of n" progress (mirrors the download counter).
-        let _ = app.emit(MISSION_UPLOAD_PROGRESS, MissionTransferProgress { current: 0, total: total as u16 });
-        for (i, wp) in resolved.waypoints.iter().enumerate() {
-            log::debug!("MSP upload WP {}/{}: {wp:?}", i + 1, total);
-            let payload = codec::encode_wp(wp);
-            handle.msp_request(MSP_SET_WP, &payload)?;
-            let _ = app.emit(MISSION_UPLOAD_PROGRESS, MissionTransferProgress { current: (i + 1) as u16, total: total as u16 });
-        }
-
-        // Optional: save to EEPROM (mission ID byte reserved → 0).
-        if save_eeprom {
-            handle.msp_request(MSP_WP_MISSION_SAVE, &[0])?;
-        }
-
-        // Verify by reading back mission info
-        let info_payload = handle.msp_request(MSP_WP_GETINFO, &[])?;
-        let info = codec::decode_wp_getinfo(&info_payload)?;
-        log::info!(
-            "MSP mission upload complete: FC reports valid={} wpCount={}{}",
-            info.is_valid, info.wp_count, if save_eeprom { " (EEPROM saved)" } else { "" }
-        );
-        store.set_info(info);
-        store.mark_clean();
-
-        Ok(store.snapshot())
-    })
-    .await
 }
 
 /// One INAV multi-mission list, numbered through. INAV ends a mission on 0xA5 only: a stray one inside is
@@ -294,7 +235,7 @@ fn assemble_multi_mission(missions: &[Vec<Waypoint>]) -> Vec<Waypoint> {
     out
 }
 
-/// Prefix of a `mission_upload_multi` refusal before anything went to the FC; the frontend strips it.
+/// Prefix of an upload refusal before anything went to the FC; the frontend strips it.
 const NOT_SENT_ERROR: &str = "not-sent:";
 
 /// Upload all slots as one INAV multi-mission (`assemble_multi_mission`); the FC's active mission
@@ -337,11 +278,11 @@ pub async fn mission_upload_multi(
             "MSP multi-mission upload start: {} mission(s), {total} waypoints, save_eeprom={save_eeprom}",
             mission_count
         );
-        let _ = app.emit(MISSION_UPLOAD_PROGRESS, MissionTransferProgress { current: 0, total: total as u16 });
+        emit_progress(app, MISSION_UPLOAD_PROGRESS, 0, total as u16, None);
         for (i, wp) in resolved.waypoints.iter().enumerate() {
             log::debug!("MSP upload WP {}/{}: {wp:?}", i + 1, total);
             handle.msp_request(MSP_SET_WP, &codec::encode_wp(wp))?;
-            let _ = app.emit(MISSION_UPLOAD_PROGRESS, MissionTransferProgress { current: (i + 1) as u16, total: total as u16 });
+            emit_progress(app, MISSION_UPLOAD_PROGRESS, (i + 1) as u16, total as u16, None);
         }
 
         // Optional: save to EEPROM (mission ID byte reserved → 0).
@@ -440,44 +381,23 @@ pub async fn mission_resolve_agl(
     Ok(out)
 }
 
-/// Export mission as MW XML string (AGL waypoints resolved to AMSL).
-/// `home` is the planning-time launch point [lat, lon], written as <mwp> meta.
-#[tauri::command]
-pub async fn mission_export_xml(
-    home: Option<(f64, f64)>,
-    store: State<'_, MissionStore>,
-    terrain: State<'_, TerrainProvider>,
-) -> Result<String, String> {
-    let mission = store.snapshot();
-    let mut resolved = resolve_agl(&mission, &terrain).await?;
-    if let Some((lat, lon)) = home {
-        resolved.home = Some(HomePt { lat, lon });
-    }
-    Ok(mission_to_xml(&resolved))
-}
-
 /// Export a *library* mission (given its canonical waypoints JSON) to a `.mission` file, without
-/// touching the loaded map mission. AGL waypoints are resolved to AMSL, like `mission_save_file`.
+/// touching the loaded map mission. AGL waypoints are resolved to AMSL, like `mission_save_file`; `home` is
+/// the entry's start point [lat, lon], written as <mwp> meta.
 #[tauri::command]
 pub async fn mission_save_file_from_json(
     path: String,
     waypoints_json: String,
+    home: Option<(f64, f64)>,
     terrain: State<'_, TerrainProvider>,
 ) -> Result<(), String> {
     let waypoints: Vec<Waypoint> = serde_json::from_str(&waypoints_json)
         .map_err(|e| format!("Invalid mission JSON: {e}"))?;
     let mission = Mission { waypoints, info: MissionInfo::default(), dirty: false, home: None };
-    let resolved = resolve_agl(&mission, &terrain).await?;
+    let mut resolved = resolve_agl(&mission, &terrain).await?;
+    resolved.home = home.map(|(lat, lon)| HomePt { lat, lon });
     let xml = mission_to_xml(&resolved);
     crate::user_file::with_write_path(&path, |p| std::fs::write(p, &xml).map_err(|e| format!("Failed to save: {e}")))
-}
-
-/// Import mission from MW XML string
-#[tauri::command]
-pub fn mission_import_xml(xml: String, store: State<'_, MissionStore>) -> Result<Mission, String> {
-    let mission = mission_from_xml(&xml)?;
-    store.set(mission.clone());
-    Ok(mission)
 }
 
 /// Save mission to a .mission file (AGL waypoints resolved to AMSL).
@@ -502,44 +422,36 @@ pub async fn mission_save_file(
     Ok(())
 }
 
-/// Load mission from a .mission file
+/// Load mission from a .mission file. `adopt: false` only parses it: the store keeps the editor's mission.
 #[tauri::command]
-pub fn mission_load_file(path: String, store: State<'_, MissionStore>) -> Result<Mission, String> {
+pub fn mission_load_file(path: String, adopt: Option<bool>, store: State<'_, MissionStore>) -> Result<Mission, String> {
     let xml = crate::user_file::with_read_path(&path, |p| {
         std::fs::read_to_string(p).map_err(|e| format!("Failed to read: {e}"))
     })?;
     let mission = mission_from_xml(&xml)?;
-    store.set(mission.clone());
+    if adopt.unwrap_or(true) {
+        store.set(mission.clone());
+    }
     Ok(mission)
 }
 
-/// Download ArduPilot mission from FC via MAVLink mission microprotocol.
-/// Returns the mission as a flat Vec<ArduWaypoint> for the frontend store.
-///
-/// `(async)` runs this on a worker thread: the mission microprotocol blocks while waiting for each
-/// MISSION_ITEM (up to seconds each over a slow SiK link). A plain sync command would run on the
-/// main thread and freeze the whole UI for the duration of the download.
+/// Download a MAVLink (ArduPilot / PX4) mission as a flat list for the frontend store. `(async)`: the
+/// microprotocol blocks for seconds per item on a slow link and would freeze the UI on the main thread.
 #[tauri::command(async)]
 pub fn ardu_mission_download(vehicle_id: Option<String>, app: tauri::AppHandle, state: State<'_, AppState>) -> Result<Vec<ArduWaypoint>, String> {
-    // Resolve the target (frontend "L1:S1" key, None = active vehicle) while holding the registry
-    // mutex briefly. The actual protocol exchange runs after the lock is released.
+    // `mav_target` holds the registry lock only to resolve; the exchange runs after it is released.
     // PX4 has no home mission-slot (item 0 is a real waypoint); ArduPilot reserves slot 0 for home.
     let t = state.mav_target(vehicle_id.as_deref())?;
-    let (cmd_tx, fc_sysid, reserve_home) = (t.cmd_tx, t.sysid, !t.fc_variant.eq_ignore_ascii_case("px4"));
+    let vehicle = t.vehicle_id();
     mavlink_proto::mission::download(
-        &cmd_tx,
-        fc_sysid,
-        reserve_home,
+        &t,
+        !t.is_px4(),
         ::mavlink::ardupilotmega::MavMissionType::MAV_MISSION_TYPE_MISSION,
-        |current, total| {
-            let _ = app.emit(MISSION_DOWNLOAD_PROGRESS, MissionTransferProgress { current, total });
-        },
+        |current, total| emit_progress(&app, MISSION_DOWNLOAD_PROGRESS, current, total, Some(&vehicle)),
     )
 }
 
-/// Upload an ArduPilot mission to the FC via MAVLink mission microprotocol.
-/// `(async)` runs this off the main thread — the upload handshake blocks (same reasoning as
-/// `ardu_mission_download`).
+/// Upload a MAVLink (ArduPilot / PX4) mission. `(async)`: same reason as `ardu_mission_download`.
 #[tauri::command(async)]
 pub fn ardu_mission_upload(
     vehicle_id: Option<String>,
@@ -547,23 +459,27 @@ pub fn ardu_mission_upload(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let not_sent = |e: String| format!("{NOT_SENT_ERROR}{e}");
     if waypoints.is_empty() {
-        return Err("No waypoints to upload".into());
+        return Err(not_sent("No waypoints to upload".into()));
     }
     // PX4 has no home mission-slot (item 0 is a real waypoint); ArduPilot reserves slot 0 for home.
-    let t = state.mav_target(vehicle_id.as_deref())?;
-    let (cmd_tx, fc_sysid, reserve_home) = (t.cmd_tx, t.sysid, !t.fc_variant.eq_ignore_ascii_case("px4"));
+    let t = state.mav_target(vehicle_id.as_deref()).map_err(not_sent)?;
+    let (px4, vehicle) = (t.is_px4(), t.vehicle_id());
+    // `upload` reports progress first right before its first send: an error before that left the FC alone.
+    let started = std::cell::Cell::new(false);
     mavlink_proto::mission::upload(
-        &cmd_tx,
-        fc_sysid,
+        &t,
         &waypoints,
-        reserve_home,
+        !px4,
         ::mavlink::ardupilotmega::MavMissionType::MAV_MISSION_TYPE_MISSION,
-        !reserve_home, // PX4 (no home slot) → unset yaw goes out as NaN, see wp_to_item
+        px4, // unset yaw goes out as NaN, see wp_to_item
         |current, total| {
-            let _ = app.emit(MISSION_UPLOAD_PROGRESS, MissionTransferProgress { current, total });
+            started.set(true);
+            emit_progress(&app, MISSION_UPLOAD_PROGRESS, current, total, Some(&vehicle))
         },
     )
+    .map_err(|e| if started.get() { e } else { not_sent(e) })
 }
 
 /// Read a text file from disk (used for .waypoints and similar formats)
@@ -632,6 +548,18 @@ mod tests {
         assert_eq!((out[2].flag, out[2].lat, out[2].lon), (WP_FLAG_LAST, 0, 0));
         assert_eq!(out[3].flag, WP_FLAG_LAST);
         assert_eq!(out.iter().map(|w| w.number).collect::<Vec<_>>(), vec![1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn mission_progress_payload_of_msp_is_current_and_total_only() {
+        let s = serde_json::to_string(&progress_payload(3, 7, None)).unwrap();
+        assert_eq!(s, r#"{"current":3,"total":7}"#);
+    }
+
+    #[test]
+    fn mission_progress_payload_of_mavlink_carries_the_vehicle() {
+        let v = progress_payload(1, 2, Some(&VehicleId::new(2, 3)));
+        assert_eq!(v, serde_json::json!({ "current": 1, "total": 2, "vehicleId": "L2:S3", "linkId": 2 }));
     }
 
     #[test]

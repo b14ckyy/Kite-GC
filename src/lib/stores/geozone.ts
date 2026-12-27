@@ -12,8 +12,9 @@
 import { writable, derived, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { settings } from '$lib/stores/settings';
-import { mission, launchPoint, editMode, toDeg, hasLocation } from '$lib/stores/mission';
+import { mission, editMode, toDeg, hasLocation } from '$lib/stores/mission';
 import { homePosition } from '$lib/stores/home';
+import { startReference } from '$lib/stores/startPoint';
 import { resolveMissionAltitudes } from '$lib/helpers/terrainProfile';
 import {
   checkMissionGeozones, EMPTY_MISSION_RESULT, type PathPt, type GeozoneMissionResult,
@@ -273,7 +274,8 @@ async function recomputeMissionCheck(): Promise<void> {
     geozoneMissionResult.set(EMPTY_MISSION_RESULT);
     return;
   }
-  const launch = get(launchPoint);
+  const ref = get(startReference);
+  const launch = ref && { lat: ref.lat, lng: ref.lon };
   const wps = get(mission).waypoints;
   const located = wps.some((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
   if (!launch && !located) {
@@ -320,5 +322,5 @@ function scheduleMissionCheck(): void {
 editMode.subscribe(() => runCheckNow());
 geozoneWorking.subscribe(scheduleMissionCheck);
 mission.subscribe(scheduleMissionCheck);
-launchPoint.subscribe(scheduleMissionCheck);
+startReference.subscribe(scheduleMissionCheck);
 homePosition.subscribe(scheduleMissionCheck);

@@ -18,14 +18,13 @@ import { startTelemetryListeners, stopTelemetryListeners, startConnectListeners,
 import { startVehicleListeners, activeVehicleId, resetVehicles, refreshLinks, selectVehicle, links, vehicles, type VehicleSummary, type LinkSummary } from '$lib/stores/vehicles';
 import { parseVehicleId } from '$lib/helpers/vehicleId';
 import { startFcModeListeners, clearFcModeLists } from '$lib/stores/fcModes';
-import { homePosition, vehicleHomes, clearVehicleHomes } from '$lib/stores/home';
-import { launchPoint } from '$lib/stores/mission';
+import { homePosition, vehicleHomes, clearVehicleHomes, clearHome } from '$lib/stores/home';
 import { applyRelaysOnConnect, clearRelaysOnDisconnect } from '$lib/controllers/relayController';
 import { loadSafehomeConfig, clearSafehome } from '$lib/stores/safehome';
 import { loadGeozoneConfig, clearGeozones } from '$lib/stores/geozone';
 import { loadFenceConfig, clearFence } from '$lib/stores/fence';
 import { loadRallyConfig, clearRally } from '$lib/stores/rally';
-import { refreshFcLoiterRadius } from './vehicleControl';
+import { refreshFcLoiterRadius, refreshPx4TakeoffLandReq } from './vehicleControl';
 import { loadPx4RcInMode, px4RcInMode, px4RcInModeError } from '$lib/stores/rcFcConfig';
 import { rcPlatform } from '$lib/stores/rcPlatform';
 
@@ -317,21 +316,24 @@ async function openPrimaryLink(params: ConnectParams, gen: number): Promise<FcIn
   const msp = get(hasMsp);
   const arduPilot = get(isArduPilotLink);
   const px4 = arduPilot && get(rcPlatform) === 'px4';
-  const step = startConfigProgress(gen, (msp ? 2 : 0) + (arduPilot ? (px4 ? 4 : 3) : 0));
+  const step = startConfigProgress(gen, (msp ? 2 : 0) + (arduPilot ? (px4 ? 5 : 3) : 0));
   // INAV/MSP (direct or MSP over MAVLink): safehomes + autoland config and geozones (INAV ≥8.0; the backend
   // returns has_geozones=false on older FCs).
   if (msp) {
     void loadSafehomeConfig().finally(step);
     void loadGeozoneConfig().finally(step);
   }
-  // ArduPilot/PX4 geofence + rally ride the mission microprotocol, so they run SEQUENTIALLY, then the loiter
-  // radius and PX4's COM_RC_IN_MODE (one param-receiver slot). Not on an MSP-over-MAVLink link: that FC is INAV.
+  // SEQUENTIAL: geofence and rally share the mission microprotocol, the param reads the one param-receiver slot.
+  // Not on an MSP-over-MAVLink link: that FC is INAV.
   if (arduPilot) {
     void (async () => {
       await loadFenceConfig().finally(step);
       await loadRallyConfig().finally(step);
       await refreshFcLoiterRadius().finally(step);
-      if (px4) await loadPx4RcInMode().finally(step);
+      if (px4) {
+        await refreshPx4TakeoffLandReq().finally(step);
+        await loadPx4RcInMode().finally(step);
+      }
     })();
   }
   return info;
@@ -408,15 +410,14 @@ vehicles.subscribe((known) => {
 async function applyActiveVehicle(vehicleId: string, linkList: LinkSummary[] = get(links)): Promise<void> {
   const link = linkList.find((l) => l.linkId === parseVehicleId(vehicleId)?.link);
   // (The telemetry store re-seeds itself from the new vehicle's cached state — see stores/telemetry.)
-  // Home: the new vehicle's FC home if we have seen one; otherwise the previous vehicle's locked home
-  // must not masquerade as this one's — demote it to a manual reference (same as on disconnect).
+  // Home: the new vehicle's FC home if we have seen one; the previous vehicle's must not stand in for it.
+  // The planned start point is global and stays.
   const home = get(vehicleHomes).get(vehicleId);
   if (home) {
     homePosition.set({ lat: home.lat, lon: home.lon, alt: home.alt, set: true, source: 'fc' });
-    launchPoint.set({ lat: home.lat, lng: home.lon });
   } else {
     const h = get(homePosition);
-    if (h.source === 'fc') homePosition.set({ ...h, source: 'manual' });
+    if (h.set && h.source === 'fc') clearHome();
   }
   clearSafehome();
   clearGeozones();
@@ -474,8 +475,7 @@ async function applyActiveVehicle(vehicleId: string, linkList: LinkSummary[] = g
   setFcVariant(fcInfo.fc_variant);
   px4RcInMode.set(null);
   px4RcInModeError.set(null);
-  // Same config loads as connectFC, for the new active vehicle: INAV (direct MSP or MSP over MAVLink)
-  // → safehomes + geozones; ArduPilot/PX4 → fence, rally, then PX4's COM_RC_IN_MODE, SEQUENTIALLY.
+  // The config reads of connectFC for the new active vehicle, sequential for the same reason.
   if (get(hasMsp)) {
     void loadSafehomeConfig();
     void loadGeozoneConfig();
@@ -486,7 +486,10 @@ async function applyActiveVehicle(vehicleId: string, linkList: LinkSummary[] = g
       await loadFenceConfig();
       await loadRallyConfig();
       await refreshFcLoiterRadius();
-      if (px4) await loadPx4RcInMode();
+      if (px4) {
+        await refreshPx4TakeoffLandReq();
+        await loadPx4RcInMode();
+      }
     })();
   }
 }

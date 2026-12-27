@@ -13,7 +13,8 @@ import { connection, isArduPilotLink, linkIsArduPilot } from '$lib/stores/connec
 import { activeVehicleId, activeVehicle } from '$lib/stores/vehicles';
 import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
 import { settings } from '$lib/stores/settings';
-import { arduVehicleClass, downloadArduMissionFromFc } from '$lib/stores/missionArdupilot';
+import { arduVehicleClass } from '$lib/stores/missionArdupilot';
+import { downloadToMap } from './missionLoad';
 import { rcEngaged } from '$lib/stores/rcEngage';
 import { activeFcModes } from '$lib/stores/fcModes';
 import { type MavMode, type FcMode, modesFor, guidedModeFor, matchActiveMode, sameModeTable } from '$lib/helpers/mavModes';
@@ -140,6 +141,9 @@ export const guidedParams = writable<GuidedParams>({ alt: 50, speed: null, yaw: 
  *  circle of an ArduPilot timed loiter. null = unknown / not applicable. */
 export const fcLoiterRadius = writable<number | null>(null);
 
+/** PX4's MIS_TKO_LAND_REQ of the active vehicle, read at connect; null = unknown or not PX4. */
+export const px4TakeoffLandReq = writable<number | null>(null);
+
 // One param read per connection (the ingest path retriggers at 1 Hz and must not spam
 // PARAM_REQUEST_READ, e.g. on a copter where the FC never reports WP_LOITER_RAD).
 let loiterRadiusRequested = false;
@@ -147,9 +151,18 @@ connection.subscribe((c) => {
   if (c.status !== 'connected') {
     loiterRadiusRequested = false;
     fcLoiterRadius.set(null); // never carry a stale radius into the next session
+    px4TakeoffLandReq.set(null);
     resetFlightState(false);
   }
 });
+
+/** PX4 only, awaited in the connect and vehicle-switch chains: one read on the single param slot. */
+export async function refreshPx4TakeoffLandReq(): Promise<void> {
+  const id = get(activeVehicleId);
+  const v = await invoke<number | null>('mav_read_param', targeted({ name: 'MIS_TKO_LAND_REQ' })).catch(() => null);
+  // A vehicle switch during the read must not hand this value to the next vehicle.
+  if (get(activeVehicleId) === id) px4TakeoffLandReq.set(v != null ? Math.round(v) : null);
+}
 
 /** Read the FC's default loiter radius (fixed-wing only: a copter holds the point). Once per connection, in the
  *  connect chain; one param read on the single param slot, so it is awaited there. */
@@ -417,12 +430,12 @@ export function missionRestart(): Promise<boolean> {
   return runCommand('missionRestart', 'mav_mission_set_current', { seq: 0 }, setCurrentSent());
 }
 
-/** Download the FC's mission into the working mission so the panel can command it (enables Set active
- *  WP). Not a COMMAND_ACK action, so it manages busy/feedback directly instead of via runCommand. */
+/** Not a COMMAND_ACK action: busy and feedback are set here, not through runCommand. A cancelled replace
+ *  question is no failure: false without feedback. */
 export async function missionDownload(): Promise<boolean> {
   busyAction.set('missionDownload');
   try {
-    await downloadArduMissionFromFc();
+    if ((await downloadToMap('ardupilot')) == null) return false;
     lastFeedback.set({ action: 'missionDownload', ok: true, message: '', ts: Date.now() });
     return true;
   } catch (e) {
@@ -506,6 +519,7 @@ activeVehicleId.subscribe((id) => {
   headingOverrideActive = false;
   loiterRadiusRequested = false;
   fcLoiterRadius.set(null);
+  px4TakeoffLandReq.set(null);
   resetFlightState(id != null);
 });
 

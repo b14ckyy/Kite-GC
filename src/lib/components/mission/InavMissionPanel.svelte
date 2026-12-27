@@ -10,16 +10,15 @@
   import {
     mission, selectedWpIndex, selectedWpIndices, editMode,
     selectWpSingle, toggleWpSelection, selectWpRange, clearWpSelection, removeSelectedWps,
-    missionDownload, missionUpload,
-    missionSaveFile, missionLoadFile,
+    missionUpload,
+    missionSaveFile,
     activeMissionIndex, missionCount,
     switchMission, addMission, removeMission, totalWpCount,
     canUndo, canRedo, undo, redo,
     MAX_MISSIONS, MAX_WAYPOINTS_TOTAL,
     type Waypoint, type Mission, WpAction, WP_ACTION_KEYS,
     hasLocation, isModifier, missionFlags, missionModified, toDeg,
-    loadedMissionId, markMissionSynced, markAllMissionsSynced,
-    filledMissionCount, combinedMissionWaypoints, missionSetSize,
+    filledMissionCount,
     tempEditWp, wpListPick,
   } from '$lib/stores/mission';
   import { missionTransfer } from '$lib/stores/missionTransfer';
@@ -36,8 +35,10 @@
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { aglTerrainGaps, aglTerrainGapsActive } from '$lib/stores/missionTerrain';
   import { jumpErrors, jumpErrorsActive } from '$lib/stores/missionJumps';
-  import { buildMissionInput, missionContentHash, computeMissionStats } from '$lib/helpers/missionLibrary';
-  import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
+  import { computeMissionStats } from '$lib/helpers/missionLibrary';
+  import { editorFor } from '$lib/stores/missionEditor';
+  import { saveToLibrary, saveStatusKey, type SaveUi } from '$lib/controllers/missionLibrarySave';
+  import { downloadToMap, loadInavFileToMap } from '$lib/controllers/missionLoad';
   import { locale } from 'svelte-i18n';
   import { isFlyByHome, findPreviousGeoWp, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
@@ -128,6 +129,12 @@
   const uploadLocked = $derived(terrainLocked || jumpLocked);
   const uploadLockText = $derived(terrainLocked ? terrainLockText : jumpLockText);
   let statusMessage = $state('');
+  // A result that worked is confirmed in green, a refusal or failure in amber.
+  let statusOk = $state(false);
+  function setStatus(text: string, ok = false) {
+    statusOk = ok;
+    statusMessage = text;
+  }
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
   $effect(() => {
     if (!statusMessage) return;
@@ -156,47 +163,45 @@
 
   async function handleDownload() {
     const noMsp = noMspReason();
-    if (noMsp) { statusMessage = noMsp; return; }
-    statusMessage = '';
+    if (noMsp) { setStatus(noMsp); return; }
+    setStatus('');
     try {
-      await missionDownload(false);
-      if ($totalWpCount === 0) statusMessage = $t('mission.fcEmpty');
+      if ((await downloadToMap('inav')) === 0) setStatus($t('mission.fcEmpty'));
     } catch (e) {
-      statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.downloadFailed', { values: { error: String(e) } }));
     }
   }
 
   async function handleUpload() {
     const noMsp = noMspReason();
-    if (noMsp) { statusMessage = noMsp; return; }
-    statusMessage = '';
+    if (noMsp) { setStatus(noMsp); return; }
+    setStatus('');
     try {
       await missionUpload(false);
     } catch (e) {
-      statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
     }
   }
 
   async function handleEepromSave() {
     const noMsp = noMspReason();
-    if (noMsp || isArmed()) { statusMessage = isArmed() ? $t('mission.eepromSaveArmedMsg') : (noMsp ?? ''); return; }
-    statusMessage = '';
+    if (noMsp || isArmed()) { setStatus(isArmed() ? $t('mission.eepromSaveArmedMsg') : (noMsp ?? '')); return; }
+    setStatus('');
     try {
       await missionUpload(true);
     } catch (e) {
-      statusMessage = $t('mission.eepromSaveFailed', { values: { error: String(e) } });
+      setStatus($t('mission.eepromSaveFailed', { values: { error: String(e) } }));
     }
   }
 
   async function handleEepromLoad() {
     const noMsp = noMspReason();
-    if (noMsp) { statusMessage = noMsp; return; }
-    statusMessage = '';
+    if (noMsp) { setStatus(noMsp); return; }
+    setStatus('');
     try {
-      await missionDownload(true);
-      if ($totalWpCount === 0) statusMessage = $t('mission.fcEmpty');
+      if ((await downloadToMap('inav', { eeprom: true })) === 0) setStatus($t('mission.fcEmpty'));
     } catch (e) {
-      statusMessage = $t('mission.eepromLoadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.eepromLoadFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -209,149 +214,57 @@
         write: (p) => missionSaveFile(p),
       });
       if (!path) return;
-      statusMessage = $t('mission.missionSaved');
+      setStatus($t('mission.missionSaved'), true);
     } catch (e) {
-      statusMessage = $t('mission.saveFailed', { values: { error: String(e) } });
+      setStatus($t('mission.saveFailed', { values: { error: String(e) } }));
     }
   }
 
-  /** Auto-name for fresh missions: "New Mission - YYYY-MM-DD HH:MM". */
-  function autoMissionName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-  }
+  const saveUi: SaveUi = {
+    confirm: (opts) => confirmDialog.show(opts),
+    askName: (defaultName) => missionSaveDialog.show({ defaultName }),
+  };
 
-  async function saveSetToLibrary(loadedSetId: number | null) {
-    const dbPath = get(settings).flightLogDbPath;
-    const lang = get(locale) ?? 'en';
-    const wps = combinedMissionWaypoints();
-    const same = await missionDbFindByHash(await missionContentHash(wps), dbPath);
-    if (same) {
-      loadedMissionId.set(same.id);
-      markAllMissionsSynced('db');
-      statusMessage = $t('mission.saveLibAlready');
-      return;
-    }
-    if (loadedSetId != null) {
-      const ans = await confirmDialog.show({
-        title: $t('mission.saveLibUpdateTitle'),
-        message: $t('mission.saveLibUpdateMsg'),
-        buttons: [
-          { label: $t('mission.saveLibNew'), value: 'new' },
-          { label: $t('mission.saveLibOverwrite'), value: 'overwrite', primary: true },
-        ],
-      });
-      if (ans == null) return;
-      if (ans === 'overwrite') {
-        const existing = await missionDbGet(loadedSetId, dbPath);
-        const input = await buildMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '' });
-        await missionDbUpdate(loadedSetId, input, dbPath);
-        markAllMissionsSynced('db');
-        void missionDbGeocode(loadedSetId, lang, dbPath).catch(() => {});
-        statusMessage = $t('mission.saveLibUpdated');
-        return;
-      }
-    }
-    const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
-    if (!res) return;
-    const input = await buildMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes });
-    const newId = await missionDbSave(input, dbPath);
-    loadedMissionId.set(newId);
-    markAllMissionsSynced('db');
-    void missionDbGeocode(newId, lang, dbPath).catch(() => {});
-    statusMessage = $t('mission.saveLibSaved');
-  }
-
-  /** Dedup by content hash; with several filled tabs the user picks this tab or the whole set. */
+  /** With several filled tabs the user picks this tab or the whole set. */
   async function handleSaveToLibrary() {
-    const wps = currentMission.waypoints;
+    const tabFilled = currentMission.waypoints.length > 0;
     const filled = filledMissionCount();
     if (filled === 0) return;
-    const dbPath = get(settings).flightLogDbPath;
-    const lang = get(locale) ?? 'en';
-    let id = get(loadedMissionId);
-    const flags = get(missionFlags);
     try {
-      // A loaded set is one entry over all slots: a single slot must never overwrite it.
-      const loaded = id != null ? await missionDbGet(id, dbPath) : null;
-      const loadedIsSet = loaded != null && missionSetSize(JSON.parse(loaded.waypoints_json)) > 1;
+      // Captured before the question: what it names by index and count is what gets saved.
+      const tab = editorFor('inav').libraryTarget('screen');
+      let target = tab;
       if (filled > 1) {
+        const set = editorFor('inav').libraryTarget('all');
         const ans = await confirmDialog.show({
           title: $t('mission.saveLibTitle'),
           message: $t('mission.saveLibScopeMsg', { values: { count: String(filled), index: String(currentMissionIdx) } }),
           buttons: [
-            ...(wps.length > 0 ? [{ label: $t('mission.saveLibScopeOne', { values: { index: String(currentMissionIdx) } }), value: 'one' }] : []),
+            ...(tabFilled ? [{ label: $t('mission.saveLibScopeOne', { values: { index: String(currentMissionIdx) } }), value: 'one' }] : []),
             { label: $t('mission.saveLibScopeAll', { values: { count: String(filled) } }), value: 'all', primary: true },
           ],
         });
         if (ans == null) return;
-        if (ans === 'all') { await saveSetToLibrary(loadedIsSet ? id : null); return; }
+        if (ans === 'all') target = set;
       }
-      if (wps.length === 0) return;
-      // A tab's DB badge can stem from another entry than the loaded one (a set, or a mission loaded later).
-      if (loadedIsSet || (flags.db && loaded?.content_hash !== await missionContentHash(wps))) id = null;
-
-      if (id != null && flags.db) { statusMessage = $t('mission.saveLibAlready'); return; }
-
-      if (id != null && !flags.db) {
-        const ans = await confirmDialog.show({
-          title: $t('mission.saveLibUpdateTitle'),
-          message: $t('mission.saveLibUpdateMsg'),
-          buttons: [
-            { label: $t('mission.saveLibNew'), value: 'new' },
-            { label: $t('mission.saveLibOverwrite'), value: 'overwrite', primary: true },
-          ],
-        });
-        if (ans == null) return;
-        if (ans === 'overwrite') {
-          const existing = await missionDbGet(id, dbPath);
-          const input = await buildMissionInput(wps, { name: existing?.name ?? autoMissionName(), notes: existing?.notes ?? '' });
-          const collide = await missionDbFindByHash(input.content_hash, dbPath);
-          if (collide && collide.id !== id) {
-            loadedMissionId.set(collide.id);
-            markMissionSynced('db');
-            statusMessage = $t('mission.saveLibDuplicate');
-            return;
-          }
-          await missionDbUpdate(id, input, dbPath);
-          loadedMissionId.set(id);
-          markMissionSynced('db');
-          void missionDbGeocode(id, lang, dbPath).catch(() => {});
-          statusMessage = $t('mission.saveLibUpdated');
-          return;
-        }
-      }
-
-      const res = await missionSaveDialog.show({ defaultName: autoMissionName() });
-      if (!res) return;
-      const input = await buildMissionInput(wps, { name: res.name || autoMissionName(), notes: res.notes });
-      const newId = await missionDbSave(input, dbPath);
-      loadedMissionId.set(newId);
-      markMissionSynced('db');
-      void missionDbGeocode(newId, lang, dbPath).catch(() => {});
-      statusMessage = $t('mission.saveLibSaved');
+      if (target.empty) return;
+      const { status } = await saveToLibrary(target, saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
+      const key = saveStatusKey(status);
+      if (key) setStatus($t(key), true);
     } catch (e) {
-      statusMessage = $t('mission.saveLibFailed', { values: { error: String(e) } });
+      setStatus($t('mission.saveLibFailed', { values: { error: String(e) } }));
     }
   }
-
-  /** A file with several missions replaces every tab: ask when other tabs hold waypoints. */
-  const confirmReplaceAll = async (count: number) => (await confirmDialog.show({
-    title: $t('missionMgr.replaceTitle'),
-    message: $t('missionMgr.replaceSetMsg', { values: { count: String(count) } }),
-    buttons: [{ label: $t('missionMgr.replaceYes'), value: 'replace', primary: true }],
-  })) === 'replace';
 
   async function handleOpenFile() {
     try {
       const path = await open({ title: $t('mission.openMissionTitle'), multiple: false, filters: [{ name: 'Mission', extensions: anyCase(['mission']) }] });
       if (!path) return;
-      const wps = await missionLoadFile(path, confirmReplaceAll);
+      const wps = await loadInavFileToMap(path);
       if (!wps) return;
-      statusMessage = $t('mission.loaded', { values: { count: wps.length } });
+      setStatus($t('mission.loaded', { values: { count: wps.length } }), true);
     } catch (e) {
-      statusMessage = $t('mission.openFailed', { values: { error: String(e) } });
+      setStatus($t('mission.openFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -369,7 +282,7 @@
       if (ans !== 'clear') return;
     }
     await removeMission(currentMissionIdx);
-    statusMessage = $t('mission.missionCleared');
+    setStatus($t('mission.missionCleared'), true);
   }
 
   function togglePattern() {
@@ -655,12 +568,10 @@
       {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
     {/if}
 
-    {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
-
-    {#if showStats || $missionTransfer}
+    {#if showStats || $missionTransfer || statusMessage}
       <div class="mission-slot">
         {#if showStats}
-          <div class="mission-stats" class:covered={!!$missionTransfer}>
+          <div class="mission-stats" class:covered={!!$missionTransfer || !!statusMessage}>
             <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
             {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
             <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
@@ -669,6 +580,7 @@
             {/if}
           </div>
         {/if}
+        {#if statusMessage && !$missionTransfer}<div class="mission-status" class:ok={statusOk}>{statusMessage}</div>{/if}
         {#if $missionTransfer}
           <div class="mission-progress">
             <ProgressBar
@@ -770,10 +682,14 @@
   .detail-value { color: #ccc; font-size: 12px; }
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
-  .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
-  /* One grid cell for the stats and the bar: the bar covers the stats instead of adding a row. */
+  .mission-status {
+    margin: 0 6px; padding: 3px 8px; font-size: 12px; text-align: center; border-radius: 4px;
+    color: #f5b041; background: rgba(243, 156, 18, 0.14); border: 1px solid rgba(243, 156, 18, 0.5);
+  }
+  .mission-status.ok { color: #8fd45f; background: rgba(89, 170, 41, 0.16); border-color: rgba(89, 170, 41, 0.55); }
+  /* One grid cell for the stats, the status banner and the bar: they cover the stats instead of adding a row. */
   .mission-slot { display: grid; align-items: center; min-height: 26px; }
-  .mission-slot > .mission-stats, .mission-slot > .mission-progress { grid-area: 1 / 1; }
+  .mission-slot > .mission-stats, .mission-slot > .mission-progress, .mission-slot > .mission-status { grid-area: 1 / 1; }
   .mission-stats.covered { visibility: hidden; }
   .mission-progress { padding: 0 6px; }
   .terrain-lock { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; white-space: pre-line; }

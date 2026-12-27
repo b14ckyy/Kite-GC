@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Shared mission route statistics — distance, climb/descent and flight time, computed identically for
-// INAV and ArduPilot/PX4 so both mission panels show the same footer. The per-stack callers normalise
-// their waypoints into `RoutePoint`s (carrying the cruise speed in effect for each leg) and call
-// `computeRouteStats`. Flight time is returned ONLY when every travel leg has an explicitly-set cruise
-// speed (INAV per-WP `p1`, ArduPilot `DO_CHANGE_SPEED`); otherwise it's `null` — we never guess a
-// cruise speed and show a misleading estimate.
+// Neutral route model of a mission: both systems map their waypoints onto it, so distance, climb, time
+// and the library metadata are computed once. Time is null unless every leg has an explicit speed.
 
 const EARTH_R = 6371000;
 
@@ -112,7 +108,7 @@ export function computeRouteStats(points: RoutePoint[], extraHoldS = 0): RouteSt
       if (dAlt > 0) climbM += dAlt;
       else descentM += -dAlt;
       if (p.legSpeedMs && p.legSpeedMs > 0) timeS += d / p.legSpeedMs;
-      else timeKnown = false;
+      else if (d > 0) timeKnown = false; // a leg of no length needs no speed
     }
     prev = p;
   }
@@ -123,5 +119,80 @@ export function computeRouteStats(points: RoutePoint[], extraHoldS = 0): RouteSt
     climbM,
     descentM,
     timeS: points.length > 1 && timeKnown ? timeS + extraHoldS : null,
+  };
+}
+
+/** Geometry stored with a library row. */
+export interface MissionMetadata {
+  wpCount: number;
+  totalDistanceM: number | null;
+  altDiffM: number | null;
+  maxAltM: number | null;
+  minAltM: number | null;
+  bndbox: {
+    minLat: number | null;
+    minLon: number | null;
+    maxLat: number | null;
+    maxLon: number | null;
+  };
+}
+
+/** A located item in degrees and metres; `null` in the list breaks the path (no leg across it). `outOfBox`:
+ *  measured, but not part of the bounding box. */
+export type MetadataPoint = { lat: number; lon: number; altM: number; outOfBox?: boolean } | null;
+
+/** Straight legs between consecutive located items, jumps not followed. All null without a located item. */
+export function computeRouteMetadata(wpCount: number, path: MetadataPoint[]): MissionMetadata {
+  const bndbox: MissionMetadata['bndbox'] = { minLat: null, minLon: null, maxLat: null, maxLon: null };
+  let located = 0;
+  let boxed = 0;
+  let dist = 0;
+  let prev: MetadataPoint = null;
+  let maxA = -Infinity;
+  let minA = Infinity;
+  let minLat = Infinity;
+  let minLon = Infinity;
+  let maxLat = -Infinity;
+  let maxLon = -Infinity;
+  for (const p of path) {
+    if (p) {
+      located++;
+      if (prev) dist += haversineM(prev.lat, prev.lon, p.lat, p.lon);
+      maxA = Math.max(maxA, p.altM);
+      minA = Math.min(minA, p.altM);
+      if (!p.outOfBox) {
+        boxed++;
+        minLat = Math.min(minLat, p.lat);
+        maxLat = Math.max(maxLat, p.lat);
+        minLon = Math.min(minLon, p.lon);
+        maxLon = Math.max(maxLon, p.lon);
+      }
+    }
+    prev = p;
+  }
+  if (located === 0) {
+    return { wpCount, totalDistanceM: null, altDiffM: null, maxAltM: null, minAltM: null, bndbox };
+  }
+  if (boxed > 0) {
+    bndbox.minLat = minLat;
+    bndbox.minLon = minLon;
+    bndbox.maxLat = maxLat;
+    bndbox.maxLon = maxLon;
+  }
+  return { wpCount, totalDistanceM: located > 1 ? dist : 0, altDiffM: maxA - minA, maxAltM: maxA, minAltM: minA, bndbox };
+}
+
+/** The metadata columns of a library row. */
+export function metadataColumns(m: MissionMetadata) {
+  return {
+    wp_count: m.wpCount,
+    total_distance_m: m.totalDistanceM,
+    alt_diff_m: m.altDiffM,
+    max_alt_m: m.maxAltM,
+    min_alt_m: m.minAltM,
+    bndbox_min_lat: m.bndbox.minLat,
+    bndbox_min_lon: m.bndbox.minLon,
+    bndbox_max_lat: m.bndbox.maxLat,
+    bndbox_max_lon: m.bndbox.maxLon,
   };
 }

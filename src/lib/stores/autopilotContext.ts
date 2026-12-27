@@ -2,17 +2,17 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 import { writable, derived, get, type Readable } from 'svelte/store';
+import { t } from 'svelte-i18n';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
-import {
-  mission, missionResetMemory, resetMultiMission, getTotalWpCount,
-  selectedWpIndex, MAX_WAYPOINTS_TOTAL,
-} from './mission';
-import { arduMission, arduMissionClear, arduSelectedWpIndex, arduSetLaunchSystem } from './missionArdupilot';
-import { inavToArdu, arduToInav } from '../helpers/missionConverter';
+import { editorFor } from './missionEditor';
+import { arduMission, arduVehicleClass } from './missionArdupilot';
+import { pushLocalStatus } from './statusText';
+import { arduTakeoffPositions, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
 import { exitPatternMode } from './surveyPattern.svelte';
+import { autopilotSystem, writeAutopilotSystem, sameFamily, type AutopilotSystem } from './autopilotSystem';
 
-export type AutopilotSystem = 'inav' | 'ardupilot' | 'px4';
+export { autopilotSystem, type AutopilotSystem };
 
 export interface SystemSwitchRequest {
   from: AutopilotSystem;
@@ -31,33 +31,18 @@ function variantToSystem(variant: string): AutopilotSystem | null {
   return null;
 }
 
-function coerceSystem(s: string): AutopilotSystem {
-  if (s === 'ardupilot' || s === 'px4') return s;
-  return 'inav';
-}
-
 function sourceHasMission(system: AutopilotSystem): boolean {
-  if (system === 'inav') return getTotalWpCount() > 0;
-  return get(arduMission).length > 0;
+  return !editorFor(system).isEmpty('all');
 }
 
-function sameFamily(a: AutopilotSystem, b: AutopilotSystem): boolean {
-  return (a === 'ardupilot' || a === 'px4') && (b === 'ardupilot' || b === 'px4');
-}
-
-const _system = writable<AutopilotSystem>(coerceSystem(get(settings).lastAutopilotSystem));
 const _pendingSwitch = writable<SystemSwitchRequest | null>(null);
 
-export const autopilotSystem: Readable<AutopilotSystem> = { subscribe: _system.subscribe };
-// The ArduPilot start point rules (missionArdupilot) run on ArduPilot only; leaving it for PX4 hands the point
-// to the first take-off.
-_system.subscribe(arduSetLaunchSystem);
 export const autopilotLocked: Readable<boolean> = derived(connection, c => c.status === 'connected');
 export const pendingSystemSwitch: Readable<SystemSwitchRequest | null> = { subscribe: _pendingSwitch.subscribe };
 
 export function setAutopilotSystem(system: AutopilotSystem): void {
   if (get(autopilotLocked)) return;
-  const current = get(_system);
+  const current = get(autopilotSystem);
   if (current === system) return;
   if (sameFamily(current, system)) {
     _applySwitch(system);
@@ -71,14 +56,11 @@ export function setAutopilotSystem(system: AutopilotSystem): void {
   _applySwitch(system);
 }
 
-export function confirmSystemSwitch(action: 'keep' | 'clear' | 'convert' = 'clear'): void {
+export function confirmSystemSwitch(action: 'keep' | 'clear' = 'clear'): void {
   const pending = get(_pendingSwitch);
   if (!pending) return;
 
-  if (action === 'convert') {
-    _convertMission(pending.from, pending.to);
-  }
-  if (action === 'clear' || action === 'convert') {
+  if (action === 'clear') {
     _clearSourceMission(pending.from);
   }
 
@@ -90,45 +72,43 @@ export function cancelSystemSwitch(): void {
   _pendingSwitch.set(null);
 }
 
+/** A switch the caller has already asked about: `action` answers its own pending question, no dialog shows;
+ *  a question a connect opened stays. True when `system` is active afterwards (false while an FC locks it). */
+export function switchAutopilotSystem(system: AutopilotSystem, action: 'keep' | 'clear' = 'keep'): boolean {
+  if (get(autopilotSystem) !== system) {
+    setAutopilotSystem(system);
+    const pending = get(_pendingSwitch);
+    if (pending?.trigger === 'manual' && pending.to === system) confirmSystemSwitch(action);
+  }
+  return get(autopilotSystem) === system;
+}
+
 function _applySwitch(system: AutopilotSystem): void {
-  // A system switch cancels any in-progress survey pattern: the pattern panel + its map preview are
-  // per-system, so leaving `isActive` set would desync the freshly-mounted panel (normal WP list shown
-  // while editing stays "blocked") and leave a stale preview on the map.
+  // Edit mode and an open view-mode editor belong to the editor being left: kept, they block map clicks
+  // (Fly Here) and come back with it. Off before the set, so no system subscriber sees a stale flag;
+  // ArduPilot and PX4 share one editor, which keeps them. The survey pattern ends at every switch.
   exitPatternMode();
-  _system.set(system);
+  if (!sameFamily(get(autopilotSystem), system)) {
+    editorFor('inav').endEditing();
+    editorFor('ardupilot').endEditing();
+  }
+  writeAutopilotSystem(system);
   settings.patch({ lastAutopilotSystem: system });
 }
 
-function _clearSourceMission(from: AutopilotSystem): void {
-  if (from === 'inav') {
-    missionResetMemory();
-    resetMultiMission();
-    selectedWpIndex.set(-1);
-  } else {
-    arduMissionClear();
-    arduSelectedWpIndex.set(-1);
+/** STATUSTEXT warning severity: passes the default toast filter. */
+const SEVERITY_WARNING = 4;
+
+/** After a switch from ArduPilot to PX4 that kept the mission: a take-off placed for ArduPilot, which ignores
+ *  its position, is flown to on PX4; on a PX4 plane it only gives the climb-out direction. */
+export function hintPx4Takeoff(): void {
+  if (firstTakeoffPos(arduTakeoffPositions(get(arduMission), null))?.kind === 'stored') {
+    pushLocalStatus(SEVERITY_WARNING, get(t)(get(arduVehicleClass) === 'plane' ? 'mission.px4PlaneTakeoffHint' : 'mission.px4TakeoffHint'));
   }
 }
 
-function _convertMission(from: AutopilotSystem, to: AutopilotSystem): void {
-  if (from === 'inav') {
-    const wps = get(mission).waypoints;
-    if (wps.length > 0) {
-      arduMission.set(inavToArdu(wps));
-      arduSelectedWpIndex.set(-1);
-    }
-  } else {
-    const wps = get(arduMission);
-    if (wps.length > 0) {
-      const converted = arduToInav(wps);
-      mission.set({
-        waypoints: converted,
-        info: { max_waypoints: MAX_WAYPOINTS_TOTAL, is_valid: true, wp_count: converted.length },
-        dirty: true,
-      });
-      selectedWpIndex.set(-1);
-    }
-  }
+function _clearSourceMission(from: AutopilotSystem): void {
+  void editorFor(from).wipe().catch((e) => console.warn('[mission] backend clear at the system switch failed', e));
 }
 
 let _lastDetectedVariant = '';
@@ -151,13 +131,17 @@ connection.subscribe(conn => {
   const detected = mspLink ? 'inav' : variantToSystem(conn.fcInfo.fc_variant);
   if (!detected) return;
 
-  const current = get(_system);
+  // The connect decides the system: a manual question still open would switch away from the FC.
+  if (get(_pendingSwitch)?.trigger === 'manual') _pendingSwitch.set(null);
+  const current = get(autopilotSystem);
   if (detected === current) return;
 
-  const hasMission = sourceHasMission(current);
-  if (hasMission) {
+  // ArduPilot and PX4 share the planner: as with the manual switch, a connect between them keeps the
+  // mission without asking, with the same take-off hint.
+  if (!sameFamily(current, detected) && sourceHasMission(current)) {
     _pendingSwitch.set({ from: current, to: detected, trigger: 'connection', hasMission: true });
   } else {
     _applySwitch(detected);
+    if (current === 'ardupilot' && detected === 'px4') hintPx4Takeoff();
   }
 });

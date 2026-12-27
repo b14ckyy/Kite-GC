@@ -22,27 +22,22 @@
   import type { LibraryMission, FlightSummary } from '$lib/stores/flightlogTypes';
   import { serializeWaypointFile, wplHome } from '$lib/stores/missionArdupilot';
   import {
-    mission, missionModified, missionLoadLibrary, loadedMissionId, markMissionSynced, markAllMissionsSynced,
-    missionLoadFile, applyMissionLaunchDefault, missionSetSize, getTotalWpCount, hashWaypoints,
-    combinedMissionWaypoints, type Waypoint,
+    missionReadFile, missionSetSize, combineMissions, splitMultiMission, hasLocation, toDeg, type Waypoint,
   } from '$lib/stores/mission';
-  import {
-    arduMission, arduSelectedWpIndex, arduLoadedMissionId, markArduMissionSynced, arduClearUndoHistory,
-    parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, knownVehicleClass, setArduVehicleClass, arduResetLaunch,
-    arduVehicleClass, type ArduWaypoint,
-  } from '$lib/stores/missionArdupilot';
-  import { frameMissionOnMap } from '$lib/stores/mapCamera';
+  import { arduVehicleClass, parseArduMissionFile, type ArduMissionFile, type ArduWaypoint } from '$lib/stores/missionArdupilot';
+  import type { VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { tick } from 'svelte';
   import {
-    autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch,
-    pendingSystemSwitch, type AutopilotSystem,
+    autopilotSystem, autopilotLocked, switchAutopilotSystem, type AutopilotSystem,
   } from '$lib/stores/autopilotContext';
+  import { systemOfFormat, sameFamily } from '$lib/stores/autopilotSystem';
+  import { editorFor } from '$lib/stores/missionEditor';
+  import { loadInavFileToMap, loadLibraryRowToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
   import { missionManagerSelectedId, requestOpenFlightId, missionLibraryRevision } from '$lib/stores/missionManager';
-  import { buildMissionInput, findLibraryMission } from '$lib/helpers/missionLibrary';
+  import { buildMissionInput, findLibraryMission, autoMissionName } from '$lib/helpers/missionLibrary';
   import { importMissionFile } from '$lib/helpers/missionFile';
   import { exportFile, fileSafeName } from '$lib/helpers/exportFile';
-  import type { VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters, missionFileKind } from '$lib/helpers/fileFilters';
   import { buildArduMissionInput, findArduLibraryMissionId } from '$lib/helpers/missionLibraryArdu';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
@@ -109,7 +104,7 @@
 
   /** Missions in an INAV entry (a set stores several, each ending on its terminator); 1 otherwise. */
   function setSize(m: LibraryMission): number {
-    if (formatToSystem(m.format) !== 'inav') return 1;
+    if (systemOfFormat(m.format) !== 'inav') return 1;
     try { return missionSetSize(JSON.parse(m.waypoints_json)); } catch { return 1; }
   }
   let selectedSetSize = $derived(selected ? setSize(selected) : 1);
@@ -175,15 +170,6 @@
     }
   }
 
-  /** The autopilot system a library mission belongs to (its DB `format` → active-system enum). */
-  function formatToSystem(fmt: string): AutopilotSystem {
-    return fmt === 'ardupilot' || fmt === 'px4' ? (fmt as AutopilotSystem) : 'inav';
-  }
-
-  function sameFamily(a: AutopilotSystem, b: AutopilotSystem): boolean {
-    return (a === 'ardupilot' || a === 'px4') && (b === 'ardupilot' || b === 'px4');
-  }
-
   /** Short badge label for a non-INAV mission format. */
   function formatBadge(fmt: string): string {
     if (fmt === 'ardupilot') return 'ArduPilot';
@@ -198,20 +184,20 @@
     return 'INAV';
   }
 
-  /** Cross-format guard: switch the active editor to the system the mission belongs to. INAV and
-   *  ArduPilot keep separate stores, so the switch never destroys data — the user chooses whether to
-   *  keep the current editor's mission in memory or discard it. Returns false if blocked (FC locked
-   *  to another system) or cancelled. */
+  /** A connected FC of another system: says so. Checked before any question about the load. */
+  function systemLocked(targetSys: AutopilotSystem): boolean {
+    if (get(autopilotSystem) === targetSys || !get(autopilotLocked)) return false;
+    statusMessage = $t('missionMgr.systemLocked');
+    return true;
+  }
+
+  /** Switches to the system of the mission to load; a mission on screen in the other family is kept or
+   *  cleared as the user answers here. False when a connected FC locks the system or the question is cancelled. */
   async function ensureSystemForFormat(targetSys: AutopilotSystem): Promise<boolean> {
     const cur = get(autopilotSystem);
     if (cur === targetSys) return true;
-    if (get(autopilotLocked)) {
-      statusMessage = $t('missionMgr.systemLocked');
-      return false;
-    }
-    const curHasMission = cur === 'inav'
-      ? get(mission).waypoints.length > 0
-      : get(arduMission).length > 0;
+    if (systemLocked(targetSys)) return false;
+    const curHasMission = !editorFor(cur).isEmpty('screen');
     let action: 'keep' | 'clear' = 'keep';
     if (curHasMission && !sameFamily(cur, targetSys)) {
       const ans = await confirmDialog.show({
@@ -225,63 +211,17 @@
       if (ans == null) return false;
       action = ans as 'keep' | 'clear';
     }
-    setAutopilotSystem(targetSys);
-    // setAutopilotSystem defers a cross-family switch to a pending request when the source has a
-    // mission — resolve it synchronously here with the user's choice (no global dialog flashes).
-    if (get(pendingSystemSwitch)) confirmSystemSwitch(action);
-    return get(autopilotSystem) === targetSys;
+    return switchAutopilotSystem(targetSys, action);
   }
 
   async function loadToMap(m: LibraryMission) {
-    const targetSys = formatToSystem(m.format);
-    const curSys = get(autopilotSystem);
-    const size = setSize(m);
-
-    if (targetSys === curSys) {
-      // Same system: warn before discarding unsaved changes in the active editor. A set replaces every
-      // slot, so anything on the map counts — unless it is this very entry, unchanged.
-      const replacesAll = size > 1 && getTotalWpCount() > 0
-        && hashWaypoints(combinedMissionWaypoints()) !== hashWaypoints(JSON.parse(m.waypoints_json));
-      const dirty = curSys === 'inav'
-        ? (get(missionModified) && get(mission).waypoints.length > 0) || replacesAll
-        : (get(arduMission).length > 0 && get(arduLoadedMissionId) !== m.id);
-      if (dirty) {
-        const ans = await confirmDialog.show({
-          title: $t('missionMgr.replaceTitle'),
-          message: replacesAll
-            ? $t('missionMgr.replaceSetMsg', { values: { count: String(size) } })
-            : $t('missionMgr.replaceMsg'),
-          buttons: [{ label: $t('missionMgr.replaceYes'), value: 'replace', primary: true }],
-        });
-        if (ans !== 'replace') return;
-      }
-    } else if (!(await ensureSystemForFormat(targetSys))) {
-      return;
-    }
-
+    const sys = systemOfFormat(m.format);
+    // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the entry still loads,
+    // and saving it there makes that system's own entry.
+    const inFamily = () => get(autopilotLocked) && sameFamily(get(autopilotSystem), sys);
+    if (!inFamily() && systemLocked(sys)) return;
     try {
-      if (targetSys === 'inav') {
-        const loaded = await missionLoadLibrary(JSON.parse(m.waypoints_json));
-        loadedMissionId.set(m.id);
-        // Launch/home reference (REL altitude + 3D-preview): UAV HOME → the DB-saved home → WP1.
-        applyMissionLaunchDefault(
-          loaded,
-          m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lng: m.home_lon } : undefined,
-          true, // fresh load → reset to this mission's home/first-WP, don't keep the previous launch
-        );
-      } else {
-        const wps = JSON.parse(m.waypoints_json) as ArduWaypoint[];
-        // The class the mission was planned for; ignored while connected (the FC decides then).
-        const cls = knownVehicleClass(m.vehicle_class);
-        if (cls) setArduVehicleClass(cls);
-        arduMission.set(wps);
-        arduResetLaunch(m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null);
-        arduSelectedWpIndex.set(-1);
-        arduLoadedMissionId.set(m.id);
-        arduClearUndoHistory();
-        markArduMissionSynced('db', wps);
-      }
-      frameMissionOnMap(); // standalone library load → frame the mission (not a replay-linked attach)
+      if (!(await loadLibraryRowToMap(m, () => inFamily() || ensureSystemForFormat(sys)))) return;
       onBack();
       // After the manager's wide shell is gone: the request measures the panel that is left.
       await tick();
@@ -306,8 +246,8 @@
   const isMavFormat = (m: LibraryMission) => m.format === 'ardupilot' || m.format === 'px4';
   const platformExt = (m: LibraryMission) => (isMavFormat(m) ? 'waypoints' : 'mission');
 
-  /** `kmission` carries the whole entry incl. data of a newer Kite; the platform format the waypoints, a
-   *  `.waypoints` also the start point as its home line. */
+  /** `kmission` carries the whole entry incl. data of a newer Kite; the platform format the waypoints and
+   *  the start point (`.waypoints` home line, `.mission` `<mwp>` meta). */
   async function exportMission(m: LibraryMission, kind: 'kmission' | 'platform') {
     try {
       const isMav = isMavFormat(m);
@@ -327,7 +267,7 @@
           } else {
             // Library numbering may restart per mission; a `.mission` file numbers through.
             const wps = (JSON.parse(m.waypoints_json) as Waypoint[]).map((w, i) => ({ ...w, number: i + 1 }));
-            await missionExportFileFromJson(p, JSON.stringify(wps));
+            await missionExportFileFromJson(p, JSON.stringify(wps), m.home_lat != null && m.home_lon != null ? [m.home_lat, m.home_lon] : null);
           }
         },
       });
@@ -358,63 +298,53 @@
     }
   }
 
-  /** After a file is loaded onto the map, ask whether to also save it to the library. */
-  async function importMission(loadedWps: Waypoint[], suggestedName: string) {
-    const markDb = () => (missionSetSize(loadedWps) > 1 ? markAllMissionsSynced('db') : markMissionSynced('db'));
-    const entry = await findLibraryMission(loadedWps, dbPath()).catch(() => null);
-    const existingId = entry?.id ?? null;
-    // An entry with AGL waypoints is shown in its own form: left in the file's AMSL form, an overwrite
-    // would turn the entry into it.
-    const adoptEntry = async () => {
-      if (!entry) return;
-      if (!entry.sameForm) await missionLoadLibrary(entry.waypoints);
-      loadedMissionId.set(entry.id);
-      markDb();
-    };
-    const ans = await confirmDialog.show({
-      title: $t('missionMgr.importTitle'),
-      message: $t('missionMgr.importMsg'),
-      buttons: [
-        { label: $t('missionMgr.importMapOnly'), value: 'map' },
-        { label: $t('missionMgr.importDb'), value: 'db', primary: true },
-      ],
-    });
+  const askImport = () => confirmDialog.show({
+    title: $t('missionMgr.importTitle'),
+    message: $t('missionMgr.importMsg'),
+    buttons: [
+      { label: $t('missionMgr.importMapOnly'), value: 'map' },
+      { label: $t('missionMgr.importDb'), value: 'db', primary: true },
+    ],
+  });
+
+  /** The question comes first; "Library" leaves the map alone. */
+  async function importInavFile(path: string, suggestedName: string) {
+    const file = await missionReadFile(path);
+    if (file.waypoints.length === 0) { statusMessage = $t('missionMgr.unknownFile'); return; }
+    const ans = await askImport();
     if (ans == null) return;
+    const segments = splitMultiMission(file.waypoints);
     if (ans === 'db') {
-      if (existingId != null) {
-        await adoptEntry();
-      } else {
-        const input = await buildMissionInput(loadedWps, { name: suggestedName });
-        const id = await missionDbSave(input, dbPath());
-        loadedMissionId.set(id);
-        markDb();
+      // What the editor would save after loading the file: a set combined, a plain mission as parsed.
+      const wps = segments.length > 1 ? combineMissions(segments) : file.waypoints;
+      if (!(await findLibraryMission(wps, dbPath()).catch(() => null))) {
+        // The home a load would give it, minus the live FC home.
+        const fw = wps.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
+        const home = file.home ? { lat: file.home.lat, lng: file.home.lon } : fw ? { lat: toDeg(fw.lat), lng: toDeg(fw.lon) } : null;
+        const id = await missionDbSave(await buildMissionInput(wps, { name: suggestedName, home }), dbPath());
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
       await reload();
       statusMessage = $t('missionMgr.imported');
-    } else {
-      await adoptEntry();
+      return;
+    }
+    if (systemLocked('inav')) return;
+    if (await loadInavFileToMap(path, { file, libraryDbPath: dbPath() }, () => ensureSystemForFormat('inav'))) {
       statusMessage = $t('missionMgr.loadedToMap');
     }
   }
 
-  async function importArduMission(wps: ArduWaypoint[], suggestedName: string, system: 'ardupilot' | 'px4' = 'ardupilot', vehicleClass: VehicleClass | null = null, home: { lat: number; lon: number } | null = null) {
+  async function importArduMission(file: ArduMissionFile, suggestedName: string) {
+    const { wps, system, vehicleClass, home } = file;
     // The class the entry would be saved with (the file's, or unknown); a file without one may also be an
     // entry saved with the editor's class.
     const find = (cls: VehicleClass | null) => findArduLibraryMissionId(wps, dbPath(), system, cls).catch(() => null);
     const existingId = (await find(vehicleClass)) ?? (vehicleClass == null ? await find(get(arduVehicleClass)) : null);
-    const ans = await confirmDialog.show({
-      title: $t('missionMgr.importTitle'),
-      message: $t('missionMgr.importMsg'),
-      buttons: [
-        { label: $t('missionMgr.importMapOnly'), value: 'map' },
-        { label: $t('missionMgr.importDb'), value: 'db', primary: true },
-      ],
-    });
+    const ans = await askImport();
     if (ans == null) return;
     if (ans === 'db') {
       if (existingId == null) {
-        const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass, home: system === 'ardupilot' ? home : null });
+        const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass, home });
         const id = await missionDbSave(input, dbPath());
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
@@ -423,23 +353,16 @@
     } else {
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
       const locked = get(autopilotLocked) && sameFamily(get(autopilotSystem), system);
-      if (!locked && !(await ensureSystemForFormat(system))) return;
-      if (vehicleClass) setArduVehicleClass(vehicleClass);
-      arduMission.set(wps);
-      arduResetLaunch(home);
-      arduSelectedWpIndex.set(-1);
-      arduLoadedMissionId.set(existingId);
-      arduClearUndoHistory();
-      statusMessage = $t('missionMgr.loadedToMap');
+      if (!locked && systemLocked(system)) return;
+      // Both read again after the question: its "Save" may have overwritten the entry, a link may have changed.
+      const opts = { libraryId: existingId };
+      const prepare = async () => {
+        opts.libraryId = (await find(vehicleClass)) ?? (vehicleClass == null ? await find(get(arduVehicleClass)) : null);
+        return (get(autopilotLocked) && sameFamily(get(autopilotSystem), system)) || ensureSystemForFormat(system);
+      };
+      if (await loadMavFileToMap(file, opts, prepare)) statusMessage = $t('missionMgr.loadedToMap');
     }
   }
-
-  /** A file with several missions replaces every tab: ask when other tabs hold waypoints. */
-  const confirmReplaceAll = async (count: number) => (await confirmDialog.show({
-    title: $t('missionMgr.replaceTitle'),
-    message: $t('missionMgr.replaceSetMsg', { values: { count: String(count) } }),
-    buttons: [{ label: $t('missionMgr.replaceYes'), value: 'replace', primary: true }],
-  })) === 'replace';
 
   async function handleImportButton() {
     try {
@@ -458,27 +381,17 @@
         await reload();
         select(res.id);
         statusMessage = $t(res.added ? 'missionMgr.imported' : 'mission.saveLibAlready');
-      } else if (kind === 'plan') {
-        // The plan names its firmware: a PX4 plan must not be forced onto the ArduPilot tab (locked while a
-        // PX4 vehicle is connected).
-        const text = await readText();
-        await importArduMission(parsePlanFile(text), stem || autoName(), planFirmwareTarget(text), planVehicleClass(text), planHomePosition(text));
-      } else if (kind === 'waypoints') {
-        const text = await readText();
-        await importArduMission(parseWaypoints(text), stem || autoName(), 'ardupilot', null, waypointsHomePosition(text));
+      } else if (kind === 'plan' || kind === 'waypoints') {
+        // `.plan` names its firmware; `.waypoints` names none and is a PX4 mission on the PX4 editor.
+        const file = parseArduMissionFile(await readText(), kind);
+        const px4 = kind === 'waypoints' && get(autopilotSystem) === 'px4';
+        await importArduMission(px4 ? { ...file, system: 'px4' } : file, stem || autoMissionName());
       } else {
-        const wps = await missionLoadFile(path, confirmReplaceAll);
-        if (wps) await importMission(wps, stem || autoName());
+        await importInavFile(path, stem || autoMissionName());
       }
     } catch (e) {
       statusMessage = $t('missionMgr.importFailed', { values: { error: String(e) } });
     }
-  }
-
-  function autoName(): string {
-    const d = new Date();
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `New Mission - ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
   // No DOM drop zone: with Tauri's dragDropEnabled file drops arrive as the native `tauri://drag-drop`
@@ -604,7 +517,7 @@
       {#if m.bndbox_min_lat != null}
         <div class="preview-wrap" style="aspect-ratio: {previewAspect};">
           {#key m.id}
-            <MissionPreviewMap waypointsJson={m.waypoints_json} format={m.format} />
+            <MissionPreviewMap waypointsJson={m.waypoints_json} format={m.format} homeLat={m.home_lat} homeLon={m.home_lon} vehicleClass={m.vehicle_class} />
           {/key}
         </div>
       {/if}

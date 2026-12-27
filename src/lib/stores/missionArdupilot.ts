@@ -1,157 +1,80 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-import { writable, derived, get } from 'svelte/store';
+import { writable, derived, get, type Readable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
-import { activeVehicleId, isActive, vehicles } from './vehicles';
-import { runMissionTransfer } from './missionTransfer';
+import { missionDbGet } from './flightlog';
+import { activeVehicleId, vehicles } from './vehicles';
+import { notSentMessage, runMissionTransfer } from './missionTransfer';
 import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
 import { arduMissionKey, arduUploadForm, framesForUpload, px4UploadForm } from '$lib/helpers/arduStoredForm';
 import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, arduEffectiveStart, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
+import { nextStartPoint } from '$lib/helpers/startPoint';
 import { wrapLng } from '$lib/utils/geo';
 import { homePosition } from './home';
+import { replayActive } from './missionView';
+import { MAV_FRAME_MISSION, detectVehicleClass, type ArduWaypoint } from '$lib/helpers/arduMissionTypes';
+import { serializeWaypoints, wplHome, type WplHome } from '$lib/helpers/missionFileArdu';
+import { createWpSelection } from '$lib/helpers/missionSelection';
+import { createUndoHistory } from '$lib/helpers/missionUndo';
+import { createProvenance, dropFc, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
+import { arduVehicleClass, setArduVehicleClass } from './arduVehicleClass';
+import { autopilotSystem } from './autopilotSystem';
 
-// ── MAV_CMD constants ─────────────────────────────────────────────────
-export const MAV_CMD_NAV_WAYPOINT        = 16;
-export const MAV_CMD_NAV_LOITER_UNLIM   = 17;
-export const MAV_CMD_NAV_LOITER_TURNS   = 18;
-export const MAV_CMD_NAV_LOITER_TIME    = 19;
-export const MAV_CMD_NAV_RETURN_TO_LAUNCH = 20;
-export const MAV_CMD_NAV_LAND           = 21;
-export const MAV_CMD_NAV_TAKEOFF        = 22;
-export const MAV_CMD_DO_JUMP            = 177;
-export const MAV_CMD_DO_CHANGE_SPEED    = 178;
-export const MAV_CMD_DO_SET_ROI         = 201;
-export const MAV_CMD_CONDITION_DELAY    = 112;
-
-// ── MAV_FRAME constants ───────────────────────────────────────────────
-export const MAV_FRAME_GLOBAL                = 0;   // absolute AMSL
-export const MAV_FRAME_GLOBAL_RELATIVE_ALT   = 3;   // relative to home
-export const MAV_FRAME_GLOBAL_TERRAIN_ALT    = 10;  // terrain-relative
-export const MAV_FRAME_MISSION               = 2;   // no position — pure action items (DO_* / CONDITION_*)
-
-export type MavFrame = 0 | 2 | 3 | 10;
-
-// ── Types ─────────────────────────────────────────────────────────────
-
-export interface ArduWaypoint {
-  command: number;
-  frame: MavFrame;
-  param1: number;
-  param2: number;
-  param3: number;
-  param4: number;
-  lat: number;           // degrees * 1e7 (same internal convention as INAV)
-  lon: number;
-  alt: number;           // metres float
-  autocontinue: boolean;
-}
-
-export const MAV_CMD_LABELS: Record<number, string> = {
-  [MAV_CMD_NAV_WAYPOINT]:          'Waypoint',
-  [MAV_CMD_NAV_LOITER_UNLIM]:      'Loiter ∞',
-  [MAV_CMD_NAV_LOITER_TURNS]:      'Loiter Turns',
-  [MAV_CMD_NAV_LOITER_TIME]:       'Loiter Time',
-  [MAV_CMD_NAV_RETURN_TO_LAUNCH]:  'RTL',
-  [MAV_CMD_NAV_LAND]:              'Land',
-  [MAV_CMD_NAV_TAKEOFF]:           'Takeoff',
-  [MAV_CMD_DO_JUMP]:               'Jump',
-  [MAV_CMD_DO_CHANGE_SPEED]:       'Change Speed',
-  [MAV_CMD_DO_SET_ROI]:            'Set ROI',
-  [MAV_CMD_CONDITION_DELAY]:       'Delay',
-};
-
-export const MAV_CMD_SHORT: Record<number, string> = {
-  [MAV_CMD_NAV_WAYPOINT]:          'WPT',
-  [MAV_CMD_NAV_LOITER_UNLIM]:      'LTR∞',
-  [MAV_CMD_NAV_LOITER_TURNS]:      'LTRT',
-  [MAV_CMD_NAV_LOITER_TIME]:       'LTRS',
-  [MAV_CMD_NAV_RETURN_TO_LAUNCH]:  'RTL',
-  [MAV_CMD_NAV_LAND]:              'LND',
-  [MAV_CMD_NAV_TAKEOFF]:           'TKO',
-  [MAV_CMD_DO_JUMP]:               'JMP',
-  [MAV_CMD_DO_CHANGE_SPEED]:       'SPD',
-  [MAV_CMD_DO_SET_ROI]:            'ROI',
-  [MAV_CMD_CONDITION_DELAY]:       'DLY',
-};
-
-/** Commands that show a loiter circle on the map */
-export function arduIsLoiter(cmd: number): boolean {
-  return cmd === MAV_CMD_NAV_LOITER_UNLIM ||
-         cmd === MAV_CMD_NAV_LOITER_TURNS ||
-         cmd === MAV_CMD_NAV_LOITER_TIME;
-}
+export * from '$lib/helpers/arduMissionTypes';
+export * from '$lib/helpers/missionFileArdu';
+export * from './arduVehicleClass';
 
 // ── Stores ────────────────────────────────────────────────────────────
 
-export const arduMission        = writable<ArduWaypoint[]>([]);
-export const arduSelectedWpIndex = writable<number>(-1);
+const arduWps = writable<ArduWaypoint[]>([]);
+/** Written only in this file: loads through `arduAdopt`, edits through `arduSetEdited`. Set directly by the
+ *  clears (`arduMissionClear`, `arduWipe`), `arduSetLaunchSystem`, `arduTranslateWps`, undo / redo, slot
+ *  swaps and fleet records. */
+export const arduMission: Readable<ArduWaypoint[]> = arduWps;
 
-/** Planned start point of the ArduPilot mission (degrees). Kept apart from INAV's `launchPoint` and never
- *  mirrored into `homePosition`: a stale INAV launch must not leak into an ArduPilot plan. */
+const selection = createWpSelection();
+export const arduSelectedWpIndex = selection.primary;
+
+/** Planned start point of the ArduPilot / PX4 mission (degrees), one for every vehicle. Kept apart from INAV's
+ *  `launchPoint`: each mission has its own. */
 export const arduLaunchPoint = writable<LatLon | null>(null);
 
-/** Multi-selection of waypoint indices (edit-mode multi-select / batch ops). The primary
- *  (`arduSelectedWpIndex`) is the sole member when size === 1, else -1. Insertion order is pick order:
- *  the last member is the item picked last (batch editor anchor). Mirrors stores/mission.ts. */
-export const arduSelectedWpIndices = writable<Set<number>>(new Set());
+/** Edit-mode multi-select and batch ops, in pick order. */
+export const arduSelectedWpIndices = selection.indices;
+export const arduWpListPick = selection.listPick;
 
-/** Raised by the waypoint table before it extends a multi-selection; the map layer consumes it and pans
- *  to the last pick (map picks never pan). */
-export const arduWpListPick = { pending: false };
-
-function syncArduPrimary(s: Set<number>): void {
-  arduSelectedWpIndex.set(s.size === 1 ? (s.values().next().value as number) : -1);
-}
-
-/** Replace the selection with a single WP (also the editor primary). */
 export function arduSelectWpSingle(i: number): void {
-  arduSelectedWpIndices.set(new Set([i]));
-  arduSelectedWpIndex.set(i);
+  selection.single(i);
 }
 
-/** Toggle a WP in/out of the multi-selection (Ctrl/⌘-click, badge tap). */
+/** Ctrl/⌘-click, badge tap. */
 export function arduToggleWpSelection(i: number): void {
-  arduSelectedWpIndices.update((s) => {
-    const n = new Set(s);
-    if (n.has(i)) n.delete(i);
-    else n.add(i);
-    syncArduPrimary(n);
-    return n;
-  });
+  selection.toggle(i);
 }
 
-/** Select an inclusive index range (Shift-click), built from `a` so the clicked `b` comes last. */
+/** Shift-click: the clicked `b` comes last. */
 export function arduSelectWpRange(a: number, b: number): void {
-  const dir = b >= a ? 1 : -1;
-  const n = new Set<number>();
-  for (let i = a; i !== b + dir; i += dir) n.add(i);
-  arduSelectedWpIndices.set(n);
-  syncArduPrimary(n);
+  selection.range(a, b);
 }
 
-/** Clear the entire selection. */
 export function arduClearWpSelection(): void {
-  arduSelectedWpIndices.set(new Set());
-  arduSelectedWpIndex.set(-1);
+  selection.clear();
 }
 
-/** Select every item (Ctrl+A in edit mode) — the "move the whole mission" entry point. */
+/** Ctrl+A in edit mode — the "move the whole mission" entry point. */
 export function arduSelectAllWps(): void {
-  const n = new Set<number>();
-  get(arduMission).forEach((_, i) => n.add(i));
-  arduSelectedWpIndices.set(n);
-  syncArduPrimary(n);
+  const n: number[] = [];
+  get(arduMission).forEach((_, i) => n.push(i));
+  selection.set(n);
 }
 
-/** Replace the selection with `indices` (box select on the map). */
+/** Box select on the map. */
 export function arduSetWpSelection(indices: Iterable<number>): void {
-  const n = new Set(indices);
-  arduSelectedWpIndices.set(n);
-  syncArduPrimary(n);
+  selection.set(indices);
 }
 
 /** Batch-remove all selected waypoints (descending so indices stay valid), as one undo step. */
@@ -179,126 +102,37 @@ arduEditMode.subscribe((on) => { if (on) arduTempEditWp.set(null); });
  *  saves. See docs/active/ARDUPILOT_MISSION_LIBRARY.md. */
 export const arduLoadedMissionId = writable<number | null>(null);
 
-// ── Mission provenance (FC / FILE / DB), mirroring the INAV store ──────────────
-// Each flag holds the serialized snapshot of the mission at the moment it was last synced via that
-// channel; a flag is "lit" when the current mission still matches its snapshot (content-compared, so
-// it clears on edit and returns on undo). The FC flag also gates FC-relative actions like "Set active
-// WP". Single-mission, so a plain ref map (no per-slot like INAV).
-export type ArduSyncFlag = 'fc' | 'file' | 'db';
-const arduSyncRefs = new Map<ArduSyncFlag, string>();
-const arduProvVersion = writable(0);
+// ── Mission provenance (FC / FILE / DB) of the live planner; a parked vehicle slot holds its own copy ──
+export type ArduSyncFlag = SyncFlag;
+const LIVE = 'live';
+const arduProv = createProvenance<typeof LIVE, ArduWaypoint>(serializeWaypoints);
+const arduProvVersion = arduProv.version;
 
-/** Record the current mission as synced via `flag` (call after FC download/upload, file open, DB load/save). */
+/** Call after FC download / upload, file open, DB load / save. */
 export function markArduMissionSynced(flag: ArduSyncFlag, wps: ArduWaypoint[]): void {
-  arduSyncRefs.set(flag, serializeWaypoints(wps));
-  arduProvVersion.update((n) => n + 1);
+  arduProv.mark(LIVE, flag, wps);
+  arduProv.bump();
 }
 
 /** Drop the FC flag: the FC's mission is unknown (link gone, upload broken off). */
 export function clearArduFcFlag(): void {
-  if (arduSyncRefs.delete('fc')) arduProvVersion.update((n) => n + 1);
+  if (arduProv.clearFc()) arduProv.bump();
 }
 
-export interface ArduMissionFlags { fc: boolean; file: boolean; db: boolean; }
+export type ArduMissionFlags = SyncFlags;
 
-/** Live provenance flags for the current mission (content-compared to the snapshots). */
 export const arduMissionFlags = derived(
   [arduMission, arduProvVersion],
-  ([m]): ArduMissionFlags => {
-    if (m.length === 0) return { fc: false, file: false, db: false };
-    const h = serializeWaypoints(m);
-    return { fc: arduSyncRefs.get('fc') === h, file: arduSyncRefs.get('file') === h, db: arduSyncRefs.get('db') === h };
-  },
+  ([m]): ArduMissionFlags => arduProv.flags(LIVE, m),
 );
 
-/** "Modified" = has content but matches none of its sync snapshots (unsaved relative to FC/FILE/DB). */
 export const arduMissionModified = derived(
   [arduMission, arduMissionFlags],
-  ([m, f]) => m.length > 0 && !f.fc && !f.file && !f.db,
+  ([m, f]) => isModified(m.length, f),
 );
 
 /** Whether the current mission still matches what's on the FC — gates "Set active WP". */
 export const arduMissionFcSynced = derived(arduMissionFlags, (f) => f.fc);
-
-// ── Vehicle class (drives the command catalog filter) ─────────────────
-// Online: derived from the FC (variant, MAV_TYPE, Q_ENABLE) and locked. Offline: the operator picks it.
-
-const VEHICLE_CLASSES: VehicleClass[] = ['plane', 'copter', 'quadplane', 'rover', 'boat', 'sub'];
-
-function coerceVehicleClass(s: string): VehicleClass {
-  return (VEHICLE_CLASSES as string[]).includes(s) ? (s as VehicleClass) : 'plane';
-}
-
-export const arduVehicleClass = writable<VehicleClass>(coerceVehicleClass(get(settings).lastArduVehicleClass));
-
-/** Set the vehicle class from the offline selector and remember it. Ignored while connected (the class
- *  is then locked to the detected FC). */
-export function setArduVehicleClass(cls: VehicleClass): void {
-  if (get(connection).status === 'connected') return;
-  arduVehicleClass.set(cls);
-  settings.patch({ lastArduVehicleClass: cls });
-}
-
-/** MAV_TYPE → vehicle class. PX4 reports an accurate MAV_TYPE for every airframe, so the class is read
- *  straight from it (unlike ArduPilot, where a QuadPlane lies and reports MAV_TYPE_FIXED_WING). */
-function mavTypeToClass(mavType: number): VehicleClass | null {
-  if (mavType === 1) return 'plane';                              // FIXED_WING
-  if ([2, 3, 4, 13, 14, 15].includes(mavType)) return 'copter';  // quad/coaxial/heli/hexa/octo/tri
-  if (mavType === 10) return 'rover';                             // GROUND_ROVER
-  if (mavType === 11) return 'boat';                              // SURFACE_BOAT
-  if (mavType === 12) return 'sub';                              // SUBMARINE
-  if (mavType >= 19 && mavType <= 25) return 'quadplane';        // VTOL family
-  return null;
-}
-
-/** Map the FC's variant + MAVLink vehicle type to a class. For **PX4** the class comes straight from
- *  the MAV_TYPE (PX4 reports it accurately). For **ArduPilot** the MAV_TYPE is only a reliable QuadPlane
- *  signal (a QuadPlane reports fc_variant "ArduPlane" but a VTOL_* MAV_TYPE); otherwise the per-vehicle
- *  fc_variant string ("ArduPlane"/"ArduCopter"/…) is authoritative. */
-export function detectVehicleClass(variant: string, mavType: number | null | undefined): VehicleClass | null {
-  if (variant.toLowerCase() === 'px4') return mavType != null ? mavTypeToClass(mavType) : null;
-  // MAV_TYPE VTOL range (19–25: tailsitter duo/quad, tiltrotor, …) → QuadPlane.
-  if (mavType != null && mavType >= 19 && mavType <= 25) return 'quadplane';
-  const v = variant.toLowerCase();
-  if (v.includes('plane')) return 'plane';
-  if (v.includes('copter') || v.includes('heli')) return 'copter';
-  if (v.includes('rover')) return 'rover';
-  if (v.includes('boat')) return 'boat';
-  if (v.includes('sub')) return 'sub';
-  return null;
-}
-
-// Vehicles whose Q_ENABLE answered 1, kept until every link is closed: the answer comes once, possibly
-// before connect returns, and wins over the class derived from the HEARTBEAT ("plane").
-const _quadplanes = new Set<string>();
-
-/** Whether the FC of this vehicle answered Q_ENABLE = 1 on the current link. */
-export function isQuadplane(vehicleId: string | null | undefined): boolean {
-  return _quadplanes.has(vehicleId ?? '');
-}
-
-export function noteQuadplane(payload: { vehicleId?: string }): void {
-  if (!payload.vehicleId) return;
-  _quadplanes.add(payload.vehicleId);
-  if (isActive(payload) && get(arduVehicleClass) === 'plane' && !linkHasMsp(get(connection))) {
-    arduVehicleClass.set('quadplane');
-  }
-}
-
-let _lastVariantForClass = '';
-connection.subscribe((c) => {
-  if (c.status === 'disconnected' || c.status === 'error') _quadplanes.clear();
-  if (c.status !== 'connected' || !c.fcInfo) { _lastVariantForClass = ''; return; }
-  // An INAV MSP link (direct or MSP over MAVLink) has no ArduPilot vehicle class — its HEARTBEAT MAV_TYPE
-  // (e.g. a VTOL type on a tunnel link) must not re-class the ArduPilot planner.
-  if (linkHasMsp(c)) return;
-  const vehicleId = get(activeVehicleId) ?? '';
-  const key = `${vehicleId}/${c.fcInfo.fc_variant}/${c.fcInfo.mav_type ?? ''}`;
-  if (key === _lastVariantForClass) return;
-  _lastVariantForClass = key;
-  const cls = detectVehicleClass(c.fcInfo.fc_variant, c.fcInfo.mav_type);
-  if (cls) arduVehicleClass.set(cls === 'plane' && _quadplanes.has(vehicleId) ? 'quadplane' : cls);
-});
 
 // Drop the FC provenance flag on any disconnect — the on-FC mission is then unknown (mirrors INAV).
 let _arduPrevConn = 'disconnected';
@@ -359,74 +193,107 @@ export function groupEndIndex(g: ArduGroup): number {
 export function arduMissionClear(): void {
   // Undoable (the confirm dialog promises Ctrl+Z) — a clear is a big, easy-to-regret step.
   arduRecordUndo();
-  arduMission.set([]);
+  seedHeld = false;
+  arduWps.set([]);
   arduClearWpSelection();
   arduLoadedMissionId.set(null);
 }
 
-// ── Planned start point (ArduPilot only; autopilotContext switches the rules) ──
+/** "Clear" at a system switch: mission, selection, history and provenance (the start point goes with the
+ *  mission); not undoable. Parked vehicle slots stay. */
+export function arduWipe(): void {
+  seedHeld = false;
+  arduWps.set([]);
+  arduClearWpSelection();
+  arduLoadedMissionId.set(null);
+  arduProv.clear();
+  arduProv.bump();
+  arduClearUndoHistory();
+}
 
+// ── Planned start point (ArduPilot and PX4; the system store switches the rules, end of file) ──
+
+let launchSystem: 'inav' | 'ardupilot' | 'px4' = 'inav';
+/** ArduPilot only: the first take-off and the start point are one place. */
 let launchRules = false;
 // The last MAVLink system the mission was planned for: a detour over INAV keeps it.
 let lastMavSystem: 'ardupilot' | 'px4' | null = null;
-/** Leaving ArduPilot for PX4, which flies to the take-off, the first take-off takes the start point's place
- *  (one undo step): on ArduPilot a drag moved only the point. */
+/** The system the shared editor's mission belongs to, also while INAV is active. */
+export function arduEditorSystem(): 'ardupilot' | 'px4' {
+  return lastMavSystem ?? 'ardupilot';
+}
+/** Between ArduPilot and PX4 the first take-off goes onto the start point (one undo step), the point stays:
+ *  on ArduPilot a drag moved only the point, on PX4 the take-off may be a climb-out direction far from it. */
 export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void {
-  const fromArduPilot = lastMavSystem === 'ardupilot';
+  const crossed = system !== 'inav' && lastMavSystem != null && lastMavSystem !== system;
   if (system !== 'inav') lastMavSystem = system;
+  launchSystem = system;
   launchRules = system === 'ardupilot';
-  if (launchRules) { syncArduLaunch(); return; }
   const lp = get(arduLaunchPoint);
-  if (!fromArduPilot || system !== 'px4' || !lp) return;
-  const wps = get(arduMission);
-  const lat = Math.round(lp.lat * 1e7), lon = Math.round(lp.lon * 1e7);
-  const firsts = firstTakeoffIndices(wps).filter((i) => wps[i].lat !== lat || wps[i].lon !== lon);
-  if (firsts.length === 0) return;
-  arduRecordUndo();
-  arduMission.set(wps.map((w, i) => (firsts.includes(i) ? { ...w, lat, lon } : w)));
+  if (crossed && lp) {
+    const wps = get(arduMission);
+    const lat = Math.round(lp.lat * 1e7), lon = Math.round(lp.lon * 1e7);
+    const firsts = firstTakeoffIndices(wps).filter((i) => wps[i].lat !== lat || wps[i].lon !== lon);
+    if (firsts.length > 0) {
+      arduRecordUndo();
+      arduWps.set(wps.map((w, i) => (firsts.includes(i) ? { ...w, lat, lon } : w)));
+    }
+  }
+  syncArduLaunch();
 }
 
 /** A user edit, with the start point rules applied in the same undo step: a new first take-off goes to the
  *  start point, a first take-off turned into another item stays there. Loads, undo and redo never pass here. */
-export function arduSetEdited(next: ArduWaypoint[]): void {
+function arduSetEdited(next: ArduWaypoint[]): void {
   const prev = get(arduMission);
   const start = launchRules ? get(arduLaunchPoint) : null;
-  arduMission.set(placeFormerFirstTakeoff(prev, placeNewFirstTakeoff(prev, next, start), start));
+  seedHeld = false;
+  arduWps.set(placeFormerFirstTakeoff(prev, placeNewFirstTakeoff(prev, next, start), start));
 }
 
 let lastTakeoffStored: LatLon | null = null;
+/** Set by a load with `seedStart: false`; dropped by the next load, a clear, a user edit, a vehicle swap or
+ *  the end of the replay. */
+let seedHeld = false;
 
-/** The point adopts a first take-off's coordinates when they change (load, edit, slot swap, return from PX4;
- *  not undo / redo) and is seeded when unset (take-off, FC home, first located item; not in a replay). It
- *  goes with the mission and is never written into it. */
-function syncArduLaunch(seed = true): void {
+/** The rule of helpers/startPoint.ts, plus on ArduPilot: the point adopts a first take-off's coordinates when
+ *  they change (an edit; undo / redo and a load keep it). It is never written into the mission. */
+function syncArduLaunch(): void {
   const wps = get(arduMission);
   const cur = get(arduLaunchPoint);
   const put = (p: LatLon | null) => { if (p?.lat !== cur?.lat || p?.lon !== cur?.lon) arduLaunchPoint.set(p); };
-  // Also on PX4: a point left over from a cleared mission must not come back on ArduPilot.
-  if (wps.length === 0) { lastTakeoffStored = null; put(null); return; }
-  if (!launchRules) return;
+  // Dropped while INAV is active too: a point left over from a cleared mission must not come back.
+  if (launchSystem === 'inav' && wps.length > 0) return;
   const tk = firstTakeoffStored(wps);
-  const changed = !!tk && (tk.lat !== lastTakeoffStored?.lat || tk.lon !== lastTakeoffStored?.lon);
-  lastTakeoffStored = tk;
-  if (changed) { put(tk); return; }
-  if (cur || !seed) return;
-  const h = get(homePosition);
-  if (h.set && h.source === 'replay') return;
-  if (tk) { put(tk); return; }
-  if (h.set && h.source === 'fc') { put({ lat: h.lat, lon: h.lon }); return; }
+  // Not tracked on PX4, where the take-off is an item of its own.
+  if (launchRules || wps.length === 0) {
+    const changed = !!tk && (tk.lat !== lastTakeoffStored?.lat || tk.lon !== lastTakeoffStored?.lon);
+    lastTakeoffStored = tk;
+    if (changed) { put(tk); return; }
+  }
   const fw = wps.find((w) => cmdHasLocation(w.command) && (w.lat !== 0 || w.lon !== 0));
-  if (fw) put({ lat: fw.lat / 1e7, lon: fw.lon / 1e7 });
+  put(nextStartPoint(cur, {
+    empty: wps.length === 0, held: seedHeld, home: get(homePosition), takeoff: launchRules ? tk : null,
+    firstLocated: fw ? { lat: fw.lat / 1e7, lon: fw.lon / 1e7 } : null,
+  }));
 }
 
 /** After a load: the start point the source carried (library home, `.plan` planned home, `.waypoints` home
- *  line), else a fresh seed. `seed: false` leaves it unset (a replay's start is about to stand in). */
-export function arduResetLaunch(p: LatLon | null, seed = true): void {
+ *  line), else a fresh seed unless `seedHeld`. */
+function arduResetLaunch(p: LatLon | null): void {
+  // Inside another store's notification the mission store's subscriber runs late: without this the previous
+  // mission's take-off makes this one look moved, and its coordinates replace `p`.
+  lastTakeoffStored = firstTakeoffStored(get(arduMission));
   arduLaunchPoint.set(p);
-  syncArduLaunch(seed);
+  syncArduLaunch();
 }
 arduMission.subscribe(() => syncArduLaunch());
 homePosition.subscribe(() => syncArduLaunch());
+replayActive.subscribe((on) => {
+  if (on || !seedHeld) return;
+  seedHeld = false;
+  syncArduLaunch();
+});
 
 export function arduAddWp(wp: ArduWaypoint): void {
   arduRecordUndo();
@@ -446,14 +313,16 @@ export function arduUpdateWp(index: number, wp: ArduWaypoint): void {
   arduSetEdited(next);
 }
 
-export function arduMoveWp(from: number, to: number): void {
-  const wps = get(arduMission);
-  if (from < 0 || to < 0 || from >= wps.length || to >= wps.length) return;
+/** One undo step, start point rules applied. */
+export function arduReplaceWps(next: ArduWaypoint[]): void {
   arduRecordUndo();
-  const next = [...wps];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
   arduSetEdited(next);
+}
+
+export function arduInsertWp(index: number, wp: ArduWaypoint): void {
+  const next = [...get(arduMission)];
+  next.splice(index, 0, wp);
+  arduReplaceWps(next);
 }
 
 /** Translate the located waypoints among `indices` by a 1e7-degree delta — a group drag on the map or
@@ -463,119 +332,155 @@ export function arduTranslateWps(indices: ReadonlySet<number>, dLat1e7: number, 
   // A first take-off in the moved group takes the start point along.
   const lp = launchRules && firstTakeoffIndices(get(arduMission)).some((i) => indices.has(i)) ? get(arduLaunchPoint) : null;
   arduRecordUndo();
-  arduMission.update(wps => translateWaypoints(wps, dLat1e7, dLon1e7, indices));
+  seedHeld = false;
+  arduWps.update(wps => translateWaypoints(wps, dLat1e7, dLon1e7, indices));
   if (lp) arduLaunchPoint.set({ lat: lp.lat + dLat1e7 / 1e7, lon: wrapLng(lp.lon + dLon1e7 / 1e7) });
 }
 
-/** Move a whole group (a location command + its trailing modifiers) so that it lands where the group
- *  anchored at `toAnchorIdx` currently starts (`after` = behind that group instead). List drag-reorder. */
+/** Moves group `from` with its items (leading tags included, order kept) in front of the first item of group
+ *  `before` (`groups.length`: to the end, in front of tags after the last waypoint, which stay); other items
+ *  keep their order, a group need not be contiguous. Returns `wps` itself when the group keeps its place. */
+export function moveArduGroup(wps: ArduWaypoint[], from: number, before: number): ArduWaypoint[] {
+  const groups = groupArduMission(wps);
+  if (from < 0 || from >= groups.length || before < 0 || before > groups.length) return wps;
+  if (before === from || before === from + 1) return wps;
+  const g = groups[from];
+  let lastLoc = -1;
+  wps.forEach((w, i) => { if (cmdHasLocation(w.command)) lastLoc = i; });
+  const trailingTag = (i: number) => i > lastLoc && wps[i].command === CMD.JUMP_TAG;
+  const moved = new Set(g.modifiers.map((m) => m.idx).filter((i) => !trailingTag(i)));
+  if (g.anchorIdx >= 0) moved.add(g.anchorIdx);
+  const t = groups[before];
+  const end = wps.findIndex((_, i) => trailingTag(i));
+  const first = t ? Math.min(t.anchorIdx < 0 ? Infinity : t.anchorIdx, ...t.modifiers.map((m) => m.idx)) : end < 0 ? wps.length : end;
+  const block = wps.filter((_, i) => moved.has(i));
+  const head = wps.filter((_, i) => !moved.has(i) && i < first);
+  const tail = wps.filter((_, i) => !moved.has(i) && i >= first);
+  return [...head, ...block, ...tail];
+}
+
+/** List drag-reorder: the group anchored at `fromAnchorIdx` lands in front of the one at `toAnchorIdx`
+ *  (`after` = behind it). One undo step. */
 export function arduMoveGroup(fromAnchorIdx: number, toAnchorIdx: number, after = false): void {
   if (fromAnchorIdx === toAnchorIdx) return;
   const wps = get(arduMission);
   const groups = groupArduMission(wps);
-  const from = groups.find(g => g.anchorIdx === fromAnchorIdx);
-  const to = groups.find(g => g.anchorIdx === toAnchorIdx);
-  if (!from || !to) return;
-  const fromStart = from.anchorIdx;
-  const fromEnd = groupEndIndex(from); // exclusive
-  const block = wps.slice(fromStart, fromEnd);
-  const rest = [...wps.slice(0, fromStart), ...wps.slice(fromEnd)];
-  let insertAt = after ? groupEndIndex(to) : to.anchorIdx;
-  if (insertAt > fromStart) insertAt -= block.length; // indices shift once the block is pulled out
-  if (insertAt < 0 || insertAt > rest.length) return;
-  arduRecordUndo();
-  arduSetEdited([...rest.slice(0, insertAt), ...block, ...rest.slice(insertAt)]);
+  const from = groups.findIndex(g => g.anchorIdx === fromAnchorIdx);
+  const to = groups.findIndex(g => g.anchorIdx === toAnchorIdx);
+  if (from < 0 || to < 0) return;
+  const next = moveArduGroup(wps, from, after ? to + 1 : to);
+  if (next === wps) return;
+  arduReplaceWps(next);
   arduClearWpSelection();
 }
 
 // ── Undo / redo ────────────────────────────────────────────────────────────
-// Snapshot-based history of the (single) ArduPilot/PX4 mission — the equivalent of the INAV mission
-// history. The primitive mutators above record a snapshot BEFORE they change the array; multi-step
-// actions (a survey-pattern append, a marker drag) wrap their primitives in a begin/end group so the
-// whole action collapses into one undo step. Cleared on load/download/import (a fresh baseline).
-const ARDU_UNDO_LIMIT = 50;
-let arduUndoStack: ArduWaypoint[][] = [];
-let arduRedoStack: ArduWaypoint[][] = [];
-let arduUndoSuspend = 0;
-
-export const arduCanUndo = writable<boolean>(false);
-export const arduCanRedo = writable<boolean>(false);
-function arduSyncUndoFlags(): void {
-  arduCanUndo.set(arduUndoStack.length > 0);
-  arduCanRedo.set(arduRedoStack.length > 0);
-}
+// Mutators record BEFORE they change the array; a multi-step action (batch edit, terrain correction)
+// wraps them in a begin/end group to make one step. Undo and redo are synchronous.
 const cloneWps = (wps: ArduWaypoint[]): ArduWaypoint[] => wps.map(w => ({ ...w }));
+/** The start point rides along, a drag of it alone is no step. */
+interface ArduUndoStep { wps: ArduWaypoint[]; launch: LatLon | null }
+const arduHistory = createUndoHistory<ArduUndoStep>(() => ({ wps: cloneWps(get(arduMission)), launch: get(arduLaunchPoint) }));
 
-/** Push the CURRENT mission onto the undo stack (call BEFORE a mutation). No-op while a group or a
- *  restore is in progress. Clears the redo stack. */
+export const arduCanUndo = arduHistory.canUndo;
+export const arduCanRedo = arduHistory.canRedo;
+
+/** Call BEFORE a mutation. No-op while a group or a restore runs; clears the redo stack. */
 export function arduRecordUndo(): void {
-  if (arduUndoSuspend > 0) return;
-  arduUndoStack.push(cloneWps(get(arduMission)));
-  if (arduUndoStack.length > ARDU_UNDO_LIMIT) arduUndoStack.shift();
-  arduRedoStack = [];
-  arduSyncUndoFlags();
+  arduHistory.record();
 }
 
-/** Begin a grouped action: one snapshot now, then suspend per-primitive recording until end. */
+/** One snapshot now, then per-primitive recording suspended until end. */
 export function arduBeginUndoGroup(): void {
-  arduRecordUndo();
-  arduUndoSuspend++;
+  arduHistory.beginGroup();
 }
 export function arduEndUndoGroup(): void {
-  if (arduUndoSuspend > 0) arduUndoSuspend--;
+  arduHistory.endGroup();
+}
+
+/** The point goes in first: the mission's subscriber would seed over an unset one. */
+function restoreArduStep(snap: ArduUndoStep): void {
+  arduHistory.suspend();
+  const cur = get(arduLaunchPoint);
+  if (snap.launch?.lat !== cur?.lat || snap.launch?.lon !== cur?.lon) arduLaunchPoint.set(snap.launch);
+  lastTakeoffStored = firstTakeoffStored(snap.wps);
+  arduWps.set(snap.wps);
+  arduHistory.resume();
+  arduClearWpSelection();
+  arduHistory.refresh();
 }
 
 export function arduUndo(): void {
-  if (arduUndoStack.length === 0) return;
-  arduRedoStack.push(cloneWps(get(arduMission)));
-  const snap = arduUndoStack.pop() as ArduWaypoint[];
-  arduUndoSuspend++;
-  lastTakeoffStored = firstTakeoffStored(snap); // the start point is no part of the history: undo keeps it
-  arduMission.set(snap);
-  arduUndoSuspend--;
-  arduClearWpSelection();
-  arduSyncUndoFlags();
+  const snap = arduHistory.takeUndo();
+  if (snap) restoreArduStep(snap);
 }
 
 export function arduRedo(): void {
-  if (arduRedoStack.length === 0) return;
-  arduUndoStack.push(cloneWps(get(arduMission)));
-  const snap = arduRedoStack.pop() as ArduWaypoint[];
-  arduUndoSuspend++;
-  lastTakeoffStored = firstTakeoffStored(snap);
-  arduMission.set(snap);
-  arduUndoSuspend--;
-  arduClearWpSelection();
-  arduSyncUndoFlags();
+  const snap = arduHistory.takeRedo();
+  if (snap) restoreArduStep(snap);
 }
 
-/** Wipe the history (fresh baseline after a load / download / import / clear). */
+/** Fresh baseline after a load / download / import / clear. */
 export function arduClearUndoHistory(): void {
-  arduUndoStack = [];
-  arduRedoStack = [];
-  arduUndoSuspend = 0;
-  arduSyncUndoFlags();
+  arduHistory.clear();
 }
 
 /** Marks the download FC-synced, which gates "Set active WP". Camera framing stays with the caller. */
 export function downloadArduMissionFromFc(): Promise<number> {
-  return withArduFcTransfer(() => runMissionTransfer('download', downloadArduFromFc));
+  const vehicleId = get(activeVehicleId);
+  return withArduFcTransfer(() => runMissionTransfer('download', () => downloadArduFromFc(vehicleId), vehicleId));
 }
 
-async function downloadArduFromFc(): Promise<number> {
-  const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId: get(activeVehicleId) });
+async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
+  const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId });
+  // The active vehicle changed while the transfer ran or waited: the plan belongs to the one it was read from.
+  if (vehicleId && get(activeVehicleId) !== vehicleId) {
+    arduSetVehicleMission(vehicleId, wps, true, true);
+    return wps.length;
+  }
   // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
   // Read after the transfer: the entry may have been edited and saved while it ran.
   const id = get(arduLoadedMissionId);
   const shown = id != null && get(arduMissionFlags).db ? { id, wps: get(arduMission) } : null;
-  arduMission.set(wps);
-  arduClearWpSelection();
-  arduLoadedMissionId.set(null);
-  arduClearUndoHistory();
-  arduResetLaunch(null);
-  markArduMissionSynced('fc', wps);
+  arduAdopt(wps, { source: 'fc' });
   await linkDownloadToLibrary(wps, shown);
   return wps.length;
+}
+
+/** System and class of the vehicle a transfer is for, not of whatever is active when it runs; for a
+ *  vehicle not known as ArduPilot / PX4, the planner's system and the connected FC's class. */
+function uploadFormFor(vehicleId: string | null): { system: 'ardupilot' | 'px4'; cls: VehicleClass | null } {
+  const v = vehicleId ? get(vehicles).get(vehicleId) : undefined;
+  const variant = v?.fcVariant.toLowerCase() ?? '';
+  if (v && (variant === 'px4' || variant.startsWith('ardu'))) {
+    return { system: variant === 'px4' ? 'px4' : 'ardupilot', cls: detectVehicleClass(v.fcVariant, v.mavType) };
+  }
+  return { system: get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot', cls: arduFcVehicleClass() };
+}
+
+/** The FC mark runs after the transfer lock is released, inside the busy window (the FC reports its mission
+ *  size before it). Both flags go to `vehicleId`, also when it is parked by then; with no vehicle, to the
+ *  planner while still none is active. */
+export async function uploadArduMissionToFc(wps: ArduWaypoint[], vehicleId: string | null): Promise<void> {
+  const noVehicle = () => vehicleId == null && get(activeVehicleId) == null;
+  const { system, cls } = uploadFormFor(vehicleId);
+  const waypoints = missionForUpload(wps, system, cls);
+  await withArduFcTransfer(async () => {
+    await runMissionTransfer('upload', async () => {
+      try {
+        await invoke<void>('ardu_mission_upload', { waypoints, vehicleId });
+      } catch (e) {
+        const refused = notSentMessage(e);
+        if (refused != null) throw refused;
+        // What the FC holds after a broken upload is unknown.
+        if (vehicleId) arduDropVehicleFcFlag(vehicleId);
+        else if (noVehicle()) clearArduFcFlag();
+        throw e;
+      }
+    }, vehicleId);
+    if (vehicleId) arduMarkVehicleFcSynced(vehicleId, wps);
+    else if (noVehicle()) markArduMissionSynced('fc', wps);
+  });
 }
 
 /** Set while Kite transfers a mission: the size the FC reports changes before the plan counts as FC-synced. */
@@ -595,21 +500,27 @@ export async function withArduFcTransfer<T>(task: () => Promise<T>): Promise<T> 
 }
 
 /** What the FC returned may be a mission the library already holds: same content hash → linked and
- *  DB-synced. */
+ *  DB-synced, and the entry's saved home replaces the fresh seed unless the point was moved meanwhile. */
 async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; wps: ArduWaypoint[] } | null): Promise<void> {
   if (wps.length === 0) return;
+  const seeded = get(arduLaunchPoint);
   try {
-    // Imported here: both modules import this store.
+    // Imported here: the helper imports this store.
     const { findArduLibraryMissionId } = await import('$lib/helpers/missionLibraryArdu');
-    const { autopilotSystem } = await import('./autopilotContext');
     const format = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
     const cls = get(arduVehicleClass);
-    let id = await findArduLibraryMissionId(wps, get(settings).flightLogDbPath, format, cls);
+    const dbPath = get(settings).flightLogDbPath;
+    let id = await findArduLibraryMissionId(wps, dbPath, format, cls);
     // An entry saved without a class (or with another one) carries a hash this FC's form does not give.
-    if (id == null && shown && arduMissionKey(shown.wps, format, cls) === arduMissionKey(wps, format, cls)) id = shown.id;
+    // Not an entry of the other MAVLink system, loaded into the shared editor.
+    if (id == null && shown && arduMissionKey(shown.wps, format, cls) === arduMissionKey(wps, format, cls)
+      && (await missionDbGet(shown.id, dbPath))?.format === format) id = shown.id;
     if (id == null || get(arduMission) !== wps) return;
     arduLoadedMissionId.set(id);
     markArduMissionSynced('db', wps);
+    const row = await missionDbGet(id, dbPath);
+    if (row?.home_lat == null || row.home_lon == null || get(arduMission) !== wps || get(arduLaunchPoint) !== seeded) return;
+    arduLaunchPoint.set({ lat: row.home_lat, lon: row.home_lon });
   } catch (e) {
     console.warn('[mission] library lookup after the FC download failed', e);
   }
@@ -631,266 +542,54 @@ export function arduFcVehicleClass(): VehicleClass | null {
   return detectVehicleClass(c.fcInfo.fc_variant, c.fcInfo.mav_type);
 }
 
-// ── .waypoints file format ────────────────────────────────────────────
-
-/** Number → fixed-point text that never throws: a null/NaN (PX4 "not set", a stale download, a file
- *  with "nan") becomes 0. This serializer also runs inside a store subscriber (provenance flags) — an
- *  exception there froze the whole UI once, because svelte/store's notify queue is left half-flushed. */
-function fixed(v: number | null | undefined, digits: number): string {
-  return (typeof v === 'number' && Number.isFinite(v) ? v : 0).toFixed(digits);
-}
-
-export function serializeWaypoints(wps: ArduWaypoint[]): string {
-  const lines = ['QGC WPL 110'];
-  wps.forEach((wp, i) => {
-    const current = i === 0 ? 1 : 0;
-    const latDeg  = fixed(wp.lat / 1e7, 8);
-    const lonDeg  = fixed(wp.lon / 1e7, 8);
-    const ac      = wp.autocontinue ? 1 : 0;
-    lines.push([
-      i, current, wp.frame, wp.command,
-      fixed(wp.param1, 6), fixed(wp.param2, 6),
-      fixed(wp.param3, 6), fixed(wp.param4, 6),
-      latDeg, lonDeg, fixed(wp.alt, 3), ac,
-    ].join('\t'));
-  });
-  return lines.join('\n') + '\n';
-}
-
-/** "nan" (QGC) / blanks → 0: NaN cannot cross the JSON IPC boundary, and 0 means "not set". */
-function num(s: string): number {
-  const v = parseFloat(s);
-  return Number.isFinite(v) ? v : 0;
-}
-
-/** Home of a `.waypoints` file: line 0 in Mission Planner, MAVProxy and QGC files (degrees, metres AMSL). */
-export interface WplHome { lat: number; lon: number; alt: number }
-
-/** Without the home line Mission Planner and MAVProxy take the first item as home. `serializeWaypoints`
- *  stays the identity text (items only). */
-export function serializeWaypointFile(wps: ArduWaypoint[], home: WplHome | null): string {
-  const items = serializeWaypoints(wps).split('\n').slice(1).filter((l) => l !== '').map((l, i) => {
-    const c = l.split('\t');
-    c[0] = String(i + 1);
-    c[1] = '0';
-    c[3] = String(wireCommandId(Number(c[3])));
-    return c.join('\t');
-  });
-  // Six decimals on the altitude, as the other ground stations write it: `isHomeLine` tells by that.
-  const homeLine = home
-    ? ['0', '1', '0', '16', '0.000000', '0.000000', '0.000000', '0.000000',
-       home.lat.toFixed(8), home.lon.toFixed(8), home.alt.toFixed(6), '1'].join('\t')
-    : '0\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t1';
-  return ['QGC WPL 110', homeLine, ...items].join('\n') + '\n';
-}
-
-/** Falls back to the first located item: a planning reference only, the FC sets its own home. */
-export function wplHome(wps: ArduWaypoint[], known: WplHome | null): WplHome | null {
-  if (known) return known;
-  const w = wps.find((x) => cmdHasLocation(x.command) && (x.lat !== 0 || x.lon !== 0));
-  return w ? { lat: w.lat / 1e7, lon: w.lon / 1e7, alt: 0 } : null;
-}
-
-/** Never a 'manual' home: it can mirror a stale INAV launch point. */
+/** The `.waypoints` home line: the planned start point, else the first located item; never the FC home, which a
+ *  load would take as the planned point. */
 export function arduFileHome(wps: ArduWaypoint[]): WplHome | null {
-  const h = get(homePosition);
-  if (h.set && h.source === 'fc') return { lat: h.lat, lon: h.lon, alt: h.alt };
-  const start = launchRules ? arduEffectiveStart(wps, get(arduLaunchPoint)) : null;
+  const start = arduLibraryHome(arduEditorSystem(), wps);
   return wplHome(wps, start ? { ...start, alt: 0 } : null);
 }
 
-/** Must read the line `parseWaypoints` skips as home; a 0/0 home line means none. */
-export function waypointsHomePosition(text: string): LatLon | null {
-  const lines = text.trim().split('\n');
-  if (!/^QGC WPL 110\b/.test(lines[0]?.trim() ?? '')) return null;
-  const c = lines.slice(1).map((l) => l.trim().split('\t')).find((x) => x.length >= 12);
-  if (!c || !isHomeLine(c)) return null;
-  const lat = num(c[8]), lon = num(c[9]);
-  return lat !== 0 || lon !== 0 ? { lat, lon } : null;
+/** The library row's home: the planned start point; on ArduPilot a first take-off's coordinates stand in. */
+export function arduLibraryHome(system: 'ardupilot' | 'px4', wps: readonly ArduWaypoint[]): LatLon | null {
+  const lp = get(arduLaunchPoint);
+  return system === 'ardupilot' ? arduEffectiveStart(wps, lp) : lp;
 }
 
-/** Line 0 is the home position, not an item: an absolute NAV_WAYPOINT (or command 0) without parameters
- *  (a `nan` parameter, as PX4 items carry it, is a real item). A file Kite wrote without a home line starts
- *  with a real item, told by its three-decimal altitude. */
-function isHomeLine(c: string[]): boolean {
-  if (parseInt(c[0]) !== 0 || parseInt(c[2]) !== 0) return false;
-  const cmd = parseInt(c[3]);
-  if (cmd !== 16 && cmd !== 0) return false;
-  if ([c[4], c[5], c[6], c[7]].some((p) => parseFloat(p) !== 0)) return false;
-  return !/^-?\d+\.\d{3}$/.test(c[10].trim());
+export interface ArduAdoptOptions {
+  /** Provenance mark of the source; 'none' marks nothing. */
+  source: 'file' | 'fc' | 'db' | 'none';
+  libraryId?: number | null;
+  /** The start point the source carried. */
+  home?: LatLon | null;
+  /** false: an unset start point stays unseeded (`seedHeld`). */
+  seedStart?: boolean;
+  /** Ignored while connected, the FC decides then. */
+  vehicleClass?: VehicleClass | null;
 }
 
-export function parseWaypoints(text: string): ArduWaypoint[] {
-  const lines = text.trim().split('\n');
-  if (!lines[0]?.startsWith('QGC WPL')) throw new Error('Not a QGC WPL file');
-  const wps: ArduWaypoint[] = [];
-  // Only the 110 format carries home on line 0.
-  let first = /^QGC WPL 110\b/.test(lines[0].trim());
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    const c = line.split('\t');
-    if (c.length < 12) continue;
-    const home = first && isHomeLine(c);
-    first = false;
-    if (home) continue;
-    wps.push({
-      command:      parseInt(c[3]),
-      frame:        parseInt(c[2]) as MavFrame,
-      param1:       num(c[4]),
-      param2:       num(c[5]),
-      param3:       num(c[6]),
-      param4:       num(c[7]),
-      lat:          Math.round(num(c[8]) * 1e7),
-      lon:          Math.round(num(c[9]) * 1e7),
-      alt:          num(c[10]),
-      autocontinue: c[11].trim() === '1',
-    });
-  }
-  return wps;
-}
-
-// ── QGroundControl .plan file format (PX4 ecosystem) ──────────────────
-// QGC .plan: `mission.items[]` = SimpleItems (lat / lon / alt in params[4..6]) and ComplexItems (patterns).
-// geoFence / rallyPoints are ignored and plannedHomePosition never becomes an item: the working mission holds
-// real waypoints only (see `reserve_home` in mavlink_proto/mission.rs). The planned home seeds `arduLaunchPoint`.
-
-/** Which system a .plan targets: `mission.firmwareType` 12 (MAV_AUTOPILOT_PX4) → px4, everything
- *  else (3 = ArduPilotMega, absent, unparseable) → ardupilot. Both share the mission stack — this
- *  only steers which family tab the global drag-drop router activates. */
-export function planFirmwareTarget(text: string): 'ardupilot' | 'px4' {
-  try {
-    const fw = (JSON.parse(text) as { mission?: { firmwareType?: number } })?.mission?.firmwareType;
-    return fw === 12 ? 'px4' : 'ardupilot';
-  } catch {
-    return 'ardupilot';
-  }
-}
-
-/** Vehicle class a .plan was made for (`mission.vehicleType` is a MAV_TYPE), or null when it does not say. */
-export function planVehicleClass(text: string): VehicleClass | null {
-  try {
-    const type = (JSON.parse(text) as { mission?: { vehicleType?: number } })?.mission?.vehicleType;
-    return typeof type === 'number' ? mavTypeToClass(type) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** `mission.plannedHomePosition` ([lat, lon, alt], degrees), or null when absent or 0/0. */
-export function planHomePosition(text: string): LatLon | null {
-  try {
-    const h = (JSON.parse(text) as { mission?: { plannedHomePosition?: unknown } })?.mission?.plannedHomePosition;
-    if (!Array.isArray(h) || typeof h[0] !== 'number' || typeof h[1] !== 'number') return null;
-    if (!Number.isFinite(h[0]) || !Number.isFinite(h[1]) || (h[0] === 0 && h[1] === 0)) return null;
-    return { lat: h[0], lon: h[1] };
-  } catch {
-    return null;
-  }
-}
-
-/** A vehicle class read from a file or a library entry; unknown values are dropped. */
-export function knownVehicleClass(cls: string | null | undefined): VehicleClass | null {
-  return cls != null && (VEHICLE_CLASSES as string[]).includes(cls) ? (cls as VehicleClass) : null;
-}
-
-/** Shared post-parse step of every file import (FILE provenance, not a library mission). A class the
- *  file names selects the editor's class; ignored while connected, the FC decides then. */
-export function loadArduMissionFromFile(wps: ArduWaypoint[], vehicleClass: VehicleClass | null = null, home: LatLon | null = null): void {
-  if (vehicleClass) setArduVehicleClass(vehicleClass);
-  arduMission.set(wps);
-  arduResetLaunch(home);
-  arduSelectedWpIndex.set(-1);
-  arduLoadedMissionId.set(null);
+/** Waypoints go in before the start point: the other way round, a first take-off's stored coordinates would
+ *  overwrite the home the source carried. `wps` is not cloned: the library lookup compares by identity. */
+export function arduAdopt(wps: ArduWaypoint[], opts: ArduAdoptOptions): void {
+  if (opts.vehicleClass) setArduVehicleClass(opts.vehicleClass);
+  seedHeld = opts.seedStart === false;
+  arduWps.set(wps);
+  arduResetLaunch(opts.home ?? null);
+  arduClearWpSelection();
   arduClearUndoHistory();
-  markArduMissionSynced('file', wps);
-}
-
-export function parsePlanFile(text: string): ArduWaypoint[] {
-  let root: unknown;
-  try {
-    root = JSON.parse(text);
-  } catch {
-    throw new Error('Not a valid .plan file (broken JSON)');
-  }
-  const plan = root as { fileType?: string; mission?: { items?: unknown[] } };
-  if (plan?.fileType !== 'Plan' || !Array.isArray(plan.mission?.items)) {
-    throw new Error('Not a QGroundControl .plan file');
-  }
-  const wps: ArduWaypoint[] = [];
-  for (const raw of plan.mission.items) {
-    for (const item of planSimpleItems(raw)) wps.push(planItemToWaypoint(item));
-  }
-  return wps;
-}
-
-interface PlanSimpleItem {
-  type?: string;
-  command?: number;
-  frame?: number;
-  autoContinue?: boolean;
-  params?: (number | null)[];
-}
-
-/** A Survey carries the waypoints QGC generated (`TransectStyleComplexItem.Items`) next to its definition;
- *  they are taken as they are. A pattern without them only QGC can expand: the file is refused. */
-function planSimpleItems(raw: unknown): PlanSimpleItem[] {
-  const item = raw as PlanSimpleItem & {
-    complexItemType?: string;
-    TransectStyleComplexItem?: { Items?: unknown[] };
-  };
-  if (item?.type === 'SimpleItem') return [item];
-  const generated = item?.TransectStyleComplexItem?.Items;
-  if (item?.type === 'ComplexItem' && Array.isArray(generated) && generated.length > 0) {
-    return generated.map((g) => {
-      if ((g as PlanSimpleItem)?.type !== 'SimpleItem') throw new Error('malformed pattern item in .plan file');
-      return g as PlanSimpleItem;
-    });
-  }
-  const kind = item?.complexItemType ?? item?.type ?? 'unknown';
-  throw new Error(
-    `unsupported "${kind}" item — the file holds only its definition, not the waypoints. Upload the plan to the flight controller from QGroundControl, then download the mission here`,
-  );
-}
-
-function planItemToWaypoint(item: PlanSimpleItem): ArduWaypoint {
-  if (typeof item.command !== 'number' || !Array.isArray(item.params) || item.params.length < 7) {
-    throw new Error('malformed mission item in .plan file');
-  }
-  // null = QGC's "no preference" (typically yaw) → 0, like Kite's own missions; NaN cannot cross the Tauri IPC.
-  const p = (i: number): number => {
-    const v = item.params?.[i];
-    return typeof v === 'number' && Number.isFinite(v) ? v : 0;
-  };
-  return {
-    command: item.command,
-    frame: (item.frame ?? MAV_FRAME_GLOBAL_RELATIVE_ALT) as MavFrame,
-    param1: p(0),
-    param2: p(1),
-    param3: p(2),
-    param4: p(3),
-    lat: Math.round(p(4) * 1e7),
-    lon: Math.round(p(5) * 1e7),
-    alt: p(6),
-    autocontinue: item.autoContinue !== false,
-  };
+  if (opts.source !== 'none') markArduMissionSynced(opts.source, wps);
+  arduLoadedMissionId.set(opts.libraryId ?? null);
 }
 
 // ── Per-vehicle missions (multi-vehicle) ───────────────────────────────
-// The stores above stay the ACTIVE vehicle's planner (every panel / layer reads them unchanged). Each
-// vehicle's mission, provenance snapshots, library id and undo history are parked in a slot when the
-// active vehicle changes and brought back when it is selected again. A vehicle selected for the first
-// time starts from a COPY of the mission currently on screen (the usual fleet workflow: plan once,
-// upload to several aircraft, then diverge per vehicle) with fresh provenance — it has not been synced
-// with THAT aircraft yet. Disconnecting everything (no active vehicle) keeps the planner as it is, so
-// offline planning survives; the next vehicle to become active adopts it.
+// The stores above are the ACTIVE vehicle's planner, the others are parked in slots. A vehicle selected
+// for the first time starts from a copy of the plan on screen with fresh provenance; with no vehicle
+// active the planner stays as it is, and the next vehicle adopts it.
 interface ArduMissionSlot {
   wps: ArduWaypoint[];
-  syncRefs: Map<ArduSyncFlag, string>;
+  syncRefs: SyncRefs;
   loadedId: number | null;
-  undo: ArduWaypoint[][];
-  redo: ArduWaypoint[][];
-  launch: LatLon | null;
+  undo: ArduUndoStep[];
+  redo: ArduUndoStep[];
 }
 const arduSlots = new Map<string, ArduMissionSlot>();
 let arduSlotOwner: string | null = null;
@@ -908,88 +607,107 @@ export interface ArduVehicleMissionStatus {
 }
 export const arduMissionStatusByVehicle = writable<ReadonlyMap<string, ArduVehicleMissionStatus>>(new Map());
 
-function statusFor(wps: ArduWaypoint[], refs: Map<ArduSyncFlag, string>): ArduVehicleMissionStatus {
+function statusFor(wps: ArduWaypoint[], f: SyncFlags): ArduVehicleMissionStatus {
   const count = wps.length;
   const locationCount = wps.filter((w) => cmdHasLocation(w.command)).length;
-  if (count === 0) return { count, locationCount, fcSynced: false, modified: false };
-  const h = serializeWaypoints(wps);
-  const fcSynced = refs.get('fc') === h;
-  const modified = !fcSynced && refs.get('file') !== h && refs.get('db') !== h;
-  return { count, locationCount, fcSynced, modified };
+  return { count, locationCount, fcSynced: f.fc, modified: isModified(count, f) };
 }
 
 function publishArduMissions(): void {
   const out = new Map<string, ArduWaypoint[]>();
   const status = new Map<string, ArduVehicleMissionStatus>();
-  for (const [id, slot] of arduSlots) { out.set(id, slot.wps); status.set(id, statusFor(slot.wps, slot.syncRefs)); }
+  for (const [id, slot] of arduSlots) {
+    out.set(id, slot.wps);
+    status.set(id, statusFor(slot.wps, arduProv.flagsOf(slot.syncRefs, slot.wps)));
+  }
   if (arduSlotOwner) {
     const live = get(arduMission);
     out.set(arduSlotOwner, live);
-    status.set(arduSlotOwner, statusFor(live, arduSyncRefs));
+    status.set(arduSlotOwner, statusFor(live, arduProv.flags(LIVE, live)));
   }
   arduMissionsByVehicle.set(out);
   arduMissionStatusByVehicle.set(status);
 }
 arduProvVersion.subscribe(() => publishArduMissions());
 
-/** Record a plan for `vehicleId` (a group upload landed it on that aircraft): the live planner when it
- *  is the active vehicle, else its parked slot. `fcSynced` lights the FC badge for that vehicle. */
-export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fcSynced: boolean): void {
+/** Record a plan for `vehicleId` (a group upload, or a download that ended after a vehicle switch): the live
+ *  planner when it is the active vehicle, else its parked slot. `fcSynced` lights the FC badge for that vehicle.
+ *  `fresh`: another mission than the slot held (a download): no library link. */
+export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fcSynced: boolean, fresh = false): void {
   if (vehicleId === arduSlotOwner) {
-    arduUndoSuspend++;
-    arduMission.set(cloneWps(wps));
-    arduUndoSuspend--;
+    arduHistory.suspend();
+    arduWps.set(cloneWps(wps));
+    arduHistory.resume();
     if (fcSynced) markArduMissionSynced('fc', wps);
     return;
   }
   const prev = arduSlots.get(vehicleId);
-  const refs = new Map<ArduSyncFlag, string>(prev?.syncRefs ?? []);
-  if (fcSynced) refs.set('fc', serializeWaypoints(wps)); else refs.delete('fc');
-  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: prev?.loadedId ?? null, undo: [], redo: [], launch: prev?.launch ?? null });
+  const refs: SyncRefs = { ...prev?.syncRefs };
+  if (fcSynced) refs.fc = serializeWaypoints(wps); else delete refs.fc;
+  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: fresh ? null : (prev?.loadedId ?? null), undo: [], redo: [] });
   publishArduMissions();
 }
 
+/** `vehicleId` holds `wps` now: its FC mark, on the planner or on its parked plan. A parked plan that was
+ *  edited meanwhile stays unmarked, the mark compares content. No slot for a vehicle that has none. */
+export function arduMarkVehicleFcSynced(vehicleId: string, wps: ArduWaypoint[]): void {
+  if (vehicleId === arduSlotOwner) { markArduMissionSynced('fc', wps); return; }
+  const slot = arduSlots.get(vehicleId);
+  if (!slot) return;
+  slot.syncRefs.fc = serializeWaypoints(wps);
+  publishArduMissions();
+}
+
+/** A failed send to `vehicleId`: what it holds is unknown. Creates no slot for a vehicle that has none. */
+export function arduDropVehicleFcFlag(vehicleId: string): void {
+  if (vehicleId === arduSlotOwner) { clearArduFcFlag(); return; }
+  const refs = arduSlots.get(vehicleId)?.syncRefs;
+  if (refs && dropFc(refs)) publishArduMissions();
+}
+
+/** The undo arrays are parked as they are, not copied. */
 function stashArduSlot(id: string): void {
+  const { undo, redo } = arduHistory.stacks();
   arduSlots.set(id, {
     wps: get(arduMission),
-    syncRefs: new Map(arduSyncRefs),
+    syncRefs: arduProv.snapshot(LIVE),
     loadedId: get(arduLoadedMissionId),
-    undo: arduUndoStack,
-    redo: arduRedoStack,
-    launch: get(arduLaunchPoint),
+    undo,
+    redo,
   });
 }
 
+/** The start point is global and stays, unless the slot's plan is empty. */
 function restoreArduSlot(id: string, fromNone: boolean): void {
   const slot = arduSlots.get(id);
-  arduUndoSuspend++;
+  seedHeld = false;
+  arduHistory.suspend();
   if (slot) {
-    arduMission.set(slot.wps);
-    arduResetLaunch(slot.launch);
-    arduSyncRefs.clear();
-    for (const [k, v] of slot.syncRefs) arduSyncRefs.set(k, v);
+    // Before the set: the slot's take-off is no move, it must not take the start point along.
+    lastTakeoffStored = firstTakeoffStored(slot.wps);
+    arduWps.set(slot.wps);
+    syncArduLaunch();
+    arduProv.restore(LIVE, slot.syncRefs);
     arduLoadedMissionId.set(slot.loadedId);
-    arduUndoStack = slot.undo;
-    arduRedoStack = slot.redo;
+    arduHistory.attach({ undo: slot.undo, redo: slot.redo });
   } else if (fromNone) {
     // (Re)connect with no vehicle before: the plan on screen is the user's working copy — keep its
     // library id, file/db provenance and undo history. Only what this aircraft holds is unknown yet.
-    arduMission.set(cloneWps(get(arduMission)));
-    arduSyncRefs.delete('fc');
+    arduWps.set(cloneWps(get(arduMission)));
+    arduProv.clearFc();
     // Own copies: the stacks may still be shared with a slot parked at the last disconnect.
-    arduUndoStack = [...arduUndoStack];
-    arduRedoStack = [...arduRedoStack];
+    const { undo, redo } = arduHistory.stacks();
+    arduHistory.attach({ undo: [...undo], redo: [...redo] });
   } else {
     // First time on this vehicle: keep the plan on screen as its starting point, but nothing is synced yet.
-    arduMission.set(cloneWps(get(arduMission)));
-    arduSyncRefs.clear();
+    arduWps.set(cloneWps(get(arduMission)));
+    arduProv.clear();
     arduLoadedMissionId.set(null);
-    arduUndoStack = [];
-    arduRedoStack = [];
+    arduHistory.attach({ undo: [], redo: [] });
   }
-  arduUndoSuspend--;
-  arduProvVersion.update((n) => n + 1);
-  arduSyncUndoFlags();
+  arduHistory.resume();
+  arduProv.bump();
+  arduHistory.refresh();
   arduClearWpSelection();
 }
 
@@ -1007,7 +725,7 @@ vehicles.subscribe((known) => {
     // Disconnect-all keeps the slots for a reconnect in the same session, but what each aircraft holds
     // is unknown from here on — drop every parked FC snapshot so no stale "FC" badge survives.
     let cleared = false;
-    for (const slot of arduSlots.values()) if (slot.syncRefs.delete('fc')) cleared = true;
+    for (const slot of arduSlots.values()) if (dropFc(slot.syncRefs)) cleared = true;
     if (cleared) publishArduMissions();
     return;
   }
@@ -1015,3 +733,6 @@ vehicles.subscribe((known) => {
   for (const id of [...arduSlots.keys()]) if (!known.has(id) && id !== arduSlotOwner) { arduSlots.delete(id); changed = true; }
   if (changed) publishArduMissions();
 });
+
+// Last in the file: the subscribe calls back at once and needs every declaration and subscriber above.
+autopilotSystem.subscribe(arduSetLaunchSystem);

@@ -23,7 +23,6 @@
   import { invoke } from '@tauri-apps/api/core';
   import {
     mission,
-    launchPoint,
     missionUpdateWp,
     missionInsertWp,
     beginUndoGroup,
@@ -38,14 +37,14 @@
   } from '$lib/stores/mission';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import {
-    arduMission, arduUpdateWp, arduRecordUndo, arduBeginUndoGroup, arduEndUndoGroup, arduLaunchPoint,
+    arduMission, arduUpdateWp, arduInsertWp, arduBeginUndoGroup, arduEndUndoGroup,
     MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
-  import { arduToInavIndexed } from '$lib/helpers/missionConverter';
-  import { homePosition } from '$lib/stores/home';
+  import { arduTerrainInput } from '$lib/helpers/arduTerrainInput';
+  import { startReference, arduClimbOut } from '$lib/stores/startPoint';
   import { arduTakeoffAnchorCoarse, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
-  import { arduTakeoffPositions, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduPosContext, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
   import {
     terrainAnalysis,
     terrainCursor,
@@ -104,61 +103,25 @@
   }
 
   const isInav = $derived($autopilotSystem === 'inav');
-  // ArduPilot/PX4 missions are converted to the INAV Waypoint shape (frame → alt_mode, home as launch
-  // reference); `srcIdx` maps each converted WP to its arduMission index (dropped commands leave gaps), so
-  // an edit writes to the right source item.
-  const arduConv = $derived(isInav ? null : arduToInavIndexed($arduMission));
-  // ArduPilot take-offs sit where the map shows them (helpers/arduTakeoffAnchor); the centroid estimate is no
-  // place for a profile, so such a take-off stays out of the route.
-  const arduTk = $derived($autopilotSystem === 'ardupilot' ? arduTakeoffPositions($arduMission, $arduTakeoffAnchorCoarse, $arduTakeoffFallback) : null);
-  const arduTkPos = (j: number) => {
-    const p = arduConv && arduTk ? arduTk.get(arduConv.srcIdx[j]) : null;
-    return p && p.kind !== 'centroid' ? p : null;
-  };
-  // Converted indices of the take-offs with a borrowed position: PX4 0/0 (at home), ArduPilot every one not
-  // at its own coordinates.
-  const takeoffsInPlace = $derived.by(() => {
-    const found = new Set<number>();
-    const src = $arduMission;
-    arduConv?.waypoints.forEach((w, j) => {
-      if (src[arduConv.srcIdx[j]]?.command !== MAV_CMD_NAV_TAKEOFF) return;
-      if (arduTk ? arduTkPos(j)?.kind !== 'stored' : w.lat === 0 && w.lon === 0) found.add(j);
-    });
-    return found;
-  });
-  // PX4: a 0/0 take-off happens at home: the map shows it there, the profile starts there. Without a home it
-  // has no position and stays out of the route.
-  const effWaypoints = $derived.by(() => {
-    if (isInav) return $mission.waypoints;
-    const wps = arduConv?.waypoints ?? [];
-    if (arduTk) {
-      return wps.map((w, j) => {
-        if (!takeoffsInPlace.has(j)) return w;
-        const p = arduTkPos(j);
-        return { ...w, lat: p ? fromDeg(p.lat) : 0, lon: p ? fromDeg(p.lon) : 0 };
-      });
-    }
-    const h = $homePosition;
-    if (!h.set || takeoffsInPlace.size === 0) return wps;
-    return wps.map((w, j) => (takeoffsInPlace.has(j) ? { ...w, lat: fromDeg(h.lat), lon: fromDeg(h.lon) } : w));
-  });
-  // Relative altitudes are home-referenced. ArduPilot without an FC home: the first take-off, else the planned
-  // start point, so a planned spot gives a terrain analysis without a vehicle. Never the 'manual' home: it
-  // mirrors INAV's launch point.
+  // The map's position rule with its coarse anchor: an IPC profile per take-off move would be too dear.
+  const arduCtx = $derived(isInav ? null : arduPosContext($autopilotSystem, $arduMission, $arduTakeoffAnchorCoarse, $arduTakeoffFallback, $arduClimbOut));
+  const arduTk = $derived(arduCtx?.takeoffs ?? null);
+  // `srcIdx` maps each profile waypoint to its arduMission index: edits are written through it.
+  const arduInput = $derived(arduCtx ? arduTerrainInput($arduMission, arduCtx) : null);
+  const effWaypoints = $derived(isInav ? $mission.waypoints : (arduInput?.waypoints ?? []));
+  const startRef = $derived($startReference ? { lat: $startReference.lat, lng: $startReference.lon } : null);
+  // Relative altitudes are home-referenced. ArduPilot without an FC home: the first take-off where the map
+  // shows it, else the start reference.
   const arduStart = $derived.by<{ lat: number; lng: number } | null>(() => {
     if (!arduTk) return null;
     const f = firstTakeoffPos(arduTk);
     if (f && f.kind !== 'centroid') return { lat: f.lat, lng: f.lon };
-    return $arduLaunchPoint ? { lat: $arduLaunchPoint.lat, lng: $arduLaunchPoint.lon } : null;
+    return startRef;
   });
   const effLaunch = $derived.by<{ lat: number; lng: number } | null>(() => {
-    if (isInav) return $launchPoint ? { lat: $launchPoint.lat, lng: $launchPoint.lng } : null;
-    const h = $homePosition;
-    if (arduTk) {
-      if (h.set && (h.source === 'fc' || h.source === 'replay')) return { lat: h.lat, lng: h.lon };
-      return arduStart;
-    }
-    return h.set ? { lat: h.lat, lng: h.lon } : null;
+    if (!arduTk) return startRef;
+    const k = $startReference?.kind;
+    return k === 'fc' || k === 'replay' ? startRef : arduStart;
   });
 
   // RF obstacle analysis needs a ground origin (the GCS antenna ≈ launch/home). When no FC home is set
@@ -189,7 +152,7 @@
     const trk = track;
     // ArduPilot/PX4: keep the original mission-item numbers for the markers (dropped DO_ commands leave
     // gaps), so the analyzer numbering matches the mission panel. INAV uses the default geo-only count.
-    const markerNums = arduConv ? arduConv.srcIdx.map((i) => i + 1) : undefined;
+    const markerNums = arduInput ? arduInput.srcIdx.map((i) => i + 1) : undefined;
     if (!st.open) return;
     const mode = st.viewMode;
     if (live && mode === 'track') return; // the live poll owns Track mode while connected
@@ -427,8 +390,7 @@
       fixedWing: st.fixedWing,
       climbAngle: st.climbAngleLimit,
       descentAngle: st.descentAngleLimit,
-      // Its position is borrowed and its height is the climb, not a height over this ground.
-      locked: takeoffsInPlace,
+      correctable: arduInput?.correctable,
     });
   });
 
@@ -481,7 +443,7 @@
       } else {
         // ArduPilot/PX4: map the converted WP index back to the source mission item and write the
         // corrected height in the terrain (AGL) frame — the same semantics as INAV's AGL write.
-        const map = arduConv?.srcIdx;
+        const map = arduInput?.srcIdx;
         if (map) {
           arduBeginUndoGroup();
           try {
@@ -548,7 +510,7 @@
     } else {
       // ArduPilot/PX4: insert before the next geo WP (after the left WP's own modifiers), as an AMSL
       // NAV_WAYPOINT at the interpolated path altitude. Map the converted index back to arduMission.
-      const map = arduConv?.srcIdx;
+      const map = arduInput?.srcIdx;
       if (!map) return;
       const insertAt = map[m[leftIdx + 1].index];
       const newWp: ArduWaypoint = {
@@ -557,10 +519,7 @@
         lat: Math.round(p.lat * 1e7), lon: Math.round(p.lon * 1e7),
         alt: altMsl, autocontinue: true,
       };
-      const updated = [...get(arduMission)];
-      updated.splice(insertAt, 0, newWp);
-      arduRecordUndo();
-      arduMission.set(updated);
+      arduInsertWp(insertAt, newWp);
     }
     clearTerrainPlaced();
   }

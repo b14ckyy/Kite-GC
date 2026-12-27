@@ -15,6 +15,7 @@ use crate::aero::AeroStore;
 use crate::flightlog::group::GroupCoordinator;
 use crate::flightlog::recorder::{FlightRecorderHandle, SessionSlotsHandle, SystemClock};
 use crate::mavlink_proto::handler::MavlinkCommand;
+use crate::mavlink_proto::mission::MissionGate;
 use crate::mavlink_proto::MavlinkHandle;
 use crate::msp::FcInfo;
 use crate::passive_telemetry::PassiveHandle;
@@ -22,7 +23,7 @@ use crate::radar::source::SourceUpdate;
 use crate::radar::RadarManager;
 use crate::scheduler::rc_tx::{RcTxHandle, RcTxState};
 use crate::scheduler::{MspRequester, SchedulerHandle};
-use crate::vehicle_registry::LinkRegistry;
+use crate::vehicle_registry::{LinkId, LinkRegistry, VehicleId};
 
 /// Which protocol is currently active
 pub enum ActiveProtocol {
@@ -32,7 +33,6 @@ pub enum ActiveProtocol {
     PassiveTelemetry(PassiveHandle),
 }
 
-/// A resolved MAVLink command target: the link's handler channel plus the system id to address.
 /// Returned by [`AppState::mav_target`] so command handlers never hold the registry lock while they
 /// wait on the vehicle.
 pub struct MavTarget {
@@ -40,6 +40,18 @@ pub struct MavTarget {
     pub sysid: u8,
     /// FC variant of the link's primary vehicle ("ArduPlane"/"ArduCopter"/"PX4"/…).
     pub fc_variant: String,
+    pub mission_gate: MissionGate,
+    pub link: LinkId,
+}
+
+impl MavTarget {
+    pub fn is_px4(&self) -> bool {
+        self.fc_variant.eq_ignore_ascii_case("px4")
+    }
+
+    pub fn vehicle_id(&self) -> VehicleId {
+        VehicleId::new(self.link, self.sysid)
+    }
 }
 
 /// Error of every INAV/MSP command on a link without MSP (plain MAVLink, passive telemetry).
@@ -168,6 +180,8 @@ impl AppState {
                 cmd_tx: h.cmd_tx_clone(),
                 sysid,
                 fc_variant: h.fc_variant.clone(),
+                mission_gate: h.mission_gate(),
+                link: entry.id,
             }),
             _ => Err("FC is not running MAVLink".into()),
         }

@@ -1,0 +1,12 @@
+[
+  { "number": 1, "action": 1, "lat": 470012000, "lon": 80008000, "altitude": 5000, "p1": 0, "p2": 0, "p3": 0, "flag": 0, "alt_mode": 0 },
+  { "number": 2, "action": 7, "lat": 0, "lon": 0, "altitude": 0, "p1": 90, "p2": 0, "p3": 0, "flag": 0, "alt_mode": 0 },
+  { "number": 3, "action": 1, "lat": 470030000, "lon": 80025000, "altitude": 6000, "p1": 1200, "p2": 0, "p3": 2, "flag": 0, "alt_mode": 0 },
+  { "number": 4, "action": 5, "lat": 470040000, "lon": 80010000, "altitude": 0, "p1": 0, "p2": 0, "p3": 0, "flag": 0, "alt_mode": 0 },
+  { "number": 5, "action": 3, "lat": 470045000, "lon": 80040000, "altitude": 6000, "p1": 15, "p2": 0, "p3": 6, "flag": 0, "alt_mode": 0 },
+  { "number": 6, "action": 1, "lat": 470020000, "lon": 80050000, "altitude": 4000, "p1": 1000, "p2": 0, "p3": 16, "flag": 0, "alt_mode": 0 },
+  { "number": 7, "action": 6, "lat": 0, "lon": 0, "altitude": 0, "p1": 3, "p2": 2, "p3": 0, "flag": 0, "alt_mode": 0 },
+  { "number": 8, "action": 7, "lat": 0, "lon": 0, "altitude": 0, "p1": -1, "p2": 0, "p3": 0, "flag": 0, "alt_mode": 0 },
+  { "number": 9, "action": 1, "lat": 470005000, "lon": 80030000, "altitude": 3000, "p1": 0, "p2": 0, "p3": 0, "flag": 0, "alt_mode": 0 },
+  { "number": 10, "action": 4, "lat": 0, "lon": 0, "altitude": 0, "p1": 1, "p2": 0, "p3": 0, "flag": 165, "alt_mode": 0 }
+]

@@ -433,6 +433,13 @@ pub fn mission_db_set_hash(id: i64, content_hash: String, old_hash: String, db_p
     db::set_mission_hash(&conn, id, &content_hash, &old_hash).map_err(|e| format!("Update error: {}", e))
 }
 
+/// Fold library mission `id` into `into` (same content under today's hash rule): flights relinked, `id` deleted.
+#[tauri::command]
+pub fn mission_db_merge(id: i64, into: i64, db_path: Option<String>) -> Result<(), String> {
+    let conn = open_db(&db_path.unwrap_or_default())?;
+    db::merge_mission(&conn, id, into).map_err(|e| format!("Update error: {}", e))
+}
+
 /// Update a mission's name + notes (Manager rename / notes edit).
 #[tauri::command]
 pub fn mission_db_set_meta(

@@ -6,14 +6,14 @@
 // re-render on it, and the vehicle position arrives per telemetry frame.
 
 import { derived, readable, type Readable } from 'svelte/store';
-import { autopilotSystem } from './autopilotContext';
+import { autopilotSystem } from './autopilotSystem';
 import { connection } from './connection';
 import { telemetry } from './telemetry';
 import { homePosition } from './home';
 import { arduMission, arduLaunchPoint } from './missionArdupilot';
 import { isArmed, isValidGpsCoordinate } from '$lib/helpers/telemetry';
 import {
-  resolveArduTakeoffAnchor, anchorChanged, arduTakeoffPositions, firstTakeoffPos, firstTakeoffIndices, distanceM,
+  resolveArduTakeoffAnchor, anchorChanged, arduTakeoffPositions, firstTakeoffPos, distanceM,
   type ArduAnchorInputs, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon,
 } from '$lib/helpers/arduTakeoffAnchor';
 
@@ -73,14 +73,6 @@ export const arduTakeoffFallback: Readable<ArduTakeoffFallback> = readable<ArduT
     set(cur); // a restarted readable still holds its last value
     return () => { u1(); u2(); };
   },
-);
-
-/** The movable launch marker of a mission without a first take-off: offline only (connected or in a replay
- *  the "H" / the aircraft is the reference; the point is kept for later). */
-export const arduLaunchMarkerShown: Readable<boolean> = derived(
-  [autopilotSystem, arduMission, connection, homePosition, arduLaunchPoint],
-  ([s, wps, c, h, lp]) => s === 'ardupilot' && !!lp && wps.length > 0 && firstTakeoffIndices(wps).length === 0
-    && c.status !== 'connected' && !(h.set && h.source === 'replay'),
 );
 
 /** A stand-in this close to the FC home sits on the "H". */

@@ -9,7 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ::mavlink::ardupilotmega::{MavAutopilot, MavMessage, RC_CHANNELS_OVERRIDE_DATA, MANUAL_CONTROL_DATA};
-use ::mavlink::{MavHeader, Message};
+use ::mavlink::{MavHeader, MavlinkVersion, Message};
 use crate::vehicle_registry::emitter::VehicleEmitter;
 use crate::vehicle_registry::VehicleInfo;
 
@@ -58,12 +58,11 @@ pub enum MavlinkCommand {
         msg: MavMessage,
         reply: mpsc::Sender<Result<(), String>>,
     },
-    /// Register a channel to receive MISSION_* messages from `sysid` during an active operation.
-    /// Only that vehicle's frames are forwarded — on a shared link the others' MISSION_CURRENT etc.
-    /// keep flowing to telemetry dispatch.
-    RegisterMissionReceiver { sysid: u8, tx: mpsc::Sender<MavMessage> },
-    /// Unregister the mission receiver — telemetry dispatch resumes for all messages
-    UnregisterMissionReceiver,
+    /// Register the receiver of one mission operation (`token`) for MISSION_* messages from `sysid`.
+    /// Only that vehicle's frames are forwarded — on a shared link the others' keep flowing to dispatch.
+    RegisterMissionReceiver { sysid: u8, token: u64, tx: mpsc::Sender<MissionFrame> },
+    /// Clear the mission receiver if `token` still owns it; a stale token leaves the slot alone.
+    UnregisterMissionReceiver { token: u64 },
     /// Register a channel to receive COMMAND_ACK during an active command operation
     /// (mode switch / arm / takeoff / reposition / …). See `control.rs`.
     RegisterCommandReceiver { sysid: u8, tx: mpsc::Sender<MavMessage> },
@@ -112,6 +111,7 @@ pub struct MavlinkHandle {
     /// decodes the few INAV-specific MAVLink conventions with it (MISSION_CURRENT numbering) — not with
     /// the heartbeat variant, which INAV reports as Generic / ArduPilot.
     pub inav_tunnel: Arc<AtomicBool>,
+    mission_gate: super::mission::MissionGate,
 }
 
 impl MavlinkHandle {
@@ -131,6 +131,11 @@ impl MavlinkHandle {
     /// without holding the AppState mutex for the duration of the operation.
     pub fn cmd_tx_clone(&self) -> mpsc::Sender<MavlinkCommand> {
         self.cmd_tx.clone()
+    }
+
+    /// The gate every mission / fence / rally transfer on this link takes (see `mission::MissionGate`).
+    pub fn mission_gate(&self) -> super::mission::MissionGate {
+        self.mission_gate.clone()
     }
 
     /// Ask the handler to re-emit `vehicle-discovered` for every vehicle it knows.
@@ -381,6 +386,7 @@ pub fn start(
         fc_variant: handle_variant,
         msp: None,
         inav_tunnel,
+        mission_gate: super::mission::MissionGate::default(),
     }
 }
 
@@ -428,9 +434,7 @@ fn handler_loop(
     // Decoded telemetry feeds the PRIMARY vehicle's recorder (it also owns the raw .tlog); secondaries get
     // their own unattended recorder, so their arm/disarm never drives the primary's End-Flight dialog.
 
-    // Active mission operation receiver — when set, that vehicle's MISSION_* messages are forwarded
-    // here instead of being dispatched as telemetry events.
-    let mut mission_fwd: Option<(u8, mpsc::Sender<MavMessage>)> = None;
+    let mut mission_slot = MissionSlot::default();
 
     // Active command operation receiver — when set, that vehicle's COMMAND_ACK is forwarded here so
     // the blocking command helper (control.rs) can match the ACK to the command it sent.
@@ -489,14 +493,12 @@ fn handler_loop(
                 let _ = reply.send(result);
                 continue;
             }
-            Ok(MavlinkCommand::RegisterMissionReceiver { sysid, tx }) => {
-                log::debug!("MAVLink mission receiver registered (sysid={})", sysid);
-                mission_fwd = Some((sysid, tx));
+            Ok(MavlinkCommand::RegisterMissionReceiver { sysid, token, tx }) => {
+                mission_slot.register(sysid, token, tx);
                 continue;
             }
-            Ok(MavlinkCommand::UnregisterMissionReceiver) => {
-                log::debug!("MAVLink mission receiver unregistered");
-                mission_fwd = None;
+            Ok(MavlinkCommand::UnregisterMissionReceiver { token }) => {
+                mission_slot.unregister(token);
                 continue;
             }
             Ok(MavlinkCommand::RegisterCommandReceiver { sysid, tx }) => {
@@ -709,7 +711,7 @@ fn handler_loop(
         // 2d. Read each ArduPilot vehicle's own mode list (AVAILABLE_MODES), one index per request and
         //     at most one in flight per vehicle — see modes.rs. Paused while a mission transfer runs on
         //     this link (its request/response exchange must not compete with extra traffic).
-        if mission_fwd.is_none() {
+        if !mission_slot.is_active() {
             let now = Instant::now();
             for (sysid, ctx) in vehicles.iter_mut() {
                 // Component 0 would be a broadcast (forwarded to every peripheral) — never send that.
@@ -850,18 +852,10 @@ fn handler_loop(
                         }
                     }
 
-                    // Forward MISSION_* messages to any active mission operation.
-                    // This keeps mission protocol messages out of the telemetry stream.
-                    if is_mission_message(&frame.message) {
-                        if let Some((target, ref tx)) = mission_fwd {
-                            if target == sysid {
-                                if tx.send(frame.message).is_err() {
-                                    // Receiver dropped — operation likely timed out
-                                    mission_fwd = None;
-                                }
-                                continue;
-                            }
-                        }
+                    if is_mission_message(&frame.message)
+                        && mission_slot.forward(sysid, &frame.message, frame.protocol_version)
+                    {
+                        continue;
                     }
 
                     // Forward COMMAND_ACK to any active command operation so the helper can match it
@@ -1099,6 +1093,54 @@ fn is_mission_message(msg: &MavMessage) -> bool {
         | MavMessage::MISSION_ITEM_INT(_)
         | MavMessage::MISSION_ITEM(_)
     )
+}
+
+/// A MISSION_* message with the wire version it arrived in: a MAVLink 1 frame has no `mission_type`
+/// and always decodes as MISSION.
+pub(crate) type MissionFrame = (MavMessage, MavlinkVersion);
+
+/// The link's one mission-receiver slot. Only the token that registered may clear it, so a finishing
+/// operation can never unregister another one's receiver.
+#[derive(Default)]
+pub(crate) struct MissionSlot {
+    active: Option<(u64, u8, mpsc::Sender<MissionFrame>)>,
+}
+
+impl MissionSlot {
+    pub(crate) fn register(&mut self, sysid: u8, token: u64, tx: mpsc::Sender<MissionFrame>) {
+        log::debug!("MAVLink mission receiver registered (sysid={})", sysid);
+        if let Some((old, ..)) = self.active.replace((token, sysid, tx)) {
+            log::warn!("mission receiver replaced (token {} by {}, sysid={})", old, token, sysid);
+        }
+    }
+
+    pub(crate) fn unregister(&mut self, token: u64) -> bool {
+        if self.active.as_ref().is_some_and(|(t, ..)| *t == token) {
+            self.active = None;
+            log::debug!("MAVLink mission receiver unregistered");
+            true
+        } else {
+            log::debug!("MAVLink mission receiver unregister ignored (stale token {})", token);
+            false
+        }
+    }
+
+    /// True when the message belongs to the registered vehicle and was taken; a receiver that has
+    /// gone away is dropped from the slot.
+    pub(crate) fn forward(&mut self, sysid: u8, msg: &MavMessage, version: MavlinkVersion) -> bool {
+        let Some((_, target, tx)) = &self.active else { return false };
+        if *target != sysid {
+            return false;
+        }
+        if tx.send((msg.clone(), version)).is_err() {
+            self.active = None;
+        }
+        true
+    }
+
+    pub(crate) fn is_active(&self) -> bool {
+        self.active.is_some()
+    }
 }
 
 /// Payload of `telemetry-fc-link` — the status bar's FC liveness. Same shape the MSP scheduler and the
@@ -1823,5 +1865,73 @@ mod tests {
         assert_eq!(active_wp_from_mission_current(4, 0, 1, Inav), 5);
         assert_eq!(active_wp_from_mission_current(4, 0, 0, Inav), 0);
         assert_eq!(active_wp_from_mission_current(4, 0, 2, Inav), 0);
+    }
+
+    mod mission_slot {
+        use super::super::MissionSlot;
+        use ::mavlink::ardupilotmega::{MavMessage, MISSION_ACK_DATA};
+        use ::mavlink::MavlinkVersion::V2;
+        use std::sync::mpsc;
+
+        fn ack() -> MavMessage {
+            MavMessage::MISSION_ACK(MISSION_ACK_DATA::default())
+        }
+
+        #[test]
+        fn mission_slot_stale_token_keeps_the_receiver() {
+            let mut slot = MissionSlot::default();
+            let (tx, rx) = mpsc::channel();
+            slot.register(1, 7, tx);
+            assert!(!slot.unregister(6));
+            assert!(slot.is_active());
+            assert!(slot.forward(1, &ack(), V2));
+            assert!(rx.try_recv().is_ok(), "the owner still receives after a stale unregister");
+        }
+
+        #[test]
+        fn mission_slot_matching_token_clears() {
+            let mut slot = MissionSlot::default();
+            let (tx, _rx) = mpsc::channel();
+            slot.register(1, 7, tx);
+            assert!(slot.unregister(7));
+            assert!(!slot.is_active());
+            assert!(!slot.forward(1, &ack(), V2), "an empty slot leaves the message to dispatch");
+            assert!(!slot.unregister(7), "a second unregister is stale");
+        }
+
+        #[test]
+        fn mission_slot_forwards_only_its_vehicle() {
+            let mut slot = MissionSlot::default();
+            let (tx, rx) = mpsc::channel();
+            slot.register(2, 1, tx);
+            assert!(!slot.forward(3, &ack(), V2));
+            assert!(rx.try_recv().is_err());
+            assert!(slot.forward(2, &ack(), V2));
+            assert!(rx.try_recv().is_ok());
+        }
+
+        #[test]
+        fn mission_slot_drops_a_receiver_that_went_away() {
+            let mut slot = MissionSlot::default();
+            let (tx, rx) = mpsc::channel();
+            slot.register(1, 1, tx);
+            drop(rx);
+            assert!(slot.forward(1, &ack(), V2), "still taken, never dispatched as telemetry");
+            assert!(!slot.is_active());
+        }
+
+        #[test]
+        fn mission_slot_register_replaces_an_occupied_slot() {
+            let mut slot = MissionSlot::default();
+            let (tx1, rx1) = mpsc::channel();
+            let (tx2, rx2) = mpsc::channel();
+            slot.register(1, 1, tx1);
+            slot.register(1, 2, tx2);
+            assert!(slot.forward(1, &ack(), V2));
+            assert!(rx1.try_recv().is_err());
+            assert!(rx2.try_recv().is_ok());
+            assert!(!slot.unregister(1), "the replaced owner cannot clear its successor");
+            assert!(slot.is_active());
+        }
     }
 }

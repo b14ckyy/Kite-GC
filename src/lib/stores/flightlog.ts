@@ -90,6 +90,11 @@ export async function missionDbSetHash(id: number, contentHash: string, oldHash:
   return invoke<boolean>('mission_db_set_hash', { id, contentHash, oldHash, dbPath: dbPath || undefined });
 }
 
+/** The flights of entry `id` move to entry `into`, which keeps its own name, notes and data; `id` is deleted. */
+export async function missionDbMerge(id: number, into: number, dbPath: string): Promise<void> {
+  return invoke<void>('mission_db_merge', { id, into, dbPath: dbPath || undefined });
+}
+
 /** Update a mission's name + notes (Manager rename / notes edit). */
 export async function missionDbSetMeta(id: number, name: string, notes: string | null, dbPath: string): Promise<void> {
   return invoke<void>('mission_db_set_meta', {
@@ -113,11 +118,12 @@ export async function missionDbSetExtra(id: number, extraJson: string | null, db
   return invoke<void>('mission_db_set_extra', { id, extraJson, dbPath: dbPath || undefined });
 }
 
-/** Export a library mission (its waypoints JSON) to a .mission file (INAV). */
-export async function missionExportFileFromJson(path: string, waypointsJson: string): Promise<void> {
+/** Export a library mission (its waypoints JSON) to a .mission file (INAV); `home`: its start point [lat, lon]. */
+export async function missionExportFileFromJson(path: string, waypointsJson: string, home: [number, number] | null): Promise<void> {
   return invoke<void>('mission_save_file_from_json', {
     path,
     waypointsJson,
+    home,
   });
 }
 

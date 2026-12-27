@@ -74,6 +74,7 @@
   import LogbookPanel from "$lib/components/logbook/LogbookPanel.svelte";
   import MissionPanel from "$lib/components/mission/MissionPanel.svelte";
   import SystemSwitchDialog from "$lib/components/mission/SystemSwitchDialog.svelte";
+  import MissionDialogHost from "$lib/components/mission/MissionDialogHost.svelte";
   import MavCommandPanel from "$lib/components/control/MavCommandPanel.svelte";
   import FleetPanel from "$lib/components/FleetPanel.svelte";
   import GroupCommandBar from "$lib/components/GroupCommandBar.svelte";
@@ -120,16 +121,15 @@
   import { vehicleManagerOpen, vehicleManagerCreatePrefill, vehicleManagerSelectedId } from '$lib/stores/vehicleManager';
   import { settleEndFlightVehicle } from '$lib/controllers/vehicleLinkController';
   import type { BlackboxImportStatus } from '$lib/stores/flightlog';
-  import { missionDbGet, missionDbForFlight, flightLoggedWpCount, missionDbSave, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear, applyTrackHeights, type TrackHeightList } from '$lib/stores/flightlog';
+  import { missionDbGet, missionDbList, missionDbForFlight, flightLoggedWpCount, flightLinkMission, missionDbGeocode, flightSetBatterySerial, updateFlightNotes, getFlight, flightlogCommitPending, flightlogDiscardPending, flightlogContinuePending, scanOrphanSessions, recoverDiscard, recoverSaveIncomplete, recoverContinue, batteryDbFindBySerial, batteryDbAddUsage, blackboxLegacyMode, blackboxDecoderAvailable, downloadBlackboxDecode, hiresInfo, hiresParse, hiresSample, hiresDrop, hiresCleanup, scratchDir, scratchClear, applyTrackHeights, type TrackHeightList } from '$lib/stores/flightlog';
   import EndFlightDialog from "$lib/components/logbook/EndFlightDialog.svelte";
   import type { EndFlightStats, EndFlightIdentity } from "$lib/components/logbook/EndFlightDialog.svelte";
   import RecoveryPrompt from "$lib/components/logbook/RecoveryPrompt.svelte";
   import DisconnectArmedDialog from "$lib/components/logbook/DisconnectArmedDialog.svelte";
   import { haversineDistance, bearing, destinationPoint } from '$lib/utils/geo';
-  import { buildMissionInput } from '$lib/helpers/missionLibrary';
-  import { buildArduMissionInput } from '$lib/helpers/missionLibraryArdu';
-  import { arduEffectiveStart } from '$lib/helpers/arduTakeoffAnchor';
-  import { homePosition, setVehicleHome } from '$lib/stores/home';
+  import { ensureInLibrary } from '$lib/controllers/missionLibrarySave';
+  import { downloadToMap, loadInavFileToMap, loadLibraryRowToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
+  import { homePosition, setVehicleHome, clearHome } from '$lib/stores/home';
   import { isActive, links, activeVehicleId, refreshLinks } from '$lib/stores/vehicles';
   import { parseVehicleId } from '$lib/helpers/vehicleId';
   import { ingestFcGuidedTarget, ingestVehicleGuidedTarget, ingestLandedState, ingestSystemStatus } from '$lib/controllers/vehicleControl';
@@ -156,10 +156,11 @@
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
-  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionLoadLibrary, missionImportXml, applyMissionLaunchDefault, getTotalWpCount, launchPoint, hasLocation, toDeg, type Waypoint } from "$lib/stores/mission";
-  import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, confirmSystemSwitch } from "$lib/stores/autopilotContext";
-  import { arduMission, arduSelectedWpIndex, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduResetLaunch, arduLaunchPoint, arduVehicleClass, setArduVehicleClass, knownVehicleClass, arduClearUndoHistory, markArduMissionSynced, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
-  import { frameMissionOnMap } from "$lib/stores/mapCamera";
+  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionUpload, missionFcInfo, missionReadFile } from "$lib/stores/mission";
+  import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, switchAutopilotSystem } from "$lib/stores/autopilotContext";
+  import { systemOfFormat } from "$lib/stores/autopilotSystem";
+  import { editorFor, activeEditor, activeMissionFlags, activeMissionCount, type FlownMission } from "$lib/stores/missionEditor";
+  import { arduEditMode, arduTempEditWp, parseArduMissionFile, arduMissionFlags, arduFcTransferBusy } from "$lib/stores/missionArdupilot";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
   import type { AppSettings, InterfaceSettings, PanelConfig, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel } from "$lib/stores/settings";
@@ -688,17 +689,10 @@
     if (armed && isValidGpsCoordinate(t.lat, t.lon) && t.flightMode.primary && !groundAnchorPending()) {
       appendLivePoint(t.lat, t.lon, liveTrueMsl(t) ?? t.altMsl, t.flightMode.primary, t.lastUpdate || Date.now());
     }
-    // Home on arm: the FC sets home at the launch point. Authoritative (locked green "H") when
-    // connected via MSP/MAVLink; otherwise (future telemetry-only tracking) seed the manual launch
-    // reference once from the current fix (mirrored into a manual home below → the widget points to it).
-    if (armed && !prevArmed && t.fixType >= 2 && isValidGpsCoordinate(t.lat, t.lon)) {
-      if (get(connection).status === 'connected') {
-        // altMsl, not the relative t.altitude: Home consumers (HOME_POSITION / MSP_WP0, Map3D's "H") treat alt as AMSL.
-        homePosition.set({ lat: t.lat, lon: t.lon, alt: t.altMsl, set: true, source: 'fc' });
-        launchPoint.set({ lat: t.lat, lng: t.lon });
-      } else if (get(homePosition).source !== 'fc') {
-        launchPoint.set({ lat: t.lat, lng: t.lon });
-      }
+    // Home on arm: the FC sets home where it arms. The planned start point is left as it is.
+    if (armed && !prevArmed && t.fixType >= 2 && isValidGpsCoordinate(t.lat, t.lon) && get(connection).status === 'connected') {
+      // altMsl, not the relative t.altitude: Home consumers (HOME_POSITION / MSP_WP0, Map3D's "H") treat alt as AMSL.
+      homePosition.set({ lat: t.lat, lon: t.lon, alt: t.altMsl, set: true, source: 'fc' });
     }
     if (!armed && prevArmed) {
       void handleDisarm(t.lastUpdate || Date.now());
@@ -708,20 +702,6 @@
     }
     prevArmed = armed;
     applyTrackRestore();
-  });
-
-  // Mirror the manual launch reference into the Home store so the Home widget points at the
-  // draggable "L" marker when there is no authoritative FC home. Skipped when home is FC-locked or
-  // a replay (those own the Home store); never downgrades an FC home.
-  launchPoint.subscribe((lp) => {
-    if (!lp) return;
-    // Never mirror an invalid / 0,0 launch into Home: before a GPS fix the auto-place can fall back to the
-    // map centre (≈ 0,0), which would show a bogus distance to null island.
-    if (!isValidGpsCoordinate(lp.lat, lp.lng)) return;
-    const h = get(homePosition);
-    if (h.source === 'fc' || h.source === 'replay') return;
-    if (h.set && h.lat === lp.lat && h.lon === lp.lng) return;
-    homePosition.set({ lat: lp.lat, lon: lp.lng, alt: h.alt, set: true, source: 'manual' });
   });
 
   // On disarm: show the End-Flight summary. When DB recording is on, the
@@ -1070,10 +1050,9 @@
     if (wasConnected && c.status !== 'connected') {
       pendingTrackRestore = null;
       void loadLogbook();
-      // Lost the FC → the locked home becomes a manual reference (keeps its position so planning
-      // continues; the marker reverts to a draggable orange "L").
+      // Lost the FC: its home goes, the planned start point is the reference again.
       const h = get(homePosition);
-      if (h.source === 'fc') homePosition.set({ ...h, source: 'manual' });
+      if (h.set && h.source === 'fc') clearHome();
     }
   });
   availablePorts.subscribe((p) => {
@@ -1741,12 +1720,13 @@
    *  database may stay selected, loaded or cached. */
   function forgetDatabaseContent() {
     resetPlayback();
+    clearReplayHome();
     selectedFlight = null;
     selectedFlightId = null;
     selectedFlightTrack = [];
     selectedFlightTrackCount = 0;
-    loadedMissionId.set(null);
-    arduLoadedMissionId.set(null);
+    editorFor('inav').loadedId.set(null);
+    editorFor('ardupilot').loadedId.set(null);
     void hiresCleanup(flightLogDbPath).catch(() => {});
   }
 
@@ -1861,6 +1841,7 @@
   async function loadLogbook() {
     if (!flightLoggingEnabled) {
       resetPlayback();
+      clearReplayHome();
       flightSummaries = [];
       selectedFlight = null;
       selectedFlightTrack = [];
@@ -1876,6 +1857,7 @@
       if (selectedFlightId != null) {
         const found = flightSummaries.find((f) => f.id === selectedFlightId);
         if (!found) {
+          clearReplayHome();
           selectedFlight = null;
           selectedFlightId = null;
           selectedFlightTrackCount = 0;
@@ -1956,10 +1938,16 @@
     if (wasPlaying) startPlayback();
   }
 
+  /** A dropped replay takes its start with it: planning gets its seed and its "L" back. Never an FC home. */
+  function clearReplayHome() {
+    const h = get(homePosition);
+    if (h.set && h.source === 'replay') clearHome();
+  }
+
   function closePlayer() {
     resetPlayback();
     resetHires(true);
-    homePosition.set({ lat: 0, lon: 0, alt: 0, set: false, source: 'manual' });
+    clearHome();
     selectedFlight = null;
     selectedFlightTrack = [];
     selectedFlightId = null;
@@ -2264,9 +2252,17 @@
   }
 
   async function performKflightImport(filePath: string) {
+    const dbPath = flightLogDbPath;
+    const libraryIds = async () => new Set((await missionDbList(dbPath)).map((m) => m.id));
+    const before = await libraryIds().catch(() => null);
     const result = await withImportProgress(dbTransferUi, () =>
-      logbookCtrl.importFromKflight(filePath, flightLogDbPath));
-    void rehashLibraryMissions(flightLogDbPath).catch(() => {});
+      logbookCtrl.importFromKflight(filePath, dbPath));
+    // A file written under an older hash rule: its mission rows join the entries the library already holds.
+    // Not awaited: an INAV row may wait for a terrain tile.
+    void (async () => {
+      const added = before ? new Set([...(await libraryIds())].filter((id) => !before.has(id))) : undefined;
+      await rehashLibraryMissions(dbPath, added);
+    })().catch((e) => console.warn('[mission] re-hash after the .kflight import failed', e));
     await loadLogbook();
     let msg = $t('logbook.importKflightResult', {
       values: { imported: result.imported, skipped: result.skipped },
@@ -2398,8 +2394,8 @@
   /** A dropped library mission goes onto the map only when the map is empty (both editors) and, with a
    *  vehicle connected, only when it is that vehicle's system. Returns the system to show it in, or null. */
   function mapSystemForDrop(m: LibraryMission): 'inav' | 'ardupilot' | 'px4' | null {
-    if (getTotalWpCount() > 0 || get(arduMission).length > 0) return null;
-    const target = m.format === 'ardupilot' || m.format === 'px4' ? m.format : 'inav';
+    if (!editorFor('inav').isEmpty('all') || !editorFor('ardupilot').isEmpty('all')) return null;
+    const target = systemOfFormat(m.format);
     if (get(autopilotSystem) === target) return target;
     return get(autopilotLocked) ? null : target;
   }
@@ -2441,27 +2437,15 @@
     if (!m || !system) return false;
     if (get(autopilotSystem) !== system) setAutopilotSystem(system);
     if (get(autopilotSystem) !== system) return false;
-    if (system === 'inav') {
-      const loaded = await missionLoadLibrary(JSON.parse(m.waypoints_json));
-      loadedMissionId.set(m.id);
-      applyMissionLaunchDefault(
-        loaded,
-        m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lng: m.home_lon } : undefined,
-        true,
-      );
-    } else {
-      const wps = JSON.parse(m.waypoints_json) as ArduWaypoint[];
-      const cls = knownVehicleClass(m.vehicle_class);
-      if (cls) setArduVehicleClass(cls);
-      arduMission.set(wps);
-      arduResetLaunch(m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null);
-      arduSelectedWpIndex.set(-1);
-      arduLoadedMissionId.set(m.id);
-      arduClearUndoHistory();
-      markArduMissionSynced('db', wps);
-    }
-    frameMissionOnMap();
-    return true;
+    return loadLibraryRowToMap(m);
+  }
+
+  /** An FC that connected while the replace question was open locks the system: said, not silent. */
+  function switchForDrop(system: 'inav' | 'ardupilot' | 'px4'): boolean {
+    if (switchAutopilotSystem(system)) return true;
+    // A connect that asks about the map's mission itself is no lock to report.
+    if (get(pendingSystemSwitch)?.trigger !== 'connection') errorMsg = $t('missionMgr.systemLocked');
+    return false;
   }
 
   /** Import a mission file dropped anywhere — only via Tauri's native drag-drop event (with dragDropEnabled
@@ -2470,31 +2454,17 @@
   async function importDroppedMission(path: string): Promise<void> {
     console.log('[IMPORT] mission file dropped:', path);
     try {
-      const content = await invoke<string>('read_text_file', { path });
       if (/\.mission$/i.test(path)) {
-        if (get(autopilotSystem) !== 'inav') {
-          if (get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
-          setAutopilotSystem('inav');
-          if (get(pendingSystemSwitch)) confirmSystemSwitch('keep');
-          if (get(autopilotSystem) !== 'inav') return;
-        }
-        await missionImportXml(content, async (count) => (await showDialog({
-          title: $t('missionMgr.replaceTitle'),
-          message: $t('missionMgr.replaceSetMsg', { values: { count: String(count) } }),
-          buttons: [{ label: $t('missionMgr.replaceYes'), value: 'replace', primary: true }],
-        })) === 'replace');
+        const file = await missionReadFile(path);
+        if (get(autopilotSystem) !== 'inav' && get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
+        await loadInavFileToMap(path, { file }, () => switchForDrop('inav'));
       } else {
-        const isPlan = /\.plan$/i.test(path);
-        const wps = isPlan ? parsePlanFile(content) : parseWaypoints(content);
-        if (get(autopilotSystem) === 'inav') {
-          if (get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
-          setAutopilotSystem(isPlan ? planFirmwareTarget(content) : 'ardupilot');
-          if (get(pendingSystemSwitch)) confirmSystemSwitch('keep');
-          if (get(autopilotSystem) === 'inav') return;
-        }
-        loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : waypointsHomePosition(content));
+        const content = await invoke<string>('read_text_file', { path });
+        const file = parseArduMissionFile(content, /\.plan$/i.test(path) ? 'plan' : 'waypoints');
+        if (get(autopilotSystem) === 'inav' && get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
+        // ArduPilot and PX4 share the editor: only a drop onto INAV switches.
+        await loadMavFileToMap(file, undefined, () => get(autopilotSystem) !== 'inav' || switchForDrop(file.system));
       }
-      frameMissionOnMap();
     } catch (e) {
       errorMsg = $t('mission.importFailed', { values: { error: String(e) } });
     }
@@ -2565,9 +2535,11 @@
     logbookMinimized = s.logbookMinimized;
     settings.patch({ activeTab, navPanelOpen });
     if (s.terrainOpen) patchTerrainAnalysis({ open: true });
-    // Leaving the mission tab ended them; activeTab is already back, so they stay on.
-    if (s.editMode) editMode.set(true);
-    if (s.arduEditMode) arduEditMode.set(true);
+    // Leaving the mission tab ended them; activeTab is already back, so they stay on. Only the editor on screen:
+    // the system may have changed during the drag (a connect).
+    const inavNow = get(autopilotSystem) === 'inav';
+    if (s.editMode && inavNow) editMode.set(true);
+    if (s.arduEditMode && !inavNow) arduEditMode.set(true);
     if (resize) setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
   }
 
@@ -2912,6 +2884,9 @@
       return;
     }
 
+    // The replay's "track this mission?" question waits for the linked mission: asked before it is on the
+    // map, it would be about the mission the previous screen left there.
+    linkedMissionPending = flightId;
     if (data.hasGpsData) playbackActive = true;
 
     // Replay WP total (X in WP N/X): the linked library mission's count (it is loaded onto the map for the
@@ -2919,34 +2894,18 @@
     replayWpTotal.set(null);
     try {
       const linked = await missionDbForFlight(flightId, activeDbPath);
+      if (selectedFlightId !== flightId) return;
       if (linked) {
         try {
-          const linkedSys = linked.format === 'ardupilot' || linked.format === 'px4' ? linked.format : 'inav';
-          if (linkedSys === 'inav') {
-            switchAutopilotSystemForReplay('inav');
-            await missionLoadLibrary(JSON.parse(linked.waypoints_json));
-            loadedMissionId.set(linked.id);
-            // Launch/home reference for the replay mission (REL waypoint altitudes + 3D height):
-            // the real flown start if known, else the mission's saved home, else its first waypoint.
-            const fl = data.flight;
-            if (fl?.start_lat != null && fl?.start_lon != null) {
-              launchPoint.set({ lat: fl.start_lat, lng: fl.start_lon });
-            } else if (linked.home_lat != null && linked.home_lon != null) {
-              launchPoint.set({ lat: linked.home_lat, lng: linked.home_lon });
-            } else {
-              const fw = get(mission).waypoints.find((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
-              if (fw) launchPoint.set({ lat: toDeg(fw.lat), lng: toDeg(fw.lon) });
-            }
-          } else {
-            // ArduPilot/PX4 linked mission → render via the AP layer (the mission layer switches on
-            // the active autopilot system).
-            switchAutopilotSystemForReplay(linkedSys);
-            arduMission.set(JSON.parse(linked.waypoints_json) as ArduWaypoint[]);
-            // The replay start stands in for a missing start point: no fresh seed here.
-            arduResetLaunch(linked.home_lat != null && linked.home_lon != null ? { lat: linked.home_lat, lon: linked.home_lon } : null, false);
-            arduSelectedWpIndex.set(-1);
-            arduLoadedMissionId.set(linked.id);
-          }
+          // The mission layer follows the active system; the switch keeps the other editor's mission. Not for a
+          // flight deselected while the replace question was open.
+          const loaded = await loadLibraryRowToMap(
+            linked,
+            () => selectedFlightId === flightId && (switchAutopilotSystem(systemOfFormat(linked.format)), true),
+            { replay: true, dbPath: activeDbPath },
+          );
+          // The mission kept on the map is not this flight's: no "track this mission?" question after it.
+          if (!loaded && selectedFlightId === flightId) replayAskedFlightId = flightId;
         } catch (e) {
           console.warn('[replay] failed to load linked mission', e);
         }
@@ -2956,6 +2915,8 @@
       }
     } catch {
       replayWpTotal.set(null);
+    } finally {
+      if (linkedMissionPending === flightId) linkedMissionPending = null;
     }
 
     // Pre-load linked partner track for source switching
@@ -3272,6 +3233,7 @@
 
   function forgetSelectedFlight() {
     resetPlayback();
+    clearReplayHome();
     selectedFlight = null;
     selectedFlightTrack = [];
     selectedFlightId = null;
@@ -3369,14 +3331,14 @@
           durationSec: armStartMs ? Math.round((Date.now() - armStartMs) / 1000) : null,
         });
         if (choice === 'cancel') return; // stay connected
-        // Capture the flown mission now (still connected + FC-synced) for a Save/Continue commit.
-        captureEndedMission();
         // The vehicle whose session gets stashed — read before the disconnect clears the active one.
         // Only a link's PRIMARY recorder parks a pending session (secondaries auto-commit), so a selected
         // secondary maps to its link's primary; an unknown active vehicle falls back to "the only one".
         const active = get(activeVehicleId);
         const ownerLink = active ? get(links).find((l) => l.linkId === parseVehicleId(active)?.link) : undefined;
         const vid = ownerLink?.primaryVehicleId ?? active;
+        // Captured now, still connected and FC-synced, for a Save / Continue commit.
+        endedMission = endedMissionFor(vid);
         try {
           await disconnectFC(selectedBaud); // backend stashes the active flight as the pending session
         } catch (e) {
@@ -3739,13 +3701,18 @@
   });
 
   // ── Active-WP highlight trust gating (see MISSION_TRACKING_AND_PROVENANCE.md) ──
-  // Replay: the mission has the DB flag (or the user confirmed once for this log/file).
-  // Live: the mission has the FC flag and the UAV is armed (or the user confirmed at arm).
-  let replayTrackConfirmed = $state(false);
+  // The mission on screen of the active editor. Replay: it has the DB flag (or the user confirmed once for this
+  // log/file). Live: armed, and it has the FC flag (or the user confirmed at arm) or the FC reports its own item.
+  // Per editor: a confirmation is about the mission that was on screen when it was given.
+  let replayTrackConfirmed = $state({ inav: false, mav: false });
   let liveTrackConfirmed = $state(false);
   let replayAskedFlightId: number | null = null;
+  /** The flight whose linked mission is still being loaded onto the map. */
+  let linkedMissionPending = $state<number | null>(null);
   let prevArmedForTrack = false;
-  let prevFileFlagForTrack = false;
+  let prevFileFlagForTrack = { inav: false, mav: false };
+  const inavTrackFlags = editorFor('inav').flags;
+  const mavTrackFlags = editorFor('ardupilot').flags;
 
   async function promptTrackMission(kind: 'replay' | 'flight'): Promise<boolean> {
     const ans = await showDialog({
@@ -3756,15 +3723,20 @@
     return ans === 'track';
   }
 
-  // Gate: surface the active target WP only when in NAV_WP mode AND the mission is trusted.
+  function askReplayTrack(): void {
+    const family = get(activeEditor).family;
+    replayTrackConfirmed = { inav: false, mav: false };
+    void promptTrackMission('replay').then((ok) => { replayTrackConfirmed[family] = ok; });
+  }
+
   $effect(() => {
     const wp = telem.activeWpNumber ?? 0;
     const inWpMode = modeCategory(telem.flightMode.primary) === 'mission';
     const isReplay = playbackActive && !isPrimaryConnected;
     const armed = isArmed(telem.armingFlags, telem.lastUpdate);
-    const f = $missionFlags;
+    const f = $activeMissionFlags;
     let trusted = false;
-    if (isReplay) trusted = f.db || replayTrackConfirmed;
+    if (isReplay) trusted = f.db || replayTrackConfirmed[$activeEditor.family];
     else if (isPrimaryConnected) {
       // ArduPilot/MAVLink reports its own current item (MISSION_CURRENT) — trusted whenever armed in a mission
       // mode. INAV (also over MSP over MAVLink) matches against the planner mission, so it needs FC sync or
@@ -3778,33 +3750,33 @@
   // Replay prompt: once per loaded log, if a mission is on the map but not DB-linked.
   $effect(() => {
     const id = selectedFlightId;
-    if (id == null) { replayAskedFlightId = null; replayTrackConfirmed = false; return; }
-    if (playbackActive && id !== replayAskedFlightId) {
+    if (id == null) { replayAskedFlightId = null; replayTrackConfirmed = { inav: false, mav: false }; return; }
+    if (playbackActive && id !== replayAskedFlightId && linkedMissionPending !== id) {
       replayAskedFlightId = id;
-      replayTrackConfirmed = false;
-      if (get(mission).waypoints.length > 0 && !get(missionFlags).db) {
-        void promptTrackMission('replay').then((ok) => { replayTrackConfirmed = ok; });
-      }
+      replayTrackConfirmed = { inav: false, mav: false };
+      if (get(activeMissionCount) > 0 && !get(activeMissionFlags).db) askReplayTrack();
     }
   });
 
-  // Replay prompt: also when a mission file is loaded during a replay (FILE flag rising edge).
+  // Replay prompt: also when a mission file is loaded during a replay (FILE mark rising edge), kept per editor:
+  // switching onto an editor that already holds a file mission does not ask.
   $effect(() => {
-    const fileFlag = $missionFlags.file;
-    if (fileFlag && !prevFileFlagForTrack && playbackActive && !isPrimaryConnected && !$missionFlags.db) {
-      replayTrackConfirmed = false;
-      void promptTrackMission('replay').then((ok) => { replayTrackConfirmed = ok; });
+    const file = { inav: $inavTrackFlags.file, mav: $mavTrackFlags.file };
+    const family = $activeEditor.family;
+    if (file[family] && !prevFileFlagForTrack[family] && playbackActive && !isPrimaryConnected && !$activeMissionFlags.db) {
+      askReplayTrack();
     }
-    prevFileFlagForTrack = fileFlag;
+    prevFileFlagForTrack = file;
   });
 
   // Live prompt: once at arm, if connected and the mission isn't FC-synced. Suppressed while a system switch
-  // is pending — the Clear-or-Disconnect dialog handles that mission.
+  // is pending — the switch dialog handles that mission.
   $effect(() => {
     const armed = isArmed(telem.armingFlags, telem.lastUpdate);
     if (isPrimaryConnected && armed && !prevArmedForTrack && !get(pendingSystemSwitch)) {
       liveTrackConfirmed = false;
-      if (get(mission).waypoints.length > 0 && !get(missionFlags).fc) {
+      // An ArduPilot / PX4 link reports its own current item: the gate trusts it without asking.
+      if (!get(isArduPilotLink) && get(activeMissionCount) > 0 && !get(activeMissionFlags).fc) {
         void promptTrackMission('flight').then((ok) => { liveTrackConfirmed = ok; });
       }
     }
@@ -3838,7 +3810,7 @@
     const ans = await showDialog({ title: $t('mission.connTitle'), message: msg, buttons });
 
     try {
-      if (ans === 'download') await missionDownload();
+      if (ans === 'download') await downloadToMap('inav');
       else if (ans === 'upload' && allJumpErrors().length > 0) await showInfo($t('mission.connTitle'), $t('mission.jumpLock'));
       else if (ans === 'upload') await missionUpload();
     } catch (e) {
@@ -3868,9 +3840,11 @@
       message: $t('mission.connMsgDownloadOnly', { values: { count } }),
       buttons: [{ label: $t('mission.connDownload'), value: 'download', primary: true }],
     });
-    if (ans !== 'download') return;
+    // A download started by hand meanwhile has brought the FC's mission already; an INAV FC that took the
+    // link's place has none to offer here.
+    if (ans !== 'download' || get(arduMissionFlags).fc || get(hasMsp)) return;
     try {
-      await downloadArduMissionFromFc();
+      await downloadToMap('ardupilot');
     } catch (e) {
       await showInfo($t('mission.connTitle'), String(e));
     }
@@ -3884,84 +3858,37 @@
   });
 
   // ── Mission recording link (deferred commit, ADR-041) ────────────────
-  // Captured at disarm (FC sync still reflects what was flown), linked at commit. INAV links silently when
-  // FC-synced; ArduPilot/PX4 have no provenance flag → linked only on explicit opt-in.
-  interface EndedMissionSnapshot {
-    system: 'inav' | 'ardupilot' | 'px4';
-    inavWps: Waypoint[];
-    arduWps: ArduWaypoint[];
-    fc: boolean;
-    /** Vehicle class of the ArduPilot / PX4 editor at capture: the prompt may be answered much later. */
-    cls: string | null;
-    /** ArduPilot: the mission's start point, stored as the library row's home. */
-    home: { lat: number; lon: number } | null;
-  }
-  let endedMission: EndedMissionSnapshot = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
+  // Captured at disarm, linked at commit: silently when FC-synced, else only on opt-in.
+  let endedMission: FlownMission | null = null;
 
-  /** Snapshot the flown mission from the active autopilot system (at disarm / interrupt). */
-  function captureEndedMission(): void {
-    endedMission = currentMissionSnapshot();
+  function endedMissionHasWps(flown: FlownMission | null): flown is FlownMission {
+    return flown != null && !flown.empty;
   }
 
-  function currentMissionSnapshot(): EndedMissionSnapshot {
-    const sys = get(autopilotSystem);
-    if (sys === 'inav') {
-      return { system: 'inav', inavWps: [...get(mission).waypoints], arduWps: [], fc: get(missionFlags).fc, cls: null, home: null };
-    }
-    const arduWps = [...get(arduMission)];
-    const home = sys === 'ardupilot' ? arduEffectiveStart(arduWps, get(arduLaunchPoint)) : null;
-    return { system: sys, inavWps: [], arduWps, fc: false, cls: get(arduVehicleClass), home };
-  }
-
-  function endedMissionHasWps(snap: EndedMissionSnapshot): boolean {
-    return snap.system === 'inav' ? snap.inavWps.length > 0 : snap.arduWps.length > 0;
-  }
-
-  /** Save the captured mission to the library (dedup) and link it to the committed flight. */
-  async function linkCapturedMission(flightId: number, snap: EndedMissionSnapshot): Promise<void> {
-    let id: number;
-    if (snap.system === 'inav') {
-      id = await missionDbSave(await buildMissionInput(snap.inavWps), flightLogDbPath);
-      markMissionSynced('db');
-      loadedMissionId.set(id);
-    } else {
-      const fmt = snap.system === 'px4' ? 'px4' : 'ardupilot';
-      id = await missionDbSave(await buildArduMissionInput(snap.arduWps, { format: fmt, vehicleClass: snap.cls, home: snap.home }), flightLogDbPath);
-      arduLoadedMissionId.set(id);
-    }
+  async function linkCapturedMission(flightId: number, flown: FlownMission): Promise<void> {
+    const id = await ensureInLibrary(flown.target, flightLogDbPath, $locale ?? 'en');
     await flightLinkMission(flightId, id, flightLogDbPath);
-    void missionDbGeocode(id, $locale ?? 'en', flightLogDbPath).catch(() => {});
   }
 
-  /** Link the captured flown mission to a freshly committed flight: FC-synced → silently;
-   *  otherwise only when the user opted in via the dialog checkbox. */
   async function linkEndedMission(flightId: number, userOptedIn: boolean): Promise<void> {
-    if (!endedMissionHasWps(endedMission)) return;
-    if (!endedMission.fc && !userOptedIn) return;
-    try { await linkCapturedMission(flightId, endedMission); }
+    const flown = endedMission;
+    if (!endedMissionHasWps(flown)) return;
+    if (!flown.fc && !userOptedIn) return;
+    try { await linkCapturedMission(flightId, flown); }
     catch (e) { console.warn('[end-flight] mission link failed', e); }
   }
 
   function onRecordingStarted(): void {
-    endedMission = { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
+    endedMission = null;
   }
 
-  /** Switch the active autopilot system for replay rendering (the mission layer switches on it),
-   *  keeping any in-editor mission in memory — no destructive clear, no global switch dialog.
-   *  No-op when already on that system or connected (locked). */
-  function switchAutopilotSystemForReplay(sys: 'inav' | 'ardupilot' | 'px4'): void {
-    if (get(autopilotSystem) === sys) return;
-    setAutopilotSystem(sys);
-    if (get(pendingSystemSwitch)) confirmSystemSwitch('keep');
-  }
-
-  /** Only the active vehicle's session gets the flown mission (the planner follows it); others get an empty
-   *  snapshot. No active vehicle (a recorder reports before its announcement) → captured as well. Taken when
-   *  the recording ends; its dialog may open later (flightDialogQueue). */
-  function endedMissionFor(vehicleId: string | null): EndedMissionSnapshot {
+  /** Only the active vehicle's session gets the flown mission (the planner follows it); others get none.
+   *  No active vehicle (a recorder reports before its announcement) → captured as well. Taken when the
+   *  recording ends; its dialog may open later (flightDialogQueue). */
+  function endedMissionFor(vehicleId: string | null): FlownMission | null {
     const active = get(activeVehicleId);
-    if (vehicleId == null || active == null || vehicleId === active) return currentMissionSnapshot();
-    return { system: 'inav', inavWps: [], arduWps: [], fc: false, cls: null, home: null };
+    if (vehicleId == null || active == null || vehicleId === active) return get(activeEditor).snapshotFlown();
+    return null;
   }
 
   /** The backend had no pending session to commit (nothing was recorded, or a re-arm resolved it) —
@@ -4009,7 +3936,7 @@
     }
   }
 
-  async function onRecordingEnded(stats: EndFlightStats, identity: EndFlightIdentity, vehicleId: string | null, flown: EndedMissionSnapshot): Promise<void> {
+  async function onRecordingEnded(stats: EndFlightStats, identity: EndFlightIdentity, vehicleId: string | null, flown: FlownMission | null): Promise<void> {
     awaitingResumeReconnect = false; // a recovered session that came back disarmed is now in the dialog
     recordingOwner = vehicleId;
     // The flown mission captured at disarm belongs to this dialog's session from now on.
@@ -4082,7 +4009,7 @@
   // Disconnect while the UAV was still armed (ADR-042): the recovery prompt (Discard / Save /
   // Continue on Reconnect), NOT the End-Flight dialog — the flight may not be over (port change,
   // switch to telemetry). The session is already stashed as pending in the backend.
-  async function onRecordingInterrupted(info: { temp_path: string; craft_name: string; start_time: string; duration_sec: number; sample_count: number }, vehicleId: string | null, flown: EndedMissionSnapshot): Promise<void> {
+  async function onRecordingInterrupted(info: { temp_path: string; craft_name: string; start_time: string; duration_sec: number; sample_count: number }, vehicleId: string | null, flown: FlownMission | null): Promise<void> {
     recordingOwner = vehicleId;
     // The flown mission (FC-sync) captured at the interrupt, for a later commit.
     endedMission = flown;
@@ -4344,12 +4271,12 @@
     });
     fileDrop.start();
     // Home from the FC (MSP_WP 0), pushed once at connect — recovers Home on a mid-flight connect /
-    // app restart. The live arm-transition path (Map.svelte) overwrites it on the next arm.
+    // app restart. The arm transition in the telemetry subscriber overwrites it on the next arm.
     void listen<{ lat: number; lon: number; alt: number; vehicleId?: string }>('home-position', (event) => {
       const { lat, lon, alt } = event.payload;
       if (lat === 0 && lon === 0) return;
       // Every vehicle's home is kept by id (fleet map + re-seed on switch); only the active one
-      // drives the singleton home / launch reference below.
+      // drives the singleton home below.
       if (event.payload.vehicleId) setVehicleHome(event.payload.vehicleId, lat, lon, alt);
       if (!isActive(event.payload)) return;
       // The FC re-broadcasts HOME_POSITION (ArduPilot ~0.2 Hz), often with sub-metre jitter. Re-setting
@@ -4362,7 +4289,6 @@
         && Math.abs(h.alt - alt) < 1;
       if (unchanged) return;
       homePosition.set({ lat, lon, alt, set: true, source: 'fc' }); // authoritative → locked green "H"
-      launchPoint.set({ lat, lng: lon }); // pin the planning reference to the real home
     });
     // FC-confirmed Guided target (POSITION_TARGET_GLOBAL_INT, 1 Hz) — the controller gates it on the
     // FC actually being in its guided mode (in AUTO/RTL the same message carries the mission WP/home).
@@ -5074,6 +5000,7 @@
       <RawTelemetryModal {telem} onclose={() => (rawTelemetryOpen = false)} />
     {/if}
     <SystemSwitchDialog />
+    <MissionDialogHost />
     <ConfirmDialog bind:this={confirmDialog} />
     {#if dbUpgrade}
       <DbUpgradeNotice title={$t('settings.dbUpgradeTitle')} message={$t('settings.dbUpgradeMsg', { values: { size: formatBackupSize(dbUpgrade.size_bytes) } })} />

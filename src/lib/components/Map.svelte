@@ -51,11 +51,13 @@
   import CustomMapCoverageLayer from "./CustomMapCoverageLayer.svelte";
   import CustomShapesLayer, { type CustomHit } from "./CustomShapesLayer.svelte";
   import { homePosition, homeMarkerShown, vehicleHomes, type VehicleHome } from "$lib/stores/home";
-  import { arduTakeoffStandIn, arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from "$lib/stores/arduTakeoffAnchor";
-  import { arduTakeoffPositions, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
-  import { editMode, geoWaypoints, launchPoint, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
+  import { arduTakeoffStandIn, arduTakeoffAnchor, arduTakeoffFallback } from "$lib/stores/arduTakeoffAnchor";
+  import { startMarker } from "$lib/stores/startPoint";
+  import { arduPosContext, arduItemPos, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
+  import { vehicleSystem } from "$lib/helpers/fleetStatus";
+  import { editMode, geoWaypoints, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
   import { autopilotSystem } from "$lib/stores/autopilotContext";
-  import { arduMission, arduVehicleClass, arduEditMode, detectVehicleClass, arduMissionsByVehicle, arduSetWpSelection, arduSelectedWpIndex, arduLaunchPoint, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduVehicleClass, arduEditMode, detectVehicleClass, arduMissionsByVehicle, arduSetWpSelection, arduSelectedWpIndex, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { activeSurveyPattern } from "$lib/stores/surveyPattern.svelte";
   import { guidedActive, guidedTarget, guidedTargets, activeMode, guidedParams, fcLoiterRadius, type GuidedParams } from "$lib/controllers/vehicleControl";
   import { guidedClickArmed, mapClickOwnedByEditor, guidedTargetMultirotor, sendGuidedTarget } from "$lib/controllers/guidedClick";
@@ -579,15 +581,19 @@
   const fleetMissionLayers = new Map<string, L.LayerGroup>();
   const fleetMissionKeys = new Map<string, string>();
   let fleetMissions: ReadonlyMap<string, ArduWaypoint[]> = new Map();
+  /** ArduPilot take-offs at the vehicle's FC home, else at their own coordinates; never at its live position
+   *  (the plan would re-render with GPS jitter). */
   function updateFleetMission(v: VehicleSummary, color: string, layer: L.LayerGroup) {
     const wps = fleetMissions.get(v.vehicleId) ?? [];
+    const h = fleetHomes.get(v.vehicleId);
+    const ctx = arduPosContext(vehicleSystem(v) ?? 'ardupilot', wps, h ? { lat: h.lat, lon: h.lon, kind: 'home' } : null);
     const pts: { n: number; ll: L.LatLng }[] = [];
     let n = 0;
-    for (const wp of wps) {
-      if (!cmdHasLocation(wp.command)) continue;
+    for (let i = 0; i < wps.length; i++) {
+      if (!cmdHasLocation(wps[i].command)) continue;
       n++;
-      if (wp.lat === 0 && wp.lon === 0) continue;
-      pts.push({ n, ll: L.latLng(wp.lat / 1e7, wp.lon / 1e7) });
+      const p = arduItemPos(wps, i, ctx);
+      if (p) pts.push({ n, ll: L.latLng(p.lat, p.lon) });
     }
     const key = `${color}|${pts.map((p) => `${p.n}:${p.ll.lat.toFixed(6)},${p.ll.lng.toFixed(6)}`).join(';')}`;
     if (fleetMissionKeys.get(v.vehicleId) === key) return;
@@ -2200,8 +2206,8 @@
     });
   }
 
-  /** The green "H": FC home or a replay's start only (a manual reference is the orange "L"). Hidden while the
-   *  ArduPilot take-off stand-in stands there: one icon per spot. */
+  /** The green "H": the FC home or a replay's start. Hidden while the ArduPilot take-off stand-in stands there:
+   *  one icon per spot. */
   function renderHomeMarker() {
     if (!map) return;
     const h = get(homePosition);
@@ -2367,18 +2373,15 @@
       for (const wp of get(geoWaypoints)) {
         if (wp.lat !== 0 || wp.lon !== 0) pts.push(L.latLng(toDeg(wp.lat), toDeg(wp.lon)));
       }
-      // launchPoint is INAV-only planning state: never fold a stale INAV launch into an ArduPilot/PX4 fit.
-      const lp = get(launchPoint);
-      if (lp) pts.push(L.latLng(lp.lat, lp.lng));
     } else {
       // ArduPilot take-offs where the map shows them, not at their stored coordinates.
       const wps = get(arduMission);
-      const tk = get(autopilotSystem) === 'ardupilot' ? arduTakeoffPositions(wps, get(arduTakeoffAnchor), get(arduTakeoffFallback)) : null;
-      for (const p of arduMissionPoints(wps, tk)) pts.push(L.latLng(p.lat, p.lon));
-      const lp = get(arduLaunchPoint);
-      if (lp && get(arduLaunchMarkerShown)) pts.push(L.latLng(lp.lat, lp.lon));
+      const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback));
+      for (const p of arduMissionPoints(wps, ctx)) pts.push(L.latLng(p.lat, p.lon));
     }
-    // Only the FC home (source 'fc'): the 'manual' home mirrors INAV's launchPoint, folded in above for INAV only.
+    const sm = get(startMarker);
+    if (sm) pts.push(L.latLng(sm.lat, sm.lon));
+    // Not a replay's start: the fit frames the mission.
     const hp = get(homePosition);
     if (hp?.set && hp.source === 'fc') pts.push(L.latLng(hp.lat, hp.lon));
     return pts;
@@ -3119,10 +3122,13 @@
   }
   function applyBoxSelection(b: L.LatLngBounds) {
     if (get(arduEditMode) && get(autopilotSystem) !== 'inav') {
+      // By where each item is shown, the take-offs too.
+      const wps = get(arduMission);
+      const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback));
       const idx: number[] = [];
-      get(arduMission).forEach((wp, i) => {
-        if (!cmdHasLocation(wp.command) || (wp.lat === 0 && wp.lon === 0)) return;
-        if (b.contains([wp.lat / 1e7, wp.lon / 1e7])) idx.push(i);
+      wps.forEach((_, i) => {
+        const p = arduItemPos(wps, i, ctx);
+        if (p && b.contains([p.lat, p.lon])) idx.push(i);
       });
       arduSetWpSelection(idx);
       return;
