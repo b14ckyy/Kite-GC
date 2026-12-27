@@ -1710,6 +1710,12 @@ impl FlightRecorder {
         self.snapshot.nav_state = Some(data.nav_state as i32);
     }
 
+    /// The FC's current item from MAVLink `MISSION_CURRENT`, numbered as the live display gets it (0 = none).
+    /// MAVLink carries no nav state, and its item numbers exceed `NavStatusData`'s `u8`.
+    pub fn on_active_wp(&mut self, number: u16) {
+        self.snapshot.active_wp_number = Some(number as i32);
+    }
+
     /// Feed the FC's position target `(lat, lon, alt_m)` — see `TelemetryRecord::target_lat`. `None` = the
     /// FC reports no target.
     pub fn on_nav_target(&mut self, target: Option<(f64, f64, f64)>) {
@@ -3207,6 +3213,24 @@ mod tests {
         assert!(emitted.lock().unwrap().is_empty());
         assert!(file_events(&p.temp_path).is_empty());
         assert_eq!(file_rows(&p.temp_path).len(), 1);
+    }
+
+    /// A MAVLink link feeds the active waypoint by itself: it is in the rows, the nav state stays empty.
+    #[test]
+    fn active_wp_of_a_mavlink_link_is_recorded() {
+        let rig = Rig::new("active_wp");
+        let (mut rec, _) = rig.recorder("L2:S1", fc("Plane", None));
+        rec.on_gps(&gps(2, 48.1, 11.5));
+        rec.on_status(&status(false));
+        rec.enter_member_mode("g1", &rig.kgrp("g1"));
+        assert!(rec.start_recording_unarmed());
+        rec.on_active_wp(300);
+        rig.advance_s(5);
+        rec.on_gps(&gps(2, 48.2, 11.5));
+        assert!(rec.finalize_member());
+        let p = rig.slots.take_group_members("g1").pop().unwrap();
+        let rows = file_rows(&p.temp_path);
+        assert_eq!(rows.last().map(|r| (r.active_wp_number, r.nav_state)), Some((Some(300), None)));
     }
 
     /// (j) §5b: only the group initiator needs a fix — a member's unarmed start and a member's own arm
