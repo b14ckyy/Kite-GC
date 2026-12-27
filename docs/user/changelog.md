@@ -31,77 +31,77 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
       mission transfers and the airspace download show a bar in their panel. [#455]
     - **One planned start point for INAV, ArduPilot and PX4** — it appears with the first waypoint, is saved with
-      the mission, comes back with undo and goes with Clear. Connected with a GPS fix, the vehicle is the reference. [#PRNUM]
+      the mission, comes back with undo and goes with Clear. Connected with a GPS fix, the vehicle is the reference. [#488]
     - **"Keep in memory" when a vehicle of another flight stack connects** — a mission on the map no longer has
-      to be cleared to stay connected; it is kept for its own planner, as with the manual switch. [#PRNUM]
+      to be cleared to stay connected; it is kept for its own planner, as with the manual switch. [#488]
     - **Home is the flight controller's home only** — the planned start point is no longer shown as Home; the
-      Home widget fills once the flight controller reports its home. [#PRNUM]
+      Home widget fills once the flight controller reports its home. [#488]
     - **PX4 fixed wing: the take-off is a direction** — route, distance and terrain profile start at the start
-      point and go straight to the next waypoint, as PX4 flies it; a dashed line shows the climb-out direction. [#PRNUM]
+      point and go straight to the next waypoint, as PX4 flies it; a dashed line shows the climb-out direction. [#488]
     - **Terrain profile shows the whole ArduPilot / PX4 route** — spline waypoints, VTOL take-off and landing,
-      Loiter to Altitude and items without their own position are on the profile, as on the map. [#PRNUM]
+      Loiter to Altitude and items without their own position are on the profile, as on the map. [#488]
     - **One library entry per flight stack** — the same mission saved for ArduPilot and for PX4 is kept as two
-      entries, and saving an entry loaded for the other one adds a new entry instead of changing it. [#PRNUM]
+      entries, and saving an entry loaded for the other one adds a new entry instead of changing it. [#488]
     - **Clear feedback in the mission panel** — saving, loading and clearing are confirmed in a green banner, a
-      refusal or failure shows in amber, in the place of the distance line so nothing moves. [#PRNUM]
+      refusal or failure shows in amber, in the place of the distance line so nothing moves. [#488]
     - **Loading asks before it replaces an unsaved mission** — a file, a library entry, a download from the flight
-      controller or a logbook flight's mission no longer overwrites one that is saved nowhere: Discard, Save or Cancel. [#PRNUM]
+      controller or a logbook flight's mission no longer overwrites one that is saved nowhere: Discard, Save or Cancel. [#488]
     - **The map shows a mission after every load** — also after the download offered at connect and after
-      "Map only" import; a dropped INAV file moves the map once instead of twice. [#PRNUM]
+      "Map only" import; a dropped INAV file moves the map once instead of twice. [#488]
     - **Connecting the other MAVLink system keeps the mission** — a PX4 vehicle with an ArduPilot mission in
-      the planner (or the other way round) no longer asks to clear it or disconnect, like the manual switch. [#PRNUM]
+      the planner (or the other way round) no longer asks to clear it or disconnect, like the manual switch. [#488]
     - **ArduPilot take-offs are shown where they happen** — ArduPilot ignores a take-off's position, so it
       marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See [Take-off and start point on ArduPilot and PX4](guides/missions.md#take-off-and-start-point-on-ardupilot-and-px4). [#462]
     - **PX4: a warning when the mission lacks a required take-off or landing** — a PX4 plane or VTOL does not
       arm for a mission without a landing by default. The mission panel says so while such an aircraft is
-      connected. See [Missions](guides/missions.md#take-off-and-start-point-on-ardupilot-and-px4). [#PRNUM]
+      connected. See [Missions](guides/missions.md#take-off-and-start-point-on-ardupilot-and-px4). [#488]
 
     **Fixed**
 
     - **Mission transfers could overlap** — a second upload or download could start while one was running,
       and the two got in each other's way. The transfer buttons now stay locked until it ends. [#459]
     - **ArduPilot / PX4: a refused upload no longer drops the FC badge** — when Kite refuses a mission before
-      sending anything, the flight controller still holds what it held, and the badge now says so. [#PRNUM]
+      sending anything, the flight controller still holds what it held, and the badge now says so. [#488]
     - **ArduPilot mission editor: undo covers the waypoint popup** — moving a waypoint up or down and adding a
-      modifier are undo steps now, and removing a waypoint with its modifiers is one step. [#PRNUM]
+      modifier are undo steps now, and removing a waypoint with its modifiers is one step. [#488]
     - **ArduPilot mission editor: a jump tag stays with its waypoint** — moving a waypoint in the popup or in
-      the list left its jump tag behind, or took a tag at the end of the mission along. [#PRNUM]
+      the list left its jump tag behind, or took a tag at the end of the mission along. [#488]
     - **ArduPilot mission editor: items stayed selected** — after loading another mission, or after moving or
-      removing a waypoint in its popup, items you never picked could be drawn selected. [#PRNUM]
+      removing a waypoint in its popup, items you never picked could be drawn selected. [#488]
     - **ArduPilot missions: File and DB badges** — a mission shown from a replay, loaded with "Map only" or
-      saved to a file now shows where it is stored, and a replay sets the vehicle type saved with it. [#PRNUM]
+      saved to a file now shows where it is stored, and a replay sets the vehicle type saved with it. [#488]
     - **"Clear & Switch" left the mission behind** — after changing the autopilot system with Clear, an INAV
-      mission came back with the next waypoint you added, an ArduPilot mission with Ctrl+Z. [#PRNUM]
+      mission came back with the next waypoint you added, an ArduPilot mission with Ctrl+Z. [#488]
     - **Undo after loading a library mission (INAV)** — Ctrl+Z after "Load to map" brought back the mission
-      that was replaced. Loading a mission starts a fresh undo history now. [#PRNUM]
+      that was replaced. Loading a mission starts a fresh undo history now. [#488]
     - **Mission Manager: importing an INAV file** — the file went onto the map before Kite asked, and with
-      ArduPilot selected into the hidden INAV editor. It asks first now, and **Import to library** leaves the map alone. [#PRNUM]
+      ArduPilot selected into the hidden INAV editor. It asks first now, and **Import to library** leaves the map alone. [#488]
     - **Replay: the "Mission" switch for ArduPilot / PX4 flights** — the button was missing in the player, and
-      the 2D map ignored it. [#PRNUM]
+      the 2D map ignored it. [#488]
     - **ArduPilot / PX4: mission, geofence and rally transfers at the same time** — a second transfer on the
       same link broke the running one ("MAVLink handler stopped"), for example a mission download started
-      while the geofence still loaded after connecting. They wait for each other now. [#PRNUM]
+      while the geofence still loaded after connecting. They wait for each other now. [#488]
     - **ArduPilot / PX4: a transfer could take the previous one's late answer** — an upload started right after
-      another transfer could report success although nothing was sent. Late answers are ignored now. [#PRNUM]
+      another transfer could report success although nothing was sent. Late answers are ignored now. [#488]
     - **ArduPilot on a MAVLink 1 port: slow connect** — geofence and rally points need MAVLink 2. Kite waited
-      ten seconds for each list after connecting; it takes the flight controller's refusal at once now. [#PRNUM]
+      ten seconds for each list after connecting; it takes the flight controller's refusal at once now. [#488]
     - **Edit mode after switching between INAV and ArduPilot / PX4** — the edit mode of the editor you left
       stayed on unseen: Fly Here clicks on the map did nothing and geofence and rally points showed with
-      their layer off. The switch ends it now. [#PRNUM]
+      their layer off. The switch ends it now. [#488]
     - **PX4: a take-off or waypoint without a position** — Kite drew such a take-off at home, but PX4 flies to
-      0°/0°. Items at 0°/0° are shown there now, with a warning at the top of the mission panel. [#PRNUM]
+      0°/0°. Items at 0°/0° are shown there now, with a warning at the top of the mission panel. [#488]
     - **ArduPilot: a waypoint without a position** — a landing or loiter "where the aircraft is" (0°/0°) was
-      drawn at 0°/0° with a line across the map. It sits at the waypoint before it now and counts in the figures. [#PRNUM]
+      drawn at 0°/0° with a line across the map. It sits at the waypoint before it now and counts in the figures. [#488]
     - **INAV: a point of interest counted as a flown waypoint** — the mission's distance, time and altitude
-      figures, in the panel and in the library, leave a POI out now. [#PRNUM]
+      figures, in the panel and in the library, leave a POI out now. [#488]
     - **Selection box (ArduPilot / PX4)** — Ctrl+drag skipped a take-off without coordinates of its own. The
-      box picks every item where the map shows it. [#PRNUM]
+      box picks every item where the map shows it. [#488]
     - **Active waypoint in a replay** — for an ArduPilot / PX4 log the highlight looked at the INAV mission; the
-      "track this mission?" question was asked about the mission left on the map before the linked one loaded. [#PRNUM]
+      "track this mission?" question was asked about the mission left on the map before the linked one loaded. [#488]
     - **Save to library** — INAV asked for a name and then "saved" a mission the library already held; ArduPilot
-      / PX4 asked New or Overwrite for an unchanged one. Both say at once that the library holds it. [#PRNUM]
+      / PX4 asked New or Overwrite for an unchanged one. Both say at once that the library holds it. [#488]
     - **Mission of a flight (ArduPilot / PX4)** — a mission in sync with the flight controller is linked to its
-      flight without asking, as on INAV; **Link mission** no longer links a changed mission's old entry. [#PRNUM]
+      flight without asking, as on INAV; **Link mission** no longer links a changed mission's old entry. [#488]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
@@ -1477,3 +1477,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#481]: https://github.com/b14ckyy/Kite-GC/pull/481
 [#483]: https://github.com/b14ckyy/Kite-GC/pull/483
 [#485]: https://github.com/b14ckyy/Kite-GC/pull/485
+[#488]: https://github.com/b14ckyy/Kite-GC/pull/488
