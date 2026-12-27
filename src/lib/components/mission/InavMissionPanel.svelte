@@ -3,14 +3,13 @@
   Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 -->
 
-<!-- INAV MSP mission planner on the panel framework (Dev-Docs archive/PANEL_FRAMEWORK.md); shows MissionManager
-     while the library view is open. -->
+<!-- INAV mission planner on the shared MissionPanelFrame: multi-mission tabs, the EEPROM row and INAV's locks. -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import {
     mission, selectedWpIndex, selectedWpIndices, editMode,
-    selectWpSingle, toggleWpSelection, selectWpRange, clearWpSelection, removeSelectedWps,
-    missionUpload, missionClearFc,
+    selectWpSingle, toggleWpSelection, selectWpRange, clearWpSelection, selectAllWps, removeSelectedWps,
+    missionUpload, missionClearFc, missionMoveGroup,
     missionSaveFile,
     activeMissionIndex, missionCount,
     switchMission, addMission, removeMission, totalWpCount,
@@ -21,26 +20,22 @@
     filledMissionCount,
     tempEditWp, wpListPick,
   } from '$lib/stores/mission';
-  import { missionTransfer } from '$lib/stores/missionTransfer';
-  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-  import MissionSaveDialog from '$lib/components/mission/MissionSaveDialog.svelte';
-  import MissionManager from '$lib/components/mission/MissionManager.svelte';
-  import SafeHomeManager from '$lib/components/mission/SafeHomeManager.svelte';
-  import { safeHomeManagerOpen } from '$lib/stores/safehome';
+  import { transferRunning } from '$lib/stores/missionTransfer';
   import { geozoneMissionResult } from '$lib/stores/geozone';
-  import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
-  import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
-  import AutopilotSelect from '$lib/components/mission/AutopilotSelect.svelte';
-  import { missionManagerOpen } from '$lib/stores/missionManager';
+  import MissionPanelFrame, { type ListSelection, type TransferButtons } from './MissionPanelFrame.svelte';
+  import WpRow, { type RowCtl } from './WpRow.svelte';
+  import type { WpDetail } from './WpDetailCard.svelte';
   import { aglTerrainGaps, aglTerrainGapsActive } from '$lib/stores/missionTerrain';
   import { jumpErrors, jumpErrorsActive } from '$lib/stores/missionJumps';
   import { computeMissionStats } from '$lib/helpers/missionLibrary';
   import { editorFor } from '$lib/stores/missionEditor';
-  import { saveToLibrary, saveStatusKey, type SaveUi } from '$lib/controllers/missionLibrarySave';
+  import { saveToLibrary, saveStatusKey } from '$lib/controllers/missionLibrarySave';
   import { downloadToMap, loadInavFileToMap } from '$lib/controllers/missionLoad';
   import { locale } from 'svelte-i18n';
-  import { isFlyByHome, findPreviousGeoWp, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
+  import {
+    isFlyByHome, findPreviousGeoWp, jumpTargetDisplayNum, buildDisplayNumbers, findMissionEndIndex, inavEditorOwner,
+  } from '$lib/helpers/missionGeometry';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
@@ -50,40 +45,26 @@
   import { get } from 'svelte/store';
   import { settings } from '$lib/stores/settings';
   import type { InterfaceSettings } from '$lib/stores/settings';
-  import { convertAltitude, convertSpeed, convertDistance, formatConverted } from '$lib/utils/units';
+  import { convertAltitude, convertSpeed } from '$lib/utils/units';
   import { inavWpDetailLines } from '$lib/helpers/missionWpDetails';
   import { open } from '$lib/helpers/fileDialog';
   import { t } from 'svelte-i18n';
-  // Helper: untyped $t wrapper for dynamic params (svelte-i18n types are too strict)
-  function _t(id: string, params?: Record<string, string>): string {
-    return (get(t) as any)(id, { values: params });
-  }
 
   let currentMission = $state<Mission>(get(mission));
   let currentSelIdx = $state<number>(get(selectedWpIndex));
   let currentSel = $state<Set<number>>(get(selectedWpIndices));
-  let selAnchor = -1;
   let currentEditing = $state<boolean>(get(editMode));
   let currentMissionIdx = $state<number>(get(activeMissionIndex));
   let currentMissionCount = $state<number>(get(missionCount));
   let canUndoNow = $state<boolean>(get(canUndo));
   let canRedoNow = $state<boolean>(get(canRedo));
 
-  // Lazy pattern panel state (to avoid loading heavy module on startup)
-  let showPatternPanel = $state(false);
-
   const unsubMission = mission.subscribe(m => { currentMission = m; });
   const unsubSelIdx = selectedWpIndex.subscribe(i => { currentSelIdx = i; });
   const unsubSel = selectedWpIndices.subscribe(s => { currentSel = s; });
   const unsubEditMode = editMode.subscribe(e => {
     currentEditing = e;
-    if (!e) {
-      clearWpSelection(); // multi-select is edit-mode only
-      if (showPatternPanel) {
-        showPatternPanel = false;
-        import('$lib/stores/surveyPattern.svelte').then(m => m.exitPatternMode());
-      }
-    }
+    if (!e) clearWpSelection(); // multi-select is edit-mode only
   });
   const unsubMissionIdx = activeMissionIndex.subscribe(i => { currentMissionIdx = i; });
   const unsubMissionCount = missionCount.subscribe(c => { currentMissionCount = c; });
@@ -92,21 +73,17 @@
 
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubTelem(); unsubMissionIdx(); unsubMissionCount(); unsubCanUndo(); unsubCanRedo(); });
 
-  // Keyboard: Ctrl+Z = undo, Ctrl+Y / Ctrl+Shift+Z = redo. Edit-mode only and
-  // not while a text field is focused (so native input undo keeps working).
-  function onKeydown(e: KeyboardEvent) {
-    if (!currentEditing || showPatternPanel) return;
-    if (!(e.ctrlKey || e.metaKey)) return;
-    const tgt = e.target as HTMLElement | null;
-    const tag = tgt?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tgt?.isContentEditable) return;
-    const k = e.key.toLowerCase();
-    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-    else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
-  }
+  let frame: ReturnType<typeof MissionPanelFrame>;
+  const setStatus = (text: string, ok = false) => frame.setStatus(text, ok);
 
-  let confirmDialog: ReturnType<typeof ConfirmDialog>;
-  let missionSaveDialog: ReturnType<typeof MissionSaveDialog>;
+  const selection: ListSelection = {
+    listPick: wpListPick,
+    single: selectWpSingle,
+    toggle: toggleWpSelection,
+    range: selectWpRange,
+    clear: clearWpSelection,
+    all: selectAllWps,
+  };
 
   // An AGL waypoint without terrain data cannot be converted for the FC or a `.mission` file.
   const terrainLocked = $derived($aglTerrainGaps.length > 0);
@@ -128,19 +105,6 @@
   });
   const uploadLocked = $derived(terrainLocked || jumpLocked);
   const uploadLockText = $derived(terrainLocked ? terrainLockText : jumpLockText);
-  let statusMessage = $state('');
-  // A result that worked is confirmed in green, a refusal or failure in amber.
-  let statusOk = $state(false);
-  function setStatus(text: string, ok = false) {
-    statusOk = ok;
-    statusMessage = text;
-  }
-  // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
-  $effect(() => {
-    if (!statusMessage) return;
-    const id = setTimeout(() => { statusMessage = ''; }, 10000);
-    return () => clearTimeout(id);
-  });
   let currentTelem = $state<TelemetryData>(get(telemetry));
   const unsubTelem = telemetry.subscribe(t => { currentTelem = t; });
 
@@ -195,7 +159,7 @@
   }
 
   async function handleFcClear() {
-    const ans = await confirmDialog.show({
+    const ans = await frame.confirm({
       title: $t('mission.fcClear'),
       message: $t('mission.fcClearMsgInav'),
       buttons: [{ label: $t('mission.fcClearYes'), value: 'clear', danger: true }],
@@ -249,11 +213,6 @@
     }
   }
 
-  const saveUi: SaveUi = {
-    confirm: (opts) => confirmDialog.show(opts),
-    askName: (defaultName) => missionSaveDialog.show({ defaultName }),
-  };
-
   /** With several filled tabs the user picks this tab or the whole set. */
   async function handleSaveToLibrary() {
     const tabFilled = currentMission.waypoints.length > 0;
@@ -265,7 +224,7 @@
       let target = tab;
       if (filled > 1) {
         const set = editorFor('inav').libraryTarget('all');
-        const ans = await confirmDialog.show({
+        const ans = await frame.confirm({
           title: $t('mission.saveLibTitle'),
           message: $t('mission.saveLibScopeMsg', { values: { count: String(filled), index: String(currentMissionIdx) } }),
           buttons: [
@@ -277,7 +236,7 @@
         if (ans === 'all') target = set;
       }
       if (target.empty) return;
-      const { status } = await saveToLibrary(target, saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
+      const { status } = await saveToLibrary(target, frame.saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
       const key = saveStatusKey(status);
       if (key) setStatus($t(key), true);
     } catch (e) {
@@ -289,6 +248,7 @@
     try {
       const path = await open({ title: $t('mission.openMissionTitle'), multiple: false, filters: [{ name: 'Mission', extensions: anyCase(['mission']) }] });
       if (!path) return;
+      if (get(transferRunning)) { setStatus($t('mission.transferLocked')); return; } // started under the file dialog
       const wps = await loadInavFileToMap(path);
       if (!wps) return;
       setStatus($t('mission.loaded', { values: { count: wps.length } }), true);
@@ -303,57 +263,23 @@
 
   async function handleClear() {
     if (currentMission.waypoints.length > 0) {
-      const ans = await confirmDialog.show({
+      const ans = await frame.confirm({
         title: $t('mission.clearConfirmTitle'),
         message: $t('mission.clearConfirmMsg'),
         buttons: [{ label: $t('mission.clearConfirmYes'), value: 'clear', danger: true }],
       });
       if (ans !== 'clear') return;
     }
+    if (get(transferRunning)) { setStatus($t('mission.transferLocked')); return; } // started under the question
     await removeMission(currentMissionIdx);
     setStatus($t('mission.missionCleared'), true);
   }
 
-  function togglePattern() {
-    if (showPatternPanel) {
-      import('$lib/stores/surveyPattern.svelte').then(m => { m.exitPatternMode(); showPatternPanel = false; });
-    } else {
-      import('$lib/stores/surveyPattern.svelte').then(m => { m.enterPatternMode('rectangle'); showPatternPanel = true; requestMapAccess(); });
-    }
-  }
-
-  // List selection. Plain click = single; Ctrl/⌘ = toggle; Shift = range; a tap
-  // on the number badge toggles too. Multi-select gestures are edit-mode only.
-  function onRowClick(e: MouseEvent, i: number) {
-    if (currentEditing && e.shiftKey && selAnchor >= 0) {
-      wpListPick.pending = true;
-      selectWpRange(selAnchor, i);
-    } else if (currentEditing && (e.ctrlKey || e.metaKey)) {
-      wpListPick.pending = true;
-      toggleWpSelection(i);
-      selAnchor = i;
-    } else if (!currentEditing && currentSelIdx === i) {
-      clearWpSelection();
-    } else {
-      selectWpSingle(i);
-      selAnchor = i;
-      // The waypoint's editor opens at its marker and brings it into view itself.
-      if (currentEditing) requestMapAccess();
-      else focusRowOnMap(i);
-    }
-  }
   /** A row without a position of its own (modifier) stands for the waypoint it belongs to. */
   function focusRowOnMap(i: number, source: 'list' | 'edit' = 'list') {
     const wps = currentMission.waypoints;
     const wp = wps[i] && hasLocation(wps[i].action) ? wps[i] : findPreviousGeoWp(wps, i);
     if (wp && (wp.lat !== 0 || wp.lon !== 0)) focusWaypointOnMap(toDeg(wp.lat), toDeg(wp.lon), source);
-  }
-  function onBadgeClick(e: MouseEvent, i: number) {
-    e.stopPropagation();
-    if (currentEditing) { wpListPick.pending = true; toggleWpSelection(i); }
-    else if (currentSelIdx === i) clearWpSelection();
-    else { selectWpSingle(i); focusRowOnMap(i); }
-    selAnchor = i;
   }
   async function removeSelected() { if (currentSel.size > 0) await removeSelectedWps(); }
 
@@ -385,7 +311,6 @@
     }
   }
 
-
   function shortType(action: WpAction): string {
     switch (action) {
       case WpAction.Waypoint:    return 'WPT';
@@ -400,272 +325,117 @@
     }
   }
 
-  function buildDisplayNumbers(waypoints: Waypoint[]): Map<number, number> {
-    const nums = new Map<number, number>();
-    let dn = 1;
-    for (let i = 0; i < waypoints.length; i++) {
-      if (!isModifier(waypoints[i].action)) nums.set(i, dn++);
-    }
-    return nums;
-  }
-
-  function findMissionEndIndex(waypoints: Waypoint[]): number {
-    for (let i = 0; i < waypoints.length; i++) {
-      if (waypoints[i].action === WpAction.Land || waypoints[i].action === WpAction.Rth) return i;
-    }
-    return -1;
-  }
-
   const displayNums = $derived(buildDisplayNumbers(currentMission.waypoints));
   const missionEndIdx = $derived(findMissionEndIndex(currentMission.waypoints));
+  const greyedAt = (i: number) => missionEndIdx >= 0 && i > missionEndIdx;
 
   const stats = $derived(computeMissionStats(currentMission.waypoints));
-  const showStats = $derived(!showPatternPanel && stats.geoCount >= 2);
-  function fmtDist(m: number): string {
-    return formatConverted(convertDistance(m, iface.distanceUnit), m >= 1000 ? 2 : 0);
-  }
-  function fmtAltDelta(m: number): string {
-    const a = convertAltitude(m, iface.altitudeUnit);
-    return `${Math.round(a.value)}${a.unit}`;
-  }
-  function fmtDuration(s: number): string {
-    const total = Math.round(s);
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const sec = total % 60;
-    if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
-    if (m > 0) return `${m}m ${String(sec).padStart(2, '0')}s`;
-    return `${sec}s`;
-  }
-  const estTimeText = $derived.by(() => {
-    if (stats.estTimeS === null) return null;
-    const base = fmtDuration(stats.estTimeS);
-    const prefix = stats.hasUnlimitedHold ? '≥ ' : '';
-    return `${prefix}${base}`;
+
+  const transfer = $derived<TransferButtons>({
+    download: { disabled: !$hasMsp, title: noMspText, onclick: handleDownload },
+    upload: { disabled: !$hasMsp || uploadLocked || !!flightLockText, title: noMspText || flightLockText || uploadLockText, onclick: handleUpload },
+    clear: { disabled: !$hasMsp || !!flightLockText, title: noMspText || flightLockText || $t('mission.fcClear'), onclick: handleFcClear },
   });
+
+  // The pencil opens the map editor of the waypoint the selected row belongs to (a modifier: its waypoint's).
+  const detail = $derived.by<WpDetail | null>(() => {
+    const i = currentSelIdx;
+    const wps = currentMission.waypoints;
+    if (i < 0 || i >= wps.length) return null;
+    const wp = wps[i];
+    const pencilOn = !currentEditing && inavEditorOwner(wps, i) >= 0 && !greyedAt(i);
+    return {
+      title: `${isModifier(wp.action) ? '' : `WP ${displayNums.get(i) ?? ''} — `}${isFlyByHome(wp) ? $t('mission.flagFbh') : $t(WP_ACTION_KEYS[wp.action])}`,
+      lines: inavWpDetailLines(wp, $t, iface, wps),
+      pencil: pencilOn ? {
+        active: $tempEditWp === i,
+        disabled: $transferRunning,
+        title: $transferRunning ? $t('mission.transferLocked') : $t('mission.editWpTemp'),
+        onclick: () => { const on = $tempEditWp !== i; tempEditWp.set(on ? i : null); if (on) { requestMapAccess(); focusRowOnMap(i, 'edit'); } },
+      } : null,
+    };
+  });
+
+  const summaryLabel = $derived(currentMissionCount > 1
+    ? $t('mission.summarySet', { values: { index: currentMissionIdx, count: currentMission.waypoints.length, total: $totalWpCount, max: MAX_WAYPOINTS_TOTAL } })
+    : $t('mission.summaryCountMax', { values: { count: currentMission.waypoints.length, max: MAX_WAYPOINTS_TOTAL } }));
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+{#snippet notices()}
+  {#if $geozoneMissionResult.active}
+    {#if $geozoneMissionResult.nfzLaunchInside}
+      <div class="gz-warn gz-warn-red">{$t('geozone.warnNfzLaunch')}</div>
+    {/if}
+    {#if $geozoneMissionResult.nfzPathViolated}
+      <div class="gz-warn gz-warn-amber">{$t('geozone.warnNfzPath')}</div>
+    {/if}
+    {#if $geozoneMissionResult.inclusiveActive && $geozoneMissionResult.inclusiveViolated}
+      <div class="gz-warn gz-warn-amber">{$t('geozone.warnInclusion')}</div>
+    {/if}
+  {/if}
+{/snippet}
 
-{#snippet toolbar()}
-  <div class="miss-toolbar">
-    <Button variant="mode" active={currentEditing} icon="edit" onclick={() => editMode.update(v => !v)} title={$t('mission.toggleEdit')}>
-      {currentEditing ? $t('mission.editing') : $t('mission.edit')}
-    </Button>
-    {#if !currentEditing}
-      <Button variant="standard" icon="library" onclick={() => missionManagerOpen.set(true)} title={$t('mission.missionManager')}>
-        {$t('mission.manager')}
-      </Button>
-      {#if showSafehomeBtn}
-        <Button variant="standard" icon="home" onclick={() => safeHomeManagerOpen.set(true)} title={$t('safehome.title')} />
-      {/if}
+<!-- A transfer writes the tabs when it ends (upload: the open one): a switch under it would mix them. -->
+{#snippet tabs()}
+  <div class="mission-tabs">
+    {#each Array.from({length: currentMissionCount}, (_, i) => i + 1) as n}
+      <button class="mission-tab" class:active={currentMissionIdx === n} disabled={$transferRunning} onclick={() => switchMission(n)}>{n}</button>
+    {/each}
+    {#if currentMissionCount < MAX_MISSIONS}
+      <button class="mission-tab mission-tab-add" disabled={$transferRunning} onclick={() => { const idx = addMission(); if (idx > 0) switchMission(idx); }}
+        title={$transferRunning ? $t('mission.transferLocked') : $t('mission.addMission')}>+</button>
     {/if}
-    {#if currentEditing}
-      <Button variant="mode" active={showPatternPanel} icon="map" onclick={togglePattern}>{$t('survey.pattern')}</Button>
-    {/if}
-    <div class="tb-spacer"></div>
-    {#if currentEditing && currentSel.size > 0}
-      <Button variant="danger" icon="close" onclick={removeSelected} title={$t('mission.removeWp')} />
-    {/if}
-    <Button variant="danger" icon="delete" onclick={handleClear} title={$t('mission.clearMission')} />
   </div>
 {/snippet}
 
-{#snippet body()}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="miss-dropzone">
-    {#if $geozoneMissionResult.active}
-      {#if $geozoneMissionResult.nfzLaunchInside}
-        <div class="gz-warn gz-warn-red">{$t('geozone.warnNfzLaunch')}</div>
-      {/if}
-      {#if $geozoneMissionResult.nfzPathViolated}
-        <div class="gz-warn gz-warn-amber">{$t('geozone.warnNfzPath')}</div>
-      {/if}
-      {#if $geozoneMissionResult.inclusiveActive && $geozoneMissionResult.inclusiveViolated}
-        <div class="gz-warn gz-warn-amber">{$t('geozone.warnInclusion')}</div>
-      {/if}
-    {/if}
-    <div class="mission-tabs">
-      {#each Array.from({length: currentMissionCount}, (_, i) => i + 1) as n}
-        <button class="mission-tab" class:active={currentMissionIdx === n} onclick={() => switchMission(n)}>{n}</button>
-      {/each}
-      {#if currentMissionCount < MAX_MISSIONS}
-        <button class="mission-tab mission-tab-add" onclick={() => { const idx = addMission(); if (idx > 0) switchMission(idx); }} title={$t('mission.addMission')}>+</button>
-      {/if}
-    </div>
-
-    {#if showPatternPanel}
-      {#await import('./SurveyPatternPanel.svelte')}
-        <div class="pattern-loading">{$t('survey.loading')}</div>
-      {:then { default: SurveyPatternPanel }}
-        <SurveyPatternPanel ongenerate={() => { showPatternPanel = false; }} />
-      {:catch error}
-        <div class="pattern-error">
-          {_t('survey.error', { error: String(error?.message || error) })}
-          <Button variant="standard" onclick={() => (showPatternPanel = false)}>{_t('window.close')}</Button>
-        </div>
-      {/await}
-    {:else if currentMission.waypoints.length === 0}
-      <div class="wp-empty">{currentEditing ? $t('mission.emptyEdit') : $t('mission.emptyView')}</div>
+{#snippet rows(ctl: RowCtl)}
+  {#each currentMission.waypoints as wp, i}
+    {#if isFlyByHome(wp)}
+      <WpRow idx={i} {ctl} selected={currentSel.has(i)} greyed={greyedAt(i)} kind="inav-mod"
+        badge={String(displayNums.get(i) ?? '')} badgeKind="fbh" type={`↳ ${$t('mission.flagFbh')}`}
+        alt={formatAltShort(wp)} altWarn={$aglTerrainGapsActive.has(i + 1)} param={`→ ${$t('mission.home')}`} />
+    {:else if isModifier(wp.action)}
+      {@const jumpError = $jumpErrorsActive.get(i + 1)}
+      <WpRow idx={i} {ctl} selected={currentSel.has(i)} greyed={greyedAt(i)} kind="inav-mod"
+        type={`↳ ${shortType(wp.action)}`} alt="—" param={formatParam(wp)} paramWarn={jumpError ? jumpErrorText(jumpError) : ''} />
     {:else}
-      <table class="wp-table">
-        <thead>
-          <tr>
-            <th class="col-num">{$t('mission.colNumber')}</th>
-            <th class="col-type">{$t('mission.colType')}</th>
-            <th class="col-alt">{$t('mission.colAlt')}</th>
-            <th class="col-param">{$t('mission.colParam')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each currentMission.waypoints as wp, i}
-            {#if isFlyByHome(wp)}
-              <tr class="wp-row modifier fbh" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
-                <!-- svelte-ignore a11y_click_events_have_key_events -->
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <td class="col-num"><span class="wp-num-badge fbh-num" onclick={(e) => onBadgeClick(e, i)}>{displayNums.get(i) ?? ''}</span></td>
-                <td class="col-type mod-indent">↳ {$t('mission.flagFbh')}</td>
-                <td class="col-alt" class:no-terrain={$aglTerrainGapsActive.has(i + 1)}>{formatAltShort(wp)}</td>
-                <td class="col-param">→ {$t('mission.home')}</td>
-              </tr>
-            {:else if isModifier(wp.action)}
-              <tr class="wp-row modifier" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
-                <td class="col-num"></td>
-                <td class="col-type mod-indent">↳ {shortType(wp.action)}</td>
-                <td class="col-alt">—</td>
-                {#if $jumpErrorsActive.has(i + 1)}
-                  {@const jumpError = $jumpErrorsActive.get(i + 1)}
-                  <td class="col-param jump-error" title={jumpError ? jumpErrorText(jumpError) : ''}>{formatParam(wp)} ⚠</td>
-                {:else}
-                  <td class="col-param">{formatParam(wp)}</td>
-                {/if}
-              </tr>
-            {:else}
-              <tr class="wp-row" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
-                <!-- svelte-ignore a11y_click_events_have_key_events -->
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <td class="col-num"><span class="wp-num-badge" onclick={(e) => onBadgeClick(e, i)}>{displayNums.get(i) ?? ''}</span></td>
-                <td class="col-type">{shortType(wp.action)}</td>
-                <td class="col-alt" class:no-terrain={$aglTerrainGapsActive.has(i + 1)}>{hasLocation(wp.action) ? formatAltShort(wp) : '—'}</td>
-                <td class="col-param">{formatParam(wp)}</td>
-              </tr>
-            {/if}
-          {/each}
-        </tbody>
-      </table>
+      <WpRow idx={i} {ctl} handle selected={currentSel.has(i)} greyed={greyedAt(i)}
+        badge={String(displayNums.get(i) ?? '')} type={shortType(wp.action)}
+        alt={hasLocation(wp.action) ? formatAltShort(wp) : '—'} altWarn={$aglTerrainGapsActive.has(i + 1)} param={formatParam(wp)} />
     {/if}
+  {/each}
+{/snippet}
 
+{#snippet eepromRow()}
+  <div class="ctrl-row">
+    <Button variant="warning" icon="download" full disabled={!$hasMsp || $transferRunning} title={noMspText} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>
+    <Button variant="warning" icon="save" full disabled={!$hasMsp || $transferRunning || isArmed() || uploadLocked} title={noMspText ? noMspText : uploadLocked ? uploadLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
   </div>
 {/snippet}
 
-{#snippet footer()}
-  <div class="miss-footer">
-    {#if currentSelIdx >= 0 && currentSelIdx < currentMission.waypoints.length}
-      {@const wp = currentMission.waypoints[currentSelIdx]}
-      <div class="wp-detail">
-        <div class="detail-header">
-          {isModifier(wp.action) ? '' : `WP ${displayNums.get(currentSelIdx) ?? ''} — `}{isFlyByHome(wp) ? $t('mission.flagFbh') : $t(WP_ACTION_KEYS[wp.action])}
-          {#if !currentEditing && !isModifier(wp.action) && !(missionEndIdx >= 0 && currentSelIdx > missionEndIdx)}
-            <Button variant="mode" icon="edit" active={$tempEditWp === currentSelIdx} title={$t('mission.editWpTemp')}
-              onclick={() => { const on = $tempEditWp !== currentSelIdx; tempEditWp.set(on ? currentSelIdx : null); if (on) { requestMapAccess(); focusRowOnMap(currentSelIdx, 'edit'); } }} />
-          {/if}
-        </div>
-        {#each inavWpDetailLines(wp, $t, iface, currentMission.waypoints) as p}
-          <div class="detail-row"><span class="detail-label">{p.label}</span><span class="detail-value">{p.value}</span></div>
-        {/each}
-        {#if currentEditing}<div class="detail-hint">{$t('mission.clickMarkerHint')}</div>{/if}
-      </div>
-    {/if}
-
-    {#if !showPatternPanel}
-      <div class="ctrl-row">
-        <Button variant="data" icon="download" full disabled={!$hasMsp || !!$missionTransfer} title={noMspText} onclick={handleDownload}>{$t('mission.fcDownload')}</Button>
-        <Button variant="data" icon="upload" full disabled={!$hasMsp || !!$missionTransfer || uploadLocked || !!flightLockText} title={noMspText || flightLockText || uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
-        <span class="sq-btn"><Button variant="danger" icon="delete" disabled={!$hasMsp || !!$missionTransfer || !!flightLockText} title={noMspText || flightLockText || $t('mission.fcClear')} onclick={handleFcClear} /></span>
-      </div>
-      <div class="ctrl-row">
-        <Button variant="warning" icon="download" full disabled={!$hasMsp || !!$missionTransfer} title={noMspText} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>
-        <Button variant="warning" icon="save" full disabled={!$hasMsp || !!$missionTransfer || isArmed() || uploadLocked} title={noMspText ? noMspText : uploadLocked ? uploadLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
-      </div>
-      <div class="ctrl-row">
-        <Button variant="data" icon="library" full disabled={$totalWpCount === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
-      </div>
-      <div class="ctrl-row">
-        <Button variant="standard" icon="folder" full onclick={handleOpenFile}>{$t('mission.open')}</Button>
-        <Button variant="standard" icon="save" full disabled={$aglTerrainGapsActive.size > 0} title={$aglTerrainGapsActive.size > 0 ? terrainLockText : ''} onclick={handleSaveFile}>{$t('mission.save')}</Button>
-      </div>
-      {#if terrainLocked}<div class="terrain-lock">{terrainLockText}</div>{/if}
-      {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
-    {/if}
-
-    {#if showStats || $missionTransfer || statusMessage}
-      <div class="mission-slot">
-        {#if showStats}
-          <div class="mission-stats" class:covered={!!$missionTransfer || !!statusMessage}>
-            <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
-            {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
-            <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
-            {#if estTimeText}
-              <span class="stat" title={$t('mission.statTime')}>⏱ {estTimeText}</span>
-            {/if}
-          </div>
-        {/if}
-        {#if statusMessage && !$missionTransfer}<div class="mission-status" class:ok={statusOk}>{statusMessage}</div>{/if}
-        {#if $missionTransfer}
-          <div class="mission-progress">
-            <ProgressBar
-              value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
-              label={$t($missionTransfer.clearing ? 'mission.clearing' : $missionTransfer.kind === 'download' ? 'mission.downloading' : 'mission.uploading')}
-              counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
-            />
-          </div>
-        {/if}
-      </div>
-    {/if}
-
-    {#if currentMission.waypoints.length > 0}
-      <div class="mission-summary">
-        {#if currentMissionCount > 1}
-          M{currentMissionIdx}: {currentMission.waypoints.length} WPs | Total: {$totalWpCount}/{MAX_WAYPOINTS_TOTAL}
-        {:else}
-          {currentMission.waypoints.length}/{MAX_WAYPOINTS_TOTAL} WPs
-        {/if}
-        {#if $missionModified}<span class="dirty-badge">{$t('mission.modified')}</span>{/if}
-        {#if $missionFlags.fc}<span class="prov-badge prov-fc" title={$t('mission.provFcTip')}>{$t('mission.provFc')}</span>{/if}
-        {#if $missionFlags.file}<span class="prov-badge prov-file" title={$t('mission.provFileTip')}>{$t('mission.provFile')}</span>{/if}
-        {#if $missionFlags.db}<span class="prov-badge prov-db" title={$t('mission.provDbTip')}>{$t('mission.provDb')}</span>{/if}
-      </div>
-    {/if}
-  </div>
+{#snippet lockNotes()}
+  {#if terrainLocked}<div class="terrain-lock">{terrainLockText}</div>{/if}
+  {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
 {/snippet}
 
-{#if $safeHomeManagerOpen}
-  <SafeHomeManager onBack={() => safeHomeManagerOpen.set(false)} />
-{:else if $missionManagerOpen}
-  <MissionManager onBack={() => missionManagerOpen.set(false)} />
-{:else}
-  <div class="imv2">
-    <PanelShell variant="compact" title={$t('nav.mission')} {toolbar} {body} {footer}>
-      {#snippet headerActions()}
-        {#if currentEditing && !showPatternPanel}
-          <Button variant="standard" icon="undo" disabled={!canUndoNow} onclick={() => undo()} title={$t('mission.undo')} />
-          <Button variant="standard" icon="redo" disabled={!canRedoNow} onclick={() => redo()} title={$t('mission.redo')} />
-        {/if}
-        <AutopilotSelect />
-      {/snippet}
-    </PanelShell>
-  </div>
-{/if}
-
-<ConfirmDialog bind:this={confirmDialog} />
-<MissionSaveDialog bind:this={missionSaveDialog} />
+<MissionPanelFrame bind:this={frame}
+  editing={currentEditing} ontoggleedit={() => editMode.update(v => !v)}
+  canUndo={canUndoNow} canRedo={canRedoNow} onundo={() => undo()} onredo={() => redo()}
+  {selection} primary={currentSelIdx} selectionSize={currentSel.size} onremoveselected={removeSelected}
+  focusRow={(i) => focusRowOnMap(i)} onreorder={(from, to, after) => { void missionMoveGroup(from, to, after); }}
+  onclear={handleClear}
+  empty={currentMission.waypoints.length === 0}
+  hint={`${$t('mission.dragReorderHint')} · ${$t('mission.selectAllListHint')}`}
+  safehomeButton={showSafehomeBtn} safehomeView
+  {detail} {transfer}
+  libraryDisabled={$totalWpCount === 0} onsavelibrary={handleSaveToLibrary}
+  onopenfile={handleOpenFile} onsavefile={handleSaveFile}
+  saveFileDisabled={$aglTerrainGapsActive.size > 0} saveFileTitle={$aglTerrainGapsActive.size > 0 ? terrainLockText : ''}
+  {stats}
+  summary={currentMission.waypoints.length > 0 ? { label: summaryLabel, modified: $missionModified, flags: $missionFlags } : null}
+  {notices} {tabs} {rows} {eepromRow} {lockNotes} />
 
 <style>
-  .miss-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: 100%; }
-  .tb-spacer { flex: 1; }
-
-  .miss-dropzone { position: relative; min-height: 100%; }
-
   /* Geozone safety-check warnings (above the mission tabs/WP list). */
   .gz-warn { padding: 4px 8px; font-size: 11.5px; font-weight: 600; border-radius: 4px; margin-bottom: 4px; }
   .gz-warn-red { background: rgba(212, 0, 0, 0.18); color: #ff6b6b; border: 1px solid rgba(212, 0, 0, 0.5); }
@@ -679,60 +449,6 @@
   .mission-tab-add { min-width: 32px; flex: none; font-size: 14px; font-weight: bold; color: #555; }
   .mission-tab-add:hover { color: #37a8db !important; background: #1e2e3e; }
 
-  .pattern-loading { padding: 12px; color: #888; font-size: 13px; }
-  .pattern-error { padding: 12px; background: #3a1a1a; color: #ffaaaa; font-size: 13px; border: 1px solid #5a2a2a; }
-  .pattern-error button { margin-top: 8px; padding: 2px 8px; background: #5a2a2a; color: #fff; border: none; cursor: pointer; }
-
-  .wp-empty { padding: 16px; text-align: center; color: #888; font-size: 13px; }
-  .wp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .wp-table thead { position: sticky; top: 0; z-index: 1; }
-  .wp-table th { background: #1e1e1e; color: #888; font-weight: 600; font-size: 11px; text-transform: uppercase; padding: 4px 5px; text-align: left; border-bottom: 1px solid #444; }
-  .wp-row { cursor: pointer; border-bottom: 1px solid #2a2a2a; color: #ccc; }
-  .wp-row:hover { background: #2a2a2a; }
-  .wp-row.selected { background: #1a3a5c; color: #fff; }
-  .wp-row.modifier { color: #999; font-style: italic; }
-  .wp-row.greyed { opacity: 0.35; }
-  .wp-row.greyed .col-alt, .wp-row.greyed .col-type, .wp-row.greyed .wp-num-badge { filter: grayscale(100%); }
-  .wp-row td { padding: 4px 5px; white-space: nowrap; }
-  .col-num { width: 30px; text-align: center; }
-  .col-type { width: 40px; }
-  .col-alt { width: 72px; color: #8bc34a; }
-  .col-param { color: #aaa; }
-  .wp-num-badge { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #37a8db; color: #fff; font-size: 10px; font-weight: bold; }
-  .wp-num-badge.fbh-num { background: #e67e22; }
-  .mod-indent { padding-left: 8px; color: #e67e22; font-style: italic; }
-
-  .miss-footer { width: 100%; display: flex; flex-direction: column; gap: 4px; }
-  /* No internal scroll: the PanelShell footer is pinned and the column scrolls as a last resort, so a
-     full WP's params show without a spurious inner scrollbar (the detail is bounded — a handful of rows). */
-  .wp-detail { padding: 6px 8px; border: 1px solid #333; border-radius: 4px; background: #1e1e1e; }
-  .detail-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: bold; font-size: 13px; color: #37a8db; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 1px solid #333; }
-  .detail-row { display: flex; justify-content: space-between; padding: 1px 0; font-size: 12px; color: #ccc; }
-  .detail-label { color: #888; font-size: 11px; }
-  .detail-value { color: #ccc; font-size: 12px; }
-  .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
-  .sq-btn { display: flex; flex: none; }
-  .sq-btn :global(.kbtn) { aspect-ratio: 1; padding: 0; }
-  .mission-status {
-    margin: 0 6px; padding: 3px 8px; font-size: 12px; text-align: center; border-radius: 4px;
-    color: #f5b041; background: rgba(243, 156, 18, 0.14); border: 1px solid rgba(243, 156, 18, 0.5);
-  }
-  .mission-status.ok { color: #8fd45f; background: rgba(89, 170, 41, 0.16); border-color: rgba(89, 170, 41, 0.55); }
-  /* One grid cell for the stats, the status banner and the bar: they cover the stats instead of adding a row. */
-  .mission-slot { display: grid; align-items: center; min-height: 26px; }
-  .mission-slot > .mission-stats, .mission-slot > .mission-progress, .mission-slot > .mission-status { grid-area: 1 / 1; }
-  .mission-stats.covered { visibility: hidden; }
-  .mission-progress { padding: 0 6px; }
   .terrain-lock { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; white-space: pre-line; }
-  .col-alt.no-terrain { color: #f39c12; font-weight: 600; }
-  .col-param.jump-error { color: #f39c12; font-weight: 600; cursor: help; }
-  .mission-summary { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 3px; font-size: 12px; color: #888; flex-wrap: wrap; }
-  .mission-stats { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 3px 0; font-size: 12px; color: #9ad0e8; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
-  .mission-stats .stat { white-space: nowrap; cursor: default; }
-  .dirty-badge { background: #f39c12; color: #1a1a1a; padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: bold; }
-  .prov-badge { color: #fff; padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: bold; margin-left: 4px; }
-  .prov-fc { background: #37a8db; }
-  .prov-file { background: #6c7a89; }
-  .prov-db { background: #59aa29; }
 </style>

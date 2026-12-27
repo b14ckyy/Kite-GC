@@ -16,6 +16,7 @@ import {
   WpAction, WP_FLAG_NORMAL, WP_FLAG_LAST, WP_FLAG_FBH, hasLocation, isModifier, toDeg, hashWaypoints,
   type Waypoint, type MissionInfo, type Mission,
 } from '$lib/helpers/inavMissionTypes';
+import { moveInavGroup } from '$lib/helpers/missionGeometry';
 import { createWpSelection } from '$lib/helpers/missionSelection';
 import { createUndoHistory } from '$lib/helpers/missionUndo';
 import { createProvenance, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
@@ -72,6 +73,11 @@ export function selectWpRange(a: number, b: number): void {
 
 export function clearWpSelection(): void {
   selection.clear();
+}
+
+/** Every item of the open tab. */
+export function selectAllWps(): void {
+  selection.set(get(mission).waypoints.map((_, i) => i));
 }
 
 /** Batch-remove all selected waypoints (descending so indices stay valid). */
@@ -571,6 +577,20 @@ function wpGroupEnd(wps: Waypoint[], i: number): number {
     while (j < wps.length && isModifier(wps[j].action)) j++;
   }
   return j;
+}
+
+/** Moves a waypoint with its group in front of (`after`: behind) another group of the open tab, one undo
+ *  step (`moveInavGroup`). False when the move is not allowed. */
+export async function missionMoveGroup(fromIdx: number, toIdx: number, after: boolean): Promise<boolean> {
+  const moved = moveInavGroup(get(mission).waypoints, fromIdx, toIdx, after);
+  if (!moved) return false;
+  pushUndo();
+  // `mission_set` takes the list as it is: numbers and the end flag are set here.
+  const temp = get(tempEditWp) !== null;
+  await missionSetWaypoints(normalizeSlot(moved.waypoints));
+  selectWpSingle(moved.newIdx);
+  if (temp) tempEditWp.set(moved.newIdx); // a view-mode edit follows its waypoint
+  return true;
 }
 
 /** A jump names its target by list position, which means nothing in another mission: it goes to WP 1. */

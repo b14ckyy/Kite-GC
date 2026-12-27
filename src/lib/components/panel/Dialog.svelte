@@ -8,6 +8,7 @@
   // Declare it outside a PanelShell (or move it with helpers/outOfPanel): a blurred ancestor traps `fixed`.
   import { onMount, type Snippet } from 'svelte';
   import { escapeKey } from '$lib/actions/escapeKey';
+  import { modalLayer } from '$lib/actions/modalLayer';
 
   let {
     title,
@@ -87,6 +88,7 @@
   class="kdlg-backdrop"
   style:z-index={zIndex}
   use:escape={onclose}
+  use:modalLayer
   onpointerdown={(e) => (downOnBackdrop = e.target === e.currentTarget)}
   onclick={onBackdropClick}
 >

@@ -11,7 +11,7 @@
     mission, selectedWpIndex, selectedWpIndices,
     selectWpSingle, toggleWpSelection, clearWpSelection, editMode, showMission, replayActive, launchPoint,
     missionAddWp, missionUpdateWp, missionRemoveWp, missionInsertWp,
-    missionSetWaypoints, normalizeSlot, pushUndo, beginUndoGroup, endUndoGroup,
+    missionMoveGroup, beginUndoGroup, endUndoGroup,
     getTotalWpCount, MAX_WAYPOINTS_TOTAL,
     ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL,
     type Waypoint, type Mission, type LaunchPoint, WpAction, hasLocation, isModifier, toDeg, fromDeg, altFromM,
@@ -25,7 +25,10 @@
   import { invoke } from '@tauri-apps/api/core';
   import { iconForWp, fbhDivIcon } from '$lib/helpers/missionIcons';
   import { MISSION_PATH_COLOR, launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
-  import { isFlyByHome, jumpTargetDisplayNum, jumpTargetFromDisplayNum } from '$lib/helpers/missionGeometry';
+  import {
+    isFlyByHome, jumpTargetDisplayNum, jumpTargetFromDisplayNum, inavWpGroups, inavGroupIndexOf, canMoveInavGroup, inavEditorOwner,
+  } from '$lib/helpers/missionGeometry';
+  import { transferRunning } from '$lib/stores/missionTransfer';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { convertAltCm, nextAltMode, hasTerrain } from '$lib/helpers/altConvert';
   import { wrapLng } from '$lib/utils/geo';
@@ -185,59 +188,13 @@
     return mods;
   }
 
-  /** A waypoint with what belongs to it: its modifiers and its fly-by-home child. */
-  function wpGroups(waypoints: Waypoint[]): Waypoint[][] {
-    const groups: Waypoint[][] = [];
-    for (const w of waypoints) {
-      if ((isModifier(w.action) || isFlyByHome(w)) && groups.length > 0) groups[groups.length - 1].push(w);
-      else groups.push([w]);
-    }
-    return groups;
-  }
-
-  function groupIndexOf(groups: Waypoint[][], idx: number): number {
-    let start = 0;
-    for (let g = 0; g < groups.length; g++) {
-      if (idx < start + groups[g].length) return g;
-      start += groups[g].length;
-    }
-    return -1;
-  }
-
-  /** An RTH ends the mission. Its group trades places with none: a waypoint moved behind it is out of reach. */
-  function canMoveWp(waypoints: Waypoint[], idx: number, dir: -1 | 1): boolean {
-    const groups = wpGroups(waypoints);
-    const from = groupIndexOf(groups, idx);
-    const to = from + dir;
-    const endsMission = (g: Waypoint[]) => g.some((w) => w.action === WpAction.Rth);
-    return from >= 0 && to >= 0 && to < groups.length && !endsMission(groups[from]) && !endsMission(groups[to]);
-  }
-
   /** Move a waypoint one place, together with its group: moved alone it would leave its modifiers behind,
    *  and a modifier at the head of the list belongs to no waypoint. */
   async function moveWpGroup(idx: number, dir: -1 | 1) {
-    const before = currentMission.waypoints;
-    if (!canMoveWp(before, idx, dir)) return;
-    const groups = wpGroups(before);
-    const from = groupIndexOf(groups, idx);
-    const to = from + dir;
-    const [moved] = groups.splice(from, 1);
-    groups.splice(to, 0, moved);
-    const order = groups.flat();
-    // A jump names its target by list position: it follows the waypoint it pointed at.
-    const after = order.map((w) => {
-      if (w.action !== WpAction.Jump) return w;
-      const target = before[w.p1 - 1];
-      const at = target ? order.indexOf(target) : -1;
-      return at >= 0 ? { ...w, p1: at + 1 } : w;
-    });
-    const newIdx = groups.slice(0, to).reduce((n, g) => n + g.length, 0);
-    pushUndo();
-    // `mission_set` takes the list as it is: numbers and the end flag are set here.
-    const temp = get(tempEditWp) !== null;
-    await missionSetWaypoints(normalizeSlot(after));
-    selectWpSingle(newIdx);
-    if (temp) tempEditWp.set(newIdx); // a view-mode edit follows its waypoint
+    const groups = inavWpGroups(currentMission.waypoints);
+    const to = inavGroupIndexOf(groups, idx) + dir;
+    if (to < 0 || to >= groups.length) return;
+    await missionMoveGroup(idx, groups.slice(0, to).reduce((n, g) => n + g.length, 0), dir === 1);
   }
 
   function isFlightPathWp(action: WpAction): boolean {
@@ -415,8 +372,8 @@
     }
 
     html += `<div class="wpe-actions">`;
-    html += `<button data-action="moveUp" ${canMoveWp(currentMission.waypoints, idx, -1) ? '' : 'disabled'} title="${$t('missionLayer.moveUp')}">▲</button>`;
-    html += `<button data-action="moveDown" ${canMoveWp(currentMission.waypoints, idx, 1) ? '' : 'disabled'} title="${$t('missionLayer.moveDown')}">▼</button>`;
+    html += `<button data-action="moveUp" ${canMoveInavGroup(currentMission.waypoints, idx, -1) ? '' : 'disabled'} title="${$t('missionLayer.moveUp')}">▲</button>`;
+    html += `<button data-action="moveDown" ${canMoveInavGroup(currentMission.waypoints, idx, 1) ? '' : 'disabled'} title="${$t('missionLayer.moveDown')}">▼</button>`;
     html += `<button data-action="remove" class="wpe-remove" title="${$t('missionLayer.removeWp')}">${REMOVE_ICON_HTML}</button>`;
     html += `</div></div>`;
     return html;
@@ -606,12 +563,16 @@
     });
   }
 
+  /** The pattern generator and a running transfer leave the mission visible but not editable (no drag / popup /
+   *  path-insert / map-add / batch edit). */
+  const editLocked = () => activeSurveyPattern.isActive || $transferRunning;
+
   function renderMission(m: Mission, selIdx: number, editing: boolean) {
-    // During the survey pattern generator the mission stays visible but its waypoints go
-    // non-interactive (no drag / popup / path-insert / map-add) — consistent with the Ardu layer.
-    const patternActive = activeSurveyPattern.isActive;
+    const locked = editLocked();
     // View mode: the panel's pencil opens the editor of the selected waypoint alone.
-    const popupOn = (editing || (selIdx >= 0 && $tempEditWp === selIdx)) && !patternActive;
+    const popupOn = (editing || (selIdx >= 0 && $tempEditWp === selIdx)) && !locked;
+    // A modifier or fly-by-home child is edited in the popup of the waypoint it hangs on.
+    const popupOwner = selIdx >= 0 ? inavEditorOwner(m.waypoints, selIdx) : -1;
     const keepPopup = popupOn && popupState.popup && popupState.anchorKey === selIdx && selIdx >= 0;
     missionGroup.clearLayers();
     wpMarkers = []; modifierLines = []; paramLabels = [];
@@ -672,7 +633,7 @@
         const isActiveWp = currentActiveWp > 0 && wp.number === currentActiveWp;
         const icon = iconForWp(wp, dn, inSel, isActiveWp);
         const marker = L.marker(latLng, {
-          icon, draggable: editing && !greyed && !patternActive, opacity: greyed ? 0.35 : 1.0,
+          icon, draggable: editing && !greyed && !locked, opacity: greyed ? 0.35 : 1.0,
           title: `WP${dn}: ${$t(WP_ACTION_KEYS[wp.action]) || 'Unknown'}`,
         }).addTo(missionGroup);
         markersByWpNumber.set(wp.number, [...(markersByWpNumber.get(wp.number) ?? []), marker]);
@@ -682,7 +643,7 @@
           else if (currentSelIdx === i) clearWpSelection(); // tap the selected WP again to deselect
           else { selectWpSingle(i); focusWaypointOnMap(latLng.lat, latLng.lng, 'marker'); }
         });
-        if (editing && !patternActive) {
+        if (editing && !locked) {
           marker.on('dragend', () => {
             const pos = marker.getLatLng();
             missionUpdateWp(i, { ...wp, lat: fromDeg(pos.lat), lon: fromDeg(wrapLng(pos.lng)) });
@@ -690,14 +651,12 @@
         }
 
         const modifiers = getModifiersForWp(m.waypoints, i);
-        // A Fly-by-Home child sits right after this WP's modifiers; it is edited as a
-        // nested section in THIS WP's popup, so selecting either the parent or the FBH
-        // (its house) opens this popup.
+        // A Fly-by-Home child sits right after this WP's modifiers and is edited as a nested section in this popup.
         const fbhIdx = i + 1 + modifiers.length;
         const fbhChild = (fbhIdx < m.waypoints.length && isFlyByHome(m.waypoints[fbhIdx]))
           ? { wp: m.waypoints[fbhIdx], idx: fbhIdx, num: displayNums.get(fbhIdx) ?? 0 }
           : null;
-        const primaryForPopup = isPrimary || (fbhChild !== null && fbhChild.idx === selIdx);
+        const primaryForPopup = popupOwner === i;
 
         if (editing && !primaryForPopup && !greyed) {
           createParamLabel(wp, modifiers, latLng).addTo(missionGroup);
@@ -812,7 +771,7 @@
           L.polyline(run.pts, { color: '#666', weight: editing ? 4 : 2, opacity: 0.4, dashArray: '6 4' }).addTo(missionGroup);
         } else {
           flightPath = L.polyline(run.pts, { color: MISSION_PATH_COLOR, weight: editing ? 6 : 3, opacity: 0.7 }).addTo(missionGroup);
-          if (editing && !patternActive) flightPath.on('click', insertHandler);
+          if (editing && !locked) flightPath.on('click', insertHandler);
         }
       }
     }
@@ -924,7 +883,7 @@
     const sel = [...currentSelSet];
     // The 2D map stays mounted but hidden under the 3D view, which has no batch edit.
     const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
-    if (!currentEditing || hidden || activeSurveyPattern.isActive || sel.length < 2) {
+    if (!currentEditing || hidden || editLocked() || sel.length < 2) {
       batchSelKey = '';
       closeBatchEdit('inav');
       return;
@@ -946,8 +905,7 @@
       if (currentSelIdx >= 0 || currentSelSet.size > 0) clearWpSelection();
       return;
     }
-    // Block waypoint placement while pattern mode is active
-    if (activeSurveyPattern.isActive) return;
+    if (editLocked()) return;
     if (currentSelSet.size > 0) { clearWpSelection(); return; }
     if (getTotalWpCount() >= MAX_WAYPOINTS) return;
     const lat = fromDeg(e.latlng.lat);
@@ -975,7 +933,7 @@
   map.on('move zoomend', placeBatchPopup);
 
   $effect(() => {
-    void currentStartRef; void currentSelSet; void currentShowMission; void currentReplayActive; void activeSurveyPattern.isActive;
+    void currentStartRef; void currentSelSet; void currentShowMission; void currentReplayActive; void activeSurveyPattern.isActive; void $transferRunning;
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentMission; void currentSelIdx; void currentEditing; void $tempEditWp; void $missionCount;
     const render = () => { renderMission(currentMission, currentSelIdx, currentEditing); markNoTerrain(); markJumpErrors(); syncBatchPopup(); };

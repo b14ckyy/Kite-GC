@@ -29,6 +29,7 @@
   } from '$lib/stores/missionArdupilot';
   import { batchEditOpen, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
+  import { transferRunning } from '$lib/stores/missionTransfer';
   import {
     CMD,
     cmdDef, cmdName, cmdRawName, cmdHasLocation, cmdStandaloneCoordinate, cmdIsLoiter, cmdIsTakeoff,
@@ -487,6 +488,10 @@
 
   // ── Render ──────────────────────────────────────────────────────────
 
+  /** While the pattern generator is open or a transfer runs the mission stays visible (the pattern attaches to
+   *  it) but takes no edit: no drag / popup / path-insert / map-add / batch edit. */
+  const editLocked = () => activeSurveyPattern.isActive || $transferRunning;
+
   function renderMission(wps: ArduWaypoint[], selIdx: number, editing: boolean, home: HomePosition, vehicle: VehicleClass, activeWp: number, anchor: ArduTakeoffAnchor | null) {
     const groups = groupArduMission(wps);
     const selGroup = groups.find(g => g.anchorIdx === selIdx || g.modifiers.some(m => m.idx === selIdx)) ?? null;
@@ -506,10 +511,7 @@
       }
     }
     const anchored = (idx: number) => atAnchor.has(idx);
-    // While the survey pattern generator is open the existing mission stays VISIBLE (so the operator
-    // can plan where the pattern attaches) but its waypoints go non-interactive — no drag / popup /
-    // path-insert / map-add. (See the gates below + onMapClick.)
-    const patternActive = activeSurveyPattern.isActive;
+    const locked = editLocked();
 
     const fpPositions: L.LatLng[] = [];
     const fpWpIndices: number[] = [];
@@ -549,10 +551,10 @@
 
         // ArduPilot: a first take-off without a live anchor (offline, or connected without a position) is the start
         // point and movable outside edit mode too, like the launch marker. Anything else in edit mode. Never while
-        // the pattern generator is open.
+        // editing is locked.
         const startPoint = tkKind === 'stored' || tkKind === 'planned' || tkKind === 'centroid';
         const movable = !(home.set && home.source === 'replay');
-        const draggable = !patternActive && (tkKind !== undefined ? startPoint && (editing || movable) : editing);
+        const draggable = !locked && (tkKind !== undefined ? startPoint && (editing || movable) : editing);
         const inSel = currentSelSet.has(i); // any selected → red icon (matches the INAV layer)
         const marker = L.marker(latLng, {
           icon: tkKind === 'standIn'
@@ -708,7 +710,7 @@
           color: MISSION_PATH_COLOR, weight: editing ? 6 : 3, opacity: 0.7,
           ...(loose ? { dashArray: '8 6' } : {}),
         }).addTo(missionGroup);
-        if (editing && !patternActive) leg.on('click', insertOnPath);
+        if (editing && !locked) leg.on('click', insertOnPath);
         const ends: [boolean, boolean] = [anchored(fpWpIndices[s]), anchored(fpWpIndices[s + 1])];
         if (ends[0] || ends[1]) anchorBound.lines.push({ line: leg, ends });
       }
@@ -724,7 +726,7 @@
     // panel's pencil.
     const popupOn = editing || (selIdx >= 0 && $arduTempEditWp === selIdx);
     const anchorLatLng = popupOn && selGroup?.anchor ? wpDisplayLatLng(selGroup.anchorIdx, wps, ctx) : null;
-    if (popupOn && !patternActive && selGroup?.anchor && anchorLatLng) {
+    if (popupOn && !locked && selGroup?.anchor && anchorLatLng) {
       const g = selGroup;
       anchorBound.popup = anchored(g.anchorIdx);
       renderEditorPopup(
@@ -775,7 +777,7 @@
     const sel = [...currentSelSet];
     // The 2D map stays mounted but hidden under the 3D view, which has no batch edit.
     const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
-    if (!currentEditing || hidden || missionHidden() || activeSurveyPattern.isActive || sel.length < 2) {
+    if (!currentEditing || hidden || missionHidden() || editLocked() || sel.length < 2) {
       batchSelKey = '';
       closeBatchEdit('ardu');
       return;
@@ -798,7 +800,7 @@
       if (currentSelIdx >= 0 || currentSelSet.size > 0) arduClearWpSelection();
       return;
     }
-    if (activeSurveyPattern.isActive) return; // the pattern generator owns the map while open
+    if (editLocked()) return;
     // A tap on empty map with an active selection clears it (instead of adding a WP) — mirrors INAV.
     if (currentSelSet.size > 0) { arduClearWpSelection(); return; }
     arduAddWp(newWaypointAt(e.latlng));
@@ -811,7 +813,7 @@
   map.on('move zoomend', placeBatchPopup);
 
   $effect(() => {
-    void activeSurveyPattern.isActive; // re-render (clear / restore) when entering or leaving pattern mode
+    void activeSurveyPattern.isActive; void $transferRunning; // re-render when the edit lock flips
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void $arduTempEditWp; void $fcLoiterRadius;

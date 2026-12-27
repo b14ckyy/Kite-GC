@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-import { writable, get } from 'svelte/store';
+import { writable, derived, get } from 'svelte/store';
 import { listen } from '@tauri-apps/api/event';
 
 export interface MissionTransfer {
@@ -15,6 +15,10 @@ export interface MissionTransfer {
 /** The one running FC mission transfer, `null` when idle. Outside the panels: a transfer outlives a
  *  panel that is closed and reopened, and the connect prompt and the control panel start one too. */
 export const missionTransfer = writable<MissionTransfer | null>(null);
+
+/** Editing is locked while a transfer runs: a download's result would replace the edit. Notifies only
+ *  when it flips, not per progress step. */
+export const transferRunning = derived(missionTransfer, (t) => t !== null);
 
 /** An upload refused before anything went to the FC, which holds what it held (`NOT_SENT_ERROR`,
  *  commands/mission.rs): its message without the prefix, else null. */

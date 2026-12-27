@@ -5,7 +5,7 @@
 // (display numbering, flight-path filtering, mission-end detection, modifiers).
 // Keeping these in one place avoids divergent copies between the renderers.
 
-import { WpAction, hasLocation, isModifier, WP_FLAG_FBH, type Waypoint } from '$lib/stores/mission';
+import { WpAction, hasLocation, isModifier, WP_FLAG_FBH, type Waypoint } from '$lib/helpers/inavMissionTypes';
 
 /** Waypoint actions that INAV allows the Fly-by-Home flag on (since INAV 4.0). */
 export const FBH_ACTIONS: WpAction[] = [WpAction.Waypoint, WpAction.PosholdTime, WpAction.Land];
@@ -66,6 +66,73 @@ export function findMissionEndIndex(waypoints: Waypoint[]): number {
     if (waypoints[i].action === WpAction.Land || waypoints[i].action === WpAction.Rth) return i;
   }
   return -1;
+}
+
+/** A waypoint with what belongs to it: its modifiers and its fly-by-home child. */
+export function inavWpGroups(waypoints: Waypoint[]): Waypoint[][] {
+  const groups: Waypoint[][] = [];
+  for (const w of waypoints) {
+    if ((isModifier(w.action) || isFlyByHome(w)) && groups.length > 0) groups[groups.length - 1].push(w);
+    else groups.push([w]);
+  }
+  return groups;
+}
+
+export function inavGroupIndexOf(groups: Waypoint[][], idx: number): number {
+  let start = 0;
+  for (let g = 0; g < groups.length; g++) {
+    if (idx < start + groups[g].length) return g;
+    start += groups[g].length;
+  }
+  return -1;
+}
+
+const endsMission = (g: Waypoint[]) => g.some((w) => w.action === WpAction.Rth);
+
+/** An RTH ends the mission. Its group trades places with none: a waypoint moved behind it is out of reach. */
+export function canMoveInavGroup(waypoints: Waypoint[], idx: number, dir: -1 | 1): boolean {
+  const groups = inavWpGroups(waypoints);
+  const from = inavGroupIndexOf(groups, idx);
+  const to = from + dir;
+  return from >= 0 && to >= 0 && to < groups.length && !endsMission(groups[from]) && !endsMission(groups[to]);
+}
+
+/** The group of `fromIdx` in front of (`after`: behind) the group of `toIdx`, as that many single moves would
+ *  put it: never across an RTH group. A jump follows the waypoint it pointed at. Null when nothing moves. */
+export function moveInavGroup(
+  waypoints: Waypoint[], fromIdx: number, toIdx: number, after: boolean,
+): { waypoints: Waypoint[]; newIdx: number } | null {
+  const groups = inavWpGroups(waypoints);
+  const from = inavGroupIndexOf(groups, fromIdx);
+  const to = inavGroupIndexOf(groups, toIdx);
+  if (from < 0 || to < 0) return null;
+  const slot = after ? to + 1 : to;
+  if (slot === from || slot === from + 1) return null;
+  const passed = slot > from ? groups.slice(from + 1, slot) : groups.slice(slot, from);
+  if (endsMission(groups[from]) || passed.some(endsMission)) return null;
+  const [moved] = groups.splice(from, 1);
+  const at = slot > from ? slot - 1 : slot;
+  groups.splice(at, 0, moved);
+  const order = groups.flat();
+  const next = order.map((w) => {
+    if (w.action !== WpAction.Jump) return w;
+    const target = waypoints[w.p1 - 1];
+    const pos = target ? order.indexOf(target) : -1;
+    return pos >= 0 ? { ...w, p1: pos + 1 } : w;
+  });
+  return { waypoints: next, newIdx: groups.slice(0, at).reduce((n, g) => n + g.length, 0) };
+}
+
+/** The waypoint whose map editor shows item `idx`: itself, or the waypoint a modifier or a fly-by-home child
+ *  hangs on. -1 when none does (a modifier at the head of the list, one behind a fly-by-home child). */
+export function inavEditorOwner(waypoints: Waypoint[], idx: number): number {
+  const wp = waypoints[idx];
+  if (!wp) return -1;
+  if (!isModifier(wp.action) && !isFlyByHome(wp)) return idx;
+  let j = idx - 1;
+  while (j >= 0 && isModifier(waypoints[j].action)) j--;
+  if (j < 0 || isFlyByHome(waypoints[j]) || !hasLocation(waypoints[j].action)) return -1;
+  return j;
 }
 
 /** Nearest geo-waypoint before `fromIndex` (for Jump/RTH connector origins). */
