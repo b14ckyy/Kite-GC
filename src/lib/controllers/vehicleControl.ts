@@ -25,7 +25,7 @@ export interface CommandFeedback {
   /** i18n key suffix for the action label (control.action.<action>). */
   action: string;
   ok: boolean;
-  /** Resolved message (English error from the backend, or '' on success). */
+  /** Backend error text; on success '' (the panel shows "Accepted") or the text shown instead. */
   message: string;
   ts: number;
 }
@@ -409,7 +409,7 @@ export function missionStart(): Promise<boolean> {
 
 /** PX4 takes the current item as a message without an ACK: "Sent", not "Accepted". */
 function setCurrentSent(): string {
-  return get(autopilotSystem) === 'px4' ? get(t)('control.ack.sent') : '';
+  return get(connection).fcInfo?.fc_variant.toLowerCase() === 'px4' ? get(t)('control.ack.sent') : '';
 }
 
 /** Rewind the mission to the first item (MP's "Restart Mission" = MISSION_SET_CURRENT(0)). */
