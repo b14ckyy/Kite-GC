@@ -32,6 +32,7 @@ import {
 } from '$lib/helpers/arduCommandCatalog';
 import { arduWpDetailLines, inavWpDetailLines, type WpDetailLine } from '$lib/helpers/missionWpDetails';
 import { arduToInavIndexed } from '$lib/helpers/missionConverter';
+import { arduTerrainInput } from '$lib/helpers/arduTerrainInput';
 import { computeMissionMetadata, computeMissionStats, missionContentHash, sha256Hex } from '$lib/helpers/missionLibrary';
 import {
   buildDisplayNumbers, findMissionEndIndex, findPreviousGeoWp, getModifiersForWp, isFlightPathWp, isFlyByHome,
@@ -418,6 +419,60 @@ function arduRoute(): Section {
   return out;
 }
 
+const withParams = (w: ArduWaypoint, param1: number, param2 = 0): ArduWaypoint => ({ ...w, param1, param2 });
+
+// The terrain profile's input: which items it gets, where they are, what the correction may rewrite.
+const TERRAIN_CASES: Record<string, ArduWaypoint[]> = {
+  'take-off with its own coordinates': [item(22, ...RA, 30), item(16, ...RB, 60), item(16, ...RC, 70)],
+  'take-off at 0/0, waypoint at 0/0 above it': [item(22, 0, 0, 30), item(16, 0, 0, 60), item(16, ...RC, 70)],
+  'spline, frames and rounding': [
+    { ...item(16, ...RA, 60.004), frame: 0 }, item(82, ...RB, 65.005), { ...item(16, ...RC, 25.5), frame: 10 },
+  ],
+  'VTOL take-off and VTOL land': [item(84, ...RA, 40), item(16, ...RB, 60), item(85, ...RC, 0)],
+  'VTOL take-off at 0/0, VTOL land at 0/0': [item(84, 0, 0, 40), item(16, ...RB, 60), item(85, 0, 0, 0)],
+  'loiters, loiter to altitude, payload place': [
+    item(16, ...RA, 60), item(17, ...RB, 70), withParams(item(18, ...RC, 70), 3), withParams(item(19, ...RA, 80), 12.6),
+    item(31, ...RB, 120), item(94, ...RC, 20),
+  ],
+  'land at 0/0 after a waypoint': [item(16, ...RA, 60), item(16, ...RB, 70), item(21, 0, 0, 0)],
+  'RTL at the end': [item(16, ...RA, 60), item(16, ...RB, 70), item(20, 0, 0, 0)],
+  'ROI and legacy ROI, jumps to them': [
+    item(16, ...RA, 60), item(195, ...RB, 0), item(16, ...RC, 70), item(201, ...RA, 5),
+    withParams(item(177, 0, 0, 0), 2, 1), withParams(item(177, 0, 0, 0), 4, 1),
+  ],
+  // Jumps to an item before the dropped DO_ items, to one after them, to a dropped one, past the end.
+  'jumps around dropped items': [
+    item(16, ...RA, 60), item(178, 0, 0, 0), item(16, ...RB, 70), item(183, 0, 0, 0), item(16, ...RC, 80),
+    withParams(item(177, 0, 0, 0), 1, 2), withParams(item(177, 0, 0, 0), 5, 1), withParams(item(177, 0, 0, 0), 4, -1),
+    withParams(item(177, 0, 0, 0), 20, 1), item(178, 0, 0, 0),
+  ],
+  'jump to tag': [
+    item(16, ...RA, 60), withParams(item(600, 0, 0, 0), 7), item(16, ...RB, 70), item(16, ...RC, 80),
+    withParams(item(601, 0, 0, 0), 7, 2), withParams(item(601, 0, 0, 0), 9, 1),
+  ],
+};
+
+function arduTerrain(): Section {
+  const out: Section = {};
+  for (const [k, wps] of Object.entries(TERRAIN_CASES)) {
+    const ctx: Record<string, ArduPosContext> = {
+      px4: arduPosContext('px4', wps, ANCHORS.standIn, FALLBACKS.planned),
+      'ardupilot/planned': arduPosContext('ardupilot', wps, null, FALLBACKS.planned),
+      'ardupilot/neither': arduPosContext('ardupilot', wps, null),
+      'ardupilot/standIn': arduPosContext('ardupilot', wps, ANCHORS.standIn),
+    };
+    out[k] = Object.fromEntries(Object.entries(ctx).map(([n, c]) => {
+      const r = arduTerrainInput(wps, c);
+      return [n, {
+        waypoints: r.waypoints.map((w) => [w.action, w.lat, w.lon, w.altitude, w.alt_mode, w.p1, w.p2]),
+        srcIdx: r.srcIdx,
+        correctable: r.correctable,
+      }];
+    }));
+  }
+  return out;
+}
+
 // A land as the first item and an RTL at the end count as no landing; 6 and null are unknown values.
 function px4Requirement(): Section {
   const lists: Record<string, ArduWaypoint[]> = {
@@ -619,6 +674,7 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   out['(ardu-stored-form)'] = storedFormEdges();
   out['(ardu-anchor)'] = arduAnchor();
   out['(ardu-route)'] = arduRoute();
+  out['(ardu-terrain-input)'] = arduTerrain();
   out['(px4-requirement)'] = px4Requirement();
   out['(inav-route)'] = inavRoute();
   out['(ardu-group-move)'] = arduGroupMove();

@@ -67,8 +67,7 @@ export function arduToInav(wps: ArduWaypoint[]): Waypoint[] {
 }
 
 /** Like {@link arduToInav}, but also returns `srcIdx`: for each emitted INAV waypoint, the index of its
- *  source command in the input `wps`. Needed to write an edit (e.g. terrain correction) back to the
- *  original ArduPilot/PX4 mission, since unsupported commands are dropped (so positions don't line up). */
+ *  source command in the input `wps` (unsupported commands are dropped, so positions don't line up). */
 export function arduToInavIndexed(wps: ArduWaypoint[]): { waypoints: Waypoint[]; srcIdx: number[] } {
   const out: Waypoint[] = [];
   const srcIdx: number[] = [];
