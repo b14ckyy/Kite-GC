@@ -158,7 +158,7 @@
   import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionFlags, missionDownload, missionUpload, missionFcInfo, markMissionSynced, loadedMissionId, missionImportXml, launchPoint, type Waypoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, switchAutopilotSystem } from "$lib/stores/autopilotContext";
   import { systemOfFormat } from "$lib/stores/autopilotSystem";
-  import { editorFor } from "$lib/stores/missionEditor";
+  import { editorFor, activeEditor, activeMissionFlags, activeMissionCount } from "$lib/stores/missionEditor";
   import { arduMission, arduLoadedMissionId, arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduLibraryHome, markArduMissionSynced, serializeWaypoints, arduVehicleClass, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { frameMissionOnMap } from "$lib/stores/mapCamera";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
@@ -3700,13 +3700,15 @@
   });
 
   // ── Active-WP highlight trust gating (see MISSION_TRACKING_AND_PROVENANCE.md) ──
-  // Replay: the mission has the DB flag (or the user confirmed once for this log/file).
-  // Live: the mission has the FC flag and the UAV is armed (or the user confirmed at arm).
+  // The mission on screen of the active editor. Replay: it has the DB flag (or the user confirmed once for this
+  // log/file). Live: armed, and it has the FC flag (or the user confirmed at arm) or the FC reports its own item.
   let replayTrackConfirmed = $state(false);
   let liveTrackConfirmed = $state(false);
   let replayAskedFlightId: number | null = null;
   let prevArmedForTrack = false;
-  let prevFileFlagForTrack = false;
+  let prevFileFlagForTrack = { inav: false, mav: false };
+  const inavTrackFlags = editorFor('inav').flags;
+  const mavTrackFlags = editorFor('ardupilot').flags;
 
   async function promptTrackMission(kind: 'replay' | 'flight'): Promise<boolean> {
     const ans = await showDialog({
@@ -3723,7 +3725,7 @@
     const inWpMode = modeCategory(telem.flightMode.primary) === 'mission';
     const isReplay = playbackActive && !isPrimaryConnected;
     const armed = isArmed(telem.armingFlags, telem.lastUpdate);
-    const f = $missionFlags;
+    const f = $activeMissionFlags;
     let trusted = false;
     if (isReplay) trusted = f.db || replayTrackConfirmed;
     else if (isPrimaryConnected) {
@@ -3743,20 +3745,22 @@
     if (playbackActive && id !== replayAskedFlightId) {
       replayAskedFlightId = id;
       replayTrackConfirmed = false;
-      if (get(mission).waypoints.length > 0 && !get(missionFlags).db) {
+      if (get(activeMissionCount) > 0 && !get(activeMissionFlags).db) {
         void promptTrackMission('replay').then((ok) => { replayTrackConfirmed = ok; });
       }
     }
   });
 
-  // Replay prompt: also when a mission file is loaded during a replay (FILE flag rising edge).
+  // Replay prompt: also when a mission file is loaded during a replay (FILE flag rising edge). The edge is kept
+  // per editor: a system switch onto an editor that already holds a file mission loads nothing.
   $effect(() => {
-    const fileFlag = $missionFlags.file;
-    if (fileFlag && !prevFileFlagForTrack && playbackActive && !isPrimaryConnected && !$missionFlags.db) {
+    const file = { inav: $inavTrackFlags.file, mav: $mavTrackFlags.file };
+    const family = $activeEditor.family;
+    if (file[family] && !prevFileFlagForTrack[family] && playbackActive && !isPrimaryConnected && !$activeMissionFlags.db) {
       replayTrackConfirmed = false;
       void promptTrackMission('replay').then((ok) => { replayTrackConfirmed = ok; });
     }
-    prevFileFlagForTrack = fileFlag;
+    prevFileFlagForTrack = file;
   });
 
   // Live prompt: once at arm, if connected and the mission isn't FC-synced. Suppressed while a system switch
@@ -3765,7 +3769,8 @@
     const armed = isArmed(telem.armingFlags, telem.lastUpdate);
     if (isPrimaryConnected && armed && !prevArmedForTrack && !get(pendingSystemSwitch)) {
       liveTrackConfirmed = false;
-      if (get(mission).waypoints.length > 0 && !get(missionFlags).fc) {
+      // An ArduPilot / PX4 link reports its own current item: the gate trusts it without asking.
+      if (!get(isArduPilotLink) && get(activeMissionCount) > 0 && !get(activeMissionFlags).fc) {
         void promptTrackMission('flight').then((ok) => { liveTrackConfirmed = ok; });
       }
     }
