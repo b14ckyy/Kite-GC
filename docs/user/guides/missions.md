@@ -370,7 +370,11 @@ off) opens the **Mission Manager**:
 - At the top of the details: **Load to Map**, the two export buttons and delete. Deleting warns when
   flights still link to the mission.
 - While an aircraft is connected, a mission for another flight stack cannot be loaded (*Connected to a
-  different autopilot — disconnect to load this mission*).
+  different autopilot — disconnect to load this mission*). ArduPilot and PX4 share one editor, so an
+  entry of the one loads with a vehicle of the other connected.
+- An entry belongs to the flight stack it was saved for. The same plan saved under ArduPilot and under
+  PX4 gives two entries; **Save to library** on an entry of the other one adds a new entry and leaves
+  the original as it is.
 
 | Export | Holds | Use it for |
 |---|---|---|
@@ -379,7 +383,8 @@ off) opens the **Mission Manager**:
 
 **Import** takes both kinds and QGroundControl `.plan` files. For a `.mission`, `.waypoints` or `.plan`
 file it asks whether to **Load to map only** or **Import to library**; importing saves the mission and
-leaves the map as it is.
+leaves the map as it is. A `.waypoints` file names no flight stack: it is imported for PX4 while the PX4
+editor is active, else for ArduPilot.
 Importing a mission the library already has adds nothing.
 
 **Dropping files onto the window:** `.kmission` files are always imported into the library, several at

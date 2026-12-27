@@ -30,6 +30,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       bar's width free on both sides, so the content stays centred when the bar appears. [#433]
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
       mission transfers and the airspace download show a bar in their panel. [#455]
+    - **One library entry per flight stack** — the same mission saved for ArduPilot and for PX4 is kept as two
+      entries, and saving an entry loaded for the other one adds a new entry instead of changing it. [#PRNUM]
     - **Loading asks before it replaces an unsaved mission** — a file, a library entry, a download from the flight
       controller or a logbook flight's mission no longer overwrites one that is saved nowhere: Discard, Save or Cancel. [#PRNUM]
     - **The map shows a mission after every load** — also after the download offered at connect and after
