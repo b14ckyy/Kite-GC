@@ -77,6 +77,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       box picks every item where the map shows it. [#PRNUM]
     - **Active waypoint in a replay** — for an ArduPilot / PX4 log the highlight looked at the INAV mission; the
       "track this mission?" question was asked about the mission left on the map before the linked one loaded. [#PRNUM]
+    - **Save to library** — INAV asked for a name and then "saved" a mission the library already held; ArduPilot
+      / PX4 asked New or Overwrite for an unchanged one. Both say at once that the library holds it. [#PRNUM]
+    - **Mission of a flight (ArduPilot / PX4)** — a mission in sync with the flight controller is linked to its
+      flight without asking, as on INAV; **Link mission** no longer links a changed mission's old entry. [#PRNUM]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
