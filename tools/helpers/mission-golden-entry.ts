@@ -22,7 +22,7 @@ import {
 import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm } from '$lib/helpers/arduStoredForm';
 import {
   NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduLibraryPosContext, arduMarkerPos, arduMissionPoints, arduPosContext,
-  arduRoutePath, arduRoutePos, arduTakeoffPositions, distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, outOfFit,
+  arduPosSource, arduRoutePath, arduRoutePos, arduTakeoffPositions, distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, outOfFit,
   placeFormerFirstTakeoff, placeNewFirstTakeoff, resolveArduTakeoffAnchor,
   type ArduAnchorInputs, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback, type LatLon, type TakeoffPos,
 } from '$lib/helpers/arduTakeoffAnchor';
@@ -375,11 +375,17 @@ const RA = [-353625000, 1491645000] as const;
 const RB = [-353618000, 1491652000] as const;
 const RC = [-353612000, 1491660000] as const;
 
-// Take-offs at 0/0, a Region of Interest and a Land at 0/0, on both systems; where each is and what is measured.
+// Take-offs and other items at 0/0 and a Region of Interest, on both systems; where each is and what is measured.
 const ROUTE_CASES: Record<string, ArduWaypoint[]> = {
   'take-off at 0/0, ROI, land at 0/0': [item(22, 0, 0, 30), item(16, ...RA, 60), item(195, ...RB, 0), item(16, ...RC, 80), item(21, 0, 0, 0)],
   'VTOL take-off at 0/0': [item(84, 0, 0, 40), item(16, ...RA, 60), item(16, ...RC, 70)],
   'take-off with a position, later take-off': [item(22, ...RA, 30), item(16, ...RC, 60), item(22, 0, 0, 20), item(16, ...RB, 50)],
+  'land at 0/0 after a waypoint': [item(16, ...RA, 60), item(16, ...RB, 70), item(21, 0, 0, 0)],
+  'loiter at 0/0 as the first location item': [item(178, 0, 0, 0), item(19, 0, 0, 40), item(16, ...RA, 60), item(16, ...RC, 70)],
+  'item at 0/0 after a first take-off at 0/0': [item(22, 0, 0, 30), item(16, 0, 0, 45), item(16, ...RA, 60), item(16, ...RC, 70)],
+  'two items at 0/0 in a row': [item(16, ...RA, 60), item(178, 0, 0, 0), item(16, 0, 0, 65), item(19, 0, 0, 70), item(16, ...RB, 80)],
+  'later take-off after a land at 0/0': [item(22, ...RA, 30), item(16, ...RC, 60), item(21, 0, 0, 0), item(22, 0, 0, 25), item(16, 0, 0, 40), item(16, ...RB, 50)],
+  'later take-off after an item at the centroid': [item(22, 0, 0, 30), item(16, 0, 0, 40), item(22, 0, 0, 20), item(16, ...RB, 50)],
 };
 
 function arduRoute(): Section {
@@ -394,6 +400,7 @@ function arduRoute(): Section {
     const each = <T>(fn: (c: ArduPosContext) => T) => Object.fromEntries(Object.entries(ctx).map(([n, c]) => [n, fn(c)]));
     out[k] = {
       arduItemPos: each((c) => range(wps.length).map((i) => arduItemPos(wps, i, c))),
+      arduPosSource: each((c) => range(wps.length).map((i) => arduPosSource(wps, i, c))),
       arduMarkerPos: each((c) => range(wps.length).map((i) => arduMarkerPos(wps, i, c))),
       arduRoutePos: each((c) => range(wps.length).map((i) => arduRoutePos(wps, i, c))),
       outOfFit: each((c) => wps.map((w) => outOfFit(w, c))),

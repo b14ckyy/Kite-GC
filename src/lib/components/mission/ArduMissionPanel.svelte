@@ -39,7 +39,7 @@
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
   import { autoMissionName } from '$lib/helpers/missionLibrary';
-  import { arduPosContext, arduItemPos, takeoffAtZero } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduPosContext, arduItemPos, locatedAtZero } from '$lib/helpers/arduTakeoffAnchor';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
@@ -161,7 +161,7 @@
       : !cmdValidForVehicle(cmd, currentVehicle);
   }
   const invalidCount = $derived(currentMission.filter((w) => cmdInvalid(w.command)).length);
-  const px4TakeoffAtZero = $derived(currentSystem === 'px4' && currentMission.some(takeoffAtZero));
+  const px4ItemAtZero = $derived(currentSystem === 'px4' && currentMission.some(locatedAtZero));
 
   // FC transfers need a MAVLink link to ArduPilot/PX4 — not an INAV MSP-over-MAVLink link.
   const isMavlinkConnected = $derived(linkIsArduPilot(currentConn));
@@ -455,7 +455,7 @@
 {#snippet body()}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="miss-dropzone">
-    {#if px4TakeoffAtZero}<div class="top-warn">{$t('arduMission.takeoffAtZero')}</div>{/if}
+    {#if px4ItemAtZero}<div class="top-warn">{$t('arduMission.itemAtZero')}</div>{/if}
     {#if showPatternPanel}
       {#await import('./SurveyPatternPanel.svelte')}
         <div class="wp-empty">{$t('survey.loading')}</div>

@@ -52,7 +52,7 @@
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from '$lib/stores/arduTakeoffAnchor';
-  import { arduPosContext, arduMarkerPos, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduPosContext, arduMarkerPos, arduPosSource, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
@@ -109,14 +109,16 @@
   let lastAnchorKind = 'none';
   let anchorKind = $state('none');
   const anchorBound = {
-    markers: [] as L.Marker[],
+    markers: [] as (L.Marker | L.Circle)[],
     lines: [] as { line: L.Polyline; ends: [boolean, boolean] }[],
     fp: [] as L.LatLng[], fpSlots: [] as number[], popup: false,
   };
+  let draggedMarker: L.Marker | null = null;
   function moveAnchorInPlace() {
     if (!currentAnchor) return;
     const ll = L.latLng(currentAnchor.lat, currentAnchor.lon);
-    for (const m of anchorBound.markers) m.setLatLng(ll);
+    // A marker under the pointer stays there: its dragend writes where it is.
+    for (const m of anchorBound.markers) if (m !== draggedMarker) m.setLatLng(ll);
     for (const { line, ends } of anchorBound.lines) {
       const [a, b] = line.getLatLngs() as L.LatLng[];
       line.setLatLngs([ends[0] ? ll : a, ends[1] ? ll : b]);
@@ -444,12 +446,9 @@
     disablePopupPropagation(el);
   }
 
-  /** `arduMarkerPos`. An item at 0/0 has no position, but anything except a take-off keeps a marker at 0°/0°:
-   *  its editor opens there. */
   function wpDisplayLatLng(i: number, wps: ArduWaypoint[], ctx: ArduPosContext): L.LatLng | null {
     const p = arduMarkerPos(wps, i, ctx);
-    if (p) return L.latLng(p.lat, p.lon);
-    return cmdIsTakeoff(wps[i].command) ? null : L.latLng(0, 0);
+    return p ? L.latLng(p.lat, p.lon) : null;
   }
 
   function findPrevLocationIdx(wps: ArduWaypoint[], fromIndex: number): number {
@@ -491,10 +490,16 @@
     if (wps.length === 0 || missionHidden()) { closeEditorPopup(map, popupState); return; }
     const ctx = arduPosContext(currentSystem, wps, anchor, currentFallback);
     const tk = ctx.takeoffs;
-    const anchored = (idx: number) => {
-      const k = tk?.get(idx)?.kind;
-      return k === 'standIn' || k === 'home';
-    };
+    // Items shown at an anchored take-off, the take-off itself and what sits at it (`arduPosSource`).
+    const atAnchor = new Set<number>();
+    if (tk) {
+      for (let i = 0; i < wps.length; i++) {
+        const s = arduPosSource(wps, i, ctx);
+        const k = s >= 0 ? tk.get(s)?.kind : undefined;
+        if (k === 'standIn' || k === 'home') atAnchor.add(i);
+      }
+    }
+    const anchored = (idx: number) => atAnchor.has(idx);
     // While the survey pattern generator is open the existing mission stays VISIBLE (so the operator
     // can plan where the pattern attaches) but its waypoints go non-interactive — no drag / popup /
     // path-insert / map-add. (See the gates below + onMapClick.)
@@ -538,7 +543,7 @@
           title: `WP${displayNum}: ${cmdName(wp.command)}`,
         }).addTo(missionGroup);
         markersByIdx.set(i, marker);
-        if (tkKind === 'standIn') anchorBound.markers.push(marker);
+        if (anchored(i)) anchorBound.markers.push(marker);
 
         // A plain tap in edit mode toggles the selection (touch-friendly, no modifier key; mirrors the INAV layer).
         marker.on('click', () => {
@@ -552,6 +557,7 @@
           let groupStart: Map<number, L.LatLng> | null = null;
           let selfStart: L.LatLng | null = null;
           marker.on('dragstart', () => {
+            draggedMarker = marker;
             const sel = get(arduSelectedWpIndices);
             if (editing && sel.has(i) && sel.size > 1) {
               selfStart = marker.getLatLng();
@@ -574,6 +580,7 @@
             for (const [j, s] of groupStart) markersByIdx.get(j)?.setLatLng([s.lat + dLat, s.lng + dLng]);
           });
           marker.on('dragend', () => {
+            draggedMarker = null;
             const pos = marker.getLatLng();
             if (groupStart && selfStart) {
               const dLat = Math.round((pos.lat - selfStart.lat) * 1e7);
@@ -596,10 +603,11 @@
         const signOnly = !!cmdParams(wp.command, firmware, vehicle)?.[radiusIdx]?.sign;
         const loiterRadius = signOnly ? (get(fcLoiterRadius) ?? 0) : (radiusIdx === 2 ? wp.param2 : wp.param3);
         if (cmdIsLoiter(wp.command) && loiterRadius > 0) {
-          L.circle(latLng, {
+          const ring = L.circle(latLng, {
             radius: Math.abs(loiterRadius),
             color: '#f39c12', weight: 1.5, fill: false, opacity: 0.5, dashArray: '4 4',
           }).addTo(missionGroup);
+          if (anchored(i)) anchorBound.markers.push(ring);
         }
 
         if (!editing) {
@@ -614,7 +622,7 @@
         // Not on the selected WP: its editor popup shows the same values.
         if (editing && hasLoc && i !== selIdx) {
           const label = createParamLabel(latLng, arduParamLabelHtml(wp, vehicle)).addTo(missionGroup);
-          if (tkKind === 'standIn') anchorBound.markers.push(label);
+          if (anchored(i)) anchorBound.markers.push(label);
         }
       }
 

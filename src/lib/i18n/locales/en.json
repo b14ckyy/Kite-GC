@@ -2313,7 +2313,7 @@
     "vehicleSub": "Sub",
     "cmdInvalidForVehicle": "Command not available for the selected vehicle type",
     "cmdInvalidCount": "{count, plural, one {# command not valid for this vehicle type} other {# commands not valid for this vehicle type}}",
-    "takeoffAtZero": "Take-off at 0°/0°: PX4 flies there after the climb. Give it a position.",
+    "itemAtZero": "Item at 0°/0°: PX4 flies there. Give it a position.",
     "hold": "Hold",
     "accept": "Accept radius",
     "passRadius": "Pass radius",

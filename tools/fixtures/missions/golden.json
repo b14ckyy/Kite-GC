@@ -2560,6 +2560,28 @@
           }
         ]
       },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          0,
+          1,
+          2
+        ],
+        "ardupilot/planned": [
+          0,
+          1,
+          2
+        ],
+        "ardupilot/standIn": [
+          0,
+          1,
+          2
+        ],
+        "px4": [
+          0,
+          1,
+          2
+        ]
+      },
       "arduRoutePath": {
         "ardupilot/neither": [
           {
@@ -2793,6 +2815,2549 @@
         ]
       }
     },
+    "item at 0/0 after a first take-off at 0/0": {
+      "arduItemPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.36185,
+            "lon": 149.16525
+          },
+          {
+            "lat": -35.36185,
+            "lon": 149.16525
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "arduMarkerPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.36185,
+            "lon": 149.16525
+          },
+          {
+            "lat": -35.36185,
+            "lon": 149.16525
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "arduMissionPoints": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.36185,
+            "lon": 149.16525
+          },
+          {
+            "lat": -35.36185,
+            "lon": 149.16525
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          0,
+          0,
+          2,
+          3
+        ],
+        "ardupilot/planned": [
+          0,
+          0,
+          2,
+          3
+        ],
+        "ardupilot/standIn": [
+          0,
+          0,
+          2,
+          3
+        ],
+        "px4": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "arduRoutePath": {
+        "ardupilot/neither": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 45,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "altM": 45,
+            "inFit": true,
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          {
+            "altM": 30,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 45,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "arduRoutePos": {
+        "ardupilot/neither": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "computeArduMissionMetadata": {
+        "ardupilot/no start": {
+          "altDiffM": 10,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 60,
+          "totalDistanceM": 198.488066546,
+          "wpCount": 4
+        },
+        "ardupilot/planned": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 30,
+          "totalDistanceM": 315.304973219,
+          "wpCount": 4
+        },
+        "px4": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 30,
+          "totalDistanceM": 14949840.3083,
+          "wpCount": 4
+        }
+      },
+      "computeArduMissionStats": {
+        "ardupilot/neither": {
+          "climbM": 10,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 2,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 198.488066546
+        },
+        "ardupilot/planned": {
+          "climbM": 40,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 315.304973219
+        },
+        "ardupilot/standIn": {
+          "climbM": 40,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 314.147701218
+        },
+        "px4": {
+          "climbM": 40,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949840.3083
+        }
+      },
+      "outOfFit": {
+        "ardupilot/neither": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/planned": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/standIn": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "px4": [
+          true,
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    "land at 0/0 after a waypoint": {
+      "arduItemPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ]
+      },
+      "arduMarkerPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ]
+      },
+      "arduMissionPoints": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          0,
+          1,
+          1
+        ],
+        "ardupilot/planned": [
+          0,
+          1,
+          1
+        ],
+        "ardupilot/standIn": [
+          0,
+          1,
+          1
+        ],
+        "px4": [
+          0,
+          1,
+          2
+        ]
+      },
+      "arduRoutePath": {
+        "ardupilot/neither": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "altM": 0,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "altM": 0,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "altM": 0,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          }
+        ]
+      },
+      "arduRoutePos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ]
+      },
+      "computeArduMissionMetadata": {
+        "ardupilot/no start": {
+          "altDiffM": 70,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 0,
+          "totalDistanceM": 100.43788775,
+          "wpCount": 3
+        },
+        "ardupilot/planned": {
+          "altDiffM": 70,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 0,
+          "totalDistanceM": 100.43788775,
+          "wpCount": 3
+        },
+        "px4": {
+          "altDiffM": 70,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 0,
+          "totalDistanceM": 14949842.0122,
+          "wpCount": 3
+        }
+      },
+      "computeArduMissionStats": {
+        "ardupilot/neither": {
+          "climbM": 10,
+          "descentM": 70,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 100.43788775
+        },
+        "ardupilot/planned": {
+          "climbM": 10,
+          "descentM": 70,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 100.43788775
+        },
+        "ardupilot/standIn": {
+          "climbM": 10,
+          "descentM": 70,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 100.43788775
+        },
+        "px4": {
+          "climbM": 10,
+          "descentM": 70,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949842.0122
+        }
+      },
+      "outOfFit": {
+        "ardupilot/neither": [
+          false,
+          false,
+          false
+        ],
+        "ardupilot/planned": [
+          false,
+          false,
+          false
+        ],
+        "ardupilot/standIn": [
+          false,
+          false,
+          false
+        ],
+        "px4": [
+          false,
+          false,
+          true
+        ]
+      }
+    },
+    "later take-off after a land at 0/0": {
+      "arduItemPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduMarkerPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduMissionPoints": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          0,
+          1,
+          1,
+          1,
+          1,
+          5
+        ],
+        "ardupilot/planned": [
+          0,
+          1,
+          1,
+          1,
+          1,
+          5
+        ],
+        "ardupilot/standIn": [
+          0,
+          1,
+          1,
+          1,
+          1,
+          5
+        ],
+        "px4": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "arduRoutePath": {
+        "ardupilot/neither": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 25,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 40,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 25,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 40,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 25,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 40,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 25,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduRoutePos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "computeArduMissionMetadata": {
+        "ardupilot/no start": {
+          "altDiffM": 60,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 60,
+          "minAltM": 0,
+          "totalDistanceM": 297.047385727,
+          "wpCount": 6
+        },
+        "ardupilot/planned": {
+          "altDiffM": 60,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.16505
+          },
+          "maxAltM": 60,
+          "minAltM": 0,
+          "totalDistanceM": 363.163794967,
+          "wpCount": 6
+        },
+        "px4": {
+          "altDiffM": 60,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 60,
+          "minAltM": 0,
+          "totalDistanceM": 29899780.1618,
+          "wpCount": 6
+        }
+      },
+      "computeArduMissionStats": {
+        "ardupilot/neither": {
+          "climbM": 80,
+          "descentM": 60,
+          "estTimeS": null,
+          "geoCount": 6,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 297.047385727
+        },
+        "ardupilot/planned": {
+          "climbM": 80,
+          "descentM": 60,
+          "estTimeS": null,
+          "geoCount": 6,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 363.163794967
+        },
+        "ardupilot/standIn": {
+          "climbM": 80,
+          "descentM": 60,
+          "estTimeS": null,
+          "geoCount": 6,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 352.112592783
+        },
+        "px4": {
+          "climbM": 80,
+          "descentM": 60,
+          "estTimeS": null,
+          "geoCount": 6,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899780.1618
+        }
+      },
+      "outOfFit": {
+        "ardupilot/neither": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/planned": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/standIn": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "px4": [
+          false,
+          false,
+          true,
+          true,
+          true,
+          false
+        ]
+      }
+    },
+    "later take-off after an item at the centroid": {
+      "arduItemPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          null,
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduMarkerPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          null,
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduMissionPoints": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          0,
+          0,
+          2,
+          3
+        ],
+        "ardupilot/planned": [
+          0,
+          0,
+          0,
+          3
+        ],
+        "ardupilot/standIn": [
+          0,
+          0,
+          0,
+          3
+        ],
+        "px4": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "arduRoutePath": {
+        "ardupilot/neither": [
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 40,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 20,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "altM": 40,
+            "inFit": true,
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "altM": 20,
+            "inFit": true,
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "altM": 30,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 20,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduRoutePos": {
+        "ardupilot/neither": [
+          null,
+          null,
+          null,
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.36338,
+            "lon": 149.16518
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "computeArduMissionMetadata": {
+        "ardupilot/no start": {
+          "altDiffM": 0,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3618,
+            "minLon": 149.1652
+          },
+          "maxAltM": 50,
+          "minAltM": 50,
+          "totalDistanceM": 0,
+          "wpCount": 4
+        },
+        "ardupilot/planned": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.36345,
+            "minLon": 149.16505
+          },
+          "maxAltM": 50,
+          "minAltM": 20,
+          "totalDistanceM": 183.975143267,
+          "wpCount": 4
+        },
+        "px4": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3618,
+            "minLon": 149.1652
+          },
+          "maxAltM": 50,
+          "minAltM": 20,
+          "totalDistanceM": 14949741.5743,
+          "wpCount": 4
+        }
+      },
+      "computeArduMissionStats": {
+        "ardupilot/neither": {
+          "climbM": 0,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 1,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 0
+        },
+        "ardupilot/planned": {
+          "climbM": 40,
+          "descentM": 20,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 183.975143267
+        },
+        "ardupilot/standIn": {
+          "climbM": 40,
+          "descentM": 20,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 175.697344629
+        },
+        "px4": {
+          "climbM": 40,
+          "descentM": 20,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949741.5743
+        }
+      },
+      "outOfFit": {
+        "ardupilot/neither": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/planned": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/standIn": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "px4": [
+          true,
+          true,
+          true,
+          false
+        ]
+      }
+    },
+    "loiter at 0/0 as the first location item": {
+      "arduItemPos": {
+        "ardupilot/neither": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "arduMarkerPos": {
+        "ardupilot/neither": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "arduMissionPoints": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          -1,
+          -1,
+          2,
+          3
+        ],
+        "ardupilot/planned": [
+          -1,
+          -1,
+          2,
+          3
+        ],
+        "ardupilot/standIn": [
+          -1,
+          -1,
+          2,
+          3
+        ],
+        "px4": [
+          -1,
+          1,
+          2,
+          3
+        ]
+      },
+      "arduRoutePath": {
+        "ardupilot/neither": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "arduRoutePos": {
+        "ardupilot/neither": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/planned": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "ardupilot/standIn": [
+          null,
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ]
+      },
+      "computeArduMissionMetadata": {
+        "ardupilot/no start": {
+          "altDiffM": 10,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 60,
+          "totalDistanceM": 198.488066546,
+          "wpCount": 4
+        },
+        "ardupilot/planned": {
+          "altDiffM": 10,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 60,
+          "totalDistanceM": 198.488066546,
+          "wpCount": 4
+        },
+        "px4": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 40,
+          "totalDistanceM": 14949840.3083,
+          "wpCount": 4
+        }
+      },
+      "computeArduMissionStats": {
+        "ardupilot/neither": {
+          "climbM": 10,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 2,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 198.488066546
+        },
+        "ardupilot/planned": {
+          "climbM": 10,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 2,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 198.488066546
+        },
+        "ardupilot/standIn": {
+          "climbM": 10,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 2,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 198.488066546
+        },
+        "px4": {
+          "climbM": 30,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949840.3083
+        }
+      },
+      "outOfFit": {
+        "ardupilot/neither": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/planned": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/standIn": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "px4": [
+          false,
+          true,
+          false,
+          false
+        ]
+      }
+    },
     "take-off at 0/0, ROI, land at 0/0": {
       "arduItemPos": {
         "ardupilot/neither": [
@@ -2809,7 +5374,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "ardupilot/planned": [
           {
@@ -2825,7 +5393,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "ardupilot/standIn": [
           {
@@ -2841,7 +5412,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "px4": [
           {
@@ -2857,7 +5431,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "arduMarkerPos": {
@@ -2878,7 +5455,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "ardupilot/planned": [
           {
@@ -2897,7 +5477,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "ardupilot/standIn": [
           {
@@ -2916,7 +5499,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "px4": [
           {
@@ -2935,7 +5521,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "arduMissionPoints": {
@@ -2947,6 +5536,10 @@
           {
             "lat": -35.3625,
             "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
           },
           {
             "lat": -35.3612,
@@ -2965,6 +5558,10 @@
           {
             "lat": -35.3612,
             "lon": 149.166
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
           }
         ],
         "ardupilot/standIn": [
@@ -2975,6 +5572,10 @@
           {
             "lat": -35.3625,
             "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
           },
           {
             "lat": -35.3612,
@@ -2992,6 +5593,36 @@
           }
         ]
       },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          0,
+          1,
+          -1,
+          3,
+          3
+        ],
+        "ardupilot/planned": [
+          0,
+          1,
+          -1,
+          3,
+          3
+        ],
+        "ardupilot/standIn": [
+          0,
+          1,
+          -1,
+          3,
+          3
+        ],
+        "px4": [
+          0,
+          1,
+          -1,
+          3,
+          4
+        ]
+      },
       "arduRoutePath": {
         "ardupilot/neither": [
           {
@@ -3002,6 +5633,12 @@
           },
           {
             "altM": 80,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -3025,6 +5662,12 @@
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
           }
         ],
         "ardupilot/standIn": [
@@ -3042,6 +5685,12 @@
           },
           {
             "altM": 80,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -3065,6 +5714,12 @@
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
           }
         ]
       },
@@ -3080,7 +5735,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "ardupilot/planned": [
           {
@@ -3096,7 +5754,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "ardupilot/standIn": [
           {
@@ -3112,7 +5773,10 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ],
         "px4": [
           {
@@ -3128,12 +5792,15 @@
             "lat": -35.3612,
             "lon": 149.166
           },
-          null
+          {
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "computeArduMissionMetadata": {
         "ardupilot/no start": {
-          "altDiffM": 20,
+          "altDiffM": 80,
           "bndbox": {
             "maxLat": -35.3612,
             "maxLon": 149.166,
@@ -3141,12 +5808,12 @@
             "minLon": 149.1645
           },
           "maxAltM": 80,
-          "minAltM": 60,
+          "minAltM": 0,
           "totalDistanceM": 198.488066546,
           "wpCount": 5
         },
         "ardupilot/planned": {
-          "altDiffM": 50,
+          "altDiffM": 80,
           "bndbox": {
             "maxLat": -35.3612,
             "maxLon": 149.166,
@@ -3154,12 +5821,12 @@
             "minLon": 149.1645
           },
           "maxAltM": 80,
-          "minAltM": 30,
+          "minAltM": 0,
           "totalDistanceM": 315.304973219,
           "wpCount": 5
         },
         "px4": {
-          "altDiffM": 50,
+          "altDiffM": 80,
           "bndbox": {
             "maxLat": -35.3612,
             "maxLon": 149.166,
@@ -3167,47 +5834,47 @@
             "minLon": 149.1645
           },
           "maxAltM": 80,
-          "minAltM": 30,
-          "totalDistanceM": 14949840.3083,
+          "minAltM": 0,
+          "totalDistanceM": 29899680.4078,
           "wpCount": 5
         }
       },
       "computeArduMissionStats": {
         "ardupilot/neither": {
           "climbM": 20,
-          "descentM": 0,
+          "descentM": 80,
           "estTimeS": null,
-          "geoCount": 2,
+          "geoCount": 3,
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 198.488066546
         },
         "ardupilot/planned": {
           "climbM": 50,
-          "descentM": 0,
+          "descentM": 80,
           "estTimeS": null,
-          "geoCount": 3,
+          "geoCount": 4,
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 315.304973219
         },
         "ardupilot/standIn": {
           "climbM": 50,
-          "descentM": 0,
+          "descentM": 80,
           "estTimeS": null,
-          "geoCount": 3,
+          "geoCount": 4,
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 314.147701218
         },
         "px4": {
           "climbM": 50,
-          "descentM": 0,
+          "descentM": 80,
           "estTimeS": null,
-          "geoCount": 3,
+          "geoCount": 4,
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
-          "legDistanceM": 14949840.3083
+          "legDistanceM": 29899680.4078
         }
       },
       "outOfFit": {
@@ -3237,7 +5904,7 @@
           false,
           false,
           false,
-          false
+          true
         ]
       }
     },
@@ -3458,6 +6125,32 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ]
+      },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          0,
+          1,
+          1,
+          3
+        ],
+        "ardupilot/planned": [
+          0,
+          1,
+          1,
+          3
+        ],
+        "ardupilot/standIn": [
+          0,
+          1,
+          1,
+          3
+        ],
+        "px4": [
+          0,
+          1,
+          2,
+          3
         ]
       },
       "arduRoutePath": {
@@ -3741,6 +6434,553 @@
         "px4": [
           false,
           false,
+          true,
+          false
+        ]
+      }
+    },
+    "two items at 0/0 in a row": {
+      "arduItemPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduMarkerPos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduMissionPoints": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduPosSource": {
+        "ardupilot/neither": [
+          0,
+          -1,
+          0,
+          0,
+          4
+        ],
+        "ardupilot/planned": [
+          0,
+          -1,
+          0,
+          0,
+          4
+        ],
+        "ardupilot/standIn": [
+          0,
+          -1,
+          0,
+          0,
+          4
+        ],
+        "px4": [
+          0,
+          -1,
+          2,
+          3,
+          4
+        ]
+      },
+      "arduRoutePath": {
+        "ardupilot/neither": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 65,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 65,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 65,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 65,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 70,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "arduRoutePos": {
+        "ardupilot/neither": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/planned": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "ardupilot/standIn": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ]
+      },
+      "computeArduMissionMetadata": {
+        "ardupilot/no start": {
+          "altDiffM": 20,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 60,
+          "totalDistanceM": 100.43788775,
+          "wpCount": 5
+        },
+        "ardupilot/planned": {
+          "altDiffM": 20,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 60,
+          "totalDistanceM": 100.43788775,
+          "wpCount": 5
+        },
+        "px4": {
+          "altDiffM": 20,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 60,
+          "totalDistanceM": 29899383.3946,
+          "wpCount": 5
+        }
+      },
+      "computeArduMissionStats": {
+        "ardupilot/neither": {
+          "climbM": 20,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 100.43788775
+        },
+        "ardupilot/planned": {
+          "climbM": 20,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 100.43788775
+        },
+        "ardupilot/standIn": {
+          "climbM": 20,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 100.43788775
+        },
+        "px4": {
+          "climbM": 20,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899383.3946
+        }
+      },
+      "outOfFit": {
+        "ardupilot/neither": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/planned": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "ardupilot/standIn": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "px4": [
+          false,
+          false,
+          true,
           true,
           false
         ]

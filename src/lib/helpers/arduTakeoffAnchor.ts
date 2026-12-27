@@ -52,7 +52,7 @@ export function anchorChanged(a: ArduTakeoffAnchor | null, b: ArduTakeoffAnchor 
 
 /** Without an anchor the first take-off is `planned` (the start point), `stored` (own coordinates, no start
  *  point yet), `home` (replay start) or `centroid` (middle of the route). `later`: after another location
- *  item, at that item's position. */
+ *  item, at that item's position; none when that position is only the centroid. */
 export type TakeoffPosKind = 'stored' | 'planned' | 'centroid' | 'standIn' | 'home' | 'later';
 export interface TakeoffPos extends LatLon { kind: TakeoffPosKind }
 
@@ -77,14 +77,19 @@ export function arduTakeoffPositions(
   const out = new Map<number, TakeoffPos | null>();
   let seenNav = false;
   let prev: LatLon | null = null;
+  let prevGuess = false;
   let centroid: LatLon | null | undefined;
   for (let i = 0; i < wps.length; i++) {
     const w = wps[i];
     if (!cmdHasLocation(w.command)) continue;
     const own = w.lat !== 0 || w.lon !== 0 ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null;
-    if (!cmdIsTakeoff(w.command)) { seenNav = true; prev = own; continue; }
+    if (!cmdIsTakeoff(w.command)) {
+      seenNav = true;
+      if (own) { prev = own; prevGuess = false; }
+      continue;
+    }
     let p: TakeoffPos | null;
-    if (seenNav) p = prev ? { ...prev, kind: 'later' } : null;
+    if (seenNav) p = prev && !prevGuess ? { ...prev, kind: 'later' } : null;
     else if (anchor) p = { lat: anchor.lat, lon: anchor.lon, kind: anchor.kind };
     else if (fallback.planned) p = { ...fallback.planned, kind: 'planned' };
     else if (own) p = { ...own, kind: 'stored' };
@@ -95,6 +100,7 @@ export function arduTakeoffPositions(
     }
     out.set(i, p);
     prev = p ? { lat: p.lat, lon: p.lon } : null;
+    prevGuess = p?.kind === 'centroid';
   }
   return out;
 }
@@ -142,9 +148,9 @@ export function placeFormerFirstTakeoff(prev: readonly ArduWaypoint[], next: Ard
   return out;
 }
 
-/** PX4 has no "not set" for a take-off position: it climbs, then flies towards 0°/0°. */
-export function takeoffAtZero(w: ArduWaypoint): boolean {
-  return cmdIsTakeoff(w.command) && w.lat === 0 && w.lon === 0;
+/** PX4 has no "not set": a location item at 0/0 is flown to 0°/0°. ArduPilot reads it as "where the vehicle is". */
+export function locatedAtZero(w: ArduWaypoint): boolean {
+  return cmdHasLocation(w.command) && w.lat === 0 && w.lon === 0;
 }
 
 /** What places a mission item: the system and, on ArduPilot, its take-offs (`arduTakeoffPositions`). */
@@ -173,19 +179,41 @@ export function arduLibraryPosContext(format: string, wps: readonly ArduWaypoint
 
 const ownPos = (w: ArduWaypoint): LatLon | null => (w.lat !== 0 || w.lon !== 0 ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null);
 
-/** Where location item `i` is: an ArduPilot take-off from `ctx.takeoffs`, a PX4 take-off at its own
- *  coordinates (0/0 too), anything else at its own. null: not a location item, or no position. */
+/** Shown at the location item before it: on ArduPilot a non-take-off at 0/0, and a `later` take-off. */
+function inheritsPos(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): boolean {
+  if (ctx.system !== 'ardupilot') return false;
+  const w = wps[i];
+  if (cmdIsTakeoff(w.command)) return ctx.takeoffs?.get(i)?.kind === 'later';
+  return w.lat === 0 && w.lon === 0;
+}
+
+/** The index whose position location item `i` shows: `i`, or what an inheriting item sits at.
+ *  -1: not a location item, or nothing located before it. */
+export function arduPosSource(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): number {
+  let j = i;
+  for (;;) {
+    if (!wps[j] || !cmdHasLocation(wps[j].command)) return -1;
+    if (!inheritsPos(wps, j, ctx)) return j;
+    do { j--; } while (j >= 0 && !cmdHasLocation(wps[j].command));
+  }
+}
+
+/** Where location item `i` is: an ArduPilot take-off from `ctx.takeoffs`, another ArduPilot item at 0/0 where
+ *  the location item before it is (`arduPosSource`), on PX4 every item at its own coordinates, 0/0 too.
+ *  null: not a location item, or no position. */
 export function arduItemPos(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): LatLon | null {
   const w = wps[i];
   if (!w || !cmdHasLocation(w.command)) return null;
+  if (ctx.system === 'px4') return { lat: w.lat / 1e7, lon: w.lon / 1e7 };
   if (cmdIsTakeoff(w.command)) {
-    if (ctx.system === 'px4') return { lat: w.lat / 1e7, lon: w.lon / 1e7 };
-    if (ctx.takeoffs) {
-      const p = ctx.takeoffs.get(i);
-      return p ? { lat: p.lat, lon: p.lon } : null;
-    }
+    if (!ctx.takeoffs) return ownPos(w);
+    const p = ctx.takeoffs.get(i);
+    return p ? { lat: p.lat, lon: p.lon } : null;
   }
-  return ownPos(w);
+  const own = ownPos(w);
+  if (own) return own;
+  const s = arduPosSource(wps, i, ctx);
+  return s >= 0 ? arduItemPos(wps, s, ctx) : null;
 }
 
 /** `arduItemPos`, plus a coordinate off the route (ROI, Set Home, Landing Start) at its own. */
@@ -195,14 +223,16 @@ export function arduMarkerPos(wps: readonly ArduWaypoint[], i: number, ctx: Ardu
   return arduItemPos(wps, i, ctx);
 }
 
-/** A route point for measuring: `arduItemPos`, never the centroid estimate of an ArduPilot take-off. */
+/** A route point for measuring: `arduItemPos`, never the centroid estimate of an ArduPilot take-off (nor an
+ *  item placed at it). */
 export function arduRoutePos(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): LatLon | null {
-  return ctx.takeoffs?.get(i)?.kind === 'centroid' ? null : arduItemPos(wps, i, ctx);
+  const s = arduPosSource(wps, i, ctx);
+  return s >= 0 && ctx.takeoffs?.get(s)?.kind === 'centroid' ? null : arduItemPos(wps, i, ctx);
 }
 
-/** A point no camera fit or bounding box takes: a PX4 take-off at 0/0 would frame half the globe. */
+/** A point no camera fit or bounding box takes: a PX4 item at 0/0 would frame half the globe. */
 export function outOfFit(w: ArduWaypoint, ctx: ArduPosContext): boolean {
-  return ctx.system === 'px4' && takeoffAtZero(w);
+  return ctx.system === 'px4' && locatedAtZero(w);
 }
 
 export interface ArduRoutePoint extends LatLon { altM: number; inFit: boolean }
