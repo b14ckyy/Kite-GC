@@ -1063,11 +1063,11 @@ fn send_mav_frame(
 }
 
 /// Whose numbering a MISSION_CURRENT carries.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 enum MissionNumbering {
     /// Home is item 0: `seq` is the displayed number.
     ArduPilot,
-    /// No home item: `seq` is the 0-based index. `total` 65535 = no mission (also `seq` right after some uploads).
+    /// No home item: `seq` is the 0-based index. 65535 in `total` is "no mission", in `seq` "no current item".
     Px4,
     /// Over the MSP tunnel: `seq = active WP − 1`, and `mission_mode == 1` for a running mission.
     Inav,

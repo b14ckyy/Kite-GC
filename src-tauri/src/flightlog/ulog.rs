@@ -837,8 +837,8 @@ fn process_topic(
             // 0-based without a home item, like PX4's MISSION_CURRENT: stored as the 1-based waypoint
             // number a live recording carries, 0 while no mission is loaded.
             if let Some(seq) = view.u64("seq_current") {
-                let loaded = view.u64("seq_total").is_none_or(|n| n > 0);
-                state.active_wp = Some(if loaded { (seq as u16).saturating_add(1) } else { 0 });
+                let loaded = seq < u64::from(u16::MAX) && view.u64("seq_total").is_none_or(|n| n > 0);
+                state.active_wp = Some(if loaded { seq as u16 + 1 } else { 0 });
             }
         }
 

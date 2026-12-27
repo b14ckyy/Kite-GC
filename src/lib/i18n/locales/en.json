@@ -540,7 +540,8 @@
     "loiterQlandHint": "Loiter QLand: circles down in forward flight to Q_RTL_ALT, then lands vertically. In hover it lands at once.",
     "autolandHint": "AutoLand: automatic landing at home in the takeoff direction. Works only in flight, and only if the flight controller captured the takeoff direction.",
     "ack": {
-      "ok": "Accepted"
+      "ok": "Accepted",
+      "sent": "Sent"
     },
     "action": {
       "setMode": "Set mode",

@@ -7,6 +7,7 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import { writable, derived, get, type Readable } from 'svelte/store';
+import { t } from 'svelte-i18n';
 import { telemetry } from '$lib/stores/telemetry';
 import { connection, isArduPilotLink, linkIsArduPilot } from '$lib/stores/connection';
 import { activeVehicleId, activeVehicle } from '$lib/stores/vehicles';
@@ -39,11 +40,12 @@ function targeted(args?: Record<string, unknown>): Record<string, unknown> {
   return { vehicleId: get(activeVehicleId), ...(args ?? {}) };
 }
 
-async function runCommand(action: string, cmd: string, args?: Record<string, unknown>): Promise<boolean> {
+/** `okMessage`: shown instead of "Accepted" for a command the FC does not acknowledge. */
+async function runCommand(action: string, cmd: string, args?: Record<string, unknown>, okMessage = ''): Promise<boolean> {
   busyAction.set(action);
   try {
     await invoke(cmd, targeted(args));
-    lastFeedback.set({ action, ok: true, message: '', ts: Date.now() });
+    lastFeedback.set({ action, ok: true, message: okMessage, ts: Date.now() });
     return true;
   } catch (e) {
     lastFeedback.set({ action, ok: false, message: String(e), ts: Date.now() });
@@ -405,9 +407,14 @@ export function missionStart(): Promise<boolean> {
   return runCommand('missionStart', 'mav_mission_start');
 }
 
+/** PX4 takes the current item as a message without an ACK: "Sent", not "Accepted". */
+function setCurrentSent(): string {
+  return get(autopilotSystem) === 'px4' ? get(t)('control.ack.sent') : '';
+}
+
 /** Rewind the mission to the first item (MP's "Restart Mission" = MISSION_SET_CURRENT(0)). */
 export function missionRestart(): Promise<boolean> {
-  return runCommand('missionRestart', 'mav_mission_set_current', { seq: 0 });
+  return runCommand('missionRestart', 'mav_mission_set_current', { seq: 0 }, setCurrentSent());
 }
 
 /** Download the FC's mission into the working mission so the panel can command it (enables Set active
@@ -428,7 +435,7 @@ export async function missionDownload(): Promise<boolean> {
 
 /** Set the FC's active mission item to `seq` (FC item index, home-slot aware — see the panel). */
 export function missionSetCurrent(seq: number): Promise<boolean> {
-  return runCommand('setWp', 'mav_mission_set_current', { seq });
+  return runCommand('setWp', 'mav_mission_set_current', { seq }, setCurrentSent());
 }
 
 // Pause/continue is unreliable on ArduPilot (DO_PAUSE_CONTINUE often UNSUPPORTED); kept for PX4 /
