@@ -11,7 +11,7 @@ import {
   combineMissions, missionSetSize, normalizeSlot, splitMultiMission, toDeg, type Waypoint,
 } from '$lib/stores/mission';
 import {
-  detectVehicleClass, framesForUpload, groupArduMission, groupEndIndex, knownVehicleClass, missionForUpload, moveArduGroup,
+  detectVehicleClass, groupArduMission, groupEndIndex, knownVehicleClass, missionForUpload, moveArduGroup,
   parsePlanFile, parseWaypoints, planFirmwareTarget, planHomePosition, planVehicleClass,
   serializeWaypointFile, serializeWaypoints, waypointsHomePosition, wplHome,
   type ArduWaypoint, type WplHome,
@@ -19,7 +19,7 @@ import {
 import {
   arduMissionContentHash, buildArduMissionInput, computeArduMissionMetadata, computeArduMissionStats,
 } from '$lib/helpers/missionLibraryArdu';
-import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm } from '$lib/helpers/arduStoredForm';
+import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm, framesForUpload } from '$lib/helpers/arduStoredForm';
 import {
   NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduLibraryPosContext, arduMarkerPos, arduMissionPoints, arduPosContext,
   arduPosSource, arduRoutePath, arduRoutePos, arduTakeoffPositions, distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, outOfFit,

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Library payload for the MAVLink family (INAV: missionLibrary.ts): content hash + geometry metadata.
-// The hash covers the items only (home is not in the array); ArduPilot's runs over the stored form.
+// The hash covers the items only (home is not in the array) and runs over what the firmware returns.
 
 import { get } from 'svelte/store';
 import { connection } from '$lib/stores/connection';

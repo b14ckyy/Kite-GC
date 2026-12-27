@@ -1056,15 +1056,25 @@ fn send_mav_frame(
     }
 }
 
-/// MISSION_CURRENT → the displayed 1-based WP number (0 = none). ArduPilot/PX4: `seq` as is (home slot 0
-/// dropped). INAV over the MSP tunnel: `seq = active WP − 1`, and `mission_mode == 1` for a running mission.
-fn active_wp_from_mission_current(seq: u16, mission_mode: u8, inav: bool) -> u16 {
-    if !inav {
-        seq
-    } else if mission_mode == 1 {
-        seq.saturating_add(1)
-    } else {
-        0
+/// Whose numbering a MISSION_CURRENT carries.
+#[derive(Clone, Copy)]
+enum MissionNumbering {
+    /// Home is item 0: `seq` is the displayed number.
+    ArduPilot,
+    /// No home item: `seq` is the 0-based index. 65535 in `total` is "no mission", in `seq` "no current item".
+    Px4,
+    /// Over the MSP tunnel: `seq = active WP − 1`, and `mission_mode == 1` for a running mission.
+    Inav,
+}
+
+/// MISSION_CURRENT → the displayed 1-based WP number (0 = none).
+fn active_wp_from_mission_current(seq: u16, total: u16, mission_mode: u8, numbering: MissionNumbering) -> u16 {
+    match numbering {
+        MissionNumbering::ArduPilot => seq,
+        MissionNumbering::Px4 if seq == u16::MAX || total == u16::MAX => 0,
+        MissionNumbering::Px4 => seq + 1,
+        MissionNumbering::Inav if mission_mode == 1 => seq.saturating_add(1),
+        MissionNumbering::Inav => 0,
     }
 }
 
@@ -1395,12 +1405,22 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
         }
 
         // ── MISSION_CURRENT → telemetry-nav-status (active waypoint) ─
-        // The FC's current mission item sequence, mapped to the displayed 1-based WP number (see
-        // `active_wp_from_mission_current`). Reuses the unified nav-status event (same shape MSP emits)
-        // so the widget + map highlight work identically.
+        // Same event shape as MSP_NAV_STATUS, so widget and map highlight need no protocol branch;
+        // numbering in `active_wp_from_mission_current`.
         MavMessage::MISSION_CURRENT(mc) => {
+            let numbering = if inav_tunnel {
+                MissionNumbering::Inav
+            } else if fc_variant == "PX4" {
+                MissionNumbering::Px4
+            } else {
+                MissionNumbering::ArduPilot
+            };
+            let active_wp = active_wp_from_mission_current(mc.seq, mc.total, mc.mission_mode, numbering);
+            if let Some(ref rec) = recorder {
+                if let Ok(mut r) = rec.lock() { r.on_active_wp(active_wp); }
+            }
             let _ = app_handle.emit("telemetry-nav-status", serde_json::json!({
-                "active_wp_number": active_wp_from_mission_current(mc.seq, mc.mission_mode, inav_tunnel),
+                "active_wp_number": active_wp,
                 "nav_state": 0u8, // ArduPilot has no INAV nav_state; mission detection uses flight mode
                 // Items without the home slot. 0 = field not filled (ArduPilot also sends it for an empty
                 // mission), 65535 = no mission: both say nothing to offer.
@@ -1831,13 +1851,20 @@ mod tests {
 
     #[test]
     fn mission_current_numbering_per_autopilot() {
-        // ArduPilot/PX4: seq is already the displayed number (home slot 0 dropped).
-        assert_eq!(active_wp_from_mission_current(3, 0, false), 3);
+        use super::MissionNumbering::{ArduPilot, Inav, Px4};
+        // ArduPilot: seq is already the displayed number (home is item 0).
+        assert_eq!(active_wp_from_mission_current(3, 9, 0, ArduPilot), 3);
+        assert_eq!(active_wp_from_mission_current(0, 9, 0, ArduPilot), 0);
+        // PX4: 0-based without a home item; 65535 in total or seq is "no mission".
+        assert_eq!(active_wp_from_mission_current(0, 6, 0, Px4), 1);
+        assert_eq!(active_wp_from_mission_current(4, 6, 0, Px4), 5);
+        assert_eq!(active_wp_from_mission_current(0, u16::MAX, 0, Px4), 0);
+        assert_eq!(active_wp_from_mission_current(u16::MAX, 6, 0, Px4), 0);
         // INAV tunnel: 0-based seq, only while mission_mode == 1.
-        assert_eq!(active_wp_from_mission_current(0, 1, true), 1);
-        assert_eq!(active_wp_from_mission_current(4, 1, true), 5);
-        assert_eq!(active_wp_from_mission_current(4, 0, true), 0);
-        assert_eq!(active_wp_from_mission_current(4, 2, true), 0);
+        assert_eq!(active_wp_from_mission_current(0, 0, 1, Inav), 1);
+        assert_eq!(active_wp_from_mission_current(4, 0, 1, Inav), 5);
+        assert_eq!(active_wp_from_mission_current(4, 0, 0, Inav), 0);
+        assert_eq!(active_wp_from_mission_current(4, 0, 2, Inav), 0);
     }
 
     mod mission_slot {
