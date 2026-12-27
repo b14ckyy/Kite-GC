@@ -731,7 +731,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     - **ArduPilot / PX4 mission editor: your units everywhere.** The waypoint list, the waypoint editor on
       the map, the batch editor and the tooltips showed and took metres and m/s only, whatever was set under
-      Settings. They follow the unit settings now, like the INAV editor; the mission itself stays metric. [#PRNUM]
+      Settings. They follow the unit settings now, like the INAV editor; the mission itself stays metric. [#489]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
@@ -1378,3 +1378,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#481]: https://github.com/b14ckyy/Kite-GC/pull/481
 [#483]: https://github.com/b14ckyy/Kite-GC/pull/483
 [#485]: https://github.com/b14ckyy/Kite-GC/pull/485
+[#489]: https://github.com/b14ckyy/Kite-GC/pull/489
