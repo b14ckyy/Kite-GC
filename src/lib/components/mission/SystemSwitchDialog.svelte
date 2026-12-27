@@ -37,7 +37,8 @@
           {$t('mission.systemSwitchConnectBody', { values: { from: systemLabel(req.from), to: systemLabel(req.to) } })}
         </p>
         <div class="switch-actions">
-          <button class="btn-switch-confirm" onclick={() => confirmSystemSwitch('clear')}>{$t('mission.systemSwitchConfirm')}</button>
+          <button class="btn-switch-keep" onclick={() => confirmSystemSwitch('keep')}>{$t('mission.switchKeep')}</button>
+          <button class="btn-switch-confirm" onclick={() => confirmSystemSwitch('clear')}>{$t('mission.switchClear')}</button>
           <button class="btn-switch-cancel" onclick={handleCancelSwitch}>{$t('mission.systemSwitchDisconnect')}</button>
         </div>
       {:else}

@@ -382,17 +382,20 @@ pub async fn mission_resolve_agl(
 }
 
 /// Export a *library* mission (given its canonical waypoints JSON) to a `.mission` file, without
-/// touching the loaded map mission. AGL waypoints are resolved to AMSL, like `mission_save_file`.
+/// touching the loaded map mission. AGL waypoints are resolved to AMSL, like `mission_save_file`; `home` is
+/// the entry's start point [lat, lon], written as <mwp> meta.
 #[tauri::command]
 pub async fn mission_save_file_from_json(
     path: String,
     waypoints_json: String,
+    home: Option<(f64, f64)>,
     terrain: State<'_, TerrainProvider>,
 ) -> Result<(), String> {
     let waypoints: Vec<Waypoint> = serde_json::from_str(&waypoints_json)
         .map_err(|e| format!("Invalid mission JSON: {e}"))?;
     let mission = Mission { waypoints, info: MissionInfo::default(), dirty: false, home: None };
-    let resolved = resolve_agl(&mission, &terrain).await?;
+    let mut resolved = resolve_agl(&mission, &terrain).await?;
+    resolved.home = home.map(|(lat, lon)| HomePt { lat, lon });
     let xml = mission_to_xml(&resolved);
     crate::user_file::with_write_path(&path, |p| std::fs::write(p, &xml).map_err(|e| format!("Failed to save: {e}")))
 }

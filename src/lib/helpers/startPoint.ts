@@ -14,18 +14,17 @@ export interface StartSeed {
   /** Set while a load runs and after a replay load (the flight start stands in): nothing is seeded. */
   held: boolean;
   home: HomePosition;
-  /** ArduPilot's first take-off with coordinates; it comes before the FC home. */
+  /** ArduPilot's first take-off with coordinates. */
   takeoff?: LatLon | null;
   firstLocated: LatLon | null;
 }
 
-/** Kept once set; seeded when unset from the take-off, the FC home or the first located item, never in a replay. */
+/** Kept once set; seeded when unset from the take-off, else the first located item, never in a replay. Never
+ *  from the FC home: a mission planned for another place with a vehicle on the bench would carry the bench. */
 export function nextStartPoint(cur: LatLon | null, s: StartSeed): LatLon | null {
   if (s.empty) return null;
   if (cur || s.held || (s.home.set && s.home.source === 'replay')) return cur;
-  if (s.takeoff) return s.takeoff;
-  if (s.home.set) return { lat: s.home.lat, lon: s.home.lon };
-  return s.firstLocated;
+  return s.takeoff ?? s.firstLocated;
 }
 
 /** `vehicle`: a validated position while connected and before the FC reports home. */
