@@ -38,6 +38,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       the planner (or the other way round) no longer asks to clear it or disconnect, like the manual switch. [#PRNUM]
     - **ArduPilot take-offs are shown where they happen** — ArduPilot ignores a take-off's position, so it
       marks your planned launch spot offline, sits under the aircraft when connected and at home once armed. See [Take-off and start point on ArduPilot and PX4](guides/missions.md#take-off-and-start-point-on-ardupilot-and-px4). [#462]
+    - **PX4: a warning when the mission lacks a required take-off or landing** — a PX4 plane or VTOL does not
+      arm for a mission without a landing by default. The mission panel says so while such an aircraft is
+      connected. See [Missions](guides/missions.md#take-off-and-start-point-on-ardupilot-and-px4). [#PRNUM]
 
     **Fixed**
 

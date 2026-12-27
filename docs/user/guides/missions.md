@@ -91,6 +91,11 @@ takes the place of the start point, and Kite reminds you to check where it sits.
 position**: a take-off or waypoint at 0°/0°, as some ground stations save it, is shown at 0°/0° and the
 mission panel warns about it, because PX4 would fly there. Give it coordinates in the waypoint editor.
 
+**PX4 can require a take-off or a landing.** By default a PX4 plane or VTOL does not arm in Mission mode
+for a mission without a landing item (its parameter `MIS_TKO_LAND_REQ`); an RTL or a loiter at the end does
+not count. While such an aircraft is connected, the mission panel warns when the mission on the map lacks
+what that parameter asks for. Nothing is blocked: the upload goes through either way.
+
 ## Altitudes
 
 Each waypoint has an altitude against a **reference**:
