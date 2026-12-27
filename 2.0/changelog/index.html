@@ -2610,6 +2610,8 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   keeps for the selected vehicle type, and a timed loiter has a direction instead. PX4 is unchanged. <a href="https://github.com/b14ckyy/Kite-GC/pull/473">#473</a></li>
 <li><strong>ArduPilot / PX4: Save to library while a download finishes</strong> — when a mission download ended with the
   save dialog still open, the saved entry stayed linked to the downloaded mission and the next save offered to overwrite it. <a href="https://github.com/b14ckyy/Kite-GC/pull/477">#477</a></li>
+<li><strong>ArduPilot / PX4: the replay of a recorded flight never showed its active waypoint</strong> — a flight recorded
+  over MAVLink stored no waypoint number, so there was nothing to highlight. New recordings carry it. <a href="https://github.com/b14ckyy/Kite-GC/pull/479">#479</a></li>
 </ul>
 <p><strong>Removed</strong></p>
 <ul>
