@@ -303,6 +303,7 @@ export function arduAddWp(wp: ArduWaypoint): void {
 export function arduRemoveWp(index: number): void {
   arduRecordUndo();
   arduSetEdited(get(arduMission).filter((_, i) => i !== index));
+  arduSelectedWpIndices.update((s) => new Set([...s].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
   arduSelectedWpIndex.update(i => (i >= index ? Math.max(-1, i - 1) : i));
 }
 

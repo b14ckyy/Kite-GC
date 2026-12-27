@@ -18,7 +18,7 @@
     WP_ACTION_LABELS, WP_ACTION_KEYS, WP_FLAG_FBH,
     tempEditWp, missionCount, activeMissionIndex, moveWaypointToMission, wpListPick,
   } from '$lib/stores/mission';
-  import { batchEdit, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
+  import { batchEditOpen, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { startReference, startMarker } from '$lib/stores/startPoint';
   import type { StartMarker } from '$lib/helpers/startPoint';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
@@ -915,8 +915,8 @@
   let batchSelKey = '';
   let batchIdx = -1;
   function placeBatchPopup() {
-    const r = get(batchEdit) && markerForIdx(batchIdx)?.getElement()?.getBoundingClientRect();
-    if (r) openBatchEdit({ left: r.left, right: r.right, top: r.top });
+    const r = batchEditOpen('inav') && markerForIdx(batchIdx)?.getElement()?.getBoundingClientRect();
+    if (r) openBatchEdit('inav', { left: r.left, right: r.right, top: r.top });
   }
   function syncBatchPopup() {
     const listPick = wpListPick.pending;
@@ -926,7 +926,7 @@
     const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
     if (!currentEditing || hidden || activeSurveyPattern.isActive || sel.length < 2) {
       batchSelKey = '';
-      if (get(batchEdit)) closeBatchEdit();
+      closeBatchEdit('inav');
       return;
     }
     const key = sel.join(',');
@@ -937,7 +937,7 @@
     if (!marker) return;
     if (listPick) map.panBy(map.latLngToContainerPoint(marker.getLatLng()).subtract(editorMarkerTarget(map)), { animate: true });
     const r = marker.getElement()?.getBoundingClientRect();
-    if (r) openBatchEdit({ left: r.left, right: r.right, top: r.top });
+    if (r) openBatchEdit('inav', { left: r.left, right: r.right, top: r.top });
   }
 
   function onMapClick(e: L.LeafletMouseEvent) {

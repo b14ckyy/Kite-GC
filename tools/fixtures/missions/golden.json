@@ -18122,6 +18122,12 @@
             ]
           ],
           [
+            "arduSelectedWpIndices",
+            [
+              1
+            ]
+          ],
+          [
             "arduSelectedWpIndex",
             1
           ]
@@ -18135,7 +18141,7 @@
           },
           "arduSelectedWpIndex": 1,
           "arduSelectedWpIndices": [
-            2
+            1
           ],
           "mission": [
             "16/3 0,0,0,0 -353609000,1491651000,80",
@@ -18164,7 +18170,7 @@
           },
           "arduSelectedWpIndex": 1,
           "arduSelectedWpIndices": [
-            2
+            1
           ],
           "mission": [
             "16/3 0,0,0,0 -353615000,1491645000,50",
@@ -18203,6 +18209,10 @@
             ]
           ],
           [
+            "arduSelectedWpIndices",
+            []
+          ],
+          [
             "arduSelectedWpIndex",
             0
           ]
@@ -18215,9 +18225,7 @@
             "lon": 149.164
           },
           "arduSelectedWpIndex": 0,
-          "arduSelectedWpIndices": [
-            2
-          ],
+          "arduSelectedWpIndices": [],
           "mission": [
             "16/3 0,0,0,0 -353612000,1491648000,50",
             "16/3 0,0,0,0 -353614000,1491646000,50",

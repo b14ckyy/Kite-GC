@@ -1718,7 +1718,8 @@
     "mixedAltWarn": "Absolute Höhenänderung erfordert einheitlichen Höhenmodus.",
     "frameHint": "Höhenrahmen (gilt für alle Selektierten)",
     "mixedFrameWarn": "Absolute Höhenänderung erfordert einheitlichen Höhenrahmen.",
-    "addAction": "Aktion hinzufügen"
+    "addAction": "Aktion hinzufügen",
+    "mixed": "Gemischt"
   },
   "map": {
     "headingUp": "Zu Kurs-oben-Ansicht wechseln",

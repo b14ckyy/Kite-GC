@@ -61,7 +61,6 @@
   import BatchEditPopup from "$lib/components/mission/BatchEditPopup.svelte";
   import ArduBatchEditPopup from "$lib/components/mission/ArduBatchEditPopup.svelte";
   import { closeBatchEdit } from "$lib/stores/batchEdit";
-  import { closeArduBatchEdit } from "$lib/stores/arduBatchEdit";
   import type { DialogButton, DialogOptions } from "$lib/components/ConfirmDialog.svelte";
   import Toolbar from "$lib/components/Toolbar.svelte";
   import RelayPanel from "$lib/components/RelayPanel.svelte";
@@ -204,7 +203,7 @@
   $effect(() => {
     const to3d = mapViewMode === '3d';
     untrack(() => {
-      closeBatchEdit(); closeArduBatchEdit();
+      closeBatchEdit();
       tempEditWp.set(null); arduTempEditWp.set(null);
       if (to3d) { editMode.set(false); arduEditMode.set(false); }
     });

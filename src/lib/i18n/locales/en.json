@@ -1718,7 +1718,8 @@
     "mixedAltWarn": "Absolute altitude change requires the same altitude mode.",
     "frameHint": "Altitude frame (applies to all selected)",
     "mixedFrameWarn": "Absolute altitude change requires the same altitude frame.",
-    "addAction": "Add action"
+    "addAction": "Add action",
+    "mixed": "Mixed"
   },
   "map": {
     "headingUp": "Switch to Heading-Up view",

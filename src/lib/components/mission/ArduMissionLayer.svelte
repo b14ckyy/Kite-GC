@@ -27,7 +27,7 @@
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     type ArduWaypoint, type MavFrame, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
-  import { arduBatchEdit, openArduBatchEdit, closeArduBatchEdit } from '$lib/stores/arduBatchEdit';
+  import { batchEditOpen, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
   import {
     CMD,
@@ -766,8 +766,8 @@
   let batchSelKey = '';
   let batchIdx = -1;
   function placeBatchPopup() {
-    const r = get(arduBatchEdit) && markerForIdx(batchIdx)?.getElement()?.getBoundingClientRect();
-    if (r) openArduBatchEdit({ left: r.left, right: r.right, top: r.top });
+    const r = batchEditOpen('ardu') && markerForIdx(batchIdx)?.getElement()?.getBoundingClientRect();
+    if (r) openBatchEdit('ardu', { left: r.left, right: r.right, top: r.top });
   }
   function syncBatchPopup() {
     const listPick = arduWpListPick.pending;
@@ -777,7 +777,7 @@
     const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
     if (!currentEditing || hidden || missionHidden() || activeSurveyPattern.isActive || sel.length < 2) {
       batchSelKey = '';
-      if (get(arduBatchEdit)) closeArduBatchEdit();
+      closeBatchEdit('ardu');
       return;
     }
     const key = sel.join(',');
@@ -788,7 +788,7 @@
     if (!marker) return;
     if (listPick) map.panBy(map.latLngToContainerPoint(marker.getLatLng()).subtract(editorMarkerTarget(map)), { animate: true });
     const r = marker.getElement()?.getBoundingClientRect();
-    if (r) openArduBatchEdit({ left: r.left, right: r.right, top: r.top });
+    if (r) openBatchEdit('ardu', { left: r.left, right: r.right, top: r.top });
   }
 
   function onMapClick(e: L.LeafletMouseEvent) {
