@@ -21,7 +21,8 @@ import { vehicles } from '$lib/stores/vehicles';
 import { allTelemetry } from '$lib/stores/telemetry';
 import { guidedModeFor } from '$lib/helpers/mavModes';
 import { notSentMessage } from '$lib/stores/missionTransfer';
-import { arduDropVehicleFcFlag, arduSetVehicleMission, detectVehicleClass, missionForUpload, withArduFcTransfer, type ArduWaypoint } from '$lib/stores/missionArdupilot';
+import { arduDropVehicleFcFlag, arduSetVehicleMission, detectVehicleClass, missionForUpload, resolvedForUpload, withArduFcTransfer, type ArduWaypoint } from '$lib/stores/missionArdupilot';
+import { arduPosContext } from '$lib/helpers/arduTakeoffAnchor';
 import { offsetWaypoints } from '$lib/helpers/missionGeo';
 import {
   type FleetModeIntent, type GroupCommandKind,
@@ -110,8 +111,10 @@ async function sendOne(kind: GroupCommandKind, v: VehicleSummary, p: GroupComman
       if (base.length === 0) throw new Error('No waypoints to upload');
       const plan = offsetWaypoints(base, (p.offsetM ?? 0) * pos, p.offsetBearingDeg ?? 0);
       // The wire copy: the record keeps the planner's values. Not `cls`: it falls back to copter, and a wrong
-      // class drops params the FC keeps.
-      const waypoints = missionForUpload(plan, sys === 'ardupilot' ? 'ardupilot' : 'px4', detectVehicleClass(v.fcVariant, v.mavType));
+      // class drops params the FC keeps. AGL items read the ground at this vehicle's copy.
+      const system = sys === 'ardupilot' ? 'ardupilot' : 'px4';
+      const resolved = await resolvedForUpload(plan, arduPosContext(system, plan, null));
+      const waypoints = missionForUpload(resolved, system, detectVehicleClass(v.fcVariant, v.mavType));
       // Mission protocol (not COMMAND_ACK): still one transfer per link at a time, which the per-link queue guarantees.
       await withArduFcTransfer(async () => {
         try {

@@ -17,7 +17,6 @@
     arduMissionFlags, arduMissionModified, uploadArduMissionToFc, clearArduFcMission,
     arduUndo, arduRedo, arduCanUndo, arduCanRedo,
     arduVehicleClass, setArduVehicleClass,
-    MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     serializeWaypointFile, arduFileHome, parseArduMissionFile,
     type ArduWaypoint,
     arduTempEditWp, arduWpListPick,
@@ -46,6 +45,9 @@
   import MissionPanelFrame, { type ListSelection, type TransferButtons } from './MissionPanelFrame.svelte';
   import WpRow, { type RowCtl } from './WpRow.svelte';
   import type { WpDetail } from './WpDetailCard.svelte';
+  import { arduRefLabel, isArduTerrainFrame } from '$lib/helpers/arduAltRef';
+  import { resolveArduAgl } from '$lib/helpers/arduAglResolve';
+  import { arduAglTerrainGaps } from '$lib/stores/arduMissionTerrain';
 
   let currentMission  = $state<ArduWaypoint[]>(get(arduMission));
   let currentSelIdx   = $state<number>(get(arduSelectedWpIndex));
@@ -118,6 +120,18 @@
   };
   const px4ReqGap = $derived(currentSystem === 'px4' && isMavlinkConnected ? px4RequirementUnmet($px4TakeoffLandReq, currentMission) : null);
 
+  // An AGL item without terrain data cannot be resolved for the FC or a `.waypoints` file.
+  const terrainGaps = $derived(new Set($arduAglTerrainGaps));
+  const terrainLocked = $derived($arduAglTerrainGaps.length > 0);
+  const terrainLockText = $derived(terrainLocked
+    ? `${$t('mission.noTerrainWp', { values: { number: String($arduAglTerrainGaps[0]) } })}\n${$t('mission.noTerrainLockMav')}`
+    : '');
+  // The firmware's terrain frame: Kite serves no terrain data to the FC.
+  const terrainFrameUsed = $derived(currentMission.some(isArduTerrainFrame));
+  const terrainFrameText = $derived(currentSystem === 'px4'
+    ? $t('arduMission.terrainFramePx4')
+    : `${$t('arduMission.terrainFrameArdu')}${currentVehicle === 'plane' ? ` ${$t('arduMission.terrainFramePlane')}` : ''}`);
+
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubConn(); unsubVehicle(); unsubSystem(); });
 
   async function handleSaveFile() {
@@ -127,10 +141,12 @@
         title: $t('mission.saveMissionTitle'),
         name: 'mission.waypoints',
         filters: [{ name: 'Waypoints', extensions: ['waypoints'] }],
-        write: (p) => {
+        write: async (p) => {
           const wps = get(arduMission);
+          const r = await resolveArduAgl(wps, posCtx);
+          if (r.missing != null) throw new Error($t('mission.noTerrainWp', { values: { number: String(r.missing) } }));
           written = wps;
-          return invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, arduFileHome(wps)) });
+          await invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(r.wps, arduFileHome(r.wps)) });
         },
       });
       if (!path) return;
@@ -225,7 +241,7 @@
     }
     setStatus('');
     try {
-      await uploadArduMissionToFc(wps, vehicleId);
+      await uploadArduMissionToFc(wps, vehicleId, posCtx);
     } catch (e) {
       setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
     }
@@ -256,18 +272,12 @@
   // Where the map shows each item (stats, list focus).
   const posCtx = $derived(arduPosContext(currentSystem, currentMission, $arduTakeoffAnchor, $arduTakeoffFallback, $arduClimbOut));
 
-  function frameLabel(frame: number): string {
-    if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
-    if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) return 'TRN';
-    return 'REL';
-  }
-
   // Time only when WP speeds are set (see helper).
   const stats = $derived(computeArduMissionStats(currentMission, posCtx));
 
   const units = $derived($settings.interface);
   function formatAltShort(wp: ArduWaypoint): string {
-    return cmdHasLocation(wp.command) ? `${arduAltShort(wp.alt, units)} ${frameLabel(wp.frame)}` : '—';
+    return cmdHasLocation(wp.command) ? `${arduAltShort(wp.alt, units)} ${arduRefLabel(wp)}` : '—';
   }
 
   /** Catalog-driven one-line param summary (enum labels / value+unit; non-zero numbers only). */
@@ -289,7 +299,7 @@
 
   const transfer = $derived<TransferButtons>({
     download: { disabled: !isMavlinkConnected, title: isMavlinkConnected ? '' : $t('mission.notConnected'), onclick: handleFcDownload },
-    upload: { disabled: !isMavlinkConnected, title: isMavlinkConnected ? '' : $t('mission.notConnected'), onclick: handleFcUpload },
+    upload: { disabled: !isMavlinkConnected || terrainLocked, title: !isMavlinkConnected ? $t('mission.notConnected') : terrainLockText, onclick: handleFcUpload },
     clear: { disabled: !isMavlinkConnected || px4ClearLocked, title: fcClearTitle, onclick: handleFcClear },
   });
 
@@ -331,6 +341,7 @@
   {#if px4ItemAtZero}<div class="top-warn">{$t('arduMission.itemAtZero')}</div>{/if}
   {#if invalidCount > 0}<div class="top-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
   {#if px4ReqGap}<div class="top-warn">⚠ {$t(PX4_REQ_KEY[px4ReqGap])}</div>{/if}
+  {#if terrainFrameUsed}<div class="top-warn">⚠ {terrainFrameText}</div>{/if}
 {/snippet}
 
 {#snippet rows(ctl: RowCtl)}
@@ -339,7 +350,7 @@
       <WpRow idx={g.anchorIdx} {ctl} selected={currentSel.has(g.anchorIdx)}
         badge={String(g.anchorIdx + 1)} type={cmdShort(g.anchor.command)}
         typeWarn={cmdInvalid(g.anchor.command) ? $t('arduMission.cmdInvalidForVehicle') : ''}
-        alt={formatAltShort(g.anchor)} param={paramSummary(g.anchor)} />
+        alt={formatAltShort(g.anchor)} altWarn={terrainGaps.has(g.anchorIdx + 1)} param={paramSummary(g.anchor)} />
     {/if}
     {#each g.modifiers as m}
       <WpRow idx={m.idx} {ctl} selected={currentSel.has(m.idx)} kind="ardu-mod"
@@ -348,6 +359,10 @@
         alt="—" param={paramSummary(m.wp)} />
     {/each}
   {/each}
+{/snippet}
+
+{#snippet lockNotes()}
+  {#if terrainLocked}<div class="terrain-lock">{terrainLockText}</div>{/if}
 {/snippet}
 
 <MissionPanelFrame bind:this={frame}
@@ -362,9 +377,10 @@
   {detail} {transfer}
   libraryDisabled={currentMission.length === 0} onsavelibrary={handleSaveToLibrary}
   onopenfile={handleOpenFile} onsavefile={handleSaveFile}
+  saveFileDisabled={terrainLocked} saveFileTitle={terrainLockText}
   {stats}
   summary={currentMission.length > 0 ? { label: $t('mission.summaryCount', { values: { count: currentMission.length } }), modified: $arduMissionModified, flags: $arduMissionFlags } : null}
-  {toolbarEnd} {notices} {rows} />
+  {toolbarEnd} {notices} {rows} {lockNotes} />
 
 <style>
   /* Vehicle-class dropdown — matches the framework form-control height (28px). */
@@ -380,6 +396,7 @@
   }
   .ap-vehicle-select:disabled { opacity: 0.55; cursor: not-allowed; color: #f39c12; }
 
+  .terrain-lock { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; white-space: pre-line; }
   /* Same look as the INAV panel's geozone warnings above its list. */
   .top-warn { padding: 4px 8px; font-size: 11.5px; font-weight: 600; border-radius: 4px; margin-bottom: 4px; background: rgba(245, 166, 35, 0.16); color: #f5a623; border: 1px solid rgba(245, 166, 35, 0.45); }
 </style>

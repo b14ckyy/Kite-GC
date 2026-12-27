@@ -16,6 +16,7 @@ import {
 import { arduMissionKey, arduPlannerKey, px4BareKey } from '$lib/helpers/arduStoredForm';
 import { isFlightPathWp } from '$lib/helpers/missionGeometry';
 import type { ArduWaypoint } from '$lib/helpers/arduMissionTypes';
+import { hasArduAgl } from '$lib/helpers/arduAltRef';
 
 export type { MissionMetadata };
 
@@ -50,15 +51,16 @@ export async function missionContentHash(wps: Waypoint[]): Promise<string> {
   return sha256Hex(hashWaypoints(resolved));
 }
 
-/** Entries under an older hash rule (INAV: AGL form; ArduPilot / PX4: planner values; PX4: no system prefix) are
+/** Entries under an older hash rule (AGL form; ArduPilot / PX4: planner values; PX4: no system prefix) are
  *  re-hashed; one whose new hash another entry holds keeps its old one and is tried again next run. A row in
  *  `imported` (just added by a `.kflight` import) is merged into that entry instead. */
 export async function rehashLibraryMissions(dbPath: string, imported?: ReadonlySet<number>): Promise<void> {
   // Oldest first, imported rows last (they carry the file's date): of two entries that end up with one hash,
-  // the library's own takes it. ArduPilot / PX4 before INAV: theirs is computed at once, an INAV row may wait
-  // for a terrain tile, and a save in between would not find a row still under its old hash.
+  // the library's own takes it. Rows without terrain lookups first: an INAV or AGL row may wait for a terrain
+  // tile, and a save in between would not find a row still under its old hash.
   const rows = (await missionDbList(dbPath)).reverse();
-  const rank = (m: { id: number; format: string }) => (m.format === 'inav' ? 2 : 0) + (imported?.has(m.id) ? 1 : 0);
+  const waits = (m: { format: string; waypoints_json: string }) => m.format === 'inav' || m.waypoints_json.includes('"agl":true');
+  const rank = (m: { id: number; format: string; waypoints_json: string }) => (waits(m) ? 2 : 0) + (imported?.has(m.id) ? 1 : 0);
   for (const m of rows.sort((a, b) => rank(a) - rank(b))) {
     if (m.format !== 'inav' && m.format !== 'ardupilot' && m.format !== 'px4') continue;
     let wps: unknown;
@@ -69,9 +71,10 @@ export async function rehashLibraryMissions(dbPath: string, imported?: ReadonlyS
     }
     if (!Array.isArray(wps)) continue;
     try {
+      const home = m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null;
       const hash = m.format === 'inav'
         ? await inavRehash(wps, m.content_hash)
-        : await arduRehash(wps, m.content_hash, m.format, m.vehicle_class);
+        : await arduRehash(wps, m.content_hash, m.format, m.vehicle_class, home);
       if (!hash || (await missionDbSetHash(m.id, hash, m.content_hash, dbPath))) continue;
       const holder = imported?.has(m.id) ? await missionDbFindByHash(hash, dbPath) : null;
       if (holder && holder.id !== m.id && holder.format === m.format) {
@@ -91,7 +94,17 @@ async function inavRehash(wps: Waypoint[], current: string): Promise<string | nu
   return hash !== current ? hash : null;
 }
 
-async function arduRehash(wps: ArduWaypoint[], current: string, format: string, cls: string | null): Promise<string | null> {
+/** An AGL row hashed without terrain is resolved once the terrain is there, like an INAV one. */
+async function arduRehash(
+  wps: ArduWaypoint[], current: string, format: string, cls: string | null, home: { lat: number; lon: number } | null,
+): Promise<string | null> {
+  if (hasArduAgl(wps)) {
+    if (current !== (await sha256Hex(arduMissionKey(wps, format, cls)))) return null;
+    // Imported here: that helper imports this one.
+    const { arduMissionContentHash } = await import('$lib/helpers/missionLibraryArdu');
+    const hash = await arduMissionContentHash(wps, format, cls, home);
+    return hash !== current ? hash : null;
+  }
   const old = current === (await sha256Hex(arduPlannerKey(wps)))
     || (format === 'px4' && current === (await sha256Hex(px4BareKey(wps))));
   if (!old) return null;

@@ -24,8 +24,8 @@
     arduUpdateWp, arduRemoveWp, arduAddWp, arduReplaceWps, arduTranslateWps, arduLaunchPoint,
     groupArduMission, groupEndIndex, moveArduGroup, type ArduGroup,
     MAV_CMD_NAV_WAYPOINT,
-    MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    type ArduWaypoint, type MavFrame, arduTempEditWp, arduWpListPick,
+    MAV_FRAME_GLOBAL_RELATIVE_ALT,
+    type ArduWaypoint, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
   import { batchEditOpen, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
@@ -56,6 +56,9 @@
   import { startMarker, arduClimbOut } from '$lib/stores/startPoint';
   import type { StartMarker } from '$lib/helpers/startPoint';
   import { convertArduAltM } from '$lib/helpers/altConvert';
+  import { arduAltRef, arduRefLabel, withArduRef } from '$lib/helpers/arduAltRef';
+  import { arduHasGround, nextArduRefChecked } from '$lib/helpers/arduAglResolve';
+  import { arduAglTerrainGaps } from '$lib/stores/arduMissionTerrain';
   import { arduPosContext, arduMarkerPos, arduPosSource, isClimbOutTakeoff, locatedAtZero, type ArduPosContext, type ClimbOutInput, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
 
   interface Props { map: L.Map; }
@@ -103,6 +106,13 @@
   }
   // Subscribed down here: the store calls back at once, and that needs the marker map.
   const unsubActiveWp = activeWpNumber.subscribe(v => { currentActiveWp = v; markActiveWp(); });
+
+  // AGL items without terrain data get a ring, toggled in place like the active waypoint.
+  let noTerrainItems = new Set<number>();
+  function markNoTerrain() {
+    for (const [i, marker] of markersByIdx) marker.getElement()?.classList.toggle('mission-wp-noterrain', noTerrainItems.has(i + 1));
+  }
+  const unsubNoTerrain = arduAglTerrainGaps.subscribe(v => { noTerrainItems = new Set(v); markNoTerrain(); });
   // Shared editor-popup lifecycle (content-signature redraw guard lives in the framework module).
   const popupState = newPopupState();
   // Which "Advanced" param sections are expanded, keyed per section ('primary' / 'mod-<idx>'). Persisted
@@ -171,7 +181,7 @@
 
   /** Speed is no per-WP field in ArduPilot (DO_CHANGE_SPEED), so the edit-mode label leads with altitude. */
   function arduParamLabelHtml(wp: ArduWaypoint, vehicle: VehicleClass): string {
-    const lines = [`${arduAltShort(wp.alt, units)} ${frameLabel(wp.frame)}`];
+    const lines = [`${arduAltShort(wp.alt, units)} ${arduRefLabel(wp)}`];
     const params = cmdParams(wp.command, firmware, vehicle);
     if (params) {
       const vals = [wp.param1, wp.param2, wp.param3, wp.param4];
@@ -193,18 +203,6 @@
       icon: L.divIcon({ className: 'wp-param-label-wrapper', html, iconSize: [1, 1], iconAnchor: [-12, 10] }),
       interactive: false,
     });
-  }
-
-  function frameLabel(frame: MavFrame): string {
-    if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
-    if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) return 'TRN';
-    return 'REL';
-  }
-
-  function nextFrame(frame: MavFrame): MavFrame {
-    if (frame === MAV_FRAME_GLOBAL_RELATIVE_ALT) return MAV_FRAME_GLOBAL;
-    if (frame === MAV_FRAME_GLOBAL) return MAV_FRAME_GLOBAL_TERRAIN_ALT;
-    return MAV_FRAME_GLOBAL_RELATIVE_ALT;
   }
 
   // ── Catalog-driven editor HTML ──────────────────────────────────────
@@ -292,8 +290,9 @@
 
     if (def?.specifiesCoordinate) {
       html += `<div class="wpe-row"><label>${$t('missionLayer.alt')}</label>`
-        + numInputHtml('data-field="alt"', displayKind(wp.alt, 'altitude', units, 0), { step: 1, min: 0, decimals: 0, unit: convertAltitude(0, units.altitudeUnit).unit })
-        + `<button data-field="frameToggle" class="wpe-toggle">${frameLabel(wp.frame)}</button></div>`;
+        // Negative is a waypoint below home (a launch from a hill); a take-off at or below 0 is never flown.
+        + numInputHtml('data-field="alt"', displayKind(wp.alt, 'altitude', units, 0), { step: 1, min: def.isTakeoff ? 1 : undefined, decimals: 0, unit: convertAltitude(0, units.altitudeUnit).unit })
+        + `<button data-field="frameToggle" class="wpe-toggle">${arduRefLabel(wp)}</button></div>`;
       // ArduPilot ignores a take-off's coordinates: no fields. PX4 flies to them, 0/0 too.
       if (!def.isTakeoff || currentSystem !== 'ardupilot') {
         const latDeg = (wp.lat / 1e7).toFixed(7);
@@ -357,16 +356,38 @@
     if (temp) arduTempEditWp.set(i);
   }
 
+  /** The toggle says why AGL is missing from its cycle, and shows an AGL altitude that cannot be resolved. */
+  function flagRefToggle(btn: HTMLButtonElement | null, idx: number) {
+    const wps = get(arduMission);
+    const w = wps[idx];
+    if (!btn || !w || cmdIsTakeoff(w.command)) return;
+    const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
+    void arduHasGround(wps, idx, ctx).then((ok) => {
+      if (ok) return;
+      btn.title = $t('missionLayer.aglNoTerrain');
+      if (arduAltRef(w) === 'agl') btn.classList.add('wpe-toggle-warn');
+    });
+  }
+
   function attachGroupEditorEvents(popup: L.Popup, group: ArduGroup) {
     const el = popup.getElement();
     if (!el) return;
     const idx = group.anchorIdx;
     const wp = () => get(arduMission)[idx];
 
-    (el.querySelector('select[data-field="cmdType"]') as HTMLSelectElement | null)?.addEventListener('change', (e) => {
+    (el.querySelector('select[data-field="cmdType"]') as HTMLSelectElement | null)?.addEventListener('change', async (e) => {
       const newCmd = Number((e.target as HTMLSelectElement).value);
-      const cur = wp(); if (!cur) return;
-      arduUpdateWp(idx, { ...cur, command: newCmd, ...cmdDefaultParams(newCmd, firmware, currentVehicle) });
+      const wps = get(arduMission);
+      const cur = wps[idx]; if (!cur) return;
+      let next: ArduWaypoint = { ...cur, command: newCmd, ...cmdDefaultParams(newCmd, firmware, currentVehicle) };
+      // A take-off is never above the ground at the item: it goes to REL, at the same height where the terrain allows.
+      const ref = arduAltRef(cur);
+      if (cmdIsTakeoff(newCmd) && (ref === 'agl' || ref === 'trn')) {
+        const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
+        next = withArduRef(next, 'rel', (await convertArduAltM(wps, idx, 'rel', ctx)) ?? cur.alt);
+        if (wp() !== cur) return;
+      }
+      arduUpdateWp(idx, next);
     });
 
     (el.querySelector('input[data-field="alt"]') as HTMLInputElement | null)?.addEventListener('change', (e) => {
@@ -375,16 +396,18 @@
     });
 
     // Keeps the height: without a ground reference the number stays, as on INAV.
-    (el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null)?.addEventListener('click', async () => {
+    const refToggle = el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null;
+    refToggle?.addEventListener('click', async () => {
       const wps = get(arduMission);
       const cur = wps[idx]; if (!cur) return;
-      const frame = nextFrame(cur.frame);
       const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
-      const alt = (await convertArduAltM(wps, idx, frame, ctx)) ?? cur.alt;
+      const ref = await nextArduRefChecked(wps, [idx], arduAltRef(cur), firmware, ctx);
+      const alt = (await convertArduAltM(wps, idx, ref, ctx)) ?? cur.alt;
       // Changed while the elevations were read: the converted number is stale.
       if (wp() !== cur) return;
-      arduUpdateWp(idx, { ...cur, frame, alt });
+      arduUpdateWp(idx, withArduRef(cur, ref, alt));
     });
+    flagRefToggle(refToggle, idx);
 
     const latInput = el.querySelector('input[data-field="lat"]') as HTMLInputElement | null;
     const lonInput = el.querySelector('input[data-field="lon"]') as HTMLInputElement | null;
@@ -734,6 +757,7 @@
       }
     }
     anchorBound.fp = fpPositions;
+    markNoTerrain();
     // Planned start → first location (orange dashed, as on INAV).
     if (currentStartMarker && fpPositions.length > 0) {
       L.polyline([[currentStartMarker.lat, currentStartMarker.lon], fpPositions[0]], { color: '#f39c12', weight: 2, opacity: 0.7, dashArray: '6 5' })
@@ -842,7 +866,7 @@
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubSystem(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubClimbOut(); unsubShowMission(); unsubReplayActive();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubNoTerrain(); unsubSystem(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubClimbOut(); unsubShowMission(); unsubReplayActive();
     if (launchMarker) map.removeLayer(launchMarker);
     map.off('click', onMapClick);
     map.off('move zoomend', placeBatchPopup);

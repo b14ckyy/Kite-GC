@@ -16,14 +16,24 @@ import {
 import { sha256Hex, type MissionStats } from './missionLibrary';
 import { computeRouteMetadata, computeRouteStats, metadataColumns, simulateRoute, type MissionMetadata, type RouteCommand } from './missionRoute';
 import { CMD } from '$lib/helpers/arduCommandCatalog';
-import { arduLibraryPosContext, arduRoutePath, arduRoutePos, type ArduPosContext } from '$lib/helpers/arduTakeoffAnchor';
+import { arduLibraryPosContext, arduRoutePath, arduRoutePos, type ArduPosContext, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { arduMissionKey } from './arduStoredForm';
+import { hasArduAgl } from './arduAltRef';
+import { resolveArduAgl } from './arduAglResolve';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
 
 /** The DB `content_hash`. `format` is the DB column ('ardupilot' | 'px4'); the class picks ArduPilot's
- *  WAYPOINT layout (null = unknown). */
-export function arduMissionContentHash(wps: ArduWaypoint[], format: string, vehicleClass: string | null): Promise<string> {
-  return sha256Hex(arduMissionKey(wps, format, vehicleClass));
+ *  WAYPOINT layout (null = unknown). AGL items are resolved as the upload sends them, placed by the row's start
+ *  point `home`; without terrain the AGL form is hashed and `rehashLibraryMissions` fixes it later (INAV's rule). */
+export async function arduMissionContentHash(
+  wps: ArduWaypoint[], format: string, vehicleClass: string | null, home: LatLon | null = null,
+): Promise<string> {
+  let form = wps;
+  if (hasArduAgl(wps)) {
+    const r = await resolveArduAgl(wps, arduLibraryPosContext(format, wps, home, vehicleClass));
+    if (r.missing == null) form = r.wps;
+  }
+  return sha256Hex(arduMissionKey(form, format, vehicleClass));
 }
 
 export async function findArduLibraryMissionId(
@@ -113,7 +123,7 @@ export async function buildArduMissionInput(
   const vehicleClass = opts.vehicleClass !== undefined ? opts.vehicleClass : editorVehicleClass(format);
   const m = computeArduMissionMetadata(wps, arduLibraryPosContext(format, wps, opts.home ?? null, vehicleClass));
   return {
-    content_hash: await arduMissionContentHash(wps, format, vehicleClass),
+    content_hash: await arduMissionContentHash(wps, format, vehicleClass, opts.home ?? null),
     name: opts.name ?? '',
     format,
     waypoints_json: JSON.stringify(wps),

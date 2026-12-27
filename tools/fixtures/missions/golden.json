@@ -1,4 +1,1098 @@
 {
+  "(ardu-agl)": {
+    "applyArduAgl": {
+      "all": {
+        "missing": null,
+        "wps": [
+          {
+            "alt": 30,
+            "autocontinue": true,
+            "command": 22,
+            "frame": 3,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 650,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 0,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 60,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 680.5,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 0,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 0,
+            "autocontinue": true,
+            "command": 178,
+            "frame": 3,
+            "lat": 0,
+            "lon": 0,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 630,
+            "autocontinue": true,
+            "command": 19,
+            "frame": 0,
+            "lat": 0,
+            "lon": 0,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 80,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 0,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
+        ]
+      },
+      "oneMissing": {
+        "missing": 4,
+        "wps": [
+          {
+            "alt": 30,
+            "autocontinue": true,
+            "command": 22,
+            "frame": 3,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "agl": true,
+            "alt": 50,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 60,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "agl": true,
+            "alt": 70.004,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 0,
+            "autocontinue": true,
+            "command": 178,
+            "frame": 3,
+            "lat": 0,
+            "lon": 0,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "agl": true,
+            "alt": 40,
+            "autocontinue": true,
+            "command": 19,
+            "frame": 10,
+            "lat": 0,
+            "lon": 0,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 80,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 0,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
+        ]
+      }
+    },
+    "arduAglGaps": {
+      "mission": [],
+      "noGround": [
+        2
+      ]
+    },
+    "arduAglPoints": {
+      "ardupilot": [
+        {
+          "at": {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          "i": 1
+        },
+        {
+          "at": {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          "i": 3
+        },
+        {
+          "at": {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          "i": 5
+        }
+      ],
+      "px4": [
+        {
+          "at": {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          "i": 1
+        },
+        {
+          "at": {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          "i": 3
+        },
+        {
+          "at": null,
+          "i": 5
+        }
+      ]
+    },
+    "arduAltRef": {
+      "16/0/false": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "16/0/true": [
+        "agl",
+        "AGL",
+        2
+      ],
+      "16/0/undefined": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "16/10/false": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "16/10/true": [
+        "agl",
+        "AGL",
+        2
+      ],
+      "16/10/undefined": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "16/11/false": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "16/11/true": [
+        "agl",
+        "AGL",
+        2
+      ],
+      "16/11/undefined": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "16/2/false": [
+        "rel",
+        "REL",
+        0
+      ],
+      "16/2/true": [
+        "agl",
+        "AGL",
+        2
+      ],
+      "16/2/undefined": [
+        "rel",
+        "REL",
+        0
+      ],
+      "16/3/false": [
+        "rel",
+        "REL",
+        0
+      ],
+      "16/3/true": [
+        "agl",
+        "AGL",
+        2
+      ],
+      "16/3/undefined": [
+        "rel",
+        "REL",
+        0
+      ],
+      "16/5/false": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "16/5/true": [
+        "agl",
+        "AGL",
+        2
+      ],
+      "16/5/undefined": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "16/6/false": [
+        "rel",
+        "REL",
+        0
+      ],
+      "16/6/true": [
+        "agl",
+        "AGL",
+        2
+      ],
+      "16/6/undefined": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/0/false": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "178/0/true": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "178/0/undefined": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "178/10/false": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "178/10/true": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "178/10/undefined": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "178/11/false": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "178/11/true": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "178/11/undefined": [
+        "trn",
+        "TRN",
+        2
+      ],
+      "178/2/false": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/2/true": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/2/undefined": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/3/false": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/3/true": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/3/undefined": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/5/false": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "178/5/true": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "178/5/undefined": [
+        "amsl",
+        "AMSL",
+        1
+      ],
+      "178/6/false": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/6/true": [
+        "rel",
+        "REL",
+        0
+      ],
+      "178/6/undefined": [
+        "rel",
+        "REL",
+        0
+      ]
+    },
+    "arduTerrainInput": [
+      [
+        1,
+        3000,
+        0
+      ],
+      [
+        1,
+        5000,
+        2
+      ],
+      [
+        1,
+        6000,
+        2
+      ],
+      [
+        1,
+        7000,
+        2
+      ],
+      [
+        3,
+        4000,
+        2
+      ],
+      [
+        1,
+        8000,
+        1
+      ]
+    ],
+    "arduToInavIndexed": [
+      [
+        1,
+        3000,
+        0
+      ],
+      [
+        1,
+        5000,
+        2
+      ],
+      [
+        1,
+        6000,
+        2
+      ],
+      [
+        1,
+        7000,
+        2
+      ],
+      [
+        3,
+        4000,
+        2
+      ],
+      [
+        1,
+        8000,
+        1
+      ]
+    ],
+    "arduWpDetailLines": [
+      [
+        "mission.alt | 30m REL",
+        "Min Pitch | 0 deg"
+      ],
+      [
+        "mission.lat | -35.362500",
+        "mission.lon | 149.164500",
+        "mission.alt | 50m AGL",
+        "Acceptance | 0 m",
+        "Pass Radius | 0 m"
+      ],
+      [
+        "mission.lat | -35.361800",
+        "mission.lon | 149.165200",
+        "mission.alt | 60m TRN",
+        "Acceptance | 0 m",
+        "Pass Radius | 0 m"
+      ],
+      [
+        "mission.lat | -35.361800",
+        "mission.lon | 149.165200",
+        "mission.alt | 70m AGL",
+        "Acceptance | 0 m",
+        "Pass Radius | 0 m"
+      ],
+      [
+        "Speed Type | Airspeed",
+        "Speed | 0 m/s",
+        "Throttle | 0 %"
+      ],
+      [
+        "mission.lat | 0.000000",
+        "mission.lon | 0.000000",
+        "mission.alt | 40m AGL",
+        "Time | 0 s",
+        "Direction | Clockwise",
+        "Exit | Loiter center"
+      ],
+      [
+        "mission.lat | -35.362500",
+        "mission.lon | 149.164500",
+        "mission.alt | 80m AMSL",
+        "Acceptance | 0 m",
+        "Pass Radius | 0 m"
+      ]
+    ],
+    "hasArduAgl": {
+      "aglOnDoItem": false,
+      "mission": true,
+      "noAgl": false
+    },
+    "hashWithoutTerrain": true,
+    "identity": {
+      "aglDiffersFromTrn": true,
+      "buildArduMissionInput": true,
+      "contentText": {
+        "agl": "QGC WPL 110\n0\t1\t10\t16\t0.000000\t0.000000\t0.000000\t0.000000\t-35.36250000\t149.16450000\t50.000\t1\nagl [0]\n",
+        "trn": "QGC WPL 110\n0\t1\t10\t16\t0.000000\t0.000000\t0.000000\t0.000000\t-35.36250000\t149.16450000\t50.000\t1\n"
+      },
+      "downloadMatchesEntry": {
+        "ardupilot": true,
+        "px4": true
+      },
+      "keyResolved": "[[22,3,0,0,0,0,-353625000,1491645000,30],[16,0,0,0,0,0,-353625000,1491645000,631],[16,10,0,0,0,0,-353618000,1491652000,60],[16,0,0,0,0,0,-353618000,1491652000,650.3],[178,0,0,0,0,0,0,0,0],[19,0,0,0,1,0,0,0,620.3],[16,0,0,0,0,0,-353625000,1491645000,80]]",
+      "keyUnresolved": {
+        "ardupilot": "[[22,3,0,0,0,0,-353625000,1491645000,30],[16,10,0,0,0,0,-353625000,1491645000,50],[16,10,0,0,0,0,-353618000,1491652000,60],[16,10,0,0,0,0,-353618000,1491652000,70],[178,0,0,0,0,0,0,0,0],[19,10,0,0,1,0,0,0,40],[16,0,0,0,0,0,-353625000,1491645000,80]]|agl:[1,3,5]",
+        "px4": "px4:[[22,3,0,0,0,0,-353625000,1491645000,30],[16,10,0,0,0,0,-353625000,1491645000,50],[16,10,0,0,0,0,-353618000,1491652000,60],[16,10,0,0,0,0,-353618000,1491652000,70.00399780273438],[178,2,0,0,0,0,0,0,0],[19,10,0,0,0,0,0,0,40],[16,0,0,0,0,0,-353625000,1491645000,80]]|agl:[1,3,5]"
+      }
+    },
+    "nextArduRef": {
+      "ardupilot/item": [
+        [
+          "rel",
+          "amsl"
+        ],
+        [
+          "amsl",
+          "agl"
+        ],
+        [
+          "agl",
+          "trn"
+        ],
+        [
+          "trn",
+          "rel"
+        ]
+      ],
+      "ardupilot/takeoff": [
+        [
+          "rel",
+          "amsl"
+        ],
+        [
+          "amsl",
+          "rel"
+        ],
+        [
+          "agl",
+          "rel"
+        ],
+        [
+          "trn",
+          "rel"
+        ]
+      ],
+      "px4/item": [
+        [
+          "rel",
+          "amsl"
+        ],
+        [
+          "amsl",
+          "agl"
+        ],
+        [
+          "agl",
+          "rel"
+        ],
+        [
+          "trn",
+          "rel"
+        ]
+      ],
+      "px4/takeoff": [
+        [
+          "rel",
+          "amsl"
+        ],
+        [
+          "amsl",
+          "rel"
+        ],
+        [
+          "agl",
+          "rel"
+        ],
+        [
+          "trn",
+          "rel"
+        ]
+      ]
+    },
+    "nextArduRefChecked": {
+      "amsl with ground, ardupilot": "agl",
+      "amsl without ground, ardupilot": "trn",
+      "amsl without ground, px4": "rel",
+      "selection with a take-off": "rel"
+    },
+    "resolveArduAgl": {
+      "ardupilot": {
+        "missing": null,
+        "wps": [
+          {
+            "alt": 30,
+            "autocontinue": true,
+            "command": 22,
+            "frame": 3,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 631,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 0,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 60,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 650.3,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 0,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 0,
+            "autocontinue": true,
+            "command": 178,
+            "frame": 3,
+            "lat": 0,
+            "lon": 0,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 620.3,
+            "autocontinue": true,
+            "command": 19,
+            "frame": 0,
+            "lat": 0,
+            "lon": 0,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 80,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 0,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
+        ]
+      },
+      "noAgl": {
+        "missing": null,
+        "wps": [
+          {
+            "alt": 50,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 3,
+            "lat": -353612000,
+            "lon": 1491660000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
+        ]
+      },
+      "noGround": {
+        "missing": 2,
+        "wps": [
+          {
+            "alt": 30,
+            "autocontinue": true,
+            "command": 22,
+            "frame": 3,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "agl": true,
+            "alt": 50,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353612000,
+            "lon": 1491660000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "agl": true,
+            "alt": 60,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
+        ]
+      },
+      "px4": {
+        "missing": 6,
+        "wps": [
+          {
+            "alt": 30,
+            "autocontinue": true,
+            "command": 22,
+            "frame": 3,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "agl": true,
+            "alt": 50,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 60,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "agl": true,
+            "alt": 70.004,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 10,
+            "lat": -353618000,
+            "lon": 1491652000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 0,
+            "autocontinue": true,
+            "command": 178,
+            "frame": 3,
+            "lat": 0,
+            "lon": 0,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "agl": true,
+            "alt": 40,
+            "autocontinue": true,
+            "command": 19,
+            "frame": 10,
+            "lat": 0,
+            "lon": 0,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          },
+          {
+            "alt": 80,
+            "autocontinue": true,
+            "command": 16,
+            "frame": 0,
+            "lat": -353625000,
+            "lon": 1491645000,
+            "param1": 0,
+            "param2": 0,
+            "param3": 0,
+            "param4": 0
+          }
+        ]
+      }
+    },
+    "wire": {
+      "ardupilot": [
+        [
+          22,
+          3,
+          0,
+          0,
+          0,
+          0,
+          -353625000,
+          1491645000,
+          30
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -353625000,
+          1491645000,
+          631
+        ],
+        [
+          16,
+          10,
+          0,
+          0,
+          0,
+          0,
+          -353618000,
+          1491652000,
+          60
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -353618000,
+          1491652000,
+          650.299987793
+        ],
+        [
+          178,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          19,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          620.299987793
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -353625000,
+          1491645000,
+          80
+        ]
+      ],
+      "file": "QGC WPL 110\n0\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t1\n1\t0\t3\t22\t0.000000\t0.000000\t0.000000\t0.000000\t-35.36250000\t149.16450000\t30.000\t1\n2\t0\t0\t16\t0.000000\t0.000000\t0.000000\t0.000000\t-35.36250000\t149.16450000\t631.000\t1\n3\t0\t10\t16\t0.000000\t0.000000\t0.000000\t0.000000\t-35.36180000\t149.16520000\t60.000\t1\n4\t0\t0\t16\t0.000000\t0.000000\t0.000000\t0.000000\t-35.36180000\t149.16520000\t650.300\t1\n5\t0\t3\t178\t0.000000\t0.000000\t0.000000\t0.000000\t0.00000000\t0.00000000\t0.000\t1\n6\t0\t0\t19\t0.000000\t0.000000\t0.000000\t0.000000\t0.00000000\t0.00000000\t620.300\t1\n7\t0\t0\t16\t0.000000\t0.000000\t0.000000\t0.000000\t-35.36250000\t149.16450000\t80.000\t1\n",
+      "fileUnresolved": {
+        "error": "AGL items must be resolved before a file export"
+      },
+      "px4": [
+        [
+          22,
+          3,
+          0,
+          0,
+          0,
+          0,
+          -353625000,
+          1491645000,
+          30
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -353625000,
+          1491645000,
+          631
+        ],
+        [
+          16,
+          10,
+          0,
+          0,
+          0,
+          0,
+          -353618000,
+          1491652000,
+          60
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -353618000,
+          1491652000,
+          650.3
+        ],
+        [
+          178,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -353625000,
+          1491645000,
+          80
+        ]
+      ],
+      "px4AtZero": {
+        "error": "AGL items must be resolved before an upload (resolvedForUpload)"
+      },
+      "unresolved": {
+        "error": "AGL items must be resolved before an upload (resolvedForUpload)"
+      }
+    },
+    "withArduRef": [
+      [
+        "rel",
+        3,
+        "<absent>",
+        12.5,
+        "REL"
+      ],
+      [
+        "amsl",
+        0,
+        "<absent>",
+        12.5,
+        "AMSL"
+      ],
+      [
+        "agl",
+        10,
+        true,
+        12.5,
+        "AGL"
+      ],
+      [
+        "trn",
+        10,
+        "<absent>",
+        12.5,
+        "TRN"
+      ]
+    ]
+  },
   "(ardu-anchor)": {
     "anchorChanged": {
       "anchor to null": true,

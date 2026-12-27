@@ -36,8 +36,9 @@
   import {
     arduMission, arduSelectedWpIndex, arduReplaceWps,
     MAV_CMD_NAV_WAYPOINT, MAV_CMD_DO_CHANGE_SPEED,
-    type ArduWaypoint, type MavFrame,
+    type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
+  import { withArduRef, type ArduAltRef } from '$lib/helpers/arduAltRef';
   import SurveyArduAction from './SurveyArduAction.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
   import UnitStepper from '$lib/components/UnitStepper.svelte';
@@ -253,12 +254,24 @@
       return;
     }
 
+    // AGL waypoints need the ground elevation under each of them, or the mission cannot be given to the FC.
+    if (wps.some((w) => w.altMode === 'ground')) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const elevations = await invoke<(number | null)[]>('terrain_elevations', { points: wps.map((w) => [w.lat, wrapLng(w.lng)]) })
+        .catch(() => [null]);
+      if (elevations.some((e) => e == null)) {
+        await showDialog($t('survey.noTerrainTitle'), $t('survey.noTerrainMsg'), []);
+        return;
+      }
+    }
+
     const system = get(autopilotSystem);
 
     // ── ArduPilot / PX4: NAV waypoints + DO_ action items (no per-WP user-action bitmask) ──
     if (system === 'ardupilot' || system === 'px4') {
       const a = cfg.params as BasePatternParams;
-      const frame: MavFrame = a.altMode === 'amsl' ? 0 : a.altMode === 'ground' ? 10 : 3;
+      // 'ground' = Kite's AGL, resolved to AMSL at upload as on INAV.
+      const ref: ArduAltRef = a.altMode === 'amsl' ? 'amsl' : a.altMode === 'ground' ? 'agl' : 'rel';
 
       // Flatten the survey legs into NAV waypoints, tagging each as a leg entry/exit so the
       // line-start / line-end actions land on the right ones. Turn segments are connectors → skipped.
@@ -271,10 +284,10 @@
       }
       if (flat.length === 0) { exitPatternMode(); return; }
 
-      const navWp = (pt: SurveyWaypoint): ArduWaypoint => ({
-        command: MAV_CMD_NAV_WAYPOINT, frame, param1: 0, param2: 0, param3: 0, param4: 0,
+      const navWp = (pt: SurveyWaypoint): ArduWaypoint => withArduRef({
+        command: MAV_CMD_NAV_WAYPOINT, frame: 3, param1: 0, param2: 0, param3: 0, param4: 0,
         lat: Math.round(pt.lat * 1e7), lon: Math.round(wrapLng(pt.lng) * 1e7), alt: pt.alt, autocontinue: true,
-      });
+      }, ref);
       const doItem = (act: ArduAction): ArduWaypoint => ({
         command: act.command, frame: 0,
         param1: act.param1, param2: act.param2, param3: act.param3, param4: act.param4,
@@ -304,17 +317,6 @@
       exitPatternMode();
       ongenerate?.();
       return;
-    }
-
-    // AGL waypoints need the ground elevation under each of them, or INAV cannot be given the mission.
-    if (wps.some((w) => w.altMode === 'ground')) {
-      const { invoke } = await import('@tauri-apps/api/core');
-      const elevations = await invoke<(number | null)[]>('terrain_elevations', { points: wps.map((w) => [w.lat, wrapLng(w.lng)]) })
-        .catch(() => [null]);
-      if (elevations.some((e) => e == null)) {
-        await showDialog($t('survey.noTerrainTitle'), $t('survey.noTerrainMsg'), []);
-        return;
-      }
     }
 
     // Check 120 WP limit

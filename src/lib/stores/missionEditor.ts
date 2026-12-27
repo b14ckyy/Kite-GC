@@ -13,7 +13,7 @@ import {
 } from './mission';
 import {
   arduMission, arduMissionFlags, arduLoadedMissionId, arduEditorSystem, arduEditMode, arduTempEditWp, arduWipe, arduAdopt,
-  knownVehicleClass, markArduMissionSynced, arduLibraryHome, arduVehicleClass, serializeWaypoints, arduMissionModified,
+  knownVehicleClass, markArduMissionSynced, arduLibraryHome, arduVehicleClass, arduContentText, arduMissionModified,
   downloadArduMissionFromFc, type ArduWaypoint, type ArduMissionFile,
 } from './missionArdupilot';
 import { autopilotSystem, type AutopilotSystem } from './autopilotSystem';
@@ -284,9 +284,9 @@ const mavEditor: MavMissionEditor = {
   snapshotFlown() {
     const wps = [...get(arduMission)];
     const format = mavFormat();
-    const key = serializeWaypoints(wps);
+    const key = arduContentText(wps);
     // The editor's class as it is, PX4 offline too.
-    const target = mavTarget(wps, format, get(arduVehicleClass), () => serializeWaypoints(get(arduMission)) === key);
+    const target = mavTarget(wps, format, get(arduVehicleClass), () => arduContentText(get(arduMission)) === key);
     return { system: format, empty: target.empty, fc: get(arduMissionFlags).fc, target };
   },
 };

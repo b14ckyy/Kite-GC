@@ -12,12 +12,15 @@
     arduMission, arduSelectedWpIndices, arduVehicleClass, arduUpdateWp, arduClearWpSelection,
     arduBeginUndoGroup, arduEndUndoGroup, arduReplaceWps,
     groupArduMission, groupEndIndex,
-    MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    type ArduWaypoint, type MavFrame,
+    MAV_FRAME_GLOBAL_RELATIVE_ALT,
+    type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import {
-    CMD, cmdHasLocation, cmdStandaloneCoordinate, cmdDefaultCoordParams, modifierCommandsByCategory,
+    CMD, cmdHasLocation, cmdIsTakeoff, cmdStandaloneCoordinate, cmdDefaultCoordParams, modifierCommandsByCategory,
   } from '$lib/helpers/arduCommandCatalog';
+  import { ARDU_REF_LABEL, arduAltRef, withArduRef, type ArduAltRef } from '$lib/helpers/arduAltRef';
+  import { nextArduRefChecked } from '$lib/helpers/arduAglResolve';
+  import { fromDisplayKind } from '$lib/utils/units';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduClimbOut } from '$lib/stores/startPoint';
@@ -47,20 +50,12 @@
   );
   const selKey = $derived(selWps.map((x) => x.i).join(','));
   const locWps = $derived(selWps.filter((x) => cmdHasLocation(x.wp.command)));
-  const frames = $derived(new Set(locWps.map((x) => x.wp.frame)));
+  const frames = $derived(new Set(locWps.map((x) => arduAltRef(x.wp))));
   const frameMixed = $derived(frames.size > 1);
-  const frameCommon = $derived(frames.size === 1 ? ([...frames][0] as MavFrame) : null);
-
-  function frameLabel(frame: MavFrame): string {
-    if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
-    if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) return 'TRN';
-    return 'REL';
-  }
-  function nextFrame(frame: MavFrame): MavFrame {
-    if (frame === MAV_FRAME_GLOBAL_RELATIVE_ALT) return MAV_FRAME_GLOBAL;
-    if (frame === MAV_FRAME_GLOBAL) return MAV_FRAME_GLOBAL_TERRAIN_ALT;
-    return MAV_FRAME_GLOBAL_RELATIVE_ALT;
-  }
+  const frameCommon = $derived(frames.size === 1 ? [...frames][0] : null);
+  // Negative is a waypoint below home; a take-off keeps a height above 0 (1 in the user's unit).
+  const takeoffMinM = $derived(fromDisplayKind(1, 'altitude', units));
+  const hasTakeoff = $derived(locWps.some((x) => cmdIsTakeoff(x.wp.command)));
 
   // ── Editable field state (metres; NaN = "mixed/empty") ──────────────
   let altM = $state(NaN);
@@ -90,16 +85,17 @@
     if (busy || locWps.length === 0) return;
     busy = true;
     try {
-      const target: MavFrame = frameMixed
-        ? MAV_FRAME_GLOBAL_RELATIVE_ALT
-        : nextFrame(frameCommon ?? MAV_FRAME_GLOBAL_RELATIVE_ALT);
       const wps = get(arduMission);
       const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback), get(arduClimbOut));
       const sel = locWps;
+      // A take-off in the selection keeps the cycle to REL / AMSL; AGL only where every item has terrain data.
+      const target: ArduAltRef = frameMixed
+        ? 'rel'
+        : await nextArduRefChecked(wps, sel.map((x) => x.i), frameCommon ?? 'rel', firmware, ctx);
       const edits: { i: number; wp: ArduWaypoint }[] = [];
       for (const { i, wp } of sel) {
         const alt = (await convertArduAltM(wps, i, target, ctx)) ?? wp.alt;
-        edits.push({ i, wp: { ...wp, frame: target, alt } });
+        edits.push({ i, wp: withArduRef(wp, target, alt) });
       }
       // An item changed while the elevations were read: the converted numbers are stale.
       const now = get(arduMission);
@@ -158,7 +154,10 @@
     const absAlt = cm(altM);
     const absChanged = !frameMixed && !Number.isNaN(altM) && altM !== initAlt;
     const altEdits = targets.flatMap(({ i, wp }) => {
-      if (relDelta !== 0) return [{ i, wp: { ...wp, alt: wp.alt + relDelta } }];
+      if (relDelta !== 0) {
+        const alt = wp.alt + relDelta;
+        return [{ i, wp: { ...wp, alt: cmdIsTakeoff(wp.command) ? Math.max(cm(takeoffMinM), alt) : alt } }];
+      }
       if (absChanged && wp.alt !== absAlt) return [{ i, wp: { ...wp, alt: absAlt } }];
       return [];
     });
@@ -188,7 +187,7 @@
     <BatchRow
       label={$t('missionLayer.alt')}
       ref={{
-        text: frameLabel(frameCommon ?? MAV_FRAME_GLOBAL_RELATIVE_ALT), mixed: frameMixed, title: $t('batch.frameHint'),
+        text: ARDU_REF_LABEL[frameCommon ?? 'rel'], mixed: frameMixed, title: $t('batch.frameHint'),
         disabled: busy, onclick: cycleFrame,
       }}
       warn={frameMixed ? $t('batch.mixedFrameWarn') : ''}
@@ -197,7 +196,7 @@
         kind="altitude"
         settings={units}
         bind:value={altM}
-        min={0}
+        min={hasTakeoff ? takeoffMinM : undefined}
         displayStep={1}
         decimals={0}
         allowEmpty

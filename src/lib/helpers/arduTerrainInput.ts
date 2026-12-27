@@ -3,20 +3,15 @@
 
 // An ArduPilot / PX4 mission in the INAV shape the terrain profile engine reads, placed by `arduRoutePos`.
 
-import { WpAction, ALT_MODE_AGL, ALT_MODE_AMSL, ALT_MODE_REL, fromDeg, type Waypoint } from './inavMissionTypes';
-import { MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT, MAV_CMD_DO_SET_ROI, type ArduWaypoint } from './arduMissionTypes';
+import { WpAction, fromDeg, type Waypoint } from './inavMissionTypes';
+import { MAV_CMD_DO_SET_ROI, type ArduWaypoint } from './arduMissionTypes';
+import { arduAltMode } from './arduAltRef';
 import { CMD, cmdHasLocation } from './arduCommandCatalog';
 import { arduRoutePos, isClimbOutTakeoff, outOfFit, type ArduPosContext, type LatLon } from './arduTakeoffAnchor';
 
 /** `srcIdx[j]`: the index in the source mission of `waypoints[j]`; `correctable[j]`: terrain correction may
  *  rewrite its altitude. */
 export interface ArduTerrainInput { waypoints: Waypoint[]; srcIdx: number[]; correctable: boolean[] }
-
-function frameToAltMode(frame: number): number {
-  if (frame === MAV_FRAME_GLOBAL) return ALT_MODE_AMSL;
-  if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) return ALT_MODE_AGL;
-  return ALT_MODE_REL;
-}
 
 /** Engine action and correctability of a located item. A located command not named here is flown as a
  *  waypoint whose altitude stays. */
@@ -80,7 +75,7 @@ export function arduTerrainInput(wps: readonly ArduWaypoint[], ctx: ArduPosConte
     }
     waypoints.push({
       number: waypoints.length + 1, action, lat, lon,
-      altitude: Math.round(w.alt * 100), alt_mode: frameToAltMode(w.frame),
+      altitude: Math.round(w.alt * 100), alt_mode: arduAltMode(w),
       p1, p2, p3: 0, flag: 0,
     });
     srcIdx.push(i);

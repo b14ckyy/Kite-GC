@@ -7,6 +7,7 @@
 
 import type { ArduWaypoint, MavFrame } from '$lib/helpers/arduMissionTypes';
 import { cmdDef, wireCommandId } from './arduCommandCatalog';
+import { arduAglIndices } from './arduAltRef';
 
 const MAV_FRAME_MISSION: MavFrame = 2;
 
@@ -354,7 +355,10 @@ export function px4BareKey(wps: readonly ArduWaypoint[]): string {
 }
 
 /** The library identity of a MAVLink mission: what the firmware returns of it. A PX4 mission carries its
- *  system: a plain mission has the same stored form under both rules and the library's hash is unique. */
+ *  system: a plain mission has the same stored form under both rules and the library's hash is unique. Unresolved
+ *  AGL items are named, or an AGL item would equal a TRN one (the content hash resolves them first). */
 export function arduMissionKey(wps: readonly ArduWaypoint[], format: string, cls: string | null | undefined): string {
-  return format === 'px4' ? `px4:${px4BareKey(wps)}` : arduPlannerKey(arduStoredForm(wps, cls));
+  const key = format === 'px4' ? `px4:${px4BareKey(wps)}` : arduPlannerKey(arduStoredForm(wps, cls));
+  const agl = arduAglIndices(wps);
+  return agl.length > 0 ? `${key}|agl:${JSON.stringify(agl)}` : key;
 }

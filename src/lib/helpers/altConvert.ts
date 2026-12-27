@@ -8,7 +8,8 @@ import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { toDeg, ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL, type Waypoint } from '$lib/stores/mission';
 import { startReference } from '$lib/stores/startPoint';
-import { MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT, type ArduWaypoint, type MavFrame } from './arduMissionTypes';
+import type { ArduWaypoint } from './arduMissionTypes';
+import { arduAltMode, refAltMode, type ArduAltRef } from './arduAltRef';
 import { arduTerrainPos } from './arduTerrainInput';
 import type { ArduPosContext } from './arduTakeoffAnchor';
 
@@ -40,19 +41,12 @@ export async function convertAltCm(wp: Waypoint, fromMode: number, toMode: numbe
   return m == null ? null : Math.round(m * 100);
 }
 
-/** A PX4 download keeps the INT twins (5 / 6 / 11) of the frames. */
-function frameMode(frame: number): number {
-  if (frame === MAV_FRAME_GLOBAL || frame === 5) return ALT_MODE_AMSL;
-  if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT || frame === 11) return ALT_MODE_AGL;
-  return ALT_MODE_REL;
-}
-
-/** Item `i`'s altitude (m, cm-rounded) in frame `to`, TERRAIN over the ground where the terrain profile places it.
- *  Only the number changes: a TERRAIN item is uploaded as one, the FC flies it from its own terrain data. */
-export async function convertArduAltM(wps: readonly ArduWaypoint[], i: number, to: MavFrame, ctx: ArduPosContext): Promise<number | null> {
+/** Item `i`'s altitude (m, cm-rounded) in reference `to`; AGL and TRN over the ground where the terrain profile
+ *  places it. Only the number changes. */
+export async function convertArduAltM(wps: readonly ArduWaypoint[], i: number, to: ArduAltRef, ctx: ArduPosContext): Promise<number | null> {
   const w = wps[i];
-  const fromMode = frameMode(w.frame);
-  const toMode = frameMode(to);
+  const fromMode = arduAltMode(w);
+  const toMode = refAltMode(to);
   if (fromMode === toMode) return w.alt;
   const m = await convertM(w.alt, fromMode, toMode, arduTerrainPos(wps, i, ctx));
   return m == null ? null : Math.round(m * 100) / 100;

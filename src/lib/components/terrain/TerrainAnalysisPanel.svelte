@@ -39,9 +39,12 @@
   import { transferRunning } from '$lib/stores/missionTransfer';
   import {
     arduMission, arduUpdateWp, arduInsertWp, arduBeginUndoGroup, arduEndUndoGroup,
-    MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
+    MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
+  import { arduAltRef, withArduRef } from '$lib/helpers/arduAltRef';
+  import { convertArduAltM } from '$lib/helpers/altConvert';
+  import { cmdIsTakeoff } from '$lib/helpers/arduCommandCatalog';
   import { arduTerrainInput } from '$lib/helpers/arduTerrainInput';
   import { startReference, arduClimbOut } from '$lib/stores/startPoint';
   import { arduTakeoffAnchorCoarse, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
@@ -442,20 +445,31 @@
           endUndoGroup();
         }
       } else {
-        // ArduPilot/PX4: map the converted WP index back to the source mission item and write the
-        // corrected height in the terrain (AGL) frame — the same semantics as INAV's AGL write.
+        // ArduPilot/PX4: the corrected height as AGL (resolved by Kite at upload, as on INAV). A take-off is
+        // never AGL: it keeps REL / AMSL, converted at its position; without terrain data it stays as it is.
         const map = arduInput?.srcIdx;
-        if (map) {
-          arduBeginUndoGroup();
-          try {
-            for (const ch of c.changes) {
-              const srcIdx = map[ch.index];
-              const wp = get(arduMission)[srcIdx];
-              if (!wp) continue;
-              arduUpdateWp(srcIdx, { ...wp, frame: MAV_FRAME_GLOBAL_TERRAIN_ALT, alt: ch.aglValue });
+        const ctx = arduCtx;
+        if (map && ctx) {
+          const before = get(arduMission);
+          const edits: { i: number; wp: ArduWaypoint }[] = [];
+          for (const ch of c.changes) {
+            const srcIdx = map[ch.index];
+            const wp = before[srcIdx];
+            if (!wp) continue;
+            if (!cmdIsTakeoff(wp.command)) { edits.push({ i: srcIdx, wp: withArduRef(wp, 'agl', ch.aglValue) }); continue; }
+            const ref = arduAltRef(wp) === 'amsl' ? 'amsl' : 'rel';
+            const probe = before.map((w, k) => (k === srcIdx ? withArduRef(w, 'agl', ch.aglValue) : w));
+            const alt = await convertArduAltM(probe, srcIdx, ref, ctx);
+            if (alt != null) edits.push({ i: srcIdx, wp: withArduRef(wp, ref, alt) });
+          }
+          // Edited while the take-off heights were converted: the correction is stale.
+          if (get(arduMission) === before) {
+            arduBeginUndoGroup();
+            try {
+              for (const { i, wp } of edits) arduUpdateWp(i, wp);
+            } finally {
+              arduEndUndoGroup();
             }
-          } finally {
-            arduEndUndoGroup();
           }
         }
       }
