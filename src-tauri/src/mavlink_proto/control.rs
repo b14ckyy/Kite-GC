@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use ::mavlink::ardupilotmega::{
     MavMessage, MavCmd, MavFrame, MavResult, MavParamType,
-    COMMAND_LONG_DATA, COMMAND_INT_DATA, PARAM_SET_DATA,
+    COMMAND_LONG_DATA, COMMAND_INT_DATA, MISSION_SET_CURRENT_DATA, PARAM_SET_DATA,
 };
 
 use super::handler::MavlinkCommand;
@@ -197,6 +197,17 @@ fn register(cmd_tx: &mpsc::Sender<MavlinkCommand>, sysid: u8) -> Result<mpsc::Re
 
 fn unregister(cmd_tx: &mpsc::Sender<MavlinkCommand>) {
     let _ = cmd_tx.send(MavlinkCommand::UnregisterCommandReceiver);
+}
+
+/// The current mission item by the `MISSION_SET_CURRENT` message. PX4 answers the command form
+/// (`MAV_CMD_DO_SET_MISSION_CURRENT`) with UNSUPPORTED; the message has no ACK, the FC's next
+/// `MISSION_CURRENT` shows the result.
+pub fn send_mission_set_current(cmd_tx: &mpsc::Sender<MavlinkCommand>, fc_sysid: u8, seq: u16) -> Result<(), String> {
+    send(cmd_tx, MavMessage::MISSION_SET_CURRENT(MISSION_SET_CURRENT_DATA {
+        target_system: fc_sysid,
+        target_component: AUTOPILOT_COMPONENT,
+        seq,
+    }))
 }
 
 fn send(cmd_tx: &mpsc::Sender<MavlinkCommand>, msg: MavMessage) -> Result<(), String> {

@@ -185,10 +185,15 @@ pub fn mav_mission_pause(vehicle_id: Option<String>, pause: bool, state: State<'
     )
 }
 
-/// Jump the mission to item `seq` via `MAV_CMD_DO_SET_MISSION_CURRENT`.
+/// Jump the mission to item `seq`: `MAV_CMD_DO_SET_MISSION_CURRENT`, on PX4 the `MISSION_SET_CURRENT`
+/// message (it does not take the command).
 #[tauri::command(async)]
 pub fn mav_mission_set_current(vehicle_id: Option<String>, seq: u16, state: State<'_, AppState>) -> Result<(), String> {
-    let (cmd_tx, fc_sysid) = mav_handle(&state, vehicle_id.as_deref())?;
+    let t = state.mav_target(vehicle_id.as_deref())?;
+    if t.fc_variant.eq_ignore_ascii_case("px4") {
+        return control::send_mission_set_current(&t.cmd_tx, t.sysid, seq);
+    }
+    let (cmd_tx, fc_sysid) = (t.cmd_tx, t.sysid);
     control::send_command_long(
         &cmd_tx,
         fc_sysid,
