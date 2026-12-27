@@ -2434,6 +2434,48 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduMarkerPos": {
@@ -2480,6 +2522,48 @@
           }
         ],
         "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
           {
             "lat": 0,
             "lon": 0
@@ -2546,6 +2630,36 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduPosSource": {
@@ -2565,6 +2679,21 @@
           2
         ],
         "px4": [
+          0,
+          1,
+          2
+        ],
+        "px4/copter": [
+          0,
+          1,
+          2
+        ],
+        "px4/plane": [
+          0,
+          1,
+          2
+        ],
+        "px4/plane, no start": [
           0,
           1,
           2
@@ -2644,6 +2773,60 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 40,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduRoutePos": {
@@ -2699,6 +2882,45 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -2740,6 +2962,32 @@
           "minAltM": 40,
           "totalDistanceM": 14949840.3083,
           "wpCount": 3
+        },
+        "px4/copter": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 40,
+          "totalDistanceM": 14949840.3083,
+          "wpCount": 3
+        },
+        "px4/plane": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 40,
+          "totalDistanceM": 315.304973219,
+          "wpCount": 3
         }
       },
       "computeArduMissionStats": {
@@ -2778,6 +3026,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 14949840.3083
+        },
+        "px4/copter": {
+          "climbM": 30,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949840.3083
+        },
+        "px4/plane": {
+          "climbM": 30,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 315.304973219
+        },
+        "px4/plane, no start": {
+          "climbM": 10,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 2,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 198.488066546
         }
       },
       "outOfFit": {
@@ -2797,6 +3072,21 @@
           false
         ],
         "px4": [
+          true,
+          false,
+          false
+        ],
+        "px4/copter": [
+          true,
+          false,
+          false
+        ],
+        "px4/plane": [
+          true,
+          false,
+          false
+        ],
+        "px4/plane, no start": [
           true,
           false,
           false
@@ -2876,6 +3166,60 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduMarkerPos": {
@@ -2934,6 +3278,60 @@
           }
         ],
         "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
           {
             "lat": 0,
             "lon": 0
@@ -3016,6 +3414,36 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduPosSource": {
@@ -3038,6 +3466,24 @@
           3
         ],
         "px4": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/copter": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/plane": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/plane, no start": [
           0,
           1,
           2,
@@ -3136,6 +3582,78 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "altM": 30,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 45,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 45,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "altM": 45,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduRoutePos": {
@@ -3204,6 +3722,57 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -3245,6 +3814,32 @@
           "minAltM": 30,
           "totalDistanceM": 14949840.3083,
           "wpCount": 4
+        },
+        "px4/copter": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 30,
+          "totalDistanceM": 14949840.3083,
+          "wpCount": 4
+        },
+        "px4/plane": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 30,
+          "totalDistanceM": 29899444.406,
+          "wpCount": 4
         }
       },
       "computeArduMissionStats": {
@@ -3283,6 +3878,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 14949840.3083
+        },
+        "px4/copter": {
+          "climbM": 40,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949840.3083
+        },
+        "px4/plane": {
+          "climbM": 40,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899444.406
+        },
+        "px4/plane, no start": {
+          "climbM": 25,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949840.3083
         }
       },
       "outOfFit": {
@@ -3305,6 +3927,24 @@
           false
         ],
         "px4": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "px4/copter": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "px4/plane": [
+          true,
+          true,
+          false,
+          false
+        ],
+        "px4/plane, no start": [
           true,
           true,
           false,
@@ -3357,6 +3997,48 @@
           }
         ],
         "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane, no start": [
           {
             "lat": -35.3625,
             "lon": 149.1645
@@ -3427,6 +4109,48 @@
             "lat": 0,
             "lon": 0
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "arduMissionPoints": {
@@ -3481,6 +4205,36 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduPosSource": {
@@ -3500,6 +4254,21 @@
           1
         ],
         "px4": [
+          0,
+          1,
+          2
+        ],
+        "px4/copter": [
+          0,
+          1,
+          2
+        ],
+        "px4/plane": [
+          0,
+          1,
+          2
+        ],
+        "px4/plane, no start": [
           0,
           1,
           2
@@ -3585,6 +4354,66 @@
             "lat": 0,
             "lon": 0
           }
+        ],
+        "px4/copter": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "arduRoutePos": {
@@ -3643,6 +4472,48 @@
             "lat": 0,
             "lon": 0
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -3673,6 +4544,32 @@
           "wpCount": 3
         },
         "px4": {
+          "altDiffM": 70,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 0,
+          "totalDistanceM": 14949842.0122,
+          "wpCount": 3
+        },
+        "px4/copter": {
+          "altDiffM": 70,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 0,
+          "totalDistanceM": 14949842.0122,
+          "wpCount": 3
+        },
+        "px4/plane": {
           "altDiffM": 70,
           "bndbox": {
             "maxLat": -35.3618,
@@ -3722,6 +4619,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 14949842.0122
+        },
+        "px4/copter": {
+          "climbM": 10,
+          "descentM": 70,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949842.0122
+        },
+        "px4/plane": {
+          "climbM": 10,
+          "descentM": 70,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949842.0122
+        },
+        "px4/plane, no start": {
+          "climbM": 10,
+          "descentM": 70,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949842.0122
         }
       },
       "outOfFit": {
@@ -3741,6 +4665,21 @@
           false
         ],
         "px4": [
+          false,
+          false,
+          true
+        ],
+        "px4/copter": [
+          false,
+          false,
+          true
+        ],
+        "px4/plane": [
+          false,
+          false,
+          true
+        ],
+        "px4/plane, no start": [
           false,
           false,
           true
@@ -3852,6 +4791,84 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduMarkerPos": {
@@ -3934,6 +4951,84 @@
           }
         ],
         "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
           {
             "lat": -35.3625,
             "lon": 149.1645
@@ -4052,6 +5147,48 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduPosSource": {
@@ -4080,6 +5217,30 @@
           5
         ],
         "px4": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "px4/copter": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "px4/plane": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "px4/plane, no start": [
           0,
           1,
           2,
@@ -4240,6 +5401,114 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 25,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 25,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 25,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduRoutePos": {
@@ -4346,6 +5615,81 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          null,
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -4387,6 +5731,32 @@
           "minAltM": 0,
           "totalDistanceM": 29899780.1618,
           "wpCount": 6
+        },
+        "px4/copter": {
+          "altDiffM": 60,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 60,
+          "minAltM": 0,
+          "totalDistanceM": 29899780.1618,
+          "wpCount": 6
+        },
+        "px4/plane": {
+          "altDiffM": 60,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.16505
+          },
+          "maxAltM": 60,
+          "minAltM": 0,
+          "totalDistanceM": 29899846.2782,
+          "wpCount": 6
         }
       },
       "computeArduMissionStats": {
@@ -4425,6 +5795,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 29899780.1618
+        },
+        "px4/copter": {
+          "climbM": 80,
+          "descentM": 60,
+          "estTimeS": null,
+          "geoCount": 6,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899780.1618
+        },
+        "px4/plane": {
+          "climbM": 80,
+          "descentM": 60,
+          "estTimeS": null,
+          "geoCount": 6,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899846.2782
+        },
+        "px4/plane, no start": {
+          "climbM": 50,
+          "descentM": 60,
+          "estTimeS": null,
+          "geoCount": 5,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899581.6737
         }
       },
       "outOfFit": {
@@ -4453,6 +5850,30 @@
           false
         ],
         "px4": [
+          false,
+          false,
+          true,
+          true,
+          true,
+          false
+        ],
+        "px4/copter": [
+          false,
+          false,
+          true,
+          true,
+          true,
+          false
+        ],
+        "px4/plane": [
+          false,
+          false,
+          true,
+          true,
+          true,
+          false
+        ],
+        "px4/plane, no start": [
           false,
           false,
           true,
@@ -4532,6 +5953,60 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduMarkerPos": {
@@ -4587,6 +6062,60 @@
           }
         ],
         "px4": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
           {
             "lat": 0,
             "lon": 0
@@ -4661,6 +6190,24 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduPosSource": {
@@ -4683,6 +6230,24 @@
           3
         ],
         "px4": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/copter": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/plane": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/plane, no start": [
           0,
           1,
           2,
@@ -4775,6 +6340,78 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "altM": 30,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 20,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 20,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 20,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduRoutePos": {
@@ -4840,6 +6477,57 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -4881,6 +6569,32 @@
           "minAltM": 20,
           "totalDistanceM": 14949741.5743,
           "wpCount": 4
+        },
+        "px4/copter": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3618,
+            "minLon": 149.1652
+          },
+          "maxAltM": 50,
+          "minAltM": 20,
+          "totalDistanceM": 14949741.5743,
+          "wpCount": 4
+        },
+        "px4/plane": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.36345,
+            "minLon": 149.16505
+          },
+          "maxAltM": 50,
+          "minAltM": 20,
+          "totalDistanceM": 29899345.672,
+          "wpCount": 4
         }
       },
       "computeArduMissionStats": {
@@ -4919,6 +6633,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 14949741.5743
+        },
+        "px4/copter": {
+          "climbM": 40,
+          "descentM": 20,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949741.5743
+        },
+        "px4/plane": {
+          "climbM": 40,
+          "descentM": 20,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899345.672
+        },
+        "px4/plane, no start": {
+          "climbM": 30,
+          "descentM": 20,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949741.5743
         }
       },
       "outOfFit": {
@@ -4941,6 +6682,24 @@
           false
         ],
         "px4": [
+          true,
+          true,
+          true,
+          false
+        ],
+        "px4/copter": [
+          true,
+          true,
+          true,
+          false
+        ],
+        "px4/plane": [
+          true,
+          true,
+          true,
+          false
+        ],
+        "px4/plane, no start": [
           true,
           true,
           true,
@@ -5000,6 +6759,51 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduMarkerPos": {
@@ -5040,6 +6844,51 @@
           }
         ],
         "px4": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/copter": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
           null,
           {
             "lat": 0,
@@ -5095,6 +6944,36 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduPosSource": {
@@ -5117,6 +6996,24 @@
           3
         ],
         "px4": [
+          -1,
+          1,
+          2,
+          3
+        ],
+        "px4/copter": [
+          -1,
+          1,
+          2,
+          3
+        ],
+        "px4/plane": [
+          -1,
+          1,
+          2,
+          3
+        ],
+        "px4/plane, no start": [
           -1,
           1,
           2,
@@ -5167,6 +7064,66 @@
           }
         ],
         "px4": [
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/copter": [
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 40,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 70,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
           {
             "altM": 40,
             "inFit": false,
@@ -5238,6 +7195,51 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -5268,6 +7270,32 @@
           "wpCount": 4
         },
         "px4": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 40,
+          "totalDistanceM": 14949840.3083,
+          "wpCount": 4
+        },
+        "px4/copter": {
+          "altDiffM": 30,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 70,
+          "minAltM": 40,
+          "totalDistanceM": 14949840.3083,
+          "wpCount": 4
+        },
+        "px4/plane": {
           "altDiffM": 30,
           "bndbox": {
             "maxLat": -35.3612,
@@ -5317,6 +7345,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 14949840.3083
+        },
+        "px4/copter": {
+          "climbM": 30,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949840.3083
+        },
+        "px4/plane": {
+          "climbM": 30,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949840.3083
+        },
+        "px4/plane, no start": {
+          "climbM": 30,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14949840.3083
         }
       },
       "outOfFit": {
@@ -5339,6 +7394,24 @@
           false
         ],
         "px4": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "px4/copter": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "px4/plane": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "px4/plane, no start": [
           false,
           true,
           false,
@@ -5423,6 +7496,63 @@
             "lat": 0,
             "lon": 0
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "arduMarkerPos": {
@@ -5513,6 +7643,72 @@
             "lat": 0,
             "lon": 0
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "arduMissionPoints": {
@@ -5579,6 +7775,36 @@
             "lat": -35.3612,
             "lon": 149.166
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          }
         ]
       },
       "arduPosSource": {
@@ -5604,6 +7830,27 @@
           3
         ],
         "px4": [
+          0,
+          1,
+          -1,
+          3,
+          4
+        ],
+        "px4/copter": [
+          0,
+          1,
+          -1,
+          3,
+          4
+        ],
+        "px4/plane": [
+          0,
+          1,
+          -1,
+          3,
+          4
+        ],
+        "px4/plane, no start": [
           0,
           1,
           -1,
@@ -5709,6 +7956,78 @@
             "lat": 0,
             "lon": 0
           }
+        ],
+        "px4/copter": [
+          {
+            "altM": 30,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 0,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "arduRoutePos": {
@@ -5784,6 +8103,60 @@
             "lat": 0,
             "lon": 0
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
+        ],
+        "px4/plane, no start": [
+          null,
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -5825,6 +8198,32 @@
           "minAltM": 0,
           "totalDistanceM": 29899680.4078,
           "wpCount": 5
+        },
+        "px4/copter": {
+          "altDiffM": 80,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 0,
+          "totalDistanceM": 29899680.4078,
+          "wpCount": 5
+        },
+        "px4/plane": {
+          "altDiffM": 80,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 0,
+          "totalDistanceM": 14950155.4044,
+          "wpCount": 5
         }
       },
       "computeArduMissionStats": {
@@ -5863,6 +8262,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 29899680.4078
+        },
+        "px4/copter": {
+          "climbM": 50,
+          "descentM": 80,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899680.4078
+        },
+        "px4/plane": {
+          "climbM": 50,
+          "descentM": 80,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14950155.4044
+        },
+        "px4/plane, no start": {
+          "climbM": 20,
+          "descentM": 80,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 14950038.5875
         }
       },
       "outOfFit": {
@@ -5888,6 +8314,27 @@
           false
         ],
         "px4": [
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "px4/copter": [
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "px4/plane": [
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "px4/plane, no start": [
           true,
           false,
           false,
@@ -5953,6 +8400,60 @@
           }
         ],
         "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
           {
             "lat": -35.3625,
             "lon": 149.1645
@@ -6043,6 +8544,60 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduMissionPoints": {
@@ -6113,6 +8668,48 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduPosSource": {
@@ -6135,6 +8732,24 @@
           3
         ],
         "px4": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/copter": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/plane": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "px4/plane, no start": [
           0,
           1,
           2,
@@ -6245,6 +8860,78 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 20,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 30,
+            "inFit": true,
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 20,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "altM": 20,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 50,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduRoutePos": {
@@ -6319,6 +9006,57 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.36345,
+            "lon": 149.16505
+          },
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          null,
+          {
+            "lat": -35.3612,
+            "lon": 149.166
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -6360,6 +9098,32 @@
           "minAltM": 20,
           "totalDistanceM": 29899780.1618,
           "wpCount": 4
+        },
+        "px4/copter": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 60,
+          "minAltM": 20,
+          "totalDistanceM": 29899780.1618,
+          "wpCount": 4
+        },
+        "px4/plane": {
+          "altDiffM": 40,
+          "bndbox": {
+            "maxLat": -35.3612,
+            "maxLon": 149.166,
+            "minLat": -35.36345,
+            "minLon": 149.16505
+          },
+          "maxAltM": 60,
+          "minAltM": 20,
+          "totalDistanceM": 29899846.2782,
+          "wpCount": 4
         }
       },
       "computeArduMissionStats": {
@@ -6398,6 +9162,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 29899780.1618
+        },
+        "px4/copter": {
+          "climbM": 60,
+          "descentM": 40,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899780.1618
+        },
+        "px4/plane": {
+          "climbM": 60,
+          "descentM": 40,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899846.2782
+        },
+        "px4/plane, no start": {
+          "climbM": 30,
+          "descentM": 40,
+          "estTimeS": null,
+          "geoCount": 3,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899581.6737
         }
       },
       "outOfFit": {
@@ -6420,6 +9211,24 @@
           false
         ],
         "px4": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "px4/copter": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "px4/plane": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "px4/plane, no start": [
           false,
           false,
           true,
@@ -6504,6 +9313,63 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduMarkerPos": {
@@ -6565,6 +9431,63 @@
           }
         ],
         "px4": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
           {
             "lat": -35.3625,
             "lon": 149.1645
@@ -6648,6 +9571,36 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduPosSource": {
@@ -6673,6 +9626,27 @@
           4
         ],
         "px4": [
+          0,
+          -1,
+          2,
+          3,
+          4
+        ],
+        "px4/copter": [
+          0,
+          -1,
+          2,
+          3,
+          4
+        ],
+        "px4/plane": [
+          0,
+          -1,
+          2,
+          3,
+          4
+        ],
+        "px4/plane, no start": [
           0,
           -1,
           2,
@@ -6784,6 +9758,84 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 65,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 70,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 65,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 70,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "altM": 60,
+            "inFit": true,
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          {
+            "altM": 65,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 70,
+            "inFit": false,
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "altM": 80,
+            "inFit": true,
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "arduRoutePos": {
@@ -6862,6 +9914,63 @@
             "lat": -35.3618,
             "lon": 149.1652
           }
+        ],
+        "px4/copter": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
+        ],
+        "px4/plane, no start": [
+          {
+            "lat": -35.3625,
+            "lon": 149.1645
+          },
+          null,
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": 0,
+            "lon": 0
+          },
+          {
+            "lat": -35.3618,
+            "lon": 149.1652
+          }
         ]
       },
       "computeArduMissionMetadata": {
@@ -6892,6 +10001,32 @@
           "wpCount": 5
         },
         "px4": {
+          "altDiffM": 20,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 60,
+          "totalDistanceM": 29899383.3946,
+          "wpCount": 5
+        },
+        "px4/copter": {
+          "altDiffM": 20,
+          "bndbox": {
+            "maxLat": -35.3618,
+            "maxLon": 149.1652,
+            "minLat": -35.3625,
+            "minLon": 149.1645
+          },
+          "maxAltM": 80,
+          "minAltM": 60,
+          "totalDistanceM": 29899383.3946,
+          "wpCount": 5
+        },
+        "px4/plane": {
           "altDiffM": 20,
           "bndbox": {
             "maxLat": -35.3618,
@@ -6941,6 +10076,33 @@
           "hasInfiniteJump": false,
           "hasUnlimitedHold": false,
           "legDistanceM": 29899383.3946
+        },
+        "px4/copter": {
+          "climbM": 20,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899383.3946
+        },
+        "px4/plane": {
+          "climbM": 20,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899383.3946
+        },
+        "px4/plane, no start": {
+          "climbM": 20,
+          "descentM": 0,
+          "estTimeS": null,
+          "geoCount": 4,
+          "hasInfiniteJump": false,
+          "hasUnlimitedHold": false,
+          "legDistanceM": 29899383.3946
         }
       },
       "outOfFit": {
@@ -6966,6 +10128,27 @@
           false
         ],
         "px4": [
+          false,
+          false,
+          true,
+          true,
+          false
+        ],
+        "px4/copter": [
+          false,
+          false,
+          true,
+          true,
+          false
+        ],
+        "px4/plane": [
+          false,
+          false,
+          true,
+          true,
+          false
+        ],
+        "px4/plane, no start": [
           false,
           false,
           true,
@@ -9716,6 +12899,228 @@
             1
           ]
         ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -353618000,
+            1491652000,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -353625000,
+            1491645000,
+            500,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            5,
+            1
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -353618000,
+            1491652000,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -353625000,
+            1491645000,
+            500,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            5,
+            1
+          ]
+        ]
+      },
+      "px4/plane, no start": {
+        "correctable": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -353618000,
+            1491652000,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            5,
+            -353625000,
+            1491645000,
+            500,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            5,
+            1
+          ]
+        ]
       }
     },
     "RTL at the end": {
@@ -9843,6 +13248,129 @@
         ]
       },
       "px4": {
+        "correctable": [
+          true,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          true,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane, no start": {
         "correctable": [
           true,
           true,
@@ -10048,6 +13576,129 @@
             0
           ]
         ]
+      },
+      "px4/copter": {
+        "correctable": [
+          false,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            4000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            -353612000,
+            1491660000,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          false,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353634500,
+            1491650500,
+            4000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            -353612000,
+            1491660000,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane, no start": {
+        "correctable": [
+          false,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            0,
+            0,
+            4000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            -353612000,
+            1491660000,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
       }
     },
     "VTOL take-off at 0/0, VTOL land at 0/0": {
@@ -10175,6 +13826,129 @@
         ]
       },
       "px4": {
+        "correctable": [
+          false,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            0,
+            0,
+            4000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/copter": {
+        "correctable": [
+          false,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            0,
+            0,
+            4000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          false,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353634500,
+            1491650500,
+            4000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane, no start": {
         "correctable": [
           false,
           true,
@@ -10407,6 +14181,195 @@
         ]
       },
       "px4": {
+        "correctable": [
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            8000,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            2,
+            2
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            8000,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            2,
+            2
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            8000,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            2,
+            2
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "px4/plane, no start": {
         "correctable": [
           true,
           true,
@@ -10810,6 +14773,261 @@
             1
           ]
         ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            8000,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            -1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          true,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            8000,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            -1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "px4/plane, no start": {
+        "correctable": [
+          true,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            8000,
+            0,
+            0,
+            0
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            3,
+            -1
+          ],
+          [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
       }
     },
     "land at 0/0 after a waypoint": {
@@ -10937,6 +15155,129 @@
         ]
       },
       "px4": {
+        "correctable": [
+          true,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          true,
+          true,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane, no start": {
         "correctable": [
           true,
           true,
@@ -11274,6 +15615,228 @@
             0
           ]
         ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -353625000,
+            1491645000,
+            8000,
+            0,
+            13,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            12000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            2000,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -353625000,
+            1491645000,
+            8000,
+            0,
+            13,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            12000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            2000,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane, no start": {
+        "correctable": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -353618000,
+            1491652000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            -353625000,
+            1491645000,
+            8000,
+            0,
+            13,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            12000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            2000,
+            0,
+            0,
+            0
+          ]
+        ]
       }
     },
     "spline, frames and rounding": {
@@ -11401,6 +15964,129 @@
         ]
       },
       "px4": {
+        "correctable": [
+          true,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6501,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            2550,
+            2,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6501,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            2550,
+            2,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          true,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            6000,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6501,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            2550,
+            2,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane, no start": {
         "correctable": [
           true,
           true,
@@ -11606,6 +16292,129 @@
             0
           ]
         ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            0,
+            0,
+            3000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          false,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353634500,
+            1491650500,
+            3000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane, no start": {
+        "correctable": [
+          false,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            0,
+            0,
+            3000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ]
+        ]
       }
     },
     "take-off with its own coordinates": {
@@ -11748,6 +16557,129 @@
             1,
             -353625000,
             1491645000,
+            3000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/copter": {
+        "correctable": [
+          true,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353625000,
+            1491645000,
+            3000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane": {
+        "correctable": [
+          false,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            -353634500,
+            1491650500,
+            3000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353618000,
+            1491652000,
+            6000,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            -353612000,
+            1491660000,
+            7000,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "px4/plane, no start": {
+        "correctable": [
+          false,
+          true,
+          true
+        ],
+        "srcIdx": [
+          0,
+          1,
+          2
+        ],
+        "waypoints": [
+          [
+            1,
+            0,
+            0,
             3000,
             0,
             0,
@@ -14058,6 +18990,13 @@
       {
         "events": [
           [
+            "arduLaunchPoint",
+            {
+              "lat": -35.362,
+              "lon": 149.164
+            }
+          ],
+          [
             "arduMission",
             [
               "16/3 0,0,0,0 -353615000,1491645000,50",
@@ -14122,13 +19061,6 @@
             ]
           ],
           [
-            "arduLaunchPoint",
-            {
-              "lat": -35.3615,
-              "lon": 149.1645
-            }
-          ],
-          [
             "arduSelectedWpIndices",
             []
           ],
@@ -14145,8 +19077,8 @@
           "arduCanRedo": true,
           "arduCanUndo": false,
           "arduLaunchPoint": {
-            "lat": -35.3615,
-            "lon": 149.1645
+            "lat": -35.362,
+            "lon": 149.164
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14306,6 +19238,13 @@
       {
         "events": [
           [
+            "arduLaunchPoint",
+            {
+              "lat": -35.36,
+              "lon": 149.166
+            }
+          ],
+          [
             "arduMission",
             [
               "22/3 0,0,0,0 -353600000,1491660000,30",
@@ -14329,8 +19268,8 @@
           "arduCanRedo": true,
           "arduCanUndo": false,
           "arduLaunchPoint": {
-            "lat": -35.3595,
-            "lon": 149.1665
+            "lat": -35.36,
+            "lon": 149.166
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14339,10 +19278,17 @@
             "16/3 0,0,0,0 -353599000,1491661000,50"
           ]
         },
-        "step": "undo the drag: start point stays"
+        "step": "undo the drag: the start point goes back with it"
       },
       {
         "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.3595,
+              "lon": 149.1665
+            }
+          ],
           [
             "arduMission",
             [
@@ -14408,6 +19354,13 @@
       {
         "events": [
           [
+            "arduLaunchPoint",
+            {
+              "lat": -35.36,
+              "lon": 149.166
+            }
+          ],
+          [
             "arduMission",
             [
               "22/3 0,0,0,0 -353600000,1491660000,30",
@@ -14431,8 +19384,8 @@
           "arduCanRedo": true,
           "arduCanUndo": false,
           "arduLaunchPoint": {
-            "lat": -35.3,
-            "lon": 149.1
+            "lat": -35.36,
+            "lon": 149.166
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14441,7 +19394,7 @@
             "16/3 0,0,0,0 -353599000,1491661000,50"
           ]
         },
-        "step": "undo after the move: start point stays"
+        "step": "undo after the move: the point the step holds"
       },
       {
         "events": [
@@ -14470,8 +19423,8 @@
           [
             "arduLaunchPoint",
             {
-              "lat": -35.2998,
-              "lon": 149.0999
+              "lat": -35.3598,
+              "lon": 149.1659
             }
           ]
         ],
@@ -14479,8 +19432,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.3598,
+            "lon": 149.1659
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14493,6 +19446,13 @@
       },
       {
         "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.36,
+              "lon": 149.166
+            }
+          ],
           [
             "arduMission",
             [
@@ -14517,8 +19477,8 @@
           "arduCanRedo": true,
           "arduCanUndo": false,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.36,
+            "lon": 149.166
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14531,6 +19491,13 @@
       },
       {
         "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.3598,
+              "lon": 149.1659
+            }
+          ],
           [
             "arduMission",
             [
@@ -14555,8 +19522,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.3598,
+            "lon": 149.1659
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14585,8 +19552,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.3598,
+            "lon": 149.1659
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14612,8 +19579,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.3598,
+            "lon": 149.1659
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14639,8 +19606,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.3598,
+            "lon": 149.1659
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14664,8 +19631,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.3598,
+            "lon": 149.1659
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14697,8 +19664,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.3598,
+            "lon": 149.1659
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -14730,8 +19697,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.2998,
-            "lon": 149.0999
+            "lat": -35.3598,
+            "lon": 149.1659
           },
           "arduSelectedWpIndex": -1,
           "arduSelectedWpIndices": [],
@@ -15831,13 +20798,6 @@
             ]
           ],
           [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
-          ],
-          [
             "arduLoadedMissionId",
             11
           ],
@@ -16050,6 +21010,13 @@
       {
         "events": [
           [
+            "arduLaunchPoint",
+            {
+              "lat": -35.362,
+              "lon": 149.164
+            }
+          ],
+          [
             "arduMission",
             [
               "22/3 0,0,0,0 -353620000,1491640000,50",
@@ -16119,8 +21086,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.31,
-            "lon": 149.11
+            "lat": -35.362,
+            "lon": 149.164
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -16176,6 +21143,13 @@
       },
       {
         "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.31,
+              "lon": 149.11
+            }
+          ],
           [
             "arduMission",
             [
@@ -16983,13 +21957,6 @@
             ]
           ],
           [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
-          ],
-          [
             "arduLoadedMissionId",
             null
           ],
@@ -17262,13 +22229,6 @@
               "16/3 0,0,0,0 -353618000,1491642000,50",
               "16/3 0,0,0,0 -353616000,1491644000,50"
             ]
-          ],
-          [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
           ],
           [
             "arduLoadedMissionId",
@@ -18554,13 +23514,6 @@
             ]
           ],
           [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
-          ],
-          [
             "arduMissionsByVehicle",
             [
               [
@@ -19063,6 +24016,13 @@
       {
         "events": [
           [
+            "arduLaunchPoint",
+            {
+              "lat": -35.362,
+              "lon": 149.164
+            }
+          ],
+          [
             "arduMission",
             [
               "22/3 0,0,0,0 -353620000,1491640000,50",
@@ -19132,8 +24092,8 @@
           "arduCanRedo": true,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.31,
-            "lon": 149.11
+            "lat": -35.362,
+            "lon": 149.164
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -19204,13 +24164,6 @@
               "16/3 0,0,0,0 -353569000,1491691000,50",
               "16/3 0,0,0,0 -353568000,1491692000,50"
             ]
-          ],
-          [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
           ],
           [
             "arduCanRedo",
@@ -19374,8 +24327,8 @@
           "arduCanRedo": false,
           "arduCanUndo": true,
           "arduLaunchPoint": {
-            "lat": -35.31,
-            "lon": 149.11
+            "lat": -35.362,
+            "lon": 149.164
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -19439,6 +24392,13 @@
       },
       {
         "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.31,
+              "lon": 149.11
+            }
+          ],
           [
             "arduMission",
             [
@@ -19653,13 +24613,6 @@
               "16/3 0,0,0,0 -353619000,1491641000,50",
               "16/3 0,0,0,0 -353618000,1491642000,50"
             ]
-          ],
-          [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
           ],
           [
             "arduMissionsByVehicle",
@@ -19888,13 +24841,6 @@
             ]
           ],
           [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
-          ],
-          [
             "arduMissionsByVehicle",
             [
               [
@@ -20119,13 +25065,6 @@
               "16/3 0,0,0,0 -353619000,1491641000,50",
               "16/3 0,0,0,0 -353618000,1491642000,50"
             ]
-          ],
-          [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
           ],
           [
             "arduMissionsByVehicle",
@@ -20455,13 +25394,6 @@
             ]
           ],
           [
-            "arduLaunchPoint",
-            {
-              "lat": -35.358,
-              "lon": 149.168
-            }
-          ],
-          [
             "arduCanUndo",
             false
           ],
@@ -20612,8 +25544,8 @@
           "arduCanRedo": false,
           "arduCanUndo": false,
           "arduLaunchPoint": {
-            "lat": -35.358,
-            "lon": 149.168
+            "lat": -35.31,
+            "lon": 149.11
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -20663,7 +25595,7 @@
             "16/3 0,0,0,0 -353579000,1491681000,50"
           ]
         },
-        "step": "A to B: the start point went with the take-off"
+        "step": "A to B: one start point, it stays"
       },
       {
         "events": [
@@ -20674,13 +25606,6 @@
               "16/3 0,0,0,0 -353619000,1491641000,50",
               "16/3 0,0,0,0 -353618000,1491642000,50"
             ]
-          ],
-          [
-            "arduLaunchPoint",
-            {
-              "lat": -35.31,
-              "lon": 149.11
-            }
           ],
           [
             "arduCanUndo",
@@ -20885,7 +25810,7 @@
             "16/3 0,0,0,0 -353618000,1491642000,50"
           ]
         },
-        "step": "B to A: its own start point is back"
+        "step": "B to A: the start point stays"
       },
       {
         "events": [
@@ -21007,13 +25932,6 @@
               "22/3 0,0,0,0 -353580000,1491680000,50",
               "16/3 0,0,0,0 -353578000,1491682000,50"
             ]
-          ],
-          [
-            "arduLaunchPoint",
-            {
-              "lat": -35.358,
-              "lon": 149.168
-            }
           ],
           [
             "arduCanUndo",
@@ -21166,8 +26084,8 @@
           "arduCanRedo": false,
           "arduCanUndo": false,
           "arduLaunchPoint": {
-            "lat": -35.358,
-            "lon": 149.168
+            "lat": -35.2,
+            "lon": 149.2
           },
           "arduLoadedMissionId": 11,
           "arduMissionFlags": {
@@ -21217,7 +26135,7 @@
             "16/3 0,0,0,0 -353578000,1491682000,50"
           ]
         },
-        "step": "move the start point on A, then A to B: B keeps its own"
+        "step": "move the start point on A, then A to B: the moved point stays"
       }
     ]
   },
@@ -21496,8 +26414,8 @@
           [
             "launchPoint",
             {
-              "lat": 47.5,
-              "lng": 8.5
+              "lat": 47.1,
+              "lng": 8.1
             }
           ]
         ],
@@ -21517,8 +26435,8 @@
           "canUndo": false,
           "editMode": false,
           "launchPoint": {
-            "lat": 47.5,
-            "lng": 8.5
+            "lat": 47.1,
+            "lng": 8.1
           },
           "loadedMissionId": 21,
           "missionCount": 2,
@@ -21573,10 +26491,7 @@
           ],
           [
             "launchPoint",
-            {
-              "lat": 47.0004,
-              "lng": 8.0004
-            }
+            null
           ]
         ],
         "state": {
@@ -21594,10 +26509,7 @@
           "canRedo": false,
           "canUndo": false,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 2,
           "missionFlags": {
@@ -21689,10 +26601,7 @@
           "canRedo": false,
           "canUndo": false,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 2,
           "missionFlags": {
@@ -21765,10 +26674,7 @@
           "canRedo": false,
           "canUndo": false,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 2,
           "missionFlags": {
@@ -21853,10 +26759,7 @@
           "canRedo": false,
           "canUndo": false,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 2,
           "missionFlags": {
@@ -21923,10 +26826,7 @@
           "canRedo": false,
           "canUndo": false,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 2,
           "missionFlags": {
@@ -21982,10 +26882,7 @@
           "canRedo": false,
           "canUndo": false,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 2,
           "missionFlags": {
@@ -22066,10 +26963,7 @@
           "canRedo": false,
           "canUndo": true,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 3,
           "missionFlags": {
@@ -22147,10 +27041,7 @@
           "canRedo": false,
           "canUndo": true,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 3,
           "missionFlags": {
@@ -22229,10 +27120,7 @@
           "canRedo": false,
           "canUndo": true,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": 22,
           "missionCount": 3,
           "missionFlags": {
@@ -22314,10 +27202,7 @@
           "canRedo": false,
           "canUndo": false,
           "editMode": false,
-          "launchPoint": {
-            "lat": 47.0004,
-            "lng": 8.0004
-          },
+          "launchPoint": null,
           "loadedMissionId": null,
           "missionCount": 1,
           "missionFlags": {
@@ -23587,8 +28472,8 @@
               "content_hash": "933bb8cd8197e4e3c6828bf6fabef3ef0d644beee0c42c587c00332e7f68d147",
               "format": "px4",
               "home": [
-                null,
-                null
+                -35.362,
+                149.164
               ],
               "name": "name",
               "notes": "notes",
@@ -23603,8 +28488,8 @@
               "content_hash": "933bb8cd8197e4e3c6828bf6fabef3ef0d644beee0c42c587c00332e7f68d147",
               "format": "px4",
               "home": [
-                null,
-                null
+                -35.362,
+                149.164
               ],
               "name": "name",
               "notes": "notes",
@@ -28272,6 +33157,1802 @@
           "tempEditWp": null
         },
         "step": "list pick object"
+      }
+    ]
+  },
+  "(store-start-point)": {
+    "steps": [
+      {
+        "events": [],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": null
+        },
+        "step": "INAV: no waypoint, no start point"
+      },
+      {
+        "events": [
+          [
+            "launchPoint",
+            {
+              "lat": 47.0001,
+              "lng": 8.0001
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 47.0001,
+              "lon": 8.0001
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 47.0001,
+              "lon": 8.0001,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "dirty": false,
+          "info": {
+            "is_valid": true,
+            "max_waypoints": 120,
+            "wp_count": 1
+          },
+          "waypoints": [
+            {
+              "action": 1,
+              "alt_mode": 0,
+              "altitude": 5100,
+              "flag": 0,
+              "lat": 470001000,
+              "lon": 80001000,
+              "number": 1,
+              "p1": 0,
+              "p2": 0,
+              "p3": 0
+            }
+          ]
+        },
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 1,
+          "launchPoint": {
+            "lat": 47.0001,
+            "lng": 8.0001
+          },
+          "startMarker": {
+            "lat": 47.0001,
+            "lon": 8.0001,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.0001,
+            "lon": 8.0001
+          }
+        },
+        "step": "INAV: the first waypoint placed offline seeds it"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 47.0001,
+              "lon": 8.0001,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "dirty": false,
+          "info": {
+            "is_valid": true,
+            "max_waypoints": 120,
+            "wp_count": 2
+          },
+          "waypoints": [
+            {
+              "action": 1,
+              "alt_mode": 0,
+              "altitude": 5100,
+              "flag": 0,
+              "lat": 470001000,
+              "lon": 80001000,
+              "number": 1,
+              "p1": 0,
+              "p2": 0,
+              "p3": 0
+            },
+            {
+              "action": 1,
+              "alt_mode": 0,
+              "altitude": 5200,
+              "flag": 0,
+              "lat": 470002000,
+              "lon": 80002000,
+              "number": 2,
+              "p1": 0,
+              "p2": 0,
+              "p3": 0
+            }
+          ]
+        },
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.0001,
+            "lng": 8.0001
+          },
+          "startMarker": {
+            "lat": 47.0001,
+            "lon": 8.0001,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.0001,
+            "lon": 8.0001
+          }
+        },
+        "step": "INAV: a second waypoint keeps it"
+      },
+      {
+        "events": [
+          [
+            "launchPoint",
+            {
+              "lat": 47.3,
+              "lng": 8.3
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 47.3,
+              "lon": 8.3
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 47.3,
+              "lon": 8.3,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": {
+            "lat": 47.3,
+            "lon": 8.3,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.3,
+            "lon": 8.3
+          }
+        },
+        "step": "INAV: the marker moved"
+      },
+      {
+        "events": [
+          [
+            "startReference",
+            {
+              "kind": "vehicle",
+              "lat": 47.6,
+              "lon": 8.6
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 47.6,
+              "lon": 8.6,
+              "movable": false
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": {
+            "lat": 47.6,
+            "lon": 8.6,
+            "movable": false
+          },
+          "startReference": {
+            "kind": "vehicle",
+            "lat": 47.6,
+            "lon": 8.6
+          }
+        },
+        "step": "INAV: connected with a 3D fix: the vehicle is the reference, the point stays"
+      },
+      {
+        "events": [],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": {
+            "lat": 47.6,
+            "lon": 8.6,
+            "movable": false
+          },
+          "startReference": {
+            "kind": "vehicle",
+            "lat": 47.6,
+            "lon": 8.6
+          }
+        },
+        "step": "INAV: a move inside the dead band"
+      },
+      {
+        "events": [
+          [
+            "startReference",
+            {
+              "kind": "fc",
+              "lat": 47.61,
+              "lon": 8.61
+            }
+          ],
+          [
+            "startMarker",
+            null
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": null,
+          "startReference": {
+            "kind": "fc",
+            "lat": 47.61,
+            "lon": 8.61
+          }
+        },
+        "step": "INAV: the FC reports home: home is the reference, the point stays"
+      },
+      {
+        "events": [
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 47.3,
+              "lon": 8.3
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 47.3,
+              "lon": 8.3,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": {
+            "lat": 47.3,
+            "lon": 8.3,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.3,
+            "lon": 8.3
+          }
+        },
+        "step": "INAV: disconnected: the manual point is back"
+      },
+      {
+        "events": [],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": {
+            "lat": 47.3,
+            "lon": 8.3,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.3,
+            "lon": 8.3
+          }
+        },
+        "step": "INAV: connected without a 3D fix: the point stays movable"
+      },
+      {
+        "events": [],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": {
+            "lat": 47.3,
+            "lon": 8.3,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.3,
+            "lon": 8.3
+          }
+        },
+        "step": "INAV: disconnected"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 47.3,
+              "lon": 8.3,
+              "movable": true
+            }
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 46.9,
+              "lng": 7.9
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 46.9,
+              "lon": 7.9
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 46.9,
+              "lon": 7.9,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 46.9,
+            "lng": 7.9
+          },
+          "startMarker": {
+            "lat": 46.9,
+            "lon": 7.9,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 46.9,
+            "lon": 7.9
+          }
+        },
+        "step": "INAV: a row with a saved home"
+      },
+      {
+        "events": [
+          [
+            "launchPoint",
+            null
+          ],
+          [
+            "startMarker",
+            null
+          ],
+          [
+            "startReference",
+            null
+          ]
+        ],
+        "result": 1,
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": null
+        },
+        "step": "INAV: cleared by mistake"
+      },
+      {
+        "events": [
+          [
+            "launchPoint",
+            {
+              "lat": 46.9,
+              "lng": 7.9
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 46.9,
+              "lon": 7.9
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 46.9,
+              "lon": 7.9,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 46.9,
+            "lng": 7.9
+          },
+          "startMarker": {
+            "lat": 46.9,
+            "lon": 7.9,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 46.9,
+            "lon": 7.9
+          }
+        },
+        "step": "INAV: undo: the saved home is back"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 46.9,
+              "lon": 7.9,
+              "movable": true
+            }
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 46.8,
+              "lng": 7.8
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 46.8,
+              "lon": 7.8
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 46.8,
+              "lon": 7.8,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 3,
+          "launchPoint": {
+            "lat": 46.8,
+            "lng": 7.8
+          },
+          "startMarker": {
+            "lat": 46.8,
+            "lon": 7.8,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 46.8,
+            "lon": 7.8
+          }
+        },
+        "step": "INAV: a waypoint, then the marker moved"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 46.8,
+              "lon": 7.8,
+              "movable": true
+            }
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 46.9,
+              "lng": 7.9
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 46.9,
+              "lon": 7.9
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 46.9,
+              "lon": 7.9,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 46.9,
+            "lng": 7.9
+          },
+          "startMarker": {
+            "lat": 46.9,
+            "lon": 7.9,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 46.9,
+            "lon": 7.9
+          }
+        },
+        "step": "INAV: undo the waypoint: the point it had before"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 46.9,
+              "lon": 7.9,
+              "movable": true
+            }
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 46.8,
+              "lng": 7.8
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 46.8,
+              "lon": 7.8
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 46.8,
+              "lon": 7.8,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 3,
+          "launchPoint": {
+            "lat": 46.8,
+            "lng": 7.8
+          },
+          "startMarker": {
+            "lat": 46.8,
+            "lon": 7.8,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 46.8,
+            "lon": 7.8
+          }
+        },
+        "step": "INAV: redo: the moved point"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 46.8,
+              "lon": 7.8,
+              "movable": true
+            }
+          ],
+          [
+            "launchPoint",
+            {
+              "lat": 47.0007,
+              "lng": 8.0007
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 47.0007,
+              "lon": 8.0007
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 47.0007,
+              "lon": 8.0007,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.0007,
+            "lng": 8.0007
+          },
+          "startMarker": {
+            "lat": 47.0007,
+            "lon": 8.0007,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.0007,
+            "lon": 8.0007
+          }
+        },
+        "step": "INAV: a row without a home: a fresh seed"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 47.0007,
+              "lon": 8.0007,
+              "movable": true
+            }
+          ],
+          [
+            "launchPoint",
+            null
+          ],
+          [
+            "startReference",
+            null
+          ],
+          [
+            "startMarker",
+            null
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": null
+        },
+        "step": "INAV: the same row in a replay: no seed"
+      },
+      {
+        "events": [
+          [
+            "launchPoint",
+            {
+              "lat": 47.0007,
+              "lng": 8.0007
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 47.0007,
+              "lon": 8.0007
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 47.0007,
+              "lon": 8.0007,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.0007,
+            "lng": 8.0007
+          },
+          "startMarker": {
+            "lat": 47.0007,
+            "lon": 8.0007,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.0007,
+            "lon": 8.0007
+          }
+        },
+        "step": "INAV: the replay ends: seeded"
+      },
+      {
+        "events": [
+          [
+            "launchPoint",
+            null
+          ],
+          [
+            "startMarker",
+            null
+          ],
+          [
+            "startReference",
+            null
+          ]
+        ],
+        "result": 1,
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": null
+        },
+        "step": "INAV: clear deletes it"
+      },
+      {
+        "events": [
+          [
+            "launchPoint",
+            {
+              "lat": 47.0007,
+              "lng": 8.0007
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": 47.0007,
+              "lon": 8.0007
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": 47.0007,
+              "lon": 8.0007,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.0007,
+            "lng": 8.0007
+          },
+          "startMarker": {
+            "lat": 47.0007,
+            "lon": 8.0007,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.0007,
+            "lon": 8.0007
+          }
+        },
+        "step": "INAV: undo the clear: a fresh seed"
+      },
+      {
+        "events": [
+          [
+            "launchPoint",
+            null
+          ],
+          [
+            "startMarker",
+            null
+          ],
+          [
+            "startReference",
+            null
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": null
+        },
+        "step": "INAV: wipe deletes it"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.362,
+              "lon": 149.164
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.362,
+              "lon": 149.164
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.362,
+              "lon": 149.164,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 1,
+          "arduLaunchPoint": {
+            "lat": -35.362,
+            "lon": 149.164
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.362,
+            "lon": 149.164,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.362,
+            "lon": 149.164
+          }
+        },
+        "step": "ArduPilot: the first waypoint placed offline seeds it"
+      },
+      {
+        "events": [
+          [
+            "startReference",
+            {
+              "kind": "vehicle",
+              "lat": -35.36,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.36,
+              "lon": 149.17,
+              "movable": false
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "fc",
+              "lat": -35.361,
+              "lon": 149.171
+            }
+          ],
+          [
+            "startMarker",
+            null
+          ]
+        ],
+        "state": {
+          "arduCount": 1,
+          "arduLaunchPoint": {
+            "lat": -35.362,
+            "lon": 149.164
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": {
+            "kind": "fc",
+            "lat": -35.361,
+            "lon": 149.171
+          }
+        },
+        "step": "ArduPilot: connected, 3D fix, FC home: the point stays"
+      },
+      {
+        "events": [
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.362,
+              "lon": 149.164
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.362,
+              "lon": 149.164,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 1,
+          "arduLaunchPoint": {
+            "lat": -35.362,
+            "lon": 149.164
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.362,
+            "lon": 149.164,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.362,
+            "lon": 149.164
+          }
+        },
+        "step": "ArduPilot: disconnected: the manual point is back"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": -35.362,
+              "lon": 149.164,
+              "movable": true
+            }
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.35,
+              "lon": 149.15
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.35,
+              "lon": 149.15
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.35,
+              "lon": 149.15,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.35,
+            "lon": 149.15
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.35,
+            "lon": 149.15,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.35,
+            "lon": 149.15
+          }
+        },
+        "step": "ArduPilot: a row with a saved home"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            null
+          ],
+          [
+            "startMarker",
+            null
+          ],
+          [
+            "startReference",
+            null
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": null
+        },
+        "step": "ArduPilot: cleared by mistake"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.35,
+              "lon": 149.15
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.35,
+              "lon": 149.15
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.35,
+              "lon": 149.15,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.35,
+            "lon": 149.15
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.35,
+            "lon": 149.15,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.35,
+            "lon": 149.15
+          }
+        },
+        "step": "ArduPilot: undo: the saved home is back"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": -35.35,
+              "lon": 149.15,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.35,
+            "lon": 149.15
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.35,
+            "lon": 149.15,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.35,
+            "lon": 149.15
+          }
+        },
+        "step": "ArduPilot: fleet, none to A"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": -35.35,
+              "lon": 149.15,
+              "movable": true
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.35,
+              "lon": 149.15,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.35,
+            "lon": 149.15
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.35,
+            "lon": 149.15,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.35,
+            "lon": 149.15
+          }
+        },
+        "step": "ArduPilot: fleet, A to B and another plan on B"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": -35.35,
+              "lon": 149.15,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.35,
+            "lon": 149.15
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.35,
+            "lon": 149.15,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.35,
+            "lon": 149.15
+          }
+        },
+        "step": "ArduPilot: fleet, B to A: the point stays"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            null
+          ],
+          [
+            "startMarker",
+            null
+          ],
+          [
+            "startReference",
+            null
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": null
+        },
+        "step": "ArduPilot: clear deletes it"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.36,
+              "lon": 149.166
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.36,
+              "lon": 149.166
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.36,
+              "lon": 149.166,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "libraryHome": {
+            "lat": -35.36,
+            "lon": 149.166
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353600000,1491660000,30"
+          ]
+        },
+        "state": {
+          "arduCount": 1,
+          "arduLaunchPoint": {
+            "lat": -35.36,
+            "lon": 149.166
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.36,
+            "lon": 149.166,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.36,
+            "lon": 149.166
+          }
+        },
+        "step": "PX4: a take-off placed first seeds the point at it"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.37,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.37,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.37,
+              "lon": 149.17,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "libraryHome": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353600000,1491660000,30"
+          ]
+        },
+        "state": {
+          "arduCount": 1,
+          "arduLaunchPoint": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.37,
+            "lon": 149.17,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.37,
+            "lon": 149.17
+          }
+        },
+        "step": "PX4: the marker moved, the take-off stays"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": -35.37,
+              "lon": 149.17,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "libraryHome": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353600000,1491660000,30",
+            "16/3 0,0,0,0 -353599000,1491661000,50"
+          ]
+        },
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.37,
+            "lon": 149.17,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.37,
+            "lon": 149.17
+          }
+        },
+        "step": "PX4: a waypoint: take-off and point stay"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": -35.37,
+              "lon": 149.17,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "libraryHome": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353598000,1491662000,30",
+            "16/3 0,0,0,0 -353599000,1491661000,50"
+          ]
+        },
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.37,
+            "lon": 149.17,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.37,
+            "lon": 149.17
+          }
+        },
+        "step": "PX4: the take-off moved: the point stays"
+      },
+      {
+        "events": [
+          [
+            "startReference",
+            {
+              "kind": "vehicle",
+              "lat": -35.36,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.36,
+              "lon": 149.17,
+              "movable": false
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.36,
+            "lon": 149.17,
+            "movable": false
+          },
+          "startReference": {
+            "kind": "vehicle",
+            "lat": -35.36,
+            "lon": 149.17
+          }
+        },
+        "step": "PX4: connected with a 3D fix: the vehicle is the reference, the point stays"
+      },
+      {
+        "events": [
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.37,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.37,
+              "lon": 149.17,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.37,
+            "lon": 149.17,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.37,
+            "lon": 149.17
+          }
+        },
+        "step": "PX4: disconnected: the manual point is back"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            null
+          ],
+          [
+            "startMarker",
+            null
+          ],
+          [
+            "startReference",
+            null
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": null
+        },
+        "step": "PX4: clear deletes it"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.37,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.37,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.37,
+              "lon": 149.17,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "libraryHome": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353598000,1491662000,30",
+            "16/3 0,0,0,0 -353599000,1491661000,50"
+          ]
+        },
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.37,
+            "lon": 149.17,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.37,
+            "lon": 149.17
+          }
+        },
+        "step": "PX4: undo the clear: the point is back"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": -35.37,
+              "lon": 149.17,
+              "movable": true
+            }
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.34,
+              "lon": 149.14
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.34,
+              "lon": 149.14
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.34,
+              "lon": 149.14,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "libraryHome": {
+            "lat": -35.34,
+            "lon": 149.14
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353590000,1491670000,30",
+            "16/3 0,0,0,0 -353589000,1491671000,50"
+          ]
+        },
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.34,
+            "lon": 149.14
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.34,
+            "lon": 149.14,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.34,
+            "lon": 149.14
+          }
+        },
+        "step": "PX4: a row with a saved home"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": -35.34,
+              "lon": 149.14,
+              "movable": true
+            }
+          ],
+          [
+            "arduLaunchPoint",
+            null
+          ],
+          [
+            "startReference",
+            null
+          ],
+          [
+            "startMarker",
+            null
+          ],
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.358,
+              "lon": 149.168
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.358,
+              "lon": 149.168
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.358,
+              "lon": 149.168,
+              "movable": true
+            }
+          ]
+        ],
+        "result": {
+          "libraryHome": {
+            "lat": -35.358,
+            "lon": 149.168
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353580000,1491680000,30",
+            "16/3 0,0,0,0 -353579000,1491681000,50"
+          ]
+        },
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.358,
+            "lon": 149.168
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": {
+            "lat": -35.358,
+            "lon": 149.168,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.358,
+            "lon": 149.168
+          }
+        },
+        "step": "PX4: a row without a home: seeded at its first located item"
       }
     ]
   },

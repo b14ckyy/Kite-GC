@@ -153,28 +153,43 @@ export function locatedAtZero(w: ArduWaypoint): boolean {
   return cmdHasLocation(w.command) && w.lat === 0 && w.lon === 0;
 }
 
-/** What places a mission item: the system and, on ArduPilot, its take-offs (`arduTakeoffPositions`). */
+/** A PX4 plane's class and the start reference: its first take-off is reached by altitude alone and only gives
+ *  the climb-out direction, the route starts at `start` (PX4 v1.15.4, v1.18.0). */
+export interface ClimbOutInput { vehicleClass: string | null; start: LatLon | null }
+
+/** What places a mission item: the system, on ArduPilot its take-offs (`arduTakeoffPositions`), on a PX4 plane
+ *  the climb-out take-offs and where the route starts instead (null: at the next item). */
 export interface ArduPosContext {
   system: 'ardupilot' | 'px4';
   takeoffs: ReadonlyMap<number, TakeoffPos | null> | null;
+  climbOut?: { start: LatLon | null; takeoffs: ReadonlySet<number> };
 }
 
-/** Any system but ArduPilot gets PX4's rule. */
+/** Any system but ArduPilot gets PX4's rule; `climbOut` counts on PX4 with the class 'plane' only. */
 export function arduPosContext(
   system: AutopilotSystem,
   wps: readonly ArduWaypoint[],
   anchor: ArduTakeoffAnchor | null,
   fallback: ArduTakeoffFallback = NO_TAKEOFF_FALLBACK,
+  climbOut: ClimbOutInput | null = null,
 ): ArduPosContext {
-  return system === 'ardupilot'
-    ? { system, takeoffs: arduTakeoffPositions(wps, anchor, fallback) }
-    : { system: 'px4', takeoffs: null };
+  if (system === 'ardupilot') return { system, takeoffs: arduTakeoffPositions(wps, anchor, fallback) };
+  if (climbOut?.vehicleClass !== 'plane') return { system: 'px4', takeoffs: null };
+  return { system: 'px4', takeoffs: null, climbOut: { start: climbOut.start, takeoffs: new Set(firstTakeoffIndices(wps)) } };
 }
 
 /** A library row's context, never live: take-offs at the start point saved with it, else their own coordinates,
- *  else the centroid (which `arduRoutePos` does not measure). `format`: the row's system column. */
-export function arduLibraryPosContext(format: string, wps: readonly ArduWaypoint[], planned: LatLon | null): ArduPosContext {
-  return arduPosContext(format === 'px4' ? 'px4' : 'ardupilot', wps, null, { planned, replayHome: null });
+ *  else the centroid (which `arduRoutePos` does not measure); a PX4 plane row's route starts there. `format`: the
+ *  row's system column. */
+export function arduLibraryPosContext(
+  format: string, wps: readonly ArduWaypoint[], planned: LatLon | null, vehicleClass: string | null = null,
+): ArduPosContext {
+  return arduPosContext(format === 'px4' ? 'px4' : 'ardupilot', wps, null, { planned, replayHome: null }, { vehicleClass, start: planned });
+}
+
+/** A PX4 plane's first take-off: a marker and a direction, no route point. */
+export function isClimbOutTakeoff(i: number, ctx: ArduPosContext): boolean {
+  return !!ctx.climbOut?.takeoffs.has(i);
 }
 
 const ownPos = (w: ArduWaypoint): LatLon | null => (w.lat !== 0 || w.lon !== 0 ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null);
@@ -224,8 +239,9 @@ export function arduMarkerPos(wps: readonly ArduWaypoint[], i: number, ctx: Ardu
 }
 
 /** A route point for measuring: `arduItemPos`, never the centroid estimate of an ArduPilot take-off (nor an
- *  item placed at it). */
+ *  item placed at it); a PX4 plane's climb-out take-off stands at the route's start. */
 export function arduRoutePos(wps: readonly ArduWaypoint[], i: number, ctx: ArduPosContext): LatLon | null {
+  if (isClimbOutTakeoff(i, ctx)) return ctx.climbOut?.start ?? null;
   const s = arduPosSource(wps, i, ctx);
   return s >= 0 && ctx.takeoffs?.get(s)?.kind === 'centroid' ? null : arduItemPos(wps, i, ctx);
 }
@@ -242,7 +258,7 @@ export function arduRoutePath(wps: readonly ArduWaypoint[], ctx: ArduPosContext)
   const out: ArduRoutePoint[] = [];
   for (let i = 0; i < wps.length; i++) {
     const p = arduRoutePos(wps, i, ctx);
-    if (p) out.push({ ...p, altM: wps[i].alt, inFit: !outOfFit(wps[i], ctx) });
+    if (p) out.push({ ...p, altM: wps[i].alt, inFit: isClimbOutTakeoff(i, ctx) || !outOfFit(wps[i], ctx) });
   }
   return out;
 }

@@ -1880,6 +1880,7 @@
     "systemSwitchDisconnect": "Disconnect",
     "systemSwitchChooseBody": "What should happen to the current {from} mission?",
     "px4TakeoffHint": "PX4 flies to the take-off position after the climb: check where the take-off marker sits.",
+    "px4PlaneTakeoffHint": "On a PX4 plane the take-off only sets the climb-out direction from the start point: drag it the way the plane should climb out.",
     "switchKeep": "Keep in memory",
     "switchClear": "Clear & Switch"
   },

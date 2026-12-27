@@ -344,7 +344,7 @@
     if (ans == null) return;
     if (ans === 'db') {
       if (existingId == null) {
-        const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass, home: system === 'ardupilot' ? home : null });
+        const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass, home });
         const id = await missionDbSave(input, dbPath());
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
@@ -517,7 +517,7 @@
       {#if m.bndbox_min_lat != null}
         <div class="preview-wrap" style="aspect-ratio: {previewAspect};">
           {#key m.id}
-            <MissionPreviewMap waypointsJson={m.waypoints_json} format={m.format} homeLat={m.home_lat} homeLon={m.home_lon} />
+            <MissionPreviewMap waypointsJson={m.waypoints_json} format={m.format} homeLat={m.home_lat} homeLon={m.home_lon} vehicleClass={m.vehicle_class} />
           {/key}
         </div>
       {/if}

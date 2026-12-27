@@ -14,7 +14,7 @@
 //
 // Precedence (manual / continuous): a manual override (manual mode only) or a delivered watch fix
 // (continuous) > `userGeoLocation` (OS fix or the value persisted from the last session) > the home
-// position (FC home, or the manual launch/home reference; never a replay's start point). The home
+// position (the FC home only; never a replay's start point). The home
 // fallback only fills an otherwise empty position and never replaces one of the sources above it; it
 // carries no accuracy. The aircraft's own GPS fix is never used as the GCS location.
 
@@ -57,8 +57,6 @@ function clearWatch() {
  *  point is excluded — it is where a past flight began, not where the operator stands now. */
 function homeFallback(): LatLon | null {
   const h = get(homePosition);
-  // Only the FLIGHT CONTROLLER's home counts: a 'manual' home is the launch point, which the mission
-  // editor may place at the first waypoint or the map centre — that must never move the GCS marker.
   if (!h.set || h.source !== 'fc' || !isValidGpsCoordinate(h.lat, h.lon)) return null;
   return { lat: h.lat, lon: h.lon };
 }

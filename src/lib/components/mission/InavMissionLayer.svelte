@@ -8,7 +8,7 @@
   import { onDestroy } from 'svelte';
   import L from 'leaflet';
   import {
-    mission, geoWaypoints, selectedWpIndex, selectedWpIndices,
+    mission, selectedWpIndex, selectedWpIndices,
     selectWpSingle, toggleWpSelection, clearWpSelection, editMode, showMission, replayActive, launchPoint,
     missionAddWp, missionUpdateWp, missionRemoveWp, missionInsertWp,
     missionSetWaypoints, normalizeSlot, pushUndo, beginUndoGroup, endUndoGroup,
@@ -19,11 +19,12 @@
     tempEditWp, missionCount, activeMissionIndex, moveWaypointToMission, wpListPick,
   } from '$lib/stores/mission';
   import { batchEdit, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
-  import { homePosition, homeLocked } from '$lib/stores/home';
+  import { startReference, startMarker } from '$lib/stores/startPoint';
+  import type { StartMarker } from '$lib/helpers/startPoint';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { iconForWp, fbhDivIcon } from '$lib/helpers/missionIcons';
-  import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
+  import { MISSION_PATH_COLOR, launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
   import { isFlyByHome, jumpTargetDisplayNum, jumpTargetFromDisplayNum } from '$lib/helpers/missionGeometry';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { convertAltCm, nextAltMode, hasTerrain } from '$lib/helpers/altConvert';
@@ -74,71 +75,40 @@
   let currentShowMission = $state<boolean>(get(showMission));
   let currentReplayActive = $state<boolean>(get(replayActive));
 
-  // ── Launch / home reference marker (planning-time, for REL↔AGL + clearance) ──
-  // Declared before the store subscriptions below, which fire immediately on
-  // subscribe and call renderLaunchMarker() (avoids a temporal-dead-zone crash).
+  // ── Start point: the "L" (stores/startPoint.ts) and the reference the connector, RTH and FBH legs end at ──
+  // Declared before the store subscriptions below, which fire immediately on subscribe.
   let launchMarker: L.Marker | undefined;
-  let currentLaunch = $state<LaunchPoint | null>(get(launchPoint));
+  let currentLaunch = $state<LaunchPoint | null>(null);
 
   const unsubMission = mission.subscribe(m => { currentMission = m; });
   const unsubSelIdx = selectedWpIndex.subscribe(i => { currentSelIdx = i; });
   const unsubSelSet = selectedWpIndices.subscribe(s => { currentSelSet = s; });
-  const unsubEditMode = editMode.subscribe(e => {
-    currentEditing = e;
-    if (e) autoPlaceLaunch();
-    renderLaunchMarker();
-  });
+  const unsubEditMode = editMode.subscribe(e => { currentEditing = e; });
   const unsubShowMission = showMission.subscribe(v => { currentShowMission = v; });
   const unsubReplayActive = replayActive.subscribe(v => { currentReplayActive = v; });
 
-  /** Auto-place the launch point when none is set: FC home → first geo-WP → map center. */
-  function autoPlaceLaunch() {
-    if (get(launchPoint)) return;
-    const home = get(homePosition);
-    if (home.set && (home.lat !== 0 || home.lon !== 0)) {
-      launchPoint.set({ lat: home.lat, lng: home.lon });
-      return;
-    }
-    const geo = get(geoWaypoints);
-    if (geo.length > 0) {
-      launchPoint.set({ lat: toDeg(geo[0].lat), lng: toDeg(geo[0].lon) });
-      return;
-    }
-    const c = map.getCenter();
-    launchPoint.set({ lat: c.lat, lng: wrapLng(c.lng) });
-  }
-
-  /** Draggable orange "L" launch / home reference marker. Hidden when an authoritative FC home is
-   *  present — then the locked green "H" home marker (Map.svelte) represents the same point instead. */
-  function renderLaunchMarker() {
-    const lp = get(launchPoint);
-    if (!lp || get(homeLocked)) {
+  /** Movable only at the planned point: pinned at the vehicle, the drag would write a live position. */
+  function renderLaunchMarker(m: StartMarker | null) {
+    if (!m) {
       if (launchMarker) { try { map.removeLayer(launchMarker); } catch {} launchMarker = undefined; }
       return;
     }
     if (!launchMarker) {
-      launchMarker = L.marker([lp.lat, lp.lng], {
-        draggable: true,
-        zIndexOffset: 500,
-        icon: L.divIcon({
-          className: 'launch-marker',
-          html: '<div style="background:#f39c12;width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid white;box-shadow:0 0 4px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;"><span style="transform:rotate(45deg);color:#fff;font-size:11px;font-weight:bold;line-height:1;">L</span></div>',
-          iconSize: [22, 22], iconAnchor: [11, 22],
-        }),
-      }).addTo(map);
-      launchMarker.bindTooltip('Launch / home reference', { direction: 'top', offset: [0, -20] });
+      launchMarker = L.marker([m.lat, m.lon], { draggable: true, zIndexOffset: 500, icon: launchMarkerIcon() }).addTo(map);
+      launchMarker.bindTooltip($t('missionLayer.launchReference'), { direction: 'top', offset: [0, -20] });
       launchMarker.on('dragend', () => {
         const p = launchMarker!.getLatLng();
         launchPoint.set({ lat: p.lat, lng: wrapLng(p.lng) });
       });
     } else {
-      launchMarker.setLatLng([lp.lat, lp.lng]);
+      launchMarker.setLatLng([m.lat, m.lon]);
     }
+    if (m.movable) launchMarker.dragging?.enable();
+    else launchMarker.dragging?.disable();
   }
 
-  const unsubLaunch = launchPoint.subscribe(lp => { currentLaunch = lp; renderLaunchMarker(); });
-  // Re-render the launch marker when home (un)locks: locked → hide "L" (green "H" takes over).
-  const unsubHomeLocked = homeLocked.subscribe(() => renderLaunchMarker());
+  const unsubLaunch = startReference.subscribe(r => { currentLaunch = r && { lat: r.lat, lng: r.lon }; });
+  const unsubStartMarker = startMarker.subscribe(renderLaunchMarker);
 
   // The active target waypoint (live or replay) pulses through the `mission-wp-active` class on its
   // icon. Not reactive state: the class is toggled in place — a re-render for it would take every
@@ -588,7 +558,7 @@
 
       // Fly-by-Home: insert a real WAYPOINT at the home/launch point with flag 0x48.
       if (addModSelect.value === 'fbh') {
-        const lp = get(launchPoint);
+        const lp = currentLaunch;
         const lat = lp ? fromDeg(lp.lat) : 0;
         const lon = lp ? fromDeg(lp.lng) : 0;
         const alt = altFromM(get(settings).defaultWpAltitudeM);
@@ -1013,7 +983,7 @@
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubShowMission(); unsubReplayActive(); unsubLaunch(); unsubHomeLocked(); unsubActiveWp(); unsubNoTerrain(); unsubJumpErrors();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubShowMission(); unsubReplayActive(); unsubLaunch(); unsubStartMarker(); unsubActiveWp(); unsubNoTerrain(); unsubJumpErrors();
     if (launchMarker) { try { map.removeLayer(launchMarker); } catch {} launchMarker = undefined; }
     map.off('click', onMapClick);
     map.off('zoomend', onMapZoomRerender);

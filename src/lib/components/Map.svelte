@@ -51,12 +51,13 @@
   import CustomMapCoverageLayer from "./CustomMapCoverageLayer.svelte";
   import CustomShapesLayer, { type CustomHit } from "./CustomShapesLayer.svelte";
   import { homePosition, homeMarkerShown, vehicleHomes, type VehicleHome } from "$lib/stores/home";
-  import { arduTakeoffStandIn, arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from "$lib/stores/arduTakeoffAnchor";
+  import { arduTakeoffStandIn, arduTakeoffAnchor, arduTakeoffFallback } from "$lib/stores/arduTakeoffAnchor";
+  import { startMarker } from "$lib/stores/startPoint";
   import { arduPosContext, arduItemPos, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
   import { vehicleSystem } from "$lib/helpers/fleetStatus";
-  import { editMode, geoWaypoints, launchPoint, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
+  import { editMode, geoWaypoints, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
   import { autopilotSystem } from "$lib/stores/autopilotContext";
-  import { arduMission, arduVehicleClass, arduEditMode, detectVehicleClass, arduMissionsByVehicle, arduSetWpSelection, arduSelectedWpIndex, arduLaunchPoint, arduParkedLaunch, type ArduWaypoint } from "$lib/stores/missionArdupilot";
+  import { arduMission, arduVehicleClass, arduEditMode, detectVehicleClass, arduMissionsByVehicle, arduSetWpSelection, arduSelectedWpIndex, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { activeSurveyPattern } from "$lib/stores/surveyPattern.svelte";
   import { guidedActive, guidedTarget, guidedTargets, activeMode, guidedParams, fcLoiterRadius, type GuidedParams } from "$lib/controllers/vehicleControl";
   import { guidedClickArmed, mapClickOwnedByEditor, guidedTargetMultirotor, sendGuidedTarget } from "$lib/controllers/guidedClick";
@@ -580,13 +581,12 @@
   const fleetMissionLayers = new Map<string, L.LayerGroup>();
   const fleetMissionKeys = new Map<string, string>();
   let fleetMissions: ReadonlyMap<string, ArduWaypoint[]> = new Map();
-  /** ArduPilot take-offs at the vehicle's FC home, else at the start point parked with its plan; never at its
-   *  live position (the plan would re-render with GPS jitter). */
+  /** ArduPilot take-offs at the vehicle's FC home, else at their own coordinates; never at its live position
+   *  (the plan would re-render with GPS jitter). */
   function updateFleetMission(v: VehicleSummary, color: string, layer: L.LayerGroup) {
     const wps = fleetMissions.get(v.vehicleId) ?? [];
     const h = fleetHomes.get(v.vehicleId);
-    const ctx = arduPosContext(vehicleSystem(v) ?? 'ardupilot', wps, h ? { lat: h.lat, lon: h.lon, kind: 'home' } : null,
-      { planned: arduParkedLaunch(v.vehicleId), replayHome: null });
+    const ctx = arduPosContext(vehicleSystem(v) ?? 'ardupilot', wps, h ? { lat: h.lat, lon: h.lon, kind: 'home' } : null);
     const pts: { n: number; ll: L.LatLng }[] = [];
     let n = 0;
     for (let i = 0; i < wps.length; i++) {
@@ -2373,18 +2373,15 @@
       for (const wp of get(geoWaypoints)) {
         if (wp.lat !== 0 || wp.lon !== 0) pts.push(L.latLng(toDeg(wp.lat), toDeg(wp.lon)));
       }
-      // launchPoint is INAV-only planning state: never fold a stale INAV launch into an ArduPilot/PX4 fit.
-      const lp = get(launchPoint);
-      if (lp) pts.push(L.latLng(lp.lat, lp.lng));
     } else {
       // ArduPilot take-offs where the map shows them, not at their stored coordinates.
       const wps = get(arduMission);
       const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback));
       for (const p of arduMissionPoints(wps, ctx)) pts.push(L.latLng(p.lat, p.lon));
-      const lp = get(arduLaunchPoint);
-      if (lp && get(arduLaunchMarkerShown)) pts.push(L.latLng(lp.lat, lp.lon));
     }
-    // Only the FC home (source 'fc'): the 'manual' home mirrors INAV's launchPoint, folded in above for INAV only.
+    const sm = get(startMarker);
+    if (sm) pts.push(L.latLng(sm.lat, sm.lon));
+    // Not a replay's start: the fit frames the mission.
     const hp = get(homePosition);
     if (hp?.set && hp.source === 'fc') pts.push(L.latLng(hp.lat, hp.lon));
     return pts;

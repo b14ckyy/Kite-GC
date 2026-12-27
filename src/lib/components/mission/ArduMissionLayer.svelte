@@ -38,7 +38,6 @@
   } from '$lib/helpers/arduCommandCatalog';
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { fcLoiterRadius } from '$lib/controllers/vehicleControl';
-  import { connection } from '$lib/stores/connection';
   import { showMission, replayActive } from '$lib/stores/missionView';
   import { arduWpDetailLines } from '$lib/helpers/missionWpDetails';
   import {
@@ -51,8 +50,10 @@
   import { settings } from '$lib/stores/settings';
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
-  import { arduTakeoffAnchor, arduTakeoffFallback, arduLaunchMarkerShown } from '$lib/stores/arduTakeoffAnchor';
-  import { arduPosContext, arduMarkerPos, arduPosSource, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
+  import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
+  import { startMarker, arduClimbOut } from '$lib/stores/startPoint';
+  import type { StartMarker } from '$lib/helpers/startPoint';
+  import { arduPosContext, arduMarkerPos, arduPosSource, isClimbOutTakeoff, locatedAtZero, type ArduPosContext, type ClimbOutInput, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
@@ -68,7 +69,6 @@
   let currentActiveWp = get(activeWpNumber);
   let currentSystem  = $state<AutopilotSystem>(get(autopilotSystem));
   const firmware = $derived<Firmware>(currentSystem === 'px4' ? 'px4' : 'ardupilot');
-  let connected      = $state<boolean>(get(connection).status === 'connected');
   let currentShowMission  = $state<boolean>(get(showMission));
   let currentReplayActive = $state<boolean>(get(replayActive));
 
@@ -79,7 +79,6 @@
   const unsubHome     = homePosition.subscribe(h => { currentHome = h; });
   const unsubVehicle  = arduVehicleClass.subscribe(v => { currentVehicle = v; });
   const unsubSystem   = autopilotSystem.subscribe(s => { currentSystem = s; });
-  const unsubConn     = connection.subscribe(c => { connected = c.status === 'connected'; });
   const unsubShowMission  = showMission.subscribe(v => { currentShowMission = v; });
   const unsubReplayActive = replayActive.subscribe(v => { currentReplayActive = v; });
   /** In a replay the mission follows the player's "Mission" toggle; outside one it is always shown. */
@@ -134,29 +133,34 @@
     anchorKind = kind;
   });
 
-  // Planned start point: places the first take-off (via the fallback) and, for a mission without one, is the
-  // draggable "L" of INAV's layer (offline only). A drag moves the point, not the mission.
+  // Planned start point: places an ArduPilot first take-off (via the fallback); where none stands for it (PX4
+  // always) it is the "L" of INAV's layer (stores/startPoint.ts). A drag moves the point, not the mission.
   let currentFallback = $state<ArduTakeoffFallback>(get(arduTakeoffFallback));
-  let currentLaunch = $state(get(arduLaunchPoint));
-  let launchShown = $state(get(arduLaunchMarkerShown));
+  let currentLaunch = $state<StartMarker | null>(null);
   let launchMarker: L.Marker | undefined;
+  /** Movable only at the planned point: pinned at the vehicle, the drag would write a live position. */
   function renderLaunchMarker() {
     const lp = currentLaunch;
-    if (!launchShown || !lp) {
+    if (!lp) {
       if (launchMarker) { map.removeLayer(launchMarker); launchMarker = undefined; }
       return;
     }
-    if (launchMarker) { launchMarker.setLatLng([lp.lat, lp.lon]); return; }
-    launchMarker = L.marker([lp.lat, lp.lon], { draggable: true, zIndexOffset: 500, icon: launchMarkerIcon() }).addTo(map);
-    launchMarker.bindTooltip($t('missionLayer.launchReference'), { direction: 'top', offset: [0, -20] });
-    launchMarker.on('dragend', () => {
-      const p = launchMarker?.getLatLng();
-      if (p) arduLaunchPoint.set({ lat: p.lat, lon: wrapLng(p.lng) });
-    });
+    if (launchMarker) launchMarker.setLatLng([lp.lat, lp.lon]);
+    else {
+      launchMarker = L.marker([lp.lat, lp.lon], { draggable: true, zIndexOffset: 500, icon: launchMarkerIcon() }).addTo(map);
+      launchMarker.bindTooltip($t('missionLayer.launchReference'), { direction: 'top', offset: [0, -20] });
+      launchMarker.on('dragend', () => {
+        const p = launchMarker?.getLatLng();
+        if (p) arduLaunchPoint.set({ lat: p.lat, lon: wrapLng(p.lng) });
+      });
+    }
+    if (lp.movable) launchMarker.dragging?.enable();
+    else launchMarker.dragging?.disable();
   }
   const unsubFallback = arduTakeoffFallback.subscribe(f => { currentFallback = f; });
-  const unsubLaunch = arduLaunchPoint.subscribe(p => { currentLaunch = p; renderLaunchMarker(); });
-  const unsubLaunchShown = arduLaunchMarkerShown.subscribe(s => { launchShown = s; renderLaunchMarker(); });
+  const unsubLaunch = startMarker.subscribe(m => { currentLaunch = m; renderLaunchMarker(); });
+  let currentClimbOut = $state<ClimbOutInput | null>(null);
+  const unsubClimbOut = arduClimbOut.subscribe(c => { currentClimbOut = c; });
 
   /** Speed is no per-WP field in ArduPilot (DO_CHANGE_SPEED), so the edit-mode label leads with altitude. */
   function arduParamLabelHtml(wp: ArduWaypoint, vehicle: VehicleClass): string {
@@ -483,7 +487,7 @@
 
   // ── Render ──────────────────────────────────────────────────────────
 
-  function renderMission(wps: ArduWaypoint[], selIdx: number, editing: boolean, home: HomePosition, vehicle: VehicleClass, activeWp: number, conn: boolean, anchor: ArduTakeoffAnchor | null) {
+  function renderMission(wps: ArduWaypoint[], selIdx: number, editing: boolean, home: HomePosition, vehicle: VehicleClass, activeWp: number, anchor: ArduTakeoffAnchor | null) {
     const groups = groupArduMission(wps);
     const selGroup = groups.find(g => g.anchorIdx === selIdx || g.modifiers.some(m => m.idx === selIdx)) ?? null;
 
@@ -491,7 +495,7 @@
     markersByIdx.clear();
     anchorBound.markers = []; anchorBound.lines = []; anchorBound.fpSlots = []; anchorBound.popup = false;
     if (wps.length === 0 || missionHidden()) { closeEditorPopup(map, popupState); return; }
-    const ctx = arduPosContext(currentSystem, wps, anchor, currentFallback);
+    const ctx = arduPosContext(currentSystem, wps, anchor, currentFallback, currentClimbOut);
     const tk = ctx.takeoffs;
     const atAnchor = new Set<number>();
     if (tk) {
@@ -527,17 +531,28 @@
         // Shown at the item before it: under that item's marker, which keeps the clicks and the drag.
         const stacked = hasLoc && !isTakeoff && arduPosSource(wps, i, ctx) !== i;
         if (hasLoc && arduMarkerPos(wps, i, ctx)) {
-          if (anchored(i)) anchorBound.fpSlots.push(fpPositions.length);
-          fpPositions.push(latLng); fpWpIndices.push(i);
+          // A PX4 plane's climb-out take-off: the path starts at the start reference, a dashed line gives the direction.
+          const climbOut = isClimbOutTakeoff(i, ctx);
+          const start = climbOut ? ctx.climbOut?.start : null;
+          const pathLl = climbOut ? (start ? L.latLng(start.lat, start.lon) : null) : latLng;
+          if (pathLl) {
+            if (anchored(i)) anchorBound.fpSlots.push(fpPositions.length);
+            fpPositions.push(pathLl); fpWpIndices.push(i);
+          }
+          if (start && !locatedAtZero(wp)) {
+            L.polyline([[start.lat, start.lon], latLng], { color: MISSION_PATH_COLOR, weight: 2, opacity: 0.8, dashArray: '4 6', interactive: false })
+              .addTo(missionGroup);
+          }
         }
         // Armed or a replay start: the "H" stands for the take-off (the jump block below never applies here).
         if (tkKind === 'home') continue;
 
-        // ArduPilot: an offline first take-off is the start point and movable outside edit mode too, like the
-        // launch marker. Anything else in edit mode. Never while the pattern generator is open.
+        // ArduPilot: a first take-off without a live anchor (offline, or connected without a position) is the start
+        // point and movable outside edit mode too, like the launch marker. Anything else in edit mode. Never while
+        // the pattern generator is open.
         const startPoint = tkKind === 'stored' || tkKind === 'planned' || tkKind === 'centroid';
-        const offline = !conn && !(home.set && home.source === 'replay');
-        const draggable = !patternActive && (tkKind !== undefined ? startPoint && (editing || offline) : editing);
+        const movable = !(home.set && home.source === 'replay');
+        const draggable = !patternActive && (tkKind !== undefined ? startPoint && (editing || movable) : editing);
         const inSel = currentSelSet.has(i); // any selected → red icon (matches the INAV layer)
         const marker = L.marker(latLng, {
           icon: tkKind === 'standIn'
@@ -698,7 +713,7 @@
     }
     anchorBound.fp = fpPositions;
     // Planned start → first location (orange dashed, as on INAV).
-    if (launchShown && currentLaunch && fpPositions.length > 0) {
+    if (currentLaunch && fpPositions.length > 0) {
       L.polyline([[currentLaunch.lat, currentLaunch.lon], fpPositions[0]], { color: '#f39c12', weight: 2, opacity: 0.7, dashArray: '6 5' })
         .addTo(missionGroup);
     }
@@ -797,15 +812,15 @@
     void activeSurveyPattern.isActive; // re-render (clear / restore) when entering or leaving pattern mode
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
-    void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void connected; void $arduTempEditWp; void $fcLoiterRadius;
-    void currentSystem; void anchorKind; void currentFallback; void launchShown; void currentLaunch;
+    void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void $arduTempEditWp; void $fcLoiterRadius;
+    void currentSystem; void anchorKind; void currentFallback; void currentLaunch; void currentClimbOut;
     void currentShowMission; void currentReplayActive;
-    const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, connected, currentAnchor); syncBatchPopup(); };
+    const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, currentAnchor); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubSystem(); unsubConn(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubLaunchShown(); unsubShowMission(); unsubReplayActive();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubSystem(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubClimbOut(); unsubShowMission(); unsubReplayActive();
     if (launchMarker) map.removeLayer(launchMarker);
     map.off('click', onMapClick);
     map.off('move zoomend', placeBatchPopup);

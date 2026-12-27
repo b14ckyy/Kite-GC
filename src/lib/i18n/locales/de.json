@@ -1880,6 +1880,7 @@
     "systemSwitchDisconnect": "Trennen",
     "systemSwitchChooseBody": "Was soll mit der aktuellen {from}-Mission passieren?",
     "px4TakeoffHint": "PX4 fliegt nach dem Steigflug zur Startposition: Prüfe, wo der Start-Marker liegt.",
+    "px4PlaneTakeoffHint": "Bei einem PX4-Flächenflugzeug gibt der Start nur die Steigflugrichtung ab dem Startpunkt vor: Zieh ihn in die Richtung, in die es steigen soll.",
     "switchKeep": "Im Speicher behalten",
     "switchClear": "Löschen & Wechseln"
   },

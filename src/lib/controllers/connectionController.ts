@@ -18,8 +18,7 @@ import { startTelemetryListeners, stopTelemetryListeners, startConnectListeners,
 import { startVehicleListeners, activeVehicleId, resetVehicles, refreshLinks, selectVehicle, links, vehicles, type VehicleSummary, type LinkSummary } from '$lib/stores/vehicles';
 import { parseVehicleId } from '$lib/helpers/vehicleId';
 import { startFcModeListeners, clearFcModeLists } from '$lib/stores/fcModes';
-import { homePosition, vehicleHomes, clearVehicleHomes } from '$lib/stores/home';
-import { launchPoint } from '$lib/stores/mission';
+import { homePosition, vehicleHomes, clearVehicleHomes, clearHome } from '$lib/stores/home';
 import { applyRelaysOnConnect, clearRelaysOnDisconnect } from '$lib/controllers/relayController';
 import { loadSafehomeConfig, clearSafehome } from '$lib/stores/safehome';
 import { loadGeozoneConfig, clearGeozones } from '$lib/stores/geozone';
@@ -411,15 +410,14 @@ vehicles.subscribe((known) => {
 async function applyActiveVehicle(vehicleId: string, linkList: LinkSummary[] = get(links)): Promise<void> {
   const link = linkList.find((l) => l.linkId === parseVehicleId(vehicleId)?.link);
   // (The telemetry store re-seeds itself from the new vehicle's cached state — see stores/telemetry.)
-  // Home: the new vehicle's FC home if we have seen one; otherwise the previous vehicle's locked home
-  // must not masquerade as this one's — demote it to a manual reference (same as on disconnect).
+  // Home: the new vehicle's FC home if we have seen one; the previous vehicle's must not stand in for it.
+  // The planned start point is global and stays.
   const home = get(vehicleHomes).get(vehicleId);
   if (home) {
     homePosition.set({ lat: home.lat, lon: home.lon, alt: home.alt, set: true, source: 'fc' });
-    launchPoint.set({ lat: home.lat, lng: home.lon });
   } else {
     const h = get(homePosition);
-    if (h.source === 'fc') homePosition.set({ ...h, source: 'manual' });
+    if (h.set && h.source === 'fc') clearHome();
   }
   clearSafehome();
   clearGeozones();

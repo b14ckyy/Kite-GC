@@ -45,6 +45,7 @@
   import { px4RequirementUnmet, type Px4RequirementGap } from '$lib/helpers/px4MissionRequirement';
   import { px4TakeoffLandReq } from '$lib/controllers/vehicleControl';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
+  import { arduClimbOut } from '$lib/stores/startPoint';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
@@ -326,7 +327,7 @@
   // commands are its modifiers (indented sub-rows, numbered — ArduPilot numbers every item).
   let groups = $derived(groupArduMission(currentMission));
   // Where the map shows each item (stats, list focus).
-  const posCtx = $derived(arduPosContext(currentSystem, currentMission, $arduTakeoffAnchor, $arduTakeoffFallback));
+  const posCtx = $derived(arduPosContext(currentSystem, currentMission, $arduTakeoffAnchor, $arduTakeoffFallback, $arduClimbOut));
 
   function frameLabel(frame: number): string {
     if (frame === MAV_FRAME_GLOBAL) return 'AMSL';

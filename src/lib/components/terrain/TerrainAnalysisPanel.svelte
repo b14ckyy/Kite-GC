@@ -23,7 +23,6 @@
   import { invoke } from '@tauri-apps/api/core';
   import {
     mission,
-    launchPoint,
     missionUpdateWp,
     missionInsertWp,
     beginUndoGroup,
@@ -38,12 +37,12 @@
   } from '$lib/stores/mission';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import {
-    arduMission, arduUpdateWp, arduInsertWp, arduBeginUndoGroup, arduEndUndoGroup, arduLaunchPoint,
+    arduMission, arduUpdateWp, arduInsertWp, arduBeginUndoGroup, arduEndUndoGroup,
     MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
   import { arduTerrainInput } from '$lib/helpers/arduTerrainInput';
-  import { homePosition } from '$lib/stores/home';
+  import { startReference, arduClimbOut } from '$lib/stores/startPoint';
   import { arduTakeoffAnchorCoarse, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduPosContext, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
   import {
@@ -105,28 +104,24 @@
 
   const isInav = $derived($autopilotSystem === 'inav');
   // The map's position rule with its coarse anchor: an IPC profile per take-off move would be too dear.
-  const arduCtx = $derived(isInav ? null : arduPosContext($autopilotSystem, $arduMission, $arduTakeoffAnchorCoarse, $arduTakeoffFallback));
+  const arduCtx = $derived(isInav ? null : arduPosContext($autopilotSystem, $arduMission, $arduTakeoffAnchorCoarse, $arduTakeoffFallback, $arduClimbOut));
   const arduTk = $derived(arduCtx?.takeoffs ?? null);
   // `srcIdx` maps each profile waypoint to its arduMission index: edits are written through it.
   const arduInput = $derived(arduCtx ? arduTerrainInput($arduMission, arduCtx) : null);
   const effWaypoints = $derived(isInav ? $mission.waypoints : (arduInput?.waypoints ?? []));
-  // Relative altitudes are home-referenced. ArduPilot without an FC home: the first take-off, else the planned
-  // start point, so a planned spot gives a terrain analysis without a vehicle. Never the 'manual' home: it
-  // mirrors INAV's launch point.
+  const startRef = $derived($startReference ? { lat: $startReference.lat, lng: $startReference.lon } : null);
+  // Relative altitudes are home-referenced. ArduPilot without an FC home: the first take-off where the map
+  // shows it, else the start reference.
   const arduStart = $derived.by<{ lat: number; lng: number } | null>(() => {
     if (!arduTk) return null;
     const f = firstTakeoffPos(arduTk);
     if (f && f.kind !== 'centroid') return { lat: f.lat, lng: f.lon };
-    return $arduLaunchPoint ? { lat: $arduLaunchPoint.lat, lng: $arduLaunchPoint.lon } : null;
+    return startRef;
   });
   const effLaunch = $derived.by<{ lat: number; lng: number } | null>(() => {
-    if (isInav) return $launchPoint ? { lat: $launchPoint.lat, lng: $launchPoint.lng } : null;
-    const h = $homePosition;
-    if (arduTk) {
-      if (h.set && (h.source === 'fc' || h.source === 'replay')) return { lat: h.lat, lng: h.lon };
-      return arduStart;
-    }
-    return h.set ? { lat: h.lat, lng: h.lon } : null;
+    if (!arduTk) return startRef;
+    const k = $startReference?.kind;
+    return k === 'fc' || k === 'replay' ? startRef : arduStart;
   });
 
   // RF obstacle analysis needs a ground origin (the GCS antenna ≈ launch/home). When no FC home is set

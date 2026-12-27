@@ -12,6 +12,7 @@ import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/help
 import { translateWaypoints } from '$lib/helpers/missionGeo';
 import { arduMissionKey, arduUploadForm, framesForUpload, px4UploadForm } from '$lib/helpers/arduStoredForm';
 import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, arduEffectiveStart, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
+import { nextStartPoint } from '$lib/helpers/startPoint';
 import { wrapLng } from '$lib/utils/geo';
 import { homePosition } from './home';
 import { replayActive } from './missionView';
@@ -38,8 +39,8 @@ export const arduMission: Readable<ArduWaypoint[]> = arduWps;
 const selection = createWpSelection();
 export const arduSelectedWpIndex = selection.primary;
 
-/** Planned start point of the ArduPilot mission (degrees). Kept apart from INAV's `launchPoint` and never
- *  mirrored into `homePosition`: a stale INAV launch must not leak into an ArduPilot plan. */
+/** Planned start point of the ArduPilot mission (degrees), one for every vehicle. Kept apart from INAV's
+ *  `launchPoint`: each mission has its own. */
 export const arduLaunchPoint = writable<LatLon | null>(null);
 
 /** Edit-mode multi-select and batch ops, in pick order. */
@@ -198,8 +199,8 @@ export function arduMissionClear(): void {
   arduLoadedMissionId.set(null);
 }
 
-/** "Clear" at a system switch: mission, start point, selection, history and provenance; not undoable.
- *  Parked vehicle slots stay. */
+/** "Clear" at a system switch: mission, selection, history and provenance (the start point goes with the
+ *  mission); not undoable. Parked vehicle slots stay. */
 export function arduWipe(): void {
   seedHeld = false;
   arduWps.set([]);
@@ -210,8 +211,10 @@ export function arduWipe(): void {
   arduClearUndoHistory();
 }
 
-// ── Planned start point (ArduPilot only; the system store switches the rules, end of file) ──
+// ── Planned start point (ArduPilot and PX4; the system store switches the rules, end of file) ──
 
+let launchSystem: 'inav' | 'ardupilot' | 'px4' = 'inav';
+/** ArduPilot only: the first take-off and the start point are one place. */
 let launchRules = false;
 // The last MAVLink system the mission was planned for: a detour over INAV keeps it.
 let lastMavSystem: 'ardupilot' | 'px4' | null = null;
@@ -224,16 +227,19 @@ export function arduEditorSystem(): 'ardupilot' | 'px4' {
 export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void {
   const fromArduPilot = lastMavSystem === 'ardupilot';
   if (system !== 'inav') lastMavSystem = system;
+  launchSystem = system;
   launchRules = system === 'ardupilot';
-  if (launchRules) { syncArduLaunch(); return; }
   const lp = get(arduLaunchPoint);
-  if (!fromArduPilot || system !== 'px4' || !lp) return;
-  const wps = get(arduMission);
-  const lat = Math.round(lp.lat * 1e7), lon = Math.round(lp.lon * 1e7);
-  const firsts = firstTakeoffIndices(wps).filter((i) => wps[i].lat !== lat || wps[i].lon !== lon);
-  if (firsts.length === 0) return;
-  arduRecordUndo();
-  arduWps.set(wps.map((w, i) => (firsts.includes(i) ? { ...w, lat, lon } : w)));
+  if (fromArduPilot && system === 'px4' && lp) {
+    const wps = get(arduMission);
+    const lat = Math.round(lp.lat * 1e7), lon = Math.round(lp.lon * 1e7);
+    const firsts = firstTakeoffIndices(wps).filter((i) => wps[i].lat !== lat || wps[i].lon !== lon);
+    if (firsts.length > 0) {
+      arduRecordUndo();
+      arduWps.set(wps.map((w, i) => (firsts.includes(i) ? { ...w, lat, lon } : w)));
+    }
+  }
+  syncArduLaunch();
 }
 
 /** A user edit, with the start point rules applied in the same undo step: a new first take-off goes to the
@@ -250,34 +256,33 @@ let lastTakeoffStored: LatLon | null = null;
  *  the end of the replay. */
 let seedHeld = false;
 
-/** The point adopts a first take-off's coordinates when they change (edit, return from PX4; a load or slot swap
- *  sets it through `arduResetLaunch`, undo / redo keep it) and is seeded when unset (take-off, FC home, first
- *  located item; not in a replay, not while `seedHeld`). It goes with the mission and is never written into it. */
+/** The rule of helpers/startPoint.ts, plus on ArduPilot: the point adopts a first take-off's coordinates when
+ *  they change (edit, return from PX4; undo / redo and a load keep it). It is never written into the mission. */
 function syncArduLaunch(): void {
   const wps = get(arduMission);
   const cur = get(arduLaunchPoint);
   const put = (p: LatLon | null) => { if (p?.lat !== cur?.lat || p?.lon !== cur?.lon) arduLaunchPoint.set(p); };
-  // Also on PX4: a point left over from a cleared mission must not come back on ArduPilot.
-  if (wps.length === 0) { lastTakeoffStored = null; put(null); return; }
-  if (!launchRules) return;
+  // Dropped while INAV is active too: a point left over from a cleared mission must not come back.
+  if (launchSystem === 'inav' && wps.length > 0) return;
   const tk = firstTakeoffStored(wps);
-  const changed = !!tk && (tk.lat !== lastTakeoffStored?.lat || tk.lon !== lastTakeoffStored?.lon);
-  lastTakeoffStored = tk;
-  if (changed) { put(tk); return; }
-  if (cur || seedHeld) return;
-  const h = get(homePosition);
-  if (h.set && h.source === 'replay') return;
-  if (tk) { put(tk); return; }
-  if (h.set && h.source === 'fc') { put({ lat: h.lat, lon: h.lon }); return; }
+  // Not tracked on PX4: a take-off moved there is adopted on the return to ArduPilot.
+  if (launchRules || wps.length === 0) {
+    const changed = !!tk && (tk.lat !== lastTakeoffStored?.lat || tk.lon !== lastTakeoffStored?.lon);
+    lastTakeoffStored = tk;
+    if (changed) { put(tk); return; }
+  }
   const fw = wps.find((w) => cmdHasLocation(w.command) && (w.lat !== 0 || w.lon !== 0));
-  if (fw) put({ lat: fw.lat / 1e7, lon: fw.lon / 1e7 });
+  put(nextStartPoint(cur, {
+    empty: wps.length === 0, held: seedHeld, home: get(homePosition), takeoff: launchRules ? tk : null,
+    firstLocated: fw ? { lat: fw.lat / 1e7, lon: fw.lon / 1e7 } : null,
+  }));
 }
 
-/** After a load or a slot swap: the start point the source or the slot carried (library home, `.plan` planned
- *  home, `.waypoints` home line), else a fresh seed unless `seedHeld`. */
+/** After a load: the start point the source carried (library home, `.plan` planned home, `.waypoints` home
+ *  line), else a fresh seed unless `seedHeld`. */
 function arduResetLaunch(p: LatLon | null): void {
-  // Inside another store's notification (vehicle swap) the mission store's subscriber runs late: without this
-  // the previous mission's take-off makes this one look moved, and its coordinates replace `p`.
+  // Inside another store's notification the mission store's subscriber runs late: without this the previous
+  // mission's take-off makes this one look moved, and its coordinates replace `p`.
   lastTakeoffStored = firstTakeoffStored(get(arduMission));
   arduLaunchPoint.set(p);
   syncArduLaunch();
@@ -373,7 +378,9 @@ export function arduMoveGroup(fromAnchorIdx: number, toAnchorIdx: number, after 
 // Mutators record BEFORE they change the array; a multi-step action (batch edit, terrain correction)
 // wraps them in a begin/end group to make one step. Undo and redo are synchronous.
 const cloneWps = (wps: ArduWaypoint[]): ArduWaypoint[] => wps.map(w => ({ ...w }));
-const arduHistory = createUndoHistory<ArduWaypoint[]>(() => cloneWps(get(arduMission)));
+/** The start point rides along, a drag of it alone is no step. */
+interface ArduUndoStep { wps: ArduWaypoint[]; launch: LatLon | null }
+const arduHistory = createUndoHistory<ArduUndoStep>(() => ({ wps: cloneWps(get(arduMission)), launch: get(arduLaunchPoint) }));
 
 export const arduCanUndo = arduHistory.canUndo;
 export const arduCanRedo = arduHistory.canRedo;
@@ -391,10 +398,13 @@ export function arduEndUndoGroup(): void {
   arduHistory.endGroup();
 }
 
-function restoreArduStep(snap: ArduWaypoint[]): void {
+/** The point goes in first: the mission's subscriber would seed over an unset one. */
+function restoreArduStep(snap: ArduUndoStep): void {
   arduHistory.suspend();
-  lastTakeoffStored = firstTakeoffStored(snap); // the start point is no part of the history: undo keeps it
-  arduWps.set(snap);
+  const cur = get(arduLaunchPoint);
+  if (snap.launch?.lat !== cur?.lat || snap.launch?.lon !== cur?.lon) arduLaunchPoint.set(snap.launch);
+  lastTakeoffStored = firstTakeoffStored(snap.wps);
+  arduWps.set(snap.wps);
   arduHistory.resume();
   arduClearWpSelection();
   arduHistory.refresh();
@@ -528,17 +538,18 @@ export function arduFcVehicleClass(): VehicleClass | null {
   return detectVehicleClass(c.fcInfo.fc_variant, c.fcInfo.mav_type);
 }
 
-/** Never a 'manual' home: it can mirror a stale INAV launch point. */
+/** The `.waypoints` home line: the FC home when known, else the start point. */
 export function arduFileHome(wps: ArduWaypoint[]): WplHome | null {
   const h = get(homePosition);
   if (h.set && h.source === 'fc') return { lat: h.lat, lon: h.lon, alt: h.alt };
-  const start = launchRules ? arduEffectiveStart(wps, get(arduLaunchPoint)) : null;
+  const start = launchSystem === 'inav' ? null : arduLibraryHome(launchSystem, wps);
   return wplHome(wps, start ? { ...start, alt: 0 } : null);
 }
 
-/** The library row's home: the planned start point (ArduPilot only; PX4 keeps none). */
+/** The library row's home: the planned start point; on ArduPilot a first take-off's coordinates stand in. */
 export function arduLibraryHome(system: 'ardupilot' | 'px4', wps: readonly ArduWaypoint[]): LatLon | null {
-  return system === 'ardupilot' ? arduEffectiveStart(wps, get(arduLaunchPoint)) : null;
+  const lp = get(arduLaunchPoint);
+  return system === 'ardupilot' ? arduEffectiveStart(wps, lp) : lp;
 }
 
 export interface ArduAdoptOptions {
@@ -574,17 +585,11 @@ interface ArduMissionSlot {
   wps: ArduWaypoint[];
   syncRefs: SyncRefs;
   loadedId: number | null;
-  undo: ArduWaypoint[][];
-  redo: ArduWaypoint[][];
-  launch: LatLon | null;
+  undo: ArduUndoStep[];
+  redo: ArduUndoStep[];
 }
 const arduSlots = new Map<string, ArduMissionSlot>();
 let arduSlotOwner: string | null = null;
-
-/** The planned start point parked with another vehicle's plan. */
-export function arduParkedLaunch(vehicleId: string): LatLon | null {
-  return arduSlots.get(vehicleId)?.launch ?? null;
-}
 
 /** Every vehicle's mission (the active one live, the others as parked), for the fleet map layers. */
 export const arduMissionsByVehicle = writable<ReadonlyMap<string, ArduWaypoint[]>>(new Map());
@@ -624,7 +629,7 @@ arduProvVersion.subscribe(() => publishArduMissions());
 
 /** Record a plan for `vehicleId` (a group upload, or a download that ended after a vehicle switch): the live
  *  planner when it is the active vehicle, else its parked slot. `fcSynced` lights the FC badge for that vehicle.
- *  `fresh`: another mission than the slot held (a download): no library link, the start point is seeded anew. */
+ *  `fresh`: another mission than the slot held (a download): no library link. */
 export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fcSynced: boolean, fresh = false): void {
   if (vehicleId === arduSlotOwner) {
     arduHistory.suspend();
@@ -636,11 +641,7 @@ export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fc
   const prev = arduSlots.get(vehicleId);
   const refs: SyncRefs = { ...prev?.syncRefs };
   if (fcSynced) refs.fc = serializeWaypoints(wps); else delete refs.fc;
-  // The rule of `syncArduLaunch` for a parked plan: a first take-off that moved takes the start point along.
-  const tk = launchRules ? firstTakeoffStored(wps) : null;
-  const was = prev ? firstTakeoffStored(prev.wps) : null;
-  const launch = fresh ? null : tk && (tk.lat !== was?.lat || tk.lon !== was?.lon) ? tk : (prev?.launch ?? null);
-  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: fresh ? null : (prev?.loadedId ?? null), undo: [], redo: [], launch });
+  arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: fresh ? null : (prev?.loadedId ?? null), undo: [], redo: [] });
   publishArduMissions();
 }
 
@@ -670,17 +671,19 @@ function stashArduSlot(id: string): void {
     loadedId: get(arduLoadedMissionId),
     undo,
     redo,
-    launch: get(arduLaunchPoint),
   });
 }
 
+/** The start point stays: one plan, one start point. */
 function restoreArduSlot(id: string, fromNone: boolean): void {
   const slot = arduSlots.get(id);
   seedHeld = false;
   arduHistory.suspend();
   if (slot) {
+    // Before the set: the slot's take-off is no move, it must not take the start point along.
+    lastTakeoffStored = firstTakeoffStored(slot.wps);
     arduWps.set(slot.wps);
-    arduResetLaunch(slot.launch);
+    syncArduLaunch();
     arduProv.restore(LIVE, slot.syncRefs);
     arduLoadedMissionId.set(slot.loadedId);
     arduHistory.attach({ undo: slot.undo, redo: slot.redo });

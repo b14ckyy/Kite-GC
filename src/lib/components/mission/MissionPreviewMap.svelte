@@ -20,9 +20,10 @@
   import { arduLibraryPosContext, arduRoutePath } from '$lib/helpers/arduTakeoffAnchor';
   import { isFlightPathWp } from '$lib/helpers/missionGeometry';
 
-  // `homeLat` / `homeLon`: the row's planned start point, where an ArduPilot take-off is shown.
-  let { waypointsJson, format = 'inav', homeLat = null, homeLon = null }: {
-    waypointsJson: string; format?: string; homeLat?: number | null; homeLon?: number | null;
+  // `homeLat` / `homeLon`: the row's planned start point, where an ArduPilot take-off is shown and a PX4 plane's
+  // route starts.
+  let { waypointsJson, format = 'inav', homeLat = null, homeLon = null, vehicleClass = null }: {
+    waypointsJson: string; format?: string; homeLat?: number | null; homeLon?: number | null; vehicleClass?: string | null;
   } = $props();
 
   // The preview box aspect mirrors the mission's bbox aspect (set by the Manager), so a tight, even
@@ -53,7 +54,7 @@
       let wps: ArduWaypoint[];
       try { wps = JSON.parse(json); } catch { return []; }
       const planned = homeLat != null && homeLon != null ? { lat: homeLat, lon: homeLon } : null;
-      const route = arduRoutePath(wps, arduLibraryPosContext(format, wps, planned));
+      const route = arduRoutePath(wps, arduLibraryPosContext(format, wps, planned, vehicleClass));
       const ll = (p: { lat: number; lon: number }) => [p.lat, p.lon] as [number, number];
       return [{ path: route.map(ll), fit: route.filter((p) => p.inFit).map(ll) }];
     }

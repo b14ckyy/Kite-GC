@@ -129,7 +129,7 @@
   import { haversineDistance, bearing, destinationPoint } from '$lib/utils/geo';
   import { ensureInLibrary } from '$lib/controllers/missionLibrarySave';
   import { downloadToMap, loadInavFileToMap, loadLibraryRowToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
-  import { homePosition, setVehicleHome } from '$lib/stores/home';
+  import { homePosition, setVehicleHome, clearHome } from '$lib/stores/home';
   import { isActive, links, activeVehicleId, refreshLinks } from '$lib/stores/vehicles';
   import { parseVehicleId } from '$lib/helpers/vehicleId';
   import { ingestFcGuidedTarget, ingestVehicleGuidedTarget, ingestLandedState, ingestSystemStatus } from '$lib/controllers/vehicleControl';
@@ -156,7 +156,7 @@
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
-  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionUpload, missionFcInfo, missionReadFile, launchPoint } from "$lib/stores/mission";
+  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionUpload, missionFcInfo, missionReadFile } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, switchAutopilotSystem } from "$lib/stores/autopilotContext";
   import { systemOfFormat } from "$lib/stores/autopilotSystem";
   import { editorFor, activeEditor, activeMissionFlags, activeMissionCount, type FlownMission } from "$lib/stores/missionEditor";
@@ -689,17 +689,10 @@
     if (armed && isValidGpsCoordinate(t.lat, t.lon) && t.flightMode.primary && !groundAnchorPending()) {
       appendLivePoint(t.lat, t.lon, liveTrueMsl(t) ?? t.altMsl, t.flightMode.primary, t.lastUpdate || Date.now());
     }
-    // Home on arm: the FC sets home at the launch point. Authoritative (locked green "H") when
-    // connected via MSP/MAVLink; otherwise (future telemetry-only tracking) seed the manual launch
-    // reference once from the current fix (mirrored into a manual home below → the widget points to it).
-    if (armed && !prevArmed && t.fixType >= 2 && isValidGpsCoordinate(t.lat, t.lon)) {
-      if (get(connection).status === 'connected') {
-        // altMsl, not the relative t.altitude: Home consumers (HOME_POSITION / MSP_WP0, Map3D's "H") treat alt as AMSL.
-        homePosition.set({ lat: t.lat, lon: t.lon, alt: t.altMsl, set: true, source: 'fc' });
-        launchPoint.set({ lat: t.lat, lng: t.lon });
-      } else if (get(homePosition).source !== 'fc') {
-        launchPoint.set({ lat: t.lat, lng: t.lon });
-      }
+    // Home on arm: the FC sets home where it arms. The planned start point is left as it is.
+    if (armed && !prevArmed && t.fixType >= 2 && isValidGpsCoordinate(t.lat, t.lon) && get(connection).status === 'connected') {
+      // altMsl, not the relative t.altitude: Home consumers (HOME_POSITION / MSP_WP0, Map3D's "H") treat alt as AMSL.
+      homePosition.set({ lat: t.lat, lon: t.lon, alt: t.altMsl, set: true, source: 'fc' });
     }
     if (!armed && prevArmed) {
       void handleDisarm(t.lastUpdate || Date.now());
@@ -709,20 +702,6 @@
     }
     prevArmed = armed;
     applyTrackRestore();
-  });
-
-  // Mirror the manual launch reference into the Home store so the Home widget points at the
-  // draggable "L" marker when there is no authoritative FC home. Skipped when home is FC-locked or
-  // a replay (those own the Home store); never downgrades an FC home.
-  launchPoint.subscribe((lp) => {
-    if (!lp) return;
-    // Never mirror an invalid / 0,0 launch into Home: before a GPS fix the auto-place can fall back to the
-    // map centre (≈ 0,0), which would show a bogus distance to null island.
-    if (!isValidGpsCoordinate(lp.lat, lp.lng)) return;
-    const h = get(homePosition);
-    if (h.source === 'fc' || h.source === 'replay') return;
-    if (h.set && h.lat === lp.lat && h.lon === lp.lng) return;
-    homePosition.set({ lat: lp.lat, lon: lp.lng, alt: h.alt, set: true, source: 'manual' });
   });
 
   // On disarm: show the End-Flight summary. When DB recording is on, the
@@ -1071,10 +1050,9 @@
     if (wasConnected && c.status !== 'connected') {
       pendingTrackRestore = null;
       void loadLogbook();
-      // Lost the FC → the locked home becomes a manual reference (keeps its position so planning
-      // continues; the marker reverts to a draggable orange "L").
+      // Lost the FC: its home goes, the planned start point is the reference again.
       const h = get(homePosition);
-      if (h.source === 'fc') homePosition.set({ ...h, source: 'manual' });
+      if (h.set && h.source === 'fc') clearHome();
     }
   });
   availablePorts.subscribe((p) => {
@@ -1960,7 +1938,7 @@
   function closePlayer() {
     resetPlayback();
     resetHires(true);
-    homePosition.set({ lat: 0, lon: 0, alt: 0, set: false, source: 'manual' });
+    clearHome();
     selectedFlight = null;
     selectedFlightTrack = [];
     selectedFlightId = null;
@@ -4289,7 +4267,7 @@
       const { lat, lon, alt } = event.payload;
       if (lat === 0 && lon === 0) return;
       // Every vehicle's home is kept by id (fleet map + re-seed on switch); only the active one
-      // drives the singleton home / launch reference below.
+      // drives the singleton home below.
       if (event.payload.vehicleId) setVehicleHome(event.payload.vehicleId, lat, lon, alt);
       if (!isActive(event.payload)) return;
       // The FC re-broadcasts HOME_POSITION (ArduPilot ~0.2 Hz), often with sub-metre jitter. Re-setting
@@ -4302,7 +4280,6 @@
         && Math.abs(h.alt - alt) < 1;
       if (unchanged) return;
       homePosition.set({ lat, lon, alt, set: true, source: 'fc' }); // authoritative → locked green "H"
-      launchPoint.set({ lat, lng: lon }); // pin the planning reference to the real home
     });
     // FC-confirmed Guided target (POSITION_TARGET_GLOBAL_INT, 1 Hz) — the controller gates it on the
     // FC actually being in its guided mode (in AUTO/RTL the same message carries the mission WP/home).
