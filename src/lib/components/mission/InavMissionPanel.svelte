@@ -10,7 +10,7 @@
   import {
     mission, selectedWpIndex, selectedWpIndices, editMode,
     selectWpSingle, toggleWpSelection, selectWpRange, clearWpSelection, removeSelectedWps,
-    missionUpload,
+    missionUpload, missionClearFc,
     missionSaveFile,
     activeMissionIndex, missionCount,
     switchMission, addMission, removeMission, totalWpCount,
@@ -153,6 +153,8 @@
     return get(connection)?.status === 'connected' ? $t('mission.noMspLink') : $t('mission.notConnected');
   }
 
+  const noMspText = $derived($hasMsp ? '' : $connection.status === 'connected' ? $t('mission.noMspLink') : $t('mission.notConnected'));
+
   // Safe Home Manager button: only with a live INAV link that supports the autoland/safehome config
   // (≥7.1). Safehome display works on older INAV, but editing (this panel) is gated to ≥7.1.
   const showSafehomeBtn = $derived($hasMsp && !!$connection.fcInfo?.features?.autoland_config);
@@ -160,6 +162,15 @@
   function isArmed(): boolean {
     return currentTelem.lastUpdate > 0 && (currentTelem.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
   }
+
+  const FLIGHT_MODE_NAV_WP = 1 << 11;
+
+  // INAV ignores MSP_SET_WP in these states and still acks it: 8.0+ while the waypoint mode is on, older while armed.
+  const flightLockText = $derived.by(() => {
+    if (!isArmed()) return '';
+    if (($connection.fcInfo?.features?.version.major ?? 8) < 8) return $t('mission.uploadArmedLocked');
+    return (currentTelem.flightModeFlags & FLIGHT_MODE_NAV_WP) !== 0 ? $t('mission.uploadWpModeLocked') : '';
+  });
 
   async function handleDownload() {
     const noMsp = noMspReason();
@@ -180,6 +191,24 @@
       await missionUpload(false);
     } catch (e) {
       setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
+    }
+  }
+
+  async function handleFcClear() {
+    const ans = await confirmDialog.show({
+      title: $t('mission.fcClear'),
+      message: $t('mission.fcClearMsgInav'),
+      buttons: [{ label: $t('mission.fcClearYes'), value: 'clear', danger: true }],
+    });
+    if (ans !== 'clear') return;
+    const noMsp = noMspReason();
+    if (noMsp || flightLockText) { setStatus(noMsp ?? flightLockText); return; }
+    setStatus('');
+    try {
+      await missionClearFc();
+      setStatus($t('mission.fcClearedInav'), true);
+    } catch (e) {
+      setStatus($t('mission.fcClearFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -550,12 +579,13 @@
 
     {#if !showPatternPanel}
       <div class="ctrl-row">
-        <Button variant="data" icon="download" full disabled={!!$missionTransfer} onclick={handleDownload}>{$t('mission.fcDownload')}</Button>
-        <Button variant="data" icon="upload" full disabled={!!$missionTransfer || uploadLocked} title={uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
+        <Button variant="data" icon="download" full disabled={!$hasMsp || !!$missionTransfer} title={noMspText} onclick={handleDownload}>{$t('mission.fcDownload')}</Button>
+        <Button variant="data" icon="upload" full disabled={!$hasMsp || !!$missionTransfer || uploadLocked || !!flightLockText} title={noMspText || flightLockText || uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
+        <span class="sq-btn"><Button variant="danger" icon="delete" disabled={!$hasMsp || !!$missionTransfer || !!flightLockText} title={noMspText || flightLockText || $t('mission.fcClear')} onclick={handleFcClear} /></span>
       </div>
       <div class="ctrl-row">
-        <Button variant="warning" icon="download" full disabled={!!$missionTransfer} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>
-        <Button variant="warning" icon="save" full disabled={!!$missionTransfer || isArmed() || uploadLocked} title={uploadLocked ? uploadLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
+        <Button variant="warning" icon="download" full disabled={!$hasMsp || !!$missionTransfer} title={noMspText} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>
+        <Button variant="warning" icon="save" full disabled={!$hasMsp || !!$missionTransfer || isArmed() || uploadLocked} title={noMspText ? noMspText : uploadLocked ? uploadLockText : isArmed() ? $t('mission.eepromSaveArmed') : $t('mission.eepromSaveTooltip')} onclick={handleEepromSave}>{$t('mission.eepromSave')}</Button>
       </div>
       <div class="ctrl-row">
         <Button variant="data" icon="library" full disabled={$totalWpCount === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
@@ -682,6 +712,8 @@
   .detail-value { color: #ccc; font-size: 12px; }
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
+  .sq-btn { display: flex; flex: none; }
+  .sq-btn :global(.kbtn) { aspect-ratio: 1; padding: 0; }
   .mission-status {
     margin: 0 6px; padding: 3px 8px; font-size: 12px; text-align: center; border-radius: 4px;
     color: #f5b041; background: rgba(243, 156, 18, 0.14); border: 1px solid rgba(243, 156, 18, 0.5);

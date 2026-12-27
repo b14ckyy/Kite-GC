@@ -17,7 +17,7 @@
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode,
     arduMissionClear, arduSelectWpSingle, arduToggleWpSelection, arduSelectWpRange,
     arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced,
-    arduMissionFlags, arduMissionModified, uploadArduMissionToFc,
+    arduMissionFlags, arduMissionModified, uploadArduMissionToFc, clearArduFcMission,
     arduUndo, arduRedo, arduCanUndo, arduCanRedo,
     arduVehicleClass, setArduVehicleClass,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
@@ -43,7 +43,8 @@
   import { downloadToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
   import { arduPosContext, arduItemPos, locatedAtZero } from '$lib/helpers/arduTakeoffAnchor';
   import { px4RequirementUnmet, type Px4RequirementGap } from '$lib/helpers/px4MissionRequirement';
-  import { px4TakeoffLandReq } from '$lib/controllers/vehicleControl';
+  import { px4TakeoffLandReq, isArmed } from '$lib/controllers/vehicleControl';
+  import { telemetry } from '$lib/stores/telemetry';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduClimbOut } from '$lib/stores/startPoint';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
@@ -175,6 +176,9 @@
 
   // FC transfers need a MAVLink link to ArduPilot/PX4 — not an INAV MSP-over-MAVLink link.
   const isMavlinkConnected = $derived(linkIsArduPilot(currentConn));
+  // PX4 accepts a clear in its mission mode and then loiters; ArduPilot refuses it there itself.
+  const px4ClearLocked = $derived(currentSystem === 'px4' && $isArmed && $telemetry.flightMode.primary === 'mission');
+  const fcClearTitle = $derived(!isMavlinkConnected ? $t('mission.notConnected') : px4ClearLocked ? $t('mission.fcClearPx4Locked') : $t('mission.fcClear'));
 
   const PX4_REQ_KEY: Record<Px4RequirementGap, string> = {
     takeoff: 'arduMission.px4NeedsTakeoff',
@@ -326,6 +330,25 @@
       await uploadArduMissionToFc(wps, vehicleId);
     } catch (e) {
       setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
+    }
+  }
+
+  async function handleFcClear() {
+    const vehicleId = get(activeVehicleId);
+    const ans = await confirmDialog.show({
+      title: $t('mission.fcClear'),
+      message: $t('mission.fcClearMsg'),
+      buttons: [{ label: $t('mission.fcClearYes'), value: 'clear', danger: true }],
+    });
+    // The vehicle or its mode may have changed under the question.
+    if (ans !== 'clear' || get(activeVehicleId) !== vehicleId) return;
+    if (px4ClearLocked) { setStatus($t('mission.fcClearPx4Locked')); return; }
+    setStatus('');
+    try {
+      await clearArduFcMission(vehicleId);
+      setStatus($t('mission.fcCleared'), true);
+    } catch (e) {
+      setStatus($t('mission.fcClearFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -514,8 +537,9 @@
     {/if}
 
     <div class="ctrl-row">
-      <Button variant="data" icon="download" full disabled={!isMavlinkConnected || !!$missionTransfer} onclick={handleFcDownload}>{$t('mission.fcDownload')}</Button>
-      <Button variant="data" icon="upload" full disabled={!isMavlinkConnected || !!$missionTransfer} onclick={handleFcUpload}>{$t('mission.fcUpload')}</Button>
+      <Button variant="data" icon="download" full disabled={!isMavlinkConnected || !!$missionTransfer} title={isMavlinkConnected ? '' : $t('mission.notConnected')} onclick={handleFcDownload}>{$t('mission.fcDownload')}</Button>
+      <Button variant="data" icon="upload" full disabled={!isMavlinkConnected || !!$missionTransfer} title={isMavlinkConnected ? '' : $t('mission.notConnected')} onclick={handleFcUpload}>{$t('mission.fcUpload')}</Button>
+      <span class="sq-btn"><Button variant="danger" icon="delete" disabled={!isMavlinkConnected || !!$missionTransfer || px4ClearLocked} title={fcClearTitle} onclick={handleFcClear} /></span>
     </div>
     <div class="ctrl-row">
       <Button variant="data" icon="library" full disabled={currentMission.length === 0} onclick={handleSaveToLibrary}>{$t('mission.saveToLibrary')}</Button>
@@ -635,6 +659,8 @@
   .detail-value { color: #ccc; font-size: 12px; }
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
+  .sq-btn { display: flex; flex: none; }
+  .sq-btn :global(.kbtn) { aspect-ratio: 1; padding: 0; }
   .mission-status {
     margin: 0 6px; padding: 3px 8px; font-size: 12px; text-align: center; border-radius: 4px;
     color: #f5b041; background: rgba(243, 156, 18, 0.14); border: 1px solid rgba(243, 156, 18, 0.5);

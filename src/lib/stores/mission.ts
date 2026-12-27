@@ -785,6 +785,23 @@ async function uploadToFc(saveEeprom: boolean): Promise<Mission> {
   return m;
 }
 
+/** The FC's mission in RAM becomes a single RTH (`mission_clear_fc`); the editor keeps its mission. */
+export function missionClearFc(): Promise<MissionInfo> {
+  return runMissionTransfer('upload', async () => {
+    let info: MissionInfo;
+    try {
+      info = await invoke<MissionInfo>('mission_clear_fc');
+    } catch (e) {
+      const refused = notSentMessage(e);
+      if (refused != null) throw refused;
+      clearFcFlags(); // what the FC holds after a broken send is unknown
+      throw e;
+    }
+    clearFcFlags();
+    return info;
+  });
+}
+
 /** Current launch point as [lat, lon] for export, or undefined if unset. */
 function launchHomeArg(): [number, number] | undefined {
   const lp = get(launchPoint);

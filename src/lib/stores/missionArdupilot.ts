@@ -483,6 +483,26 @@ export async function uploadArduMissionToFc(wps: ArduWaypoint[], vehicleId: stri
   });
 }
 
+/** MISSION_CLEAR_ALL on `vehicleId`; the plan stays. Its FC mark goes after anything that reached the FC:
+ *  a refusal or a lost ACK leaves what it holds unknown too. */
+export async function clearArduFcMission(vehicleId: string | null): Promise<void> {
+  const dropMark = () => {
+    if (vehicleId) arduDropVehicleFcFlag(vehicleId);
+    else if (get(activeVehicleId) == null) clearArduFcFlag();
+  };
+  await withArduFcTransfer(() => runMissionTransfer('upload', async () => {
+    try {
+      await invoke<void>('ardu_mission_clear', { vehicleId });
+    } catch (e) {
+      const refused = notSentMessage(e);
+      if (refused != null) throw refused;
+      dropMark();
+      throw e;
+    }
+    dropMark();
+  }, vehicleId));
+}
+
 /** Set while Kite transfers a mission: the size the FC reports changes before the plan counts as FC-synced. */
 const fcTransferBusy = writable(false);
 export const arduFcTransferBusy = { subscribe: fcTransferBusy.subscribe };
