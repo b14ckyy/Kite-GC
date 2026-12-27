@@ -49,8 +49,8 @@ export async function confirmReplace(editor: MissionEditor, scope: Scope): Promi
     const { status } = await saveToLibrary(target, host.saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
     return status !== 'cancelled';
   } catch (e) {
-    // The caller's catch names its load: say that it was the save that failed.
-    throw new Error(get(t)('mission.saveLibFailed', { values: { error: String(e) } }));
+    // The caller's catch names its load: say that it was the save that failed. A string, as the stores throw.
+    throw get(t)('mission.saveLibFailed', { values: { error: String(e) } });
   }
 }
 
@@ -95,7 +95,10 @@ export async function loadLibraryRowToMap(row: LibraryMission, prepare?: Prepare
   }
   if (!(await prepared(prepare))) return false;
   // Read again: "Save" in the question may have overwritten this very entry.
-  const fresh = await missionDbGet(row.id, get(settings).flightLogDbPath).catch(() => null);
+  const fresh = await missionDbGet(row.id, get(settings).flightLogDbPath).catch((e) => {
+    console.warn('[mission] library row re-read failed, loading the one read before the question', e);
+    return null;
+  });
   await editor.loadLibrary(fresh ?? row);
   return true;
 }

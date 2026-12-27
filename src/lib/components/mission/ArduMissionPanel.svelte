@@ -290,6 +290,7 @@
 
   async function handleFcUpload() {
     const wps = get(arduMission);
+    const vehicleId = get(activeVehicleId);
     if (wps.length === 0) { statusMessage = $t('mission.noWpToUpload'); return; }
     // Commands the connected vehicle type doesn't support get rejected or silently skipped by the FC —
     // say so before sending rather than after.
@@ -300,11 +301,10 @@
         message: $t('mission.uploadInvalidMsg', { values: { count: String(invalid) } }),
         buttons: [{ label: $t('mission.uploadInvalidYes'), value: 'upload', danger: true }],
       });
-      if (ans !== 'upload') return;
+      // Another vehicle became active under the question: this plan is not its plan.
+      if (ans !== 'upload' || get(activeVehicleId) !== vehicleId) return;
     }
     statusMessage = '';
-    // Taken after the confirm: the flags belong to the vehicle active when the upload starts.
-    const vehicleId = get(activeVehicleId);
     try {
       await uploadArduMissionToFc(wps, vehicleId);
     } catch (e) {

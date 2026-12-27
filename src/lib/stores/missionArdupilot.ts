@@ -436,8 +436,8 @@ async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
   return wps.length;
 }
 
-/** System and class of the vehicle a transfer is for, not of whatever is active or connected when it
- *  runs; the planner's own while that vehicle is not known. */
+/** System and class of the vehicle a transfer is for, not of whatever is active when it runs; for a
+ *  vehicle not known as ArduPilot / PX4, the planner's system and the connected FC's class. */
 function uploadFormFor(vehicleId: string | null): { system: 'ardupilot' | 'px4'; cls: VehicleClass | null } {
   const v = vehicleId ? get(vehicles).get(vehicleId) : undefined;
   const variant = v?.fcVariant.toLowerCase() ?? '';

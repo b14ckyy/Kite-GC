@@ -2448,7 +2448,8 @@
   /** An FC that connected while the replace question was open locks the system: said, not silent. */
   function switchForDrop(system: 'inav' | 'ardupilot' | 'px4'): boolean {
     if (switchAutopilotSystem(system)) return true;
-    errorMsg = $t('missionMgr.systemLocked');
+    // A connect that asks about the map's mission itself is no lock to report.
+    if (get(pendingSystemSwitch)?.trigger !== 'connection') errorMsg = $t('missionMgr.systemLocked');
     return false;
   }
 
@@ -3841,8 +3842,9 @@
       message: $t('mission.connMsgDownloadOnly', { values: { count } }),
       buttons: [{ label: $t('mission.connDownload'), value: 'download', primary: true }],
     });
-    // A download started by hand meanwhile has brought the FC's mission already.
-    if (ans !== 'download' || get(arduMissionFlags).fc) return;
+    // A download started by hand meanwhile has brought the FC's mission already; an INAV FC that took the
+    // link's place has none to offer here.
+    if (ans !== 'download' || get(arduMissionFlags).fc || get(hasMsp)) return;
     try {
       await downloadToMap('ardupilot');
     } catch (e) {
