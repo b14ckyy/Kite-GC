@@ -41,7 +41,6 @@
     }
   }
 
-  /** What the frame hands its rows. */
   export interface RowCtl {
     click(e: MouseEvent, i: number): void;
     badge(e: MouseEvent, i: number): void;

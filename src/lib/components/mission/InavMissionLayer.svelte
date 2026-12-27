@@ -569,7 +569,7 @@
 
   function renderMission(m: Mission, selIdx: number, editing: boolean) {
     const locked = editLocked();
-    // View mode: the panel's pencil opens the editor of the selected waypoint alone.
+    // View mode: only the panel's pencil opens an editor (of the waypoint the selected item hangs on).
     const popupOn = (editing || (selIdx >= 0 && $tempEditWp === selIdx)) && !locked;
     // A modifier or fly-by-home child is edited in the popup of the waypoint it hangs on.
     const popupOwner = selIdx >= 0 ? inavEditorOwner(m.waypoints, selIdx) : -1;

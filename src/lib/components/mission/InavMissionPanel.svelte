@@ -74,7 +74,7 @@
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubTelem(); unsubMissionIdx(); unsubMissionCount(); unsubCanUndo(); unsubCanRedo(); });
 
   let frame: ReturnType<typeof MissionPanelFrame>;
-  const setStatus = (text: string, ok = false) => frame.setStatus(text, ok);
+  const setStatus = (text: string, ok = false) => frame?.setStatus(text, ok);
 
   const selection: ListSelection = {
     listPick: wpListPick,
@@ -257,9 +257,7 @@
     }
   }
 
-  // No DOM drop zone here: with Tauri's dragDropEnabled the WebView never receives DOM drop
-  // events — file drops arrive as the native `tauri://drag-drop` event, routed in +page.svelte
-  // (mission files import from anywhere over the app).
+  // Mission files dropped on the app arrive as Tauri's native `tauri://drag-drop` (routed in +page.svelte): no file drop zone here.
 
   async function handleClear() {
     if (currentMission.waypoints.length > 0) {

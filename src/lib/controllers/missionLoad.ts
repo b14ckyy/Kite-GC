@@ -21,13 +21,16 @@ import type { LibraryMission } from '$lib/stores/flightlogTypes';
 import { missionDbGet } from '$lib/stores/flightlog';
 import { saveToLibrary } from './missionLibrarySave';
 import { missionDialogs } from './missionDialogs';
+import { transferRunning } from '$lib/stores/missionTransfer';
 
 type Scope = 'screen' | 'all';
 
 /** The caller's system switch, run between the question and the load. False cancels the load. */
 export type Prepare = () => boolean | Promise<boolean>;
 
+/** Checked after the question: a transfer started under it would write its result over the load. */
 async function prepared(prepare?: Prepare): Promise<boolean> {
+  if (get(transferRunning)) throw get(t)('mission.transferLocked');
   return !prepare || (await prepare());
 }
 

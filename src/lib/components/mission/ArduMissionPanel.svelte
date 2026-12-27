@@ -54,7 +54,7 @@
   let currentConn     = $state(get(connection));
 
   let frame: ReturnType<typeof MissionPanelFrame>;
-  const setStatus = (text: string, ok = false) => frame.setStatus(text, ok);
+  const setStatus = (text: string, ok = false) => frame?.setStatus(text, ok);
 
   let currentVehicle  = $state<VehicleClass>(get(arduVehicleClass));
   let currentSystem   = $state<AutopilotSystem>(get(autopilotSystem));
@@ -160,9 +160,7 @@
     }
   }
 
-  // No DOM drop zone here: with Tauri's dragDropEnabled the WebView never receives DOM drop
-  // events — file drops arrive as the native `tauri://drag-drop` event, routed in +page.svelte
-  // (mission files import from anywhere over the app).
+  // Mission files dropped on the app arrive as Tauri's native `tauri://drag-drop` (routed in +page.svelte): no file drop zone here.
 
   async function handleSaveToLibrary() {
     const target = editorFor('ardupilot').libraryTarget('screen');

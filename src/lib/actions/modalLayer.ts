@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Marks a modal dialog's backdrop while it is mounted: page shortcuts (mission undo / redo) stay off under it.
+// Counts mounted modal backdrops: the mission panel's shortcuts (undo, redo, select all) stay off under one.
 
 let mounted = 0;
 
