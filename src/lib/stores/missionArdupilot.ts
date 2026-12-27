@@ -425,9 +425,8 @@ async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
   }
   // A library entry on screen, unchanged: the download can be it even when its hash was made for another class.
   // Read after the transfer: the entry may have been edited and saved while it ran.
-  const shown = get(arduMissionFlags).db && get(arduLoadedMissionId) != null
-    ? { id: get(arduLoadedMissionId) as number, wps: get(arduMission) }
-    : null;
+  const id = get(arduLoadedMissionId);
+  const shown = id != null && get(arduMissionFlags).db ? { id, wps: get(arduMission) } : null;
   arduAdopt(wps, { source: 'fc' });
   await linkDownloadToLibrary(wps, shown);
   return wps.length;
