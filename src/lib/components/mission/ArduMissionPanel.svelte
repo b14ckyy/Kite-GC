@@ -200,7 +200,6 @@
         filters: openFilters('Missions', ['waypoints', 'txt', 'plan']),
       });
       if (!path) return;
-      // By content, not by name.
       const file = parseArduMissionFile(await invoke<string>('read_text_file', { path }));
       if (!(await loadMavFileToMap(file))) return;
       statusMessage = $t('mission.loaded', { values: { count: file.wps.length } });

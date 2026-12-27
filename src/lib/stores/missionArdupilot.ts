@@ -214,6 +214,10 @@ export function arduWipe(): void {
 let launchRules = false;
 // The last MAVLink system the mission was planned for: a detour over INAV keeps it.
 let lastMavSystem: 'ardupilot' | 'px4' | null = null;
+/** The system the shared editor's mission belongs to, also while INAV is active. */
+export function arduEditorSystem(): 'ardupilot' | 'px4' {
+  return lastMavSystem ?? 'ardupilot';
+}
 /** Leaving ArduPilot for PX4, which flies to the take-off, the first take-off takes the start point's place
  *  (one undo step): on ArduPilot a drag moved only the point. */
 export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void {

@@ -1918,6 +1918,7 @@
     "exportFailed": "Export fehlgeschlagen: {error}",
     "replaceTitle": "Karten-Mission ersetzen?",
     "replaceSetMsg": "Es werden {count} Missionen geladen, sie ersetzen alle Missions-Reiter auf der Karte. Fortfahren?",
+    "replaceSetHiddenMsg": "Es werden {count} Missionen geladen, sie ersetzen alle im Speicher behaltenen INAV-Missions-Reiter. Fortfahren?",
     "kmissionFilter": "Kite-Mission",
     "extraConflictTitle": "Mission bereits in der Bibliothek",
     "extraConflictMsg": "Diese Mission liegt bereits in der Bibliothek, und der Bibliothekseintrag und die Datei enthalten unterschiedliche Zusatzdaten.\n\nDie Daten des Bibliothekseintrags behalten oder mit den Daten aus der Datei überschreiben?",

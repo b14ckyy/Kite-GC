@@ -145,10 +145,6 @@
     void missionSetCurrent(idx + homeSlot);
   }
 
-  // Pull the FC's mission into the working mission so it can be commanded here (Start/Restart/Set WP).
-  async function handleMissionDownload() {
-    await missionDownload();
-  }
   function wpLabel(i: number): string {
     const wp = $arduMission[i];
     const short = wp ? (MAV_CMD_SHORT[wp.command] ?? '') : '';
@@ -405,7 +401,7 @@
         <!-- 7. Mission control -->
         <section class="cc-sec">
           <span class="cc-sec-title">{$t('control.section.mission')}</span>
-          <Button variant="data" icon="download" full disabled={busy('missionDownload') || !!$missionTransfer} onclick={handleMissionDownload}>
+          <Button variant="data" icon="download" full disabled={busy('missionDownload') || !!$missionTransfer} onclick={missionDownload}>
             {$t('control.action.missionDownload')}
           </Button>
           <div class="cc-row">

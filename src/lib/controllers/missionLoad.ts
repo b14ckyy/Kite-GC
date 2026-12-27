@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Every load onto the map goes through here: one question before it replaces an unsaved mission
-// (Dev-Docs active/MISSION_EDITOR_UNIFICATION.md D18). It is about the target system's editor and comes
-// before the caller's system switch (`prepare`): a Cancel leaves both editors and the system as they were.
+// Loads onto the map (all but a replay's linked mission) go through here: one question before one replaces an
+// unsaved mission (Dev-Docs active/MISSION_EDITOR_UNIFICATION.md D18). It is about the target system's editor
+// and comes before the caller's system switch (`prepare`): a Cancel then leaves the map as it was.
 
 import { get } from 'svelte/store';
 import { t, locale } from 'svelte-i18n';
@@ -16,6 +16,7 @@ import { editorFor, type InavFileOptions, type MavFileOptions, type MissionEdito
 import { autopilotSystem, systemOfFormat, type AutopilotSystem } from '$lib/stores/autopilotSystem';
 import type { ArduMissionFile } from '$lib/helpers/missionFileArdu';
 import type { LibraryMission } from '$lib/stores/flightlogTypes';
+import { missionDbGet } from '$lib/stores/flightlog';
 import { saveToLibrary } from './missionLibrarySave';
 import { missionDialogs } from './missionDialogs';
 
@@ -32,16 +33,25 @@ async function prepared(prepare?: Prepare): Promise<boolean> {
 export async function confirmReplace(editor: MissionEditor, scope: Scope): Promise<boolean> {
   if (!editor.isUnsaved(scope)) return true;
   const host = missionDialogs();
-  if (!host) return true;
+  if (!host) {
+    console.warn('[mission] no dialog host: an unsaved mission is replaced without the question');
+    return true;
+  }
   const several = editor.family === 'inav' && scope === 'all' && filledMissionCount() > 1;
   const hidden = editorFor(get(autopilotSystem)) === editor ? null : editor.family;
   const ans = await host.askReplace({ several, hidden });
   if (ans === 'discard') return true;
   if (ans !== 'save') return false;
-  // A single filled tab is saved as that tab: the set target never overwrites a plain entry.
+  // One filled tab: saved as the open tab when it is that one (the set target never overwrites a plain
+  // entry), else through the set target.
   const target = editor.libraryTarget(scope === 'all' && !several && !editor.isEmpty('screen') ? 'screen' : scope);
-  const { status } = await saveToLibrary(target, host.saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
-  return status !== 'cancelled';
+  try {
+    const { status } = await saveToLibrary(target, host.saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
+    return status !== 'cancelled';
+  } catch (e) {
+    // The caller's catch names its load: say that it was the save that failed.
+    throw new Error(get(t)('mission.saveLibFailed', { values: { error: String(e) } }));
+  }
 }
 
 /** Asked only when no tab is unsaved: a set replaces other tabs that all carry a mark. */
@@ -50,9 +60,10 @@ async function confirmSetReplace(missions: number): Promise<boolean> {
   const host = missionDialogs();
   if (!host) return true;
   const tr = get(t);
+  const onMap = get(autopilotSystem) === 'inav';
   return (await host.saveUi.confirm({
     title: tr('missionMgr.replaceTitle'),
-    message: tr('missionMgr.replaceSetMsg', { values: { count: String(missions) } }),
+    message: tr(onMap ? 'missionMgr.replaceSetMsg' : 'missionMgr.replaceSetHiddenMsg', { values: { count: String(missions) } }),
     buttons: [{ label: tr('missionMgr.replaceYes'), value: 'replace', primary: true }],
   })) === 'replace';
 }
@@ -77,14 +88,15 @@ export async function loadLibraryRowToMap(row: LibraryMission, prepare?: Prepare
   if (editor.family === 'inav') {
     const wps = JSON.parse(row.waypoints_json) as Waypoint[];
     const missions = missionSetSize(wps);
-    // The map holds this very set already.
-    const same = missions > 1 && hashWaypoints(combinedMissionWaypoints()) === hashWaypoints(wps);
-    if (!(await confirmInavLoad(missions, same))) return false;
+    const sameAsMap = missions > 1 && hashWaypoints(combinedMissionWaypoints()) === hashWaypoints(wps);
+    if (!(await confirmInavLoad(missions, sameAsMap))) return false;
   } else if (!(await confirmReplace(editor, 'screen'))) {
     return false;
   }
   if (!(await prepared(prepare))) return false;
-  await editor.loadLibrary(row);
+  // Read again: "Save" in the question may have overwritten this very entry.
+  const fresh = await missionDbGet(row.id, get(settings).flightLogDbPath).catch(() => null);
+  await editor.loadLibrary(fresh ?? row);
   return true;
 }
 

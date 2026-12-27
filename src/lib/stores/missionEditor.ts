@@ -12,7 +12,7 @@ import {
   missionDownload, missionLoadFile, type Waypoint,
 } from './mission';
 import {
-  arduMission, arduMissionFlags, arduLoadedMissionId, arduEditMode, arduTempEditWp, arduWipe, arduAdopt,
+  arduMission, arduMissionFlags, arduLoadedMissionId, arduEditorSystem, arduEditMode, arduTempEditWp, arduWipe, arduAdopt,
   knownVehicleClass, markArduMissionSynced, arduLibraryHome, arduVehicleClass, serializeWaypoints, arduMissionModified,
   downloadArduMissionFromFc, type ArduWaypoint, type ArduMissionFile,
 } from './missionArdupilot';
@@ -156,7 +156,10 @@ function inavSetTarget(): LibraryTarget {
   };
 }
 
-const mavFormat = (): 'ardupilot' | 'px4' => (get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot');
+const mavFormat = (): 'ardupilot' | 'px4' => {
+  const system = get(autopilotSystem);
+  return system === 'inav' ? arduEditorSystem() : system;
+};
 
 function mavTarget(
   wps: ArduWaypoint[],

@@ -411,13 +411,12 @@ export function missionRestart(): Promise<boolean> {
   return runCommand('missionRestart', 'mav_mission_set_current', { seq: 0 });
 }
 
-/** Download the FC's mission into the working mission so the panel can command it (enables Set active
- *  WP). Not a COMMAND_ACK action, so it manages busy/feedback directly instead of via runCommand.
- *  A cancelled replace question is no failure: false without feedback. */
+/** Not a COMMAND_ACK action: busy and feedback are set here, not through runCommand. A cancelled replace
+ *  question is no failure: false without feedback. */
 export async function missionDownload(): Promise<boolean> {
   busyAction.set('missionDownload');
   try {
-    if ((await downloadToMap(get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot')) == null) return false;
+    if ((await downloadToMap('ardupilot')) == null) return false;
     lastFeedback.set({ action: 'missionDownload', ok: true, message: '', ts: Date.now() });
     return true;
   } catch (e) {

@@ -2445,6 +2445,13 @@
     return loadLibraryRowToMap(m);
   }
 
+  /** An FC that connected while the replace question was open locks the system: said, not silent. */
+  function switchForDrop(system: 'inav' | 'ardupilot' | 'px4'): boolean {
+    if (switchAutopilotSystem(system)) return true;
+    errorMsg = $t('missionMgr.systemLocked');
+    return false;
+  }
+
   /** Import a mission file dropped anywhere — only via Tauri's native drag-drop event (with dragDropEnabled
    *  the WebView gets no DOM drop events). .mission → INAV, .plan/.waypoints → ArduPilot/PX4 (.txt is the
    *  logbook's); switches the editor family ('keep') unless a connected FC locks it, which reports instead. */
@@ -2454,13 +2461,13 @@
       if (/\.mission$/i.test(path)) {
         const file = await missionReadFile(path);
         if (get(autopilotSystem) !== 'inav' && get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
-        await loadInavFileToMap(path, { file }, () => switchAutopilotSystem('inav'));
+        await loadInavFileToMap(path, { file }, () => switchForDrop('inav'));
       } else {
         const content = await invoke<string>('read_text_file', { path });
         const file = parseArduMissionFile(content, /\.plan$/i.test(path) ? 'plan' : 'waypoints');
         if (get(autopilotSystem) === 'inav' && get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
         // ArduPilot and PX4 share the editor: only a drop onto INAV switches.
-        await loadMavFileToMap(file, undefined, () => get(autopilotSystem) !== 'inav' || switchAutopilotSystem(file.system));
+        await loadMavFileToMap(file, undefined, () => get(autopilotSystem) !== 'inav' || switchForDrop(file.system));
       }
     } catch (e) {
       errorMsg = $t('mission.importFailed', { values: { error: String(e) } });
@@ -3834,9 +3841,10 @@
       message: $t('mission.connMsgDownloadOnly', { values: { count } }),
       buttons: [{ label: $t('mission.connDownload'), value: 'download', primary: true }],
     });
-    if (ans !== 'download') return;
+    // A download started by hand meanwhile has brought the FC's mission already.
+    if (ans !== 'download' || get(arduMissionFlags).fc) return;
     try {
-      await downloadToMap(get(autopilotSystem));
+      await downloadToMap('ardupilot');
     } catch (e) {
       await showInfo($t('mission.connTitle'), String(e));
     }

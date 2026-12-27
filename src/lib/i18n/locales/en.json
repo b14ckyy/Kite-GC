@@ -1918,6 +1918,7 @@
     "exportFailed": "Export failed: {error}",
     "replaceTitle": "Replace map mission?",
     "replaceSetMsg": "{count} missions are loaded and replace every mission tab on the map. Continue?",
+    "replaceSetHiddenMsg": "{count} missions are loaded and replace every INAV mission tab kept in memory. Continue?",
     "kmissionFilter": "Kite mission",
     "extraConflictTitle": "Mission already in the library",
     "extraConflictMsg": "This mission is already in the library, and both the library entry and the file carry additional data that differs.\n\nKeep the data of the library entry, or overwrite it with the data from the file?",

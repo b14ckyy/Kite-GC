@@ -351,9 +351,13 @@
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
       const locked = get(autopilotLocked) && sameFamily(get(autopilotSystem), system);
       if (!locked && systemLocked(system)) return;
-      if (await loadMavFileToMap(file, { libraryId: existingId }, () => locked || ensureSystemForFormat(system))) {
-        statusMessage = $t('missionMgr.loadedToMap');
-      }
+      // Both read again after the question: its "Save" may have overwritten the entry, a link may have changed.
+      const opts = { libraryId: existingId };
+      const prepare = async () => {
+        opts.libraryId = (await find(vehicleClass)) ?? (vehicleClass == null ? await find(get(arduVehicleClass)) : null);
+        return (get(autopilotLocked) && sameFamily(get(autopilotSystem), system)) || ensureSystemForFormat(system);
+      };
+      if (await loadMavFileToMap(file, opts, prepare)) statusMessage = $t('missionMgr.loadedToMap');
     }
   }
 
