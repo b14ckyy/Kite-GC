@@ -33,13 +33,14 @@
     CMD,
     cmdDef, cmdName, cmdRawName, cmdHasLocation, cmdStandaloneCoordinate, cmdIsLoiter, cmdIsTakeoff,
     cmdDefaultParams, cmdDefaultCoordParams, locationCommandsByCategory, modifierCommandsByCategory,
-    cmdParams, paramValue, enumLabel,
+    cmdParams, paramValue, enumLabel, paramDisplay, paramFromDisplay, paramDisplayRange, paramUnit,
     type ParamSpec, type ParamIndex, type VehicleClass, type Firmware,
   } from '$lib/helpers/arduCommandCatalog';
+  import { convertAltitude, displayKind, fromDisplayKind } from '$lib/utils/units';
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { fcLoiterRadius } from '$lib/controllers/vehicleControl';
   import { connection } from '$lib/stores/connection';
-  import { arduWpDetailLines } from '$lib/helpers/missionWpDetails';
+  import { arduWpDetailLines, arduAltShort } from '$lib/helpers/missionWpDetails';
   import {
     newPopupState, renderEditorPopup, closeEditorPopup, deferWhileStepping,
     numInputHtml, enumSelectHtml, paramRow, canonicalLabel, actionsHtml, modifierSection,
@@ -53,6 +54,10 @@
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
+
+  // Tracked by the render effect: the editor fields are read back in the unit they show. A derived, so
+  // the map-state writes into `settings` on every pan do not redraw.
+  const units = $derived($settings.interface);
 
   let currentWps     = $state<ArduWaypoint[]>(get(arduMission));
   let currentSelIdx  = $state<number>(get(arduSelectedWpIndex));
@@ -96,7 +101,7 @@
 
   /** Speed is no per-WP field in ArduPilot (DO_CHANGE_SPEED), so the edit-mode label leads with altitude. */
   function arduParamLabelHtml(wp: ArduWaypoint, vehicle: VehicleClass): string {
-    const lines = [`${wp.alt.toFixed(0)}m ${frameLabel(wp.frame)}`];
+    const lines = [`${arduAltShort(wp.alt, units)} ${frameLabel(wp.frame)}`];
     const params = cmdParams(wp.command, firmware, vehicle);
     if (params) {
       const vals = [wp.param1, wp.param2, wp.param3, wp.param4];
@@ -106,7 +111,7 @@
         if (!spec || spec.advanced) continue;
         const v = paramValue(spec, vals[pidx - 1]);
         if (spec.enumStrings && spec.enumValues) parts.push(enumLabel(spec, v));
-        else if (v !== 0) parts.push(`${v}${spec.units ?? ''}`);
+        else if (v !== 0) parts.push(`${paramDisplay(spec, v, units)}${paramUnit(spec, units) ?? ''}`);
       }
       if (parts.length) lines.push(parts.slice(0, 2).join(' · '));
     }
@@ -140,7 +145,10 @@
       return enumSelectHtml(dataAttr, options, value);
     }
     const step = spec.decimals && spec.decimals > 0 ? Math.pow(10, -spec.decimals) : 1;
-    return numInputHtml(dataAttr, value, { step, min: spec.min, max: spec.max, decimals: spec.decimals ?? 0, unit: spec.units });
+    // The range is rounded inward, the value to the nearest: at a limit the field must not sit outside it.
+    const range = paramDisplayRange(spec, units);
+    const shown = Math.min(range.max ?? Infinity, Math.max(range.min ?? -Infinity, paramDisplay(spec, value, units)));
+    return numInputHtml(dataAttr, shown, { step, ...range, decimals: spec.decimals ?? 0, unit: paramUnit(spec, units) });
   }
 
   function paramRowsHtml(wp: ArduWaypoint, vehicle: VehicleClass, target: 'primary' | 'mod', modIdx = -1): string {
@@ -211,7 +219,7 @@
 
     if (def?.specifiesCoordinate) {
       html += `<div class="wpe-row"><label>${$t('missionLayer.alt')}</label>`
-        + numInputHtml('data-field="alt"', wp.alt, { step: 1, min: 0, decimals: 0, unit: 'm' })
+        + numInputHtml('data-field="alt"', displayKind(wp.alt, 'altitude', units, 0), { step: 1, min: 0, decimals: 0, unit: convertAltitude(0, units.altitudeUnit).unit })
         + `<button data-field="frameToggle" class="wpe-toggle">${frameLabel(wp.frame)}</button></div>`;
       // Takeoff coords are hidden only for a connected coordinate-less "take off in place" (it uses the
       // FC home); shown when the takeoff has a real coordinate (PX4 / fixed-wing) or while planning
@@ -299,7 +307,7 @@
 
     (el.querySelector('input[data-field="alt"]') as HTMLInputElement | null)?.addEventListener('change', (e) => {
       const cur = wp(); if (!cur) return;
-      arduUpdateWp(idx, { ...cur, alt: Number((e.target as HTMLInputElement).value) });
+      arduUpdateWp(idx, { ...cur, alt: fromDisplayKind(Number((e.target as HTMLInputElement).value), 'altitude', units) });
     });
 
     (el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null)?.addEventListener('click', () => {
@@ -325,7 +333,9 @@
         const n = node as HTMLInputElement | HTMLSelectElement;
         const pidx = Number(n.dataset.pidx);
         const targetIdx = n.dataset.target === 'mod' ? Number(n.dataset.modidx) : idx;
-        setParam(targetIdx, pidx, Number(n.value));
+        const target = get(arduMission)[targetIdx];
+        const spec = target ? cmdParams(target.command, firmware, currentVehicle)?.[pidx as ParamIndex] : undefined;
+        setParam(targetIdx, pidx, spec ? paramFromDisplay(spec, Number(n.value), units) : Number(n.value));
       });
     });
 
@@ -548,7 +558,7 @@
 
         if (!editing) {
           // Hover (view mode): list every parameter — shared with the panel footer so they never drift.
-          const detail = arduWpDetailLines(wp, $t, firmware, vehicle).map((l) => `${l.label}: ${l.value}`).join('<br>');
+          const detail = arduWpDetailLines(wp, $t, firmware, vehicle, units).map((l) => `${l.label}: ${l.value}`).join('<br>');
           marker.bindTooltip(
             `<b>WP${displayNum} ${cmdName(wp.command)}</b>${detail ? '<br>' + detail : ''}`,
             { direction: 'top', offset: L.point(0, -20) },
@@ -717,7 +727,7 @@
     void activeSurveyPattern.isActive; // re-render (clear / restore) when entering or leaving pattern mode
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
-    void currentWps; void currentSelIdx; void currentEditing; void currentHome; void currentVehicle; void firmware; void connected; void $arduTempEditWp; void $fcLoiterRadius;
+    void currentWps; void currentSelIdx; void currentEditing; void currentHome; void currentVehicle; void firmware; void connected; void $arduTempEditWp; void $fcLoiterRadius; void units;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, currentHome, currentVehicle, currentActiveWp, connected); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
