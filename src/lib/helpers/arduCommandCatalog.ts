@@ -98,13 +98,13 @@ export const CMD = {
   JUMP_TAG: 600, DO_JUMP_TAG: 601, DO_GIMBAL_MANAGER_PITCHYAW: 1000, DO_VTOL_TRANSITION: 3000,
 } as const;
 
-// MAV_CMDs PX4's `parse_mavlink_mission_item` has a case for; anything else is refused as
-// MAV_MISSION_UNSUPPORTED at upload. No DO_SET_SERVO (PX4 has DO_SET_ACTUATOR); DO_AUTOTUNE_ENABLE from 1.18.
-// One set for all airframes: a VTOL command gets a soft warning on a non-VTOL vehicle.
+// MAV_CMDs PX4's `parse_mavlink_mission_item` takes in the frame Kite sends them; anything else is refused
+// as UNSUPPORTED. No DO_SET_SERVO (PX4 has DO_SET_ACTUATOR), no DO_SET_HOME (frame 2 only, coordinates
+// unscaled); DO_AUTOTUNE_ENABLE from 1.18. One set for all airframes: a VTOL command warns on a non-VTOL one.
 const PX4_COMMANDS = new Set<number>([
   CMD.NAV_WAYPOINT, CMD.NAV_LOITER_UNLIM, CMD.NAV_LOITER_TIME, CMD.NAV_LOITER_TO_ALT,
   CMD.NAV_TAKEOFF, CMD.NAV_LAND, CMD.NAV_RETURN_TO_LAUNCH, CMD.NAV_DELAY,
-  CMD.DO_JUMP, CMD.DO_CHANGE_SPEED, CMD.DO_SET_HOME, CMD.DO_LAND_START,
+  CMD.DO_JUMP, CMD.DO_CHANGE_SPEED, CMD.DO_LAND_START,
   CMD.DO_SET_ROI_LOCATION, CMD.DO_SET_ROI_NONE, CMD.DO_DIGICAM_CONTROL, CMD.DO_SET_CAM_TRIGG_DIST,
   CMD.DO_GIMBAL_MANAGER_PITCHYAW, CMD.DO_AUTOTUNE_ENABLE,
   CMD.NAV_VTOL_TAKEOFF, CMD.NAV_VTOL_LAND, CMD.DO_VTOL_TRANSITION,
@@ -587,8 +587,8 @@ export function cmdValidForVehicle(id: number, vehicle: VehicleClass): boolean {
   return !d || d.vehicles.includes(vehicle);
 }
 
-/** Soft-validity for PX4. Flags two cases the FC would reject at upload: (1) a known ArduPilot-only
- *  command not in the PX4 set, and (2) a VTOL command on a non-VTOL airframe. Catalog-unknown (legacy /
+/** Soft-validity for PX4. Flags two cases the FC would reject at upload: (1) a catalog command that is
+ *  not in the PX4 set, and (2) a VTOL command on a non-VTOL airframe. Catalog-unknown (legacy /
  *  round-trip-only) commands are NOT flagged — we can't judge them and they must round-trip untouched. */
 export function cmdValidForPx4(id: number, vehicle: VehicleClass): boolean {
   if (!PX4_COMMANDS.has(id)) return !BY_ID.has(id); // unknown → don't flag; known-but-not-PX4 → flag

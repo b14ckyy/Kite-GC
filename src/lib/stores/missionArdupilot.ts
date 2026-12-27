@@ -9,7 +9,7 @@ import { homePosition } from './home';
 import { activeVehicleId, isActive, vehicles } from './vehicles';
 import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
-import { arduMissionKey, arduUploadForm, framesForUpload } from '$lib/helpers/arduStoredForm';
+import { arduMissionKey, arduUploadForm, framesForUpload, px4FramesForUpload } from '$lib/helpers/arduStoredForm';
 
 // ── MAV_CMD constants ─────────────────────────────────────────────────
 export const MAV_CMD_NAV_WAYPOINT        = 16;
@@ -548,7 +548,7 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
  *  compares (the planner keeps its own values); to PX4 the planner's values. `cls` must be the FC's
  *  own class, null when not detected: a wrong one drops params the FC would keep. */
 export function missionForUpload(wps: readonly ArduWaypoint[], system: 'ardupilot' | 'px4', cls: VehicleClass | null): ArduWaypoint[] {
-  return framesForUpload(system === 'px4' ? wps : arduUploadForm(wps, cls));
+  return system === 'px4' ? px4FramesForUpload(wps) : framesForUpload(arduUploadForm(wps, cls));
 }
 
 /** The class the connected FC reports, or null (not detected, or not an ArduPilot / PX4 link). */

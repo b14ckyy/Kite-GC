@@ -12,7 +12,7 @@ const MAV_FRAME_MISSION: MavFrame = 2;
 
 /** ArduPilot's `AP_Mission::stored_in_location()` — the mission commands whose x/y/z are a coordinate
  *  (NAV_* incl. GUIDED_ENABLE / PAYLOAD_PLACE, DO_SET_HOME, DO_LAND_START, DO_RETURN_PATH_START,
- *  DO_GO_AROUND, DO_SET_ROI / _LOCATION). RTL (20) is kept in the set so it goes out unchanged. */
+ *  DO_GO_AROUND, DO_SET_ROI / _LOCATION). RTL (20) is kept in the set: ArduPilot gets its frame unchanged. */
 const ARDUPILOT_LOCATION_CMDS: ReadonlySet<number> = new Set([
   16, 17, 18, 19, 20, 21, 22, 30, 31, 82, 84, 85, 92, 94, 179, 188, 189, 191, 195, 201,
 ]);
@@ -26,6 +26,15 @@ export function framesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
     const frame = cmdDef(command) && !ARDUPILOT_LOCATION_CMDS.has(command) ? MAV_FRAME_MISSION : w.frame;
     return command === w.command && frame === w.frame ? w : { ...w, command, frame };
   });
+}
+
+/** PX4's parser knows RTL and DO_LAND_START only in MAV_FRAME_MISSION; in a global frame it answers
+ *  MAV_MISSION_UNSUPPORTED. ArduPilot keeps both as location commands. */
+const PX4_MISSION_FRAME_CMDS: ReadonlySet<number> = new Set([20, 189]);
+
+export function px4FramesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
+  return framesForUpload(wps).map((w) =>
+    PX4_MISSION_FRAME_CMDS.has(w.command) && w.frame !== MAV_FRAME_MISSION ? { ...w, frame: MAV_FRAME_MISSION } : w);
 }
 
 /** How AP_Mission stores one param. Casts from float are undefined in C++ out of range: saturated here. */
@@ -294,12 +303,16 @@ function px4Param(rule: string | undefined, value: number): number {
 }
 
 /** A mission as PX4 returns it: the frames an upload sends with the INT twins folded, the params PX4
- *  keeps, values as the 32-bit floats of the wire. Idempotent. */
+ *  keeps, values as the 32-bit floats of the wire. Without a position frame x / y are floats in PX4 too:
+ *  a coordinate there comes back rounded. Idempotent. */
 export function px4StoredForm(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
-  return framesForUpload(wps).map((w) => {
+  return px4FramesForUpload(wps).map((w) => {
     const rules = PX4_POSITION_PARAMS[w.command];
+    const noPosition = w.frame === MAV_FRAME_MISSION;
     return {
       ...w,
+      lat: noPosition ? f32OrZero(w.lat) : w.lat,
+      lon: noPosition ? f32OrZero(w.lon) : w.lon,
       frame: PX4_FRAME_OF_TWIN[w.frame] ?? w.frame,
       param1: px4Param(rules?.[0], w.param1),
       param2: px4Param(rules?.[1], w.param2),
