@@ -908,6 +908,12 @@ async function startPointSequence(): Promise<Section[]> {
     void mav.loadLibrary(libraryRow(75, 'px4', [ap(TAKEOFF, 40, 30), ap(WP, 41)]));
     return px4State();
   });
+  await r.step('PX4 to ArduPilot: the take-off goes onto the start point, the point stays', () => {
+    arduLaunchPoint.set({ lat: -35.37, lon: 149.17 });
+    writeAutopilotSystem('ardupilot');
+    return px4State();
+  });
+  await r.step('undo of that switch step: the take-off is back where PX4 had it', () => { arduUndo(); return px4State(); });
   const steps = r.stop();
   writeAutopilotSystem(system);
   resetArdu();

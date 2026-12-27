@@ -34953,6 +34953,92 @@
           }
         },
         "step": "PX4: a row without a home: seeded at its first located item"
+      },
+      {
+        "events": [
+          [
+            "arduLaunchPoint",
+            {
+              "lat": -35.37,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startReference",
+            {
+              "kind": "planned",
+              "lat": -35.37,
+              "lon": 149.17
+            }
+          ],
+          [
+            "startMarker",
+            {
+              "lat": -35.37,
+              "lon": 149.17,
+              "movable": true
+            }
+          ],
+          [
+            "startMarker",
+            null
+          ]
+        ],
+        "result": {
+          "libraryHome": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353700000,1491700000,30",
+            "16/3 0,0,0,0 -353579000,1491681000,50"
+          ]
+        },
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.37,
+            "lon": 149.17
+          }
+        },
+        "step": "PX4 to ArduPilot: the take-off goes onto the start point, the point stays"
+      },
+      {
+        "events": [],
+        "result": {
+          "libraryHome": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "mission": [
+            "22/3 0,0,0,0 -353580000,1491680000,30",
+            "16/3 0,0,0,0 -353579000,1491681000,50"
+          ]
+        },
+        "state": {
+          "arduCount": 2,
+          "arduLaunchPoint": {
+            "lat": -35.37,
+            "lon": 149.17
+          },
+          "inavCount": 0,
+          "launchPoint": null,
+          "startMarker": null,
+          "startReference": {
+            "kind": "planned",
+            "lat": -35.37,
+            "lon": 149.17
+          }
+        },
+        "step": "undo of that switch step: the take-off is back where PX4 had it"
       }
     ]
   },

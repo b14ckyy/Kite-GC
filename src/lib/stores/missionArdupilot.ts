@@ -222,15 +222,15 @@ let lastMavSystem: 'ardupilot' | 'px4' | null = null;
 export function arduEditorSystem(): 'ardupilot' | 'px4' {
   return lastMavSystem ?? 'ardupilot';
 }
-/** Leaving ArduPilot for PX4, which flies to the take-off, the first take-off takes the start point's place
- *  (one undo step): on ArduPilot a drag moved only the point. */
+/** Between ArduPilot and PX4 the first take-off goes onto the start point (one undo step), the point stays:
+ *  on ArduPilot a drag moved only the point, on PX4 the take-off may be a climb-out direction far from it. */
 export function arduSetLaunchSystem(system: 'inav' | 'ardupilot' | 'px4'): void {
-  const fromArduPilot = lastMavSystem === 'ardupilot';
+  const crossed = system !== 'inav' && lastMavSystem != null && lastMavSystem !== system;
   if (system !== 'inav') lastMavSystem = system;
   launchSystem = system;
   launchRules = system === 'ardupilot';
   const lp = get(arduLaunchPoint);
-  if (fromArduPilot && system === 'px4' && lp) {
+  if (crossed && lp) {
     const wps = get(arduMission);
     const lat = Math.round(lp.lat * 1e7), lon = Math.round(lp.lon * 1e7);
     const firsts = firstTakeoffIndices(wps).filter((i) => wps[i].lat !== lat || wps[i].lon !== lon);
@@ -257,7 +257,7 @@ let lastTakeoffStored: LatLon | null = null;
 let seedHeld = false;
 
 /** The rule of helpers/startPoint.ts, plus on ArduPilot: the point adopts a first take-off's coordinates when
- *  they change (edit, return from PX4; undo / redo and a load keep it). It is never written into the mission. */
+ *  they change (an edit; undo / redo and a load keep it). It is never written into the mission. */
 function syncArduLaunch(): void {
   const wps = get(arduMission);
   const cur = get(arduLaunchPoint);
@@ -265,7 +265,7 @@ function syncArduLaunch(): void {
   // Dropped while INAV is active too: a point left over from a cleared mission must not come back.
   if (launchSystem === 'inav' && wps.length > 0) return;
   const tk = firstTakeoffStored(wps);
-  // Not tracked on PX4: a take-off moved there is adopted on the return to ArduPilot.
+  // Not tracked on PX4, where the take-off is an item of its own.
   if (launchRules || wps.length === 0) {
     const changed = !!tk && (tk.lat !== lastTakeoffStored?.lat || tk.lon !== lastTakeoffStored?.lon);
     lastTakeoffStored = tk;
