@@ -1050,7 +1050,7 @@
     "rfRssiHint": "Show the logged RSSI line (Track mode; disabled in Waypoint mode or without RSSI data).",
     "rfLosIgnored": "LOS blocking is superseded by Fresnel/diffraction while both are on.",
     "rfRainbowMsl": "The loss rainbow is shown in the MSL view; here only the sightline clearance line is drawn.",
-    "rfNoOrigin": "RF analysis needs a launch reference. Connect (uses FC home) or add a Takeoff waypoint to anchor the rays.",
+    "rfNoOrigin": "RF analysis needs a start reference: connect the aircraft or place a waypoint to anchor the rays.",
     "rfDisclaimer": "Terrain-only estimate from the launch point — excludes near-field, antenna pattern and aircraft attitude; two-ray null depth is approximate.",
     "rssi": "Logged RSSI",
     "correction": "Terrain Correction",
