@@ -446,9 +446,12 @@
     disablePopupPropagation(el);
   }
 
+  /** A location item without a position (ArduPilot, 0/0, nothing located before it) keeps a marker at 0°/0°:
+   *  its editor opens only from a marker. It is no point of the path. */
   function wpDisplayLatLng(i: number, wps: ArduWaypoint[], ctx: ArduPosContext): L.LatLng | null {
     const p = arduMarkerPos(wps, i, ctx);
-    return p ? L.latLng(p.lat, p.lon) : null;
+    if (p) return L.latLng(p.lat, p.lon);
+    return cmdHasLocation(wps[i].command) && !cmdIsTakeoff(wps[i].command) ? L.latLng(0, 0) : null;
   }
 
   function findPrevLocationIdx(wps: ArduWaypoint[], fromIndex: number): number {
@@ -490,7 +493,6 @@
     if (wps.length === 0 || missionHidden()) { closeEditorPopup(map, popupState); return; }
     const ctx = arduPosContext(currentSystem, wps, anchor, currentFallback);
     const tk = ctx.takeoffs;
-    // Items shown at an anchored take-off, the take-off itself and what sits at it (`arduPosSource`).
     const atAnchor = new Set<number>();
     if (tk) {
       for (let i = 0; i < wps.length; i++) {
@@ -522,7 +524,9 @@
         if (!latLng) continue;
         const tkKind = tk && isTakeoff ? tk.get(i)?.kind : undefined;
 
-        if (hasLoc) {
+        // Shown at the item before it: under that item's marker, which keeps the clicks and the drag.
+        const stacked = hasLoc && !isTakeoff && arduPosSource(wps, i, ctx) !== i;
+        if (hasLoc && arduMarkerPos(wps, i, ctx)) {
           if (anchored(i)) anchorBound.fpSlots.push(fpPositions.length);
           fpPositions.push(latLng); fpWpIndices.push(i);
         }
@@ -540,6 +544,7 @@
             ? divIconFromSpec(arduTakeoffStandInSpec(inSel), activeWp > 0 && displayNum === activeWp)
             : iconForArduWp(wp, displayNum, inSel, activeWp > 0 && displayNum === activeWp),
           draggable,
+          zIndexOffset: stacked ? -1000 : 0,
           title: `WP${displayNum}: ${cmdName(wp.command)}`,
         }).addTo(missionGroup);
         markersByIdx.set(i, marker);

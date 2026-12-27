@@ -108,7 +108,7 @@ export function computeRouteStats(points: RoutePoint[], extraHoldS = 0): RouteSt
       if (dAlt > 0) climbM += dAlt;
       else descentM += -dAlt;
       if (p.legSpeedMs && p.legSpeedMs > 0) timeS += d / p.legSpeedMs;
-      else timeKnown = false;
+      else if (d > 0) timeKnown = false; // a leg of no length needs no speed
     }
     prev = p;
   }

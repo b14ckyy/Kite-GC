@@ -2313,7 +2313,7 @@
     "vehicleSub": "Sub",
     "cmdInvalidForVehicle": "Befehl für den gewählten Fahrzeugtyp nicht verfügbar",
     "cmdInvalidCount": "{count, plural, one {# Befehl nicht gültig für diesen Fahrzeugtyp} other {# Befehle nicht gültig für diesen Fahrzeugtyp}}",
-    "itemAtZero": "Wegpunkt auf 0°/0°: PX4 fliegt dorthin. Position setzen.",
+    "itemAtZero": "Missionspunkt auf 0°/0°: PX4 fliegt dorthin. Position setzen.",
     "hold": "Haltezeit",
     "accept": "Akzeptanzradius",
     "passRadius": "Durchflugradius",
