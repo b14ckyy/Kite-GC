@@ -457,7 +457,10 @@
               const srcIdx = map[ch.index];
               const wp = get(arduMission)[srcIdx];
               if (!wp) continue;
-              arduUpdateWp(srcIdx, { ...wp, frame: MAV_FRAME_GLOBAL_TERRAIN_ALT, alt: ch.aglValue });
+              // PX4 refuses the terrain frame on upload: the corrected height goes in as AMSL.
+              arduUpdateWp(srcIdx, $autopilotSystem === 'px4'
+                ? { ...wp, frame: MAV_FRAME_GLOBAL, alt: ch.newAltMsl }
+                : { ...wp, frame: MAV_FRAME_GLOBAL_TERRAIN_ALT, alt: ch.aglValue });
             }
           } finally {
             arduEndUndoGroup();
