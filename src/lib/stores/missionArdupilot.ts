@@ -9,7 +9,7 @@ import { activeVehicleId, isActive, vehicles } from './vehicles';
 import { runMissionTransfer } from './missionTransfer';
 import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
-import { arduMissionKey, arduUploadForm, framesForUpload, px4FramesForUpload } from '$lib/helpers/arduStoredForm';
+import { arduMissionKey, arduUploadForm, framesForUpload, px4UploadForm } from '$lib/helpers/arduStoredForm';
 import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, arduEffectiveStart, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { wrapLng } from '$lib/utils/geo';
 import { homePosition } from './home';
@@ -618,10 +618,10 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
 // ── Upload framing ────────────────────────────────────────────────────
 
 /** What a MISSION upload sends: to ArduPilot the stored form, so the FC holds exactly what the identity
- *  compares (the planner keeps its own values); to PX4 the planner's values. `cls` must be the FC's
- *  own class, null when not detected: a wrong one drops params the FC would keep. */
+ *  compares (the planner keeps its own values); to PX4 the planner's values without the params it never
+ *  keeps. `cls` must be the FC's own class, null when not detected: a wrong one drops params the FC would keep. */
 export function missionForUpload(wps: readonly ArduWaypoint[], system: 'ardupilot' | 'px4', cls: VehicleClass | null): ArduWaypoint[] {
-  return system === 'px4' ? px4FramesForUpload(wps) : framesForUpload(arduUploadForm(wps, cls));
+  return system === 'px4' ? px4UploadForm(wps) : framesForUpload(arduUploadForm(wps, cls));
 }
 
 /** The class the connected FC reports, or null (not detected, or not an ArduPilot / PX4 link). */
