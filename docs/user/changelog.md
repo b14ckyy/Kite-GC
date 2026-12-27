@@ -894,6 +894,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       tag with the first download after an upload, and a flight was not linked to it. [#481]
     - **PX4: "Set Servo" in a mission** — PX4 has no such mission command and refused the whole upload. It is
       no longer offered for PX4. [#481]
+    - **PX4: a mission with RTL or "Landing Sequence Start" could not be uploaded** — PX4 refused the whole
+      mission. "Set Home" is no longer offered for PX4: it cannot work there as a mission item. [#483]
 
     **Removed**
 
@@ -1369,3 +1371,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#479]: https://github.com/b14ckyy/Kite-GC/pull/479
 [#480]: https://github.com/b14ckyy/Kite-GC/pull/480
 [#481]: https://github.com/b14ckyy/Kite-GC/pull/481
+[#483]: https://github.com/b14ckyy/Kite-GC/pull/483
