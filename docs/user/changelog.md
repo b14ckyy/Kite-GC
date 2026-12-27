@@ -23,6 +23,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       temporary layer, and several flights or files side by side in it. See [A flight track as a layer](guides/airspace.md#a-flight-track-as-a-layer). [#442]
     - **A start point for ArduPilot missions** — a mission without a take-off gets a movable launch marker
       as its home reference while you plan offline, as on INAV; a `.waypoints` file carries it as its home line. [#462] [#467]
+    - **Clear FC mission** — a small red button next to **FC Upload** removes the mission the flight controller
+      holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. [#PRNUM]
 
     **Improved**
 
@@ -58,6 +60,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Fixed**
 
+    - **INAV: an upload in flight could report success although nothing was stored** — INAV ignores waypoints
+      while its waypoint mode is active (before 8.0: while armed). **FC Upload** is locked then and says why. [#PRNUM]
     - **Mission transfers could overlap** — a second upload or download could start while one was running,
       and the two got in each other's way. The transfer buttons now stay locked until it ends. [#459]
     - **ArduPilot / PX4: a refused upload no longer drops the FC badge** — when Kite refuses a mission before

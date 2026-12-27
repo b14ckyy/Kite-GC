@@ -320,6 +320,7 @@ checked, with the option to truncate.
 |---|---|---|
 | **FC Upload** (GCS → FC) | over MSP | over MAVLink |
 | **FC Download** (FC → GCS) | over MSP | over MAVLink |
+| **Clear FC mission** (the red bin next to **FC Upload**) | replaces the mission in memory with a single RTH waypoint | removes the mission |
 | **Keep it over a power cycle** | **EEPROM Save** / **EEPROM Load** | nothing to do: the FC keeps the uploaded mission |
 
 **When you connect, Kite offers the mission the aircraft holds.** On INAV it asks the flight controller
@@ -342,6 +343,16 @@ INAV column, EEPROM save and multiple missions included; see
 - **An AGL waypoint without terrain data** (INAV), see [Altitudes](#altitudes).
 - **ArduPilot / PX4:** a command that does not apply to the selected vehicle type is marked **⚠**. It
   is not blocked, but **FC Upload** asks first (*Upload with unsupported commands?*, with their number).
+- **INAV in flight:** the flight controller takes no waypoints while its waypoint mode is active (before
+  INAV 8.0: while it is armed). **FC Upload** and **Clear FC mission** are locked then, and **EEPROM Save**
+  while armed.
+- **Not connected:** the transfer buttons are greyed; their tooltip names the reason.
+
+**Clear FC mission** asks first, then removes the mission the aircraft holds. The mission in the planner
+stays, only its **FC** tag goes. ArduPilot and PX4 delete their mission (geofence and rally points stay);
+ArduPilot refuses while it is flying the mission, and on PX4 the button is locked in that case. INAV has no
+command for an empty mission, so Kite replaces the mission in its memory with a single Return-to-Home
+waypoint; missions saved in the EEPROM are not changed.
 
 **After a download** the plan is tagged **FC**: what you see is exactly what the aircraft will fly. If
 the library already holds this mission, it is tagged **DB** as well and counts as that library entry:
