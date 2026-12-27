@@ -2641,6 +2641,14 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   keeps for the selected vehicle type, and a timed loiter has a direction instead. PX4 is unchanged. <a href="https://github.com/b14ckyy/Kite-GC/pull/473">#473</a></li>
 <li><strong>ArduPilot / PX4: Save to library while a download finishes</strong> — when a mission download ended with the
   save dialog still open, the saved entry stayed linked to the downloaded mission and the next save offered to overwrite it. <a href="https://github.com/b14ckyy/Kite-GC/pull/477">#477</a></li>
+<li><strong>ArduPilot / PX4: the replay of a recorded flight never showed its active waypoint</strong> — a flight recorded
+  over MAVLink stored no waypoint number, so there was nothing to highlight. New recordings carry it. <a href="https://github.com/b14ckyy/Kite-GC/pull/479">#479</a></li>
+<li><strong>PX4: a library mission was not recognised when it came back from the aircraft</strong> — it lost its library
+  tag with the first download after an upload, and a flight was not linked to it. <a href="https://github.com/b14ckyy/Kite-GC/pull/481">#481</a></li>
+<li><strong>PX4: "Set Servo" in a mission</strong> — PX4 has no such mission command and refused the whole upload. It is
+  no longer offered for PX4. <a href="https://github.com/b14ckyy/Kite-GC/pull/481">#481</a></li>
+<li><strong>PX4: a mission with RTL or "Landing Sequence Start" could not be uploaded</strong> — PX4 refused the whole
+  mission. "Set Home" is no longer offered for PX4: it cannot work there as a mission item. <a href="https://github.com/b14ckyy/Kite-GC/pull/483">#483</a></li>
 </ul>
 <p><strong>Removed</strong></p>
 <ul>
@@ -2693,6 +2701,10 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
   none itself, so Mission Planner took the first item, usually the take-off, as home. Both are fixed. <a href="https://github.com/b14ckyy/Kite-GC/pull/463">#463</a></li>
 <li><strong>ArduPilot / PX4 mission distance.</strong> A take-off without coordinates added a leg from 0° / 0°, and
   VTOL, spline, loiter-to-altitude and payload items were left out, also in the library preview. <a href="https://github.com/b14ckyy/Kite-GC/pull/468">#468</a></li>
+<li><strong>PX4: the active waypoint was one behind.</strong> The mode widget and the highlight on the map showed the
+  waypoint before the one the aircraft was flying to. PX4 counts its mission items from 0. <a href="https://github.com/b14ckyy/Kite-GC/pull/480">#480</a></li>
+<li><strong>PX4: "Set WP" and "Restart Mission" did nothing.</strong> PX4 does not take the command Kite sent for them.
+  It gets the matching message now. <a href="https://github.com/b14ckyy/Kite-GC/pull/480">#480</a></li>
 <li><strong>3D map: a double-clicked object could not be left again, and the view could crash.</strong> A double
   click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
   button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
