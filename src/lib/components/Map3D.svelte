@@ -38,7 +38,7 @@
     import { telemetry, altReference, groundAnchor, resolveTrueMsl } from "$lib/stores/telemetry";
   import { liveTrueMsl, liveGroundShift } from "$lib/stores/liveHeight";
   import { liveTrack, type LiveTrackPoint } from "$lib/stores/liveTrack";
-  import { homePosition, homeLocked, vehicleHomes, type HomePosition, type VehicleHome } from "$lib/stores/home";
+  import { homePosition, vehicleHomes, type HomePosition, type VehicleHome } from "$lib/stores/home";
   import { allTelemetry, type TelemetryData } from "$lib/stores/telemetry";
   import { vehicles, activeVehicleId, type VehicleSummary } from "$lib/stores/vehicles";
   import { selectedVehicleIds, toggleSelected } from "$lib/stores/fleetSelection";
@@ -322,7 +322,7 @@
   let unsubMissionStore: (() => void) | undefined;
   let unsubShowMissionStore: (() => void) | undefined;
   let unsubReplayStore: (() => void) | undefined;
-  let unsubLaunchStore: (() => void) | undefined;
+  let unsubStartRef3d: (() => void) | undefined;
   let unsubLiveTrack: (() => void) | undefined;
 
   // ArduPilot mission overlay — separate model/store from INAV, but reuses the shared icon specs
@@ -346,7 +346,7 @@
   let unsubClimbOut3d: (() => void) | undefined;
   let unsubArduAnchor3d: (() => void) | undefined;
   let unsubArduFallback3d: (() => void) | undefined;
-  let unsubLaunchShown3d: (() => void) | undefined;
+  let unsubStartMarker3d: (() => void) | undefined;
 
   // Live trail — driven entirely by `liveTrack` (full history since arm), so it renders whenever 3D opens, at
   // the right height once the geoid offset is known. Finalized runs are static polylines; the growing run
@@ -1591,9 +1591,7 @@
       viewer.scene.requestRender();
     });
 
-    // Home position. Green "H" home entity: shown only for an authoritative FC home (or a replay's start)
-    // — a manual reference is the orange "L" launch billboard instead. scheduleMissionRender() refreshes
-    // that billboard's visibility when the lock state flips.
+    // The green "H" is the FC home or a replay's start.
     unsubHome = homePosition.subscribe((home) => {
       curHome3d = home; // ArduPilot REL/TERRAIN altitude reference + takeoff anchor
       if (!viewer) return;
@@ -1732,7 +1730,7 @@
       if (leavingReplay) clearAllMapData();
       scheduleMissionRender();
     });
-    unsubLaunchStore = startReference.subscribe((v) => { curStartRef3d = v; scheduleMissionRender(); });
+    unsubStartRef3d = startReference.subscribe((v) => { curStartRef3d = v; scheduleMissionRender(); });
     // Active target WP (live MSP_NAV_STATUS / replay) → re-render so its pulsing glow follows the FC.
     unsubActiveWp3d = activeWpNumber.subscribe((v) => { curActiveWp3d = v; scheduleMissionRender(); });
     // ArduPilot mission overlay + autopilot-system switch (3D mirror of the 2D MissionLayer switcher).
@@ -1745,7 +1743,8 @@
       if (curArduMission.length) scheduleMissionRender();
     });
     unsubArduFallback3d = arduTakeoffFallback.subscribe((f) => { curArduFallback3d = f; if (curArduMission.length) scheduleMissionRender(); });
-    unsubLaunchShown3d = startMarker.subscribe((m) => { curStartMarker3d = m; if (curArduMission.length) scheduleMissionRender(); });
+    // Ungated: the mission subscriber above can build before the marker follows the same change.
+    unsubStartMarker3d = startMarker.subscribe((m) => { curStartMarker3d = m; scheduleMissionRender(); });
     unsubClimbOut3d = arduClimbOut.subscribe((c) => { curClimbOut3d = c; if (curArduMission.length && curAutopilotSystem === 'px4') scheduleMissionRender(); });
 
     // Foreign-vehicle contacts: click to select (sync with list/2D), hover → pointer cursor.
@@ -1914,13 +1913,13 @@
     unsubMissionStore?.();
     unsubShowMissionStore?.();
     unsubReplayStore?.();
-    unsubLaunchStore?.();
+    unsubStartRef3d?.();
     unsubActiveWp3d?.();
     unsubArduMission?.();
     unsubAutopilot?.();
     unsubArduAnchor3d?.();
     unsubArduFallback3d?.();
-    unsubLaunchShown3d?.();
+    unsubStartMarker3d?.();
     unsubClimbOut3d?.();
     unsubLiveTrack?.();
     unsubConnection?.();
@@ -5163,16 +5162,14 @@
       geoidRef: { lat: toDeg(wps[firstGeoIdx].lat), lon: toDeg(wps[firstGeoIdx].lon) },
     };
 
-    // Reference → first-waypoint connector (orange dashed) + the "L" marker (connected only; hidden when
-    // FC-locked — the green "H" is the same point — and in offline planning).
     if (curLaunch) {
       const fp = wpMsl(firstGeoIdx);
       if (fp) {
         const launchP: P3 = { lat: curLaunch.lat, lon: curLaunch.lng, altMsl: launchGround ?? 0 };
         model.lines.push({ positions: [launchP, fp], color: '#f39c12', alpha: 0.7, width: 2, dashed: true });
-        if (!get(homeLocked) && get(connection).status === 'connected') {
-          model.launch = { lat: curLaunch.lat, lon: curLaunch.lng, groundMsl: launchGround ?? 0 };
-        }
+        // The marker is the reference while one is shown: `launchGround` is its ground.
+        const sm = curStartMarker3d;
+        if (sm) model.launch = { lat: sm.lat, lon: sm.lon, groundMsl: launchGround ?? 0 };
       }
     }
 
@@ -5379,13 +5376,14 @@
       }
     }
 
-    // A leg touching a take-off is dashed: on ArduPilot its position is an anchor estimate.
+    // A leg touching a take-off is dashed: on ArduPilot its position is an anchor estimate. Not a PX4 plane's,
+    // whose path starts at the start reference.
+    const looseEnd = (k: number) => cmdIsTakeoff(wps[k]?.command) && !isClimbOutTakeoff(k, ctx);
     for (let s = 0; s < fp.length - 1; s++) {
-      const loose = cmdIsTakeoff(wps[fpIdx[s]]?.command) || cmdIsTakeoff(wps[fpIdx[s + 1]]?.command);
+      const loose = looseEnd(fpIdx[s]) || looseEnd(fpIdx[s + 1]);
       model.lines.push({ positions: [fp[s], fp[s + 1]], color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: loose });
     }
 
-    // The "L" (`startMarker`) and its connector, as on INAV.
     const lp = curStartMarker3d;
     if (lp && fp.length > 0) {
       model.launch = { lat: lp.lat, lon: lp.lon, groundMsl: homeRefMsl ?? 0 };

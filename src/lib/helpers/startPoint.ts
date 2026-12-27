@@ -11,7 +11,7 @@ import { distanceM, type LatLon } from './arduTakeoffAnchor';
 export interface StartSeed {
   /** No waypoint left: the point goes with the mission. */
   empty: boolean;
-  /** Set by a replay load: the flight start stands in, nothing is seeded. */
+  /** Set while a load runs and after a replay load (the flight start stands in): nothing is seeded. */
   held: boolean;
   home: HomePosition;
   /** ArduPilot's first take-off with coordinates; it comes before the FC home. */

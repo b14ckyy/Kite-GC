@@ -205,10 +205,12 @@ export function normalizeSlot(wps: Waypoint[]): Waypoint[] {
 }
 
 /** Sent whole via `mission_set`: a `mission_add_wp` rebuild drops the flag (fly-by-home) and the altitude
- *  mode (AGL). */
+ *  mode (AGL). The index goes first: `mission` subscribers count the tabs by it. */
 async function loadSlot(idx: number): Promise<void> {
   const waypoints = normalizeSlot(missionSlots.get(idx) ?? []);
-  mission.set(await invoke<Mission>('mission_set', { waypoints }));
+  const m = await invoke<Mission>('mission_set', { waypoints });
+  activeMissionIndex.set(idx);
+  mission.set(m);
 }
 
 export async function switchMission(newIdx: number): Promise<void> {
@@ -217,7 +219,6 @@ export async function switchMission(newIdx: number): Promise<void> {
 
   saveCurrentToSlot();
   await loadSlot(newIdx);
-  activeMissionIndex.set(newIdx);
   clearWpSelection();
   frameMissionOnMap(); // switching the active multi-mission reframes the map (free pan only)
 }
@@ -276,7 +277,6 @@ export async function removeMission(idx: number): Promise<number> {
   }
 
   await loadSlot(newActive);
-  activeMissionIndex.set(newActive);
   clearWpSelection();
   return newActive;
   } finally {
@@ -716,8 +716,8 @@ async function downloadFromFc(fromEeprom: boolean): Promise<Mission> {
     if (fromEeprom) clearFcFlags(); // the FC may have loaded its stored mission before the read broke off
     throw e;
   }
-  // The FC keeps no planned start point: a fresh seed.
-  const { m, entry } = await loadWithLaunch(null, false, async () => {
+  // The FC keeps no planned start point: the matching entry's saved home, else a fresh seed.
+  const { m, entry } = await loadWithLaunch((out) => out.entry?.home ?? null, false, async () => {
     let loaded = await loadSegments(splitMultiMission(full.waypoints), activeIdx);
     // The library entry of what the FC holds, if there is one. Its own form replaces the download where
     // the two differ: the entry has the AGL waypoints the upload resolved to AMSL.
@@ -737,7 +737,7 @@ async function downloadFromFc(fromEeprom: boolean): Promise<Mission> {
 
 /** Several missions are looked up as ONE set, like the library stores them. A failed lookup is no
  *  reason to fail the download. */
-async function libraryEntryOfDownload(): Promise<{ id: number; waypoints: Waypoint[]; sameForm: boolean } | null> {
+async function libraryEntryOfDownload(): Promise<{ id: number; waypoints: Waypoint[]; sameForm: boolean; home: LaunchPoint | null } | null> {
   const filled = filledMissionCount();
   const wps = filled > 1 ? combinedMissionWaypoints() : get(mission).waypoints;
   if (wps.length === 0) return null;
@@ -804,14 +804,16 @@ function syncLaunch(from: LaunchPoint | null = get(launchPoint)): void {
   if (next?.lat !== cur?.lat || next?.lon !== cur?.lng) launchPoint.set(next && { lat: next.lat, lng: next.lon });
 }
 
-/** Seeds nothing from the half-loaded mission, then sets the point the source carried, else a fresh seed.
- *  `hold`: a replay, whose flight start stands in. */
-export async function loadWithLaunch<T>(home: LaunchPoint | null, hold: boolean, load: () => Promise<T>): Promise<T> {
+/** Seeds nothing from the half-loaded mission, then sets the point the source carried (`home`, or read from the
+ *  load's result), else a fresh seed. `hold`: a replay, whose flight start stands in. */
+export async function loadWithLaunch<T>(
+  home: LaunchPoint | null | ((out: T) => LaunchPoint | null), hold: boolean, load: () => Promise<T>,
+): Promise<T> {
   launchHeld = true;
   try {
     const out = await load();
     launchHeld = hold;
-    syncLaunch(home);
+    syncLaunch(typeof home === 'function' ? home(out) : home);
     return out;
   } catch (e) {
     launchHeld = false;

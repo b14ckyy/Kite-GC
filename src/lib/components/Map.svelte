@@ -2206,8 +2206,8 @@
     });
   }
 
-  /** The green "H": FC home or a replay's start only (a manual reference is the orange "L"). Hidden while the
-   *  ArduPilot take-off stand-in stands there: one icon per spot. */
+  /** The green "H": the FC home or a replay's start. Hidden while the ArduPilot take-off stand-in stands there:
+   *  one icon per spot. */
   function renderHomeMarker() {
     if (!map) return;
     const h = get(homePosition);

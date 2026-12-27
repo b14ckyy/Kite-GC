@@ -27,7 +27,7 @@ import type { LibraryMission, LibraryMissionInput } from './flightlogTypes';
 
 export interface LibraryLoadOptions {
   /** A replay's linked mission: the flight start stands in for the start point, no framing. */
-  replay?: { startLat: number | null; startLon: number | null };
+  replay?: boolean;
 }
 
 /** A mission captured for the library when it is created: a dialog may stay open long after. */

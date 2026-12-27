@@ -26910,16 +26910,16 @@
       {
         "events": [
           [
-            "inavCount",
-            0
-          ],
-          [
             "inavFlags",
             {
               "db": false,
               "fc": false,
               "file": false
             }
+          ],
+          [
+            "inavCount",
+            0
           ],
           [
             "inavFlags",
@@ -29197,14 +29197,6 @@
       {
         "events": [
           [
-            "missionFlags",
-            {
-              "db": false,
-              "fc": false,
-              "file": false
-            }
-          ],
-          [
             "activeMissionIndex",
             2
           ],
@@ -29215,6 +29207,22 @@
               "fc": false,
               "file": false
             }
+          ],
+          [
+            "missionModified",
+            true
+          ],
+          [
+            "missionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
+          [
+            "missionModified",
+            false
           ]
         ],
         "state": {
@@ -29363,6 +29371,10 @@
       {
         "events": [
           [
+            "activeMissionIndex",
+            1
+          ],
+          [
             "missionFlags",
             {
               "db": false,
@@ -29373,10 +29385,6 @@
           [
             "missionModified",
             true
-          ],
-          [
-            "activeMissionIndex",
-            1
           ],
           [
             "missionFlags",
@@ -29420,6 +29428,10 @@
       {
         "events": [
           [
+            "activeMissionIndex",
+            2
+          ],
+          [
             "missionFlags",
             {
               "db": false,
@@ -29430,10 +29442,6 @@
           [
             "missionModified",
             true
-          ],
-          [
-            "activeMissionIndex",
-            2
           ],
           [
             "missionFlags",
@@ -29588,6 +29596,10 @@
       {
         "events": [
           [
+            "activeMissionIndex",
+            1
+          ],
+          [
             "missionFlags",
             {
               "db": false,
@@ -29598,10 +29610,6 @@
           [
             "missionModified",
             true
-          ],
-          [
-            "activeMissionIndex",
-            1
           ],
           [
             "missionFlags",
@@ -29710,6 +29718,10 @@
       {
         "events": [
           [
+            "activeMissionIndex",
+            2
+          ],
+          [
             "missionFlags",
             {
               "db": false,
@@ -29720,10 +29732,6 @@
           [
             "missionModified",
             true
-          ],
-          [
-            "activeMissionIndex",
-            2
           ],
           [
             "missionFlags",
@@ -29951,8 +29959,8 @@
       {
         "events": [
           [
-            "mission",
-            []
+            "activeMissionIndex",
+            2
           ],
           [
             "missionFlags",
@@ -29963,8 +29971,8 @@
             }
           ],
           [
-            "activeMissionIndex",
-            2
+            "mission",
+            []
           ],
           [
             "missionFlags",
@@ -30069,8 +30077,8 @@
             3
           ],
           [
-            "mission",
-            []
+            "activeMissionIndex",
+            3
           ],
           [
             "missionFlags",
@@ -30081,8 +30089,8 @@
             }
           ],
           [
-            "activeMissionIndex",
-            3
+            "mission",
+            []
           ],
           [
             "missionFlags",
@@ -30144,11 +30152,8 @@
       {
         "events": [
           [
-            "mission",
-            [
-              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
-              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            1
           ],
           [
             "missionFlags",
@@ -30159,8 +30164,11 @@
             }
           ],
           [
-            "activeMissionIndex",
-            1
+            "mission",
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -30183,11 +30191,8 @@
             }
           ],
           [
-            "mission",
-            [
-              "#1 1 470003000,80003000,5300 p0,0,0 f0 m0",
-              "#2 1 470004000,80004000,5400 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            2
           ],
           [
             "missionFlags",
@@ -30198,8 +30203,11 @@
             }
           ],
           [
-            "activeMissionIndex",
-            2
+            "mission",
+            [
+              "#1 1 470003000,80003000,5300 p0,0,0 f0 m0",
+              "#2 1 470004000,80004000,5400 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -30230,10 +30238,8 @@
             }
           ],
           [
-            "mission",
-            [
-              "#1 1 470005000,80005000,5500 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            3
           ],
           [
             "missionFlags",
@@ -30244,8 +30250,10 @@
             }
           ],
           [
-            "activeMissionIndex",
-            3
+            "mission",
+            [
+              "#1 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -30268,11 +30276,8 @@
             }
           ],
           [
-            "mission",
-            [
-              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
-              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            1
           ],
           [
             "missionFlags",
@@ -30283,8 +30288,11 @@
             }
           ],
           [
-            "activeMissionIndex",
-            1
+            "mission",
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -30393,10 +30401,8 @@
       {
         "events": [
           [
-            "mission",
-            [
-              "#1 1 470005000,80005000,5500 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            2
           ],
           [
             "missionFlags",
@@ -30407,8 +30413,10 @@
             }
           ],
           [
-            "activeMissionIndex",
-            2
+            "mission",
+            [
+              "#1 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -30532,11 +30540,8 @@
       {
         "events": [
           [
-            "mission",
-            [
-              "#1 1 470003000,80003000,5300 p0,0,0 f0 m0",
-              "#2 1 470004000,80004000,5400 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            2
           ],
           [
             "missionFlags",
@@ -30547,8 +30552,11 @@
             }
           ],
           [
-            "activeMissionIndex",
-            2
+            "mission",
+            [
+              "#1 1 470003000,80003000,5300 p0,0,0 f0 m0",
+              "#2 1 470004000,80004000,5400 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -30727,11 +30735,8 @@
       {
         "events": [
           [
-            "mission",
-            [
-              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
-              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            1
           ],
           [
             "missionFlags",
@@ -30742,8 +30747,11 @@
             }
           ],
           [
-            "activeMissionIndex",
-            1
+            "mission",
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -30778,10 +30786,8 @@
             }
           ],
           [
-            "mission",
-            [
-              "#1 1 470005000,80005000,5500 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            3
           ],
           [
             "missionFlags",
@@ -30792,8 +30798,10 @@
             }
           ],
           [
-            "activeMissionIndex",
-            3
+            "mission",
+            [
+              "#1 1 470005000,80005000,5500 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -31976,11 +31984,8 @@
             2
           ],
           [
-            "mission",
-            [
-              "#1 1 470003000,80003000,5300 p0,0,0 f0 m0",
-              "#2 1 470004000,80004000,5400 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            2
           ],
           [
             "missionFlags",
@@ -31991,8 +31996,11 @@
             }
           ],
           [
-            "activeMissionIndex",
-            2
+            "mission",
+            [
+              "#1 1 470003000,80003000,5300 p0,0,0 f0 m0",
+              "#2 1 470004000,80004000,5400 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -32019,12 +32027,8 @@
             1
           ],
           [
-            "mission",
-            [
-              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
-              "#2 1 470002000,80002000,5200 p0,0,0 f0 m0",
-              "#3 1 470006000,80006000,5600 p0,0,0 f165 m0"
-            ]
+            "activeMissionIndex",
+            1
           ],
           [
             "missionFlags",
@@ -32035,8 +32039,12 @@
             }
           ],
           [
-            "activeMissionIndex",
-            1
+            "mission",
+            [
+              "#1 1 470001000,80001000,5100 p0,0,0 f0 m0",
+              "#2 1 470002000,80002000,5200 p0,0,0 f0 m0",
+              "#3 1 470006000,80006000,5600 p0,0,0 f165 m0"
+            ]
           ],
           [
             "missionFlags",
@@ -33359,6 +33367,95 @@
       {
         "events": [
           [
+            "startMarker",
+            null
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 0,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": null,
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.3,
+            "lon": 8.3
+          }
+        },
+        "step": "INAV: a tab added and opened: the point stays"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 47.3,
+              "lon": 8.3,
+              "movable": true
+            }
+          ]
+        ],
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": {
+            "lat": 47.3,
+            "lon": 8.3,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.3,
+            "lon": 8.3
+          }
+        },
+        "step": "INAV: back to tab 1: the point stays"
+      },
+      {
+        "events": [
+          [
+            "startMarker",
+            {
+              "lat": 47.3,
+              "lon": 8.3,
+              "movable": true
+            }
+          ]
+        ],
+        "result": 1,
+        "state": {
+          "arduCount": 0,
+          "arduLaunchPoint": null,
+          "inavCount": 2,
+          "launchPoint": {
+            "lat": 47.3,
+            "lng": 8.3
+          },
+          "startMarker": {
+            "lat": 47.3,
+            "lon": 8.3,
+            "movable": true
+          },
+          "startReference": {
+            "kind": "planned",
+            "lat": 47.3,
+            "lon": 8.3
+          }
+        },
+        "step": "INAV: the empty tab removed: the point stays"
+      },
+      {
+        "events": [
+          [
             "startReference",
             {
               "kind": "vehicle",
@@ -34141,6 +34238,13 @@
             null
           ]
         ],
+        "result": {
+          "fileHome": {
+            "alt": 0,
+            "lat": -35.362,
+            "lon": 149.164
+          }
+        },
         "state": {
           "arduCount": 1,
           "arduLaunchPoint": {
@@ -34156,7 +34260,7 @@
             "lon": 149.171
           }
         },
-        "step": "ArduPilot: connected, 3D fix, FC home: the point stays"
+        "step": "ArduPilot: connected, 3D fix, FC home: the point stays, a file saves it"
       },
       {
         "events": [

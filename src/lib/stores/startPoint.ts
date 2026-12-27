@@ -17,7 +17,7 @@ import {
   resolveStartReference, startMarkerOf, startRefChanged, validatedVehicle, type StartMarker, type StartReference,
 } from '$lib/helpers/startPoint';
 
-const DEAD_BAND_M = 2;
+const DEAD_BAND_M = 5;
 
 /** The reference of relative altitudes, terrain and warnings: FC home or replay start, else a validated vehicle
  *  position while connected, else the planned start point. */

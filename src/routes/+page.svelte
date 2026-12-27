@@ -1720,6 +1720,7 @@
    *  database may stay selected, loaded or cached. */
   function forgetDatabaseContent() {
     resetPlayback();
+    clearReplayHome();
     selectedFlight = null;
     selectedFlightId = null;
     selectedFlightTrack = [];
@@ -1840,6 +1841,7 @@
   async function loadLogbook() {
     if (!flightLoggingEnabled) {
       resetPlayback();
+      clearReplayHome();
       flightSummaries = [];
       selectedFlight = null;
       selectedFlightTrack = [];
@@ -1855,6 +1857,7 @@
       if (selectedFlightId != null) {
         const found = flightSummaries.find((f) => f.id === selectedFlightId);
         if (!found) {
+          clearReplayHome();
           selectedFlight = null;
           selectedFlightId = null;
           selectedFlightTrackCount = 0;
@@ -1933,6 +1936,12 @@
     playbackActive = true;
     playbackIndex = 0;
     if (wasPlaying) startPlayback();
+  }
+
+  /** A dropped replay takes its start with it: planning gets its seed and its "L" back. Never an FC home. */
+  function clearReplayHome() {
+    const h = get(homePosition);
+    if (h.set && h.source === 'replay') clearHome();
   }
 
   function closePlayer() {
@@ -2890,11 +2899,10 @@
         try {
           // The mission layer follows the active system; the switch keeps the other editor's mission. Not for a
           // flight deselected while the replace question was open.
-          const fl = data.flight;
           const loaded = await loadLibraryRowToMap(
             linked,
             () => selectedFlightId === flightId && (switchAutopilotSystem(systemOfFormat(linked.format)), true),
-            { replay: { startLat: fl?.start_lat ?? null, startLon: fl?.start_lon ?? null }, dbPath: activeDbPath },
+            { replay: true, dbPath: activeDbPath },
           );
           // The mission kept on the map is not this flight's: no "track this mission?" question after it.
           if (!loaded && selectedFlightId === flightId) replayAskedFlightId = flightId;
@@ -3225,6 +3233,7 @@
 
   function forgetSelectedFlight() {
     resetPlayback();
+    clearReplayHome();
     selectedFlight = null;
     selectedFlightTrack = [];
     selectedFlightId = null;
@@ -4262,7 +4271,7 @@
     });
     fileDrop.start();
     // Home from the FC (MSP_WP 0), pushed once at connect — recovers Home on a mid-flight connect /
-    // app restart. The live arm-transition path (Map.svelte) overwrites it on the next arm.
+    // app restart. The arm transition in the telemetry subscriber overwrites it on the next arm.
     void listen<{ lat: number; lon: number; alt: number; vehicleId?: string }>('home-position', (event) => {
       const { lat, lon, alt } = event.payload;
       if (lat === 0 && lon === 0) return;

@@ -20,7 +20,7 @@ import {
   arduMissionClear, arduMissionFcSynced, arduMissionFlags, arduMissionModified, arduMissionStatusByVehicle,
   arduMissionsByVehicle, arduRedo, arduRemoveWp, arduReplaceWps, arduSelectAllWps, arduSelectWpRange,
   arduSelectWpSingle, arduSelectedWpIndex, arduSelectedWpIndices, arduSetLaunchSystem, arduSetVehicleMission,
-  arduSetWpSelection, arduTempEditWp, arduToggleWpSelection, arduTranslateWps, arduUndo, arduUpdateWp, arduWipe, arduLibraryHome,
+  arduSetWpSelection, arduTempEditWp, arduToggleWpSelection, arduTranslateWps, arduUndo, arduUpdateWp, arduWipe, arduLibraryHome, arduFileHome,
   arduWpListPick, clearArduFcFlag, markArduMissionSynced, type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
 import { editorFor, type FlownMission, type LibraryTarget } from '$lib/stores/missionEditor';
@@ -599,12 +599,12 @@ async function facadeSequence(): Promise<Section[]> {
   await r.step('empty', isEmpty);
   await r.step('INAV plain row', () => inav.loadLibrary(plain));
   await r.step('INAV set of two', () => inav.loadLibrary(set));
-  await r.step('INAV replay with a flight start', () => inav.loadLibrary(plain, { replay: { startLat: 47.5, startLon: 8.5 } }));
-  await r.step('INAV replay of the set, no start, no home', () => inav.loadLibrary(set, { replay: { startLat: null, startLon: null } }));
+  await r.step('INAV replay with a flight start', () => inav.loadLibrary(plain, { replay: true }));
+  await r.step('INAV replay of the set, no start, no home', () => inav.loadLibrary(set, { replay: true }));
   await r.step('ArduPilot row with a home and a first take-off', () => mav.loadLibrary(ardu));
-  await r.step('the same row in a replay', () => mav.loadLibrary(ardu, { replay: { startLat: -35.4, startLon: 149.2 } }));
+  await r.step('the same row in a replay', () => mav.loadLibrary(ardu, { replay: true }));
   await r.step('ArduPilot row without a home', () => mav.loadLibrary(arduNoHome));
-  await r.step('the same row in a replay: no seed', () => mav.loadLibrary(arduNoHome, { replay: { startLat: null, startLon: null } }));
+  await r.step('the same row in a replay: no seed', () => mav.loadLibrary(arduNoHome, { replay: true }));
   await r.step('both loaded', isEmpty);
   await r.step('third INAV tab open, empty', async () => { addMission(); await switchMission(3); return isEmpty(); });
   await r.step('end editing: INAV in edit mode, ArduPilot with the view-mode editor open', () => {
@@ -834,6 +834,9 @@ async function startPointSequence(): Promise<Section[]> {
   await r.step('INAV: the first waypoint placed offline seeds it', () => addInav(1));
   await r.step('INAV: a second waypoint keeps it', () => addInav(2));
   await r.step('INAV: the marker moved', () => launchPoint.set({ lat: 47.3, lng: 8.3 }));
+  await r.step('INAV: a tab added and opened: the point stays', async () => { addMission(); await switchMission(2); });
+  await r.step('INAV: back to tab 1: the point stays', () => switchMission(1));
+  await r.step('INAV: the empty tab removed: the point stays', () => removeMission(2));
   await r.step('INAV: connected with a 3D fix: the vehicle is the reference, the point stays', () => {
     setConnection('connected');
     setFix(47.6, 8.6, 2);
@@ -857,7 +860,7 @@ async function startPointSequence(): Promise<Section[]> {
   await r.step('INAV: undo the waypoint: the point it had before', () => undo());
   await r.step('INAV: redo: the moved point', () => redo());
   await r.step('INAV: a row without a home: a fresh seed', () => inav.loadLibrary(noHome));
-  await r.step('INAV: the same row in a replay: no seed', () => inav.loadLibrary(noHome, { replay: { startLat: 47.5, startLon: 8.5 } }));
+  await r.step('INAV: the same row in a replay: no seed', () => inav.loadLibrary(noHome, { replay: true }));
   await r.step('INAV: the replay ends: seeded', () => { replayActive.set(true); replayActive.set(false); });
   await r.step('INAV: clear deletes it', () => removeMission(1));
   await r.step('INAV: undo the clear: a fresh seed', () => undo());
@@ -865,10 +868,11 @@ async function startPointSequence(): Promise<Section[]> {
 
   writeAutopilotSystem('ardupilot');
   await r.step('ArduPilot: the first waypoint placed offline seeds it', () => arduAddWp(ap(WP, 0)));
-  await r.step('ArduPilot: connected, 3D fix, FC home: the point stays', () => {
+  await r.step('ArduPilot: connected, 3D fix, FC home: the point stays, a file saves it', () => {
     setConnection('connected');
     setFix(-35.36, 149.17, 2);
     fcHome(-35.361, 149.171);
+    return { fileHome: arduFileHome(get(arduMission)) };
   });
   await r.step('ArduPilot: disconnected: the manual point is back', () => {
     setConnection('disconnected');

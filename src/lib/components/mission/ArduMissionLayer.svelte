@@ -136,11 +136,11 @@
   // Planned start point: places an ArduPilot first take-off (via the fallback); where none stands for it (PX4
   // always) it is the "L" of INAV's layer (stores/startPoint.ts). A drag moves the point, not the mission.
   let currentFallback = $state<ArduTakeoffFallback>(get(arduTakeoffFallback));
-  let currentLaunch = $state<StartMarker | null>(null);
+  let currentStartMarker = $state<StartMarker | null>(null);
   let launchMarker: L.Marker | undefined;
   /** Movable only at the planned point: pinned at the vehicle, the drag would write a live position. */
   function renderLaunchMarker() {
-    const lp = currentLaunch;
+    const lp = currentStartMarker;
     if (!lp) {
       if (launchMarker) { map.removeLayer(launchMarker); launchMarker = undefined; }
       return;
@@ -158,7 +158,7 @@
     else launchMarker.dragging?.disable();
   }
   const unsubFallback = arduTakeoffFallback.subscribe(f => { currentFallback = f; });
-  const unsubLaunch = startMarker.subscribe(m => { currentLaunch = m; renderLaunchMarker(); });
+  const unsubLaunch = startMarker.subscribe(m => { currentStartMarker = m; renderLaunchMarker(); });
   let currentClimbOut = $state<ClimbOutInput | null>(null);
   const unsubClimbOut = arduClimbOut.subscribe(c => { currentClimbOut = c; });
 
@@ -531,7 +531,7 @@
         // Shown at the item before it: under that item's marker, which keeps the clicks and the drag.
         const stacked = hasLoc && !isTakeoff && arduPosSource(wps, i, ctx) !== i;
         if (hasLoc && arduMarkerPos(wps, i, ctx)) {
-          // A PX4 plane's climb-out take-off: the path starts at the start reference, a dashed line gives the direction.
+          // PX4 plane: the take-off is reached by height alone (`ClimbOutInput`), the path starts at the start.
           const climbOut = isClimbOutTakeoff(i, ctx);
           const start = climbOut ? ctx.climbOut?.start : null;
           const pathLl = climbOut ? (start ? L.latLng(start.lat, start.lon) : null) : latLng;
@@ -700,8 +700,10 @@
         arduSelectWpSingle(bestInsertIdx);
       };
 
+      // A take-off end is an estimate, except a PX4 plane's: there the path starts at the start reference.
+      const looseEnd = (k: number) => cmdIsTakeoff(wps[k]?.command) && !isClimbOutTakeoff(k, ctx);
       for (let s = 0; s < fpPositions.length - 1; s++) {
-        const loose = cmdIsTakeoff(wps[fpWpIndices[s]]?.command) || cmdIsTakeoff(wps[fpWpIndices[s + 1]]?.command);
+        const loose = looseEnd(fpWpIndices[s]) || looseEnd(fpWpIndices[s + 1]);
         const leg = L.polyline([fpPositions[s], fpPositions[s + 1]], {
           color: MISSION_PATH_COLOR, weight: editing ? 6 : 3, opacity: 0.7,
           ...(loose ? { dashArray: '8 6' } : {}),
@@ -713,8 +715,8 @@
     }
     anchorBound.fp = fpPositions;
     // Planned start → first location (orange dashed, as on INAV).
-    if (currentLaunch && fpPositions.length > 0) {
-      L.polyline([[currentLaunch.lat, currentLaunch.lon], fpPositions[0]], { color: '#f39c12', weight: 2, opacity: 0.7, dashArray: '6 5' })
+    if (currentStartMarker && fpPositions.length > 0) {
+      L.polyline([[currentStartMarker.lat, currentStartMarker.lon], fpPositions[0]], { color: '#f39c12', weight: 2, opacity: 0.7, dashArray: '6 5' })
         .addTo(missionGroup);
     }
 
@@ -813,7 +815,7 @@
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void $arduTempEditWp; void $fcLoiterRadius;
-    void currentSystem; void anchorKind; void currentFallback; void currentLaunch; void currentClimbOut;
+    void currentSystem; void anchorKind; void currentFallback; void currentStartMarker; void currentClimbOut;
     void currentShowMission; void currentReplayActive;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, currentAnchor); syncBatchPopup(); };
     if (!deferWhileStepping(popupState, render)) render();

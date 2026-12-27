@@ -39,7 +39,7 @@ export const arduMission: Readable<ArduWaypoint[]> = arduWps;
 const selection = createWpSelection();
 export const arduSelectedWpIndex = selection.primary;
 
-/** Planned start point of the ArduPilot mission (degrees), one for every vehicle. Kept apart from INAV's
+/** Planned start point of the ArduPilot / PX4 mission (degrees), one for every vehicle. Kept apart from INAV's
  *  `launchPoint`: each mission has its own. */
 export const arduLaunchPoint = writable<LatLon | null>(null);
 
@@ -500,9 +500,10 @@ export async function withArduFcTransfer<T>(task: () => Promise<T>): Promise<T> 
 }
 
 /** What the FC returned may be a mission the library already holds: same content hash → linked and
- *  DB-synced. */
+ *  DB-synced, and the entry's saved home replaces the fresh seed unless the point was moved meanwhile. */
 async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; wps: ArduWaypoint[] } | null): Promise<void> {
   if (wps.length === 0) return;
+  const seeded = get(arduLaunchPoint);
   try {
     // Imported here: the helper imports this store.
     const { findArduLibraryMissionId } = await import('$lib/helpers/missionLibraryArdu');
@@ -517,6 +518,9 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
     if (id == null || get(arduMission) !== wps) return;
     arduLoadedMissionId.set(id);
     markArduMissionSynced('db', wps);
+    const row = await missionDbGet(id, dbPath);
+    if (row?.home_lat == null || row.home_lon == null || get(arduMission) !== wps || get(arduLaunchPoint) !== seeded) return;
+    arduLaunchPoint.set({ lat: row.home_lat, lon: row.home_lon });
   } catch (e) {
     console.warn('[mission] library lookup after the FC download failed', e);
   }
@@ -538,11 +542,10 @@ export function arduFcVehicleClass(): VehicleClass | null {
   return detectVehicleClass(c.fcInfo.fc_variant, c.fcInfo.mav_type);
 }
 
-/** The `.waypoints` home line: the FC home when known, else the start point. */
+/** The `.waypoints` home line: the planned start point, else the first located item; never the FC home, which a
+ *  load would take as the planned point. */
 export function arduFileHome(wps: ArduWaypoint[]): WplHome | null {
-  const h = get(homePosition);
-  if (h.set && h.source === 'fc') return { lat: h.lat, lon: h.lon, alt: h.alt };
-  const start = launchSystem === 'inav' ? null : arduLibraryHome(launchSystem, wps);
+  const start = arduLibraryHome(arduEditorSystem(), wps);
   return wplHome(wps, start ? { ...start, alt: 0 } : null);
 }
 
@@ -674,7 +677,7 @@ function stashArduSlot(id: string): void {
   });
 }
 
-/** The start point stays: one plan, one start point. */
+/** The start point is global and stays, unless the slot's plan is empty. */
 function restoreArduSlot(id: string, fromNone: boolean): void {
   const slot = arduSlots.get(id);
   seedHeld = false;

@@ -78,7 +78,7 @@
   // ── Start point: the "L" (stores/startPoint.ts) and the reference the connector, RTH and FBH legs end at ──
   // Declared before the store subscriptions below, which fire immediately on subscribe.
   let launchMarker: L.Marker | undefined;
-  let currentLaunch = $state<LaunchPoint | null>(null);
+  let currentStartRef = $state<LaunchPoint | null>(null);
 
   const unsubMission = mission.subscribe(m => { currentMission = m; });
   const unsubSelIdx = selectedWpIndex.subscribe(i => { currentSelIdx = i; });
@@ -107,7 +107,7 @@
     else launchMarker.dragging?.disable();
   }
 
-  const unsubLaunch = startReference.subscribe(r => { currentLaunch = r && { lat: r.lat, lng: r.lon }; });
+  const unsubLaunch = startReference.subscribe(r => { currentStartRef = r && { lat: r.lat, lng: r.lon }; });
   const unsubStartMarker = startMarker.subscribe(renderLaunchMarker);
 
   // The active target waypoint (live or replay) pulses through the `mission-wp-active` class on its
@@ -558,7 +558,7 @@
 
       // Fly-by-Home: insert a real WAYPOINT at the home/launch point with flag 0x48.
       if (addModSelect.value === 'fbh') {
-        const lp = currentLaunch;
+        const lp = currentStartRef;
         const lat = lp ? fromDeg(lp.lat) : 0;
         const lon = lp ? fromDeg(lp.lng) : 0;
         const alt = altFromM(get(settings).defaultWpAltitudeM);
@@ -628,11 +628,11 @@
     // home anyway and is drawn as the FBH outbound leg below.
     const firstFp = m.waypoints.find(w => isFlightPathWp(w.action));
     const firstFpIsFbh = firstFp ? isFlyByHome(firstFp) : false;
-    if (currentLaunch && !firstFpIsFbh) {
+    if (currentStartRef && !firstFpIsFbh) {
       const firstGeo = m.waypoints.find(w => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
       if (firstGeo) {
         L.polyline(
-          [[currentLaunch.lat, currentLaunch.lng], [toDeg(firstGeo.lat), toDeg(firstGeo.lon)]],
+          [[currentStartRef.lat, currentStartRef.lng], [toDeg(firstGeo.lat), toDeg(firstGeo.lon)]],
           { color: '#f39c12', weight: 2, opacity: 0.7, dashArray: '6 5' }
         ).addTo(missionGroup);
       }
@@ -763,9 +763,9 @@
 
       if (wp.action === WpAction.Rth) {
         const sourceWp = findPreviousGeoWp(m.waypoints, i);
-        if (sourceWp && currentLaunch) {
+        if (sourceWp && currentStartRef) {
           const line = L.polyline([
-            L.latLng(toDeg(sourceWp.lat), toDeg(sourceWp.lon)), L.latLng(currentLaunch.lat, currentLaunch.lng),
+            L.latLng(toDeg(sourceWp.lat), toDeg(sourceWp.lon)), L.latLng(currentStartRef.lat, currentStartRef.lng),
           ], { color: '#e67e22', weight: 2, dashArray: '8 4', opacity: 0.7 }).addTo(missionGroup);
           line.bindTooltip($t('missionLayer.rthLineTooltip'), { sticky: true });
           modifierLines.push(line);
@@ -818,8 +818,8 @@
     }
 
     // ── Fly-by-Home: ring around home + dashed inbound/outbound legs + house marker ──
-    if (fbhEntries.length > 0 && currentLaunch) {
-      const home = L.latLng(currentLaunch.lat, currentLaunch.lng);
+    if (fbhEntries.length > 0 && currentStartRef) {
+      const home = L.latLng(currentStartRef.lat, currentStartRef.lng);
       // Protective ring (screen-space radius → hugs the launch marker at any zoom) so
       // the FBH legs end at the ring instead of drawing over/behind the home marker.
       L.circleMarker(home, {
@@ -975,7 +975,7 @@
   map.on('move zoomend', placeBatchPopup);
 
   $effect(() => {
-    void currentLaunch; void currentSelSet; void currentShowMission; void currentReplayActive; void activeSurveyPattern.isActive;
+    void currentStartRef; void currentSelSet; void currentShowMission; void currentReplayActive; void activeSurveyPattern.isActive;
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentMission; void currentSelIdx; void currentEditing; void $tempEditWp; void $missionCount;
     const render = () => { renderMission(currentMission, currentSelIdx, currentEditing); markNoTerrain(); markJumpErrors(); syncBatchPopup(); };
