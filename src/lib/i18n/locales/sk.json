@@ -1760,7 +1760,6 @@
     "systemSwitchTitle": "Prepnúť systém autopilota",
     "systemSwitchBody": "Prepnutím z {from} na {to} sa vymaže aktuálna misia. Pokračovať?",
     "systemSwitchConnectBody": "Pripojený {to}: aktuálna misia {from} sa vymaže. Prepnúť alebo odpojiť?",
-    "systemSwitchConfirm": "Prepnúť a vymazať",
     "systemSwitchCancel": "Zrušiť",
     "systemSwitchDisconnect": "Odpojiť",
     "systemSwitchChooseBody": "Čo sa má stať s aktuálnou misiou {from}?",

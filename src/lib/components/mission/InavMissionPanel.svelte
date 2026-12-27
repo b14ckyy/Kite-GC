@@ -568,7 +568,6 @@
       {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
     {/if}
 
-
     {#if showStats || $missionTransfer || statusMessage}
       <div class="mission-slot">
         {#if showStats}
@@ -688,7 +687,7 @@
     color: #f5b041; background: rgba(243, 156, 18, 0.14); border: 1px solid rgba(243, 156, 18, 0.5);
   }
   .mission-status.ok { color: #8fd45f; background: rgba(89, 170, 41, 0.16); border-color: rgba(89, 170, 41, 0.55); }
-  /* One grid cell for the stats and the bar: the bar covers the stats instead of adding a row. */
+  /* One grid cell for the stats, the status banner and the bar: they cover the stats instead of adding a row. */
   .mission-slot { display: grid; align-items: center; min-height: 26px; }
   .mission-slot > .mission-stats, .mission-slot > .mission-progress, .mission-slot > .mission-status { grid-area: 1 / 1; }
   .mission-stats.covered { visibility: hidden; }

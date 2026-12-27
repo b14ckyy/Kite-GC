@@ -3770,7 +3770,7 @@
   });
 
   // Live prompt: once at arm, if connected and the mission isn't FC-synced. Suppressed while a system switch
-  // is pending — the Clear-or-Disconnect dialog handles that mission.
+  // is pending — the switch dialog handles that mission.
   $effect(() => {
     const armed = isArmed(telem.armingFlags, telem.lastUpdate);
     if (isPrimaryConnected && armed && !prevArmedForTrack && !get(pendingSystemSwitch)) {

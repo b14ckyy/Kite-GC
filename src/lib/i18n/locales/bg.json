@@ -1760,7 +1760,6 @@
     "systemSwitchTitle": "Превключване на системата за автопилот",
     "systemSwitchBody": "Превключването от {from} към {to} ще изчисти текущата мисия. Продължаване?",
     "systemSwitchConnectBody": "{to} свързан — текущата {from} мисия ще бъде изчистена. Превключване или прекъсване на връзката?",
-    "systemSwitchConfirm": "Превключване и изчистване",
     "systemSwitchCancel": "Отказ",
     "systemSwitchDisconnect": "Прекъсни връзката",
     "systemSwitchChooseBody": "Какво трябва да се случи с текущата мисия {from}?",

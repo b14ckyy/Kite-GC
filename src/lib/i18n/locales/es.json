@@ -1760,7 +1760,6 @@
     "systemSwitchTitle": "Cambiar sistema de autopiloto",
     "systemSwitchBody": "Al cambiar de {from} a {to} se borrará la misión actual. ¿Continuar?",
     "systemSwitchConnectBody": "{to} conectado — se borrará la misión actual de {from}. ¿Cambiar o desconectar?",
-    "systemSwitchConfirm": "Cambiar y borrar",
     "systemSwitchCancel": "Cancelar",
     "systemSwitchDisconnect": "Desconectar",
     "systemSwitchChooseBody": "¿Qué debe pasar con la misión actual de {from}?",

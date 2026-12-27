@@ -1760,7 +1760,6 @@
     "systemSwitchTitle": "切换自驾仪系统",
     "systemSwitchBody": "从 {from} 切换到 {to} 将清除当前任务。继续？",
     "systemSwitchConnectBody": "{to} 已连接 — 当前 {from} 任务将被清除。切换还是断开？",
-    "systemSwitchConfirm": "切换并清除",
     "systemSwitchCancel": "取消",
     "systemSwitchDisconnect": "断开",
     "systemSwitchChooseBody": "当前 {from} 任务应如何处理？",

@@ -246,8 +246,8 @@
   const isMavFormat = (m: LibraryMission) => m.format === 'ardupilot' || m.format === 'px4';
   const platformExt = (m: LibraryMission) => (isMavFormat(m) ? 'waypoints' : 'mission');
 
-  /** `kmission` carries the whole entry incl. data of a newer Kite; the platform format the waypoints, a
-   *  `.waypoints` also the start point as its home line. */
+  /** `kmission` carries the whole entry incl. data of a newer Kite; the platform format the waypoints and
+   *  the start point (`.waypoints` home line, `.mission` `<mwp>` meta). */
   async function exportMission(m: LibraryMission, kind: 'kmission' | 'platform') {
     try {
       const isMav = isMavFormat(m);
