@@ -42,7 +42,6 @@ function geocode(id: number, lang: string, dbPath: string): void {
   void missionDbGeocode(id, lang, dbPath).catch(() => {});
 }
 
-/** The entry that holds the mission: by its hash, else the one it was loaded from and still equals. */
 async function entryOf(target: LibraryTarget, hash: string, dbPath: string): Promise<number | null> {
   return (await missionDbFindByHash(hash, dbPath))?.id ?? (await target.loadedEntry(dbPath));
 }
@@ -54,7 +53,7 @@ export async function saveToLibrary(target: LibraryTarget, ui: SaveUi, dbPath: s
   const same = await entryOf(target, input.content_hash, dbPath);
   if (same != null) {
     target.link(same);
-    const own = same === (await target.overwriteId(dbPath)) || same === (await target.loadedEntry(dbPath));
+    const own = same === (await target.loadedEntry(dbPath)) || same === (await target.overwriteId(dbPath));
     return { status: own ? 'already' : 'duplicate', id: same };
   }
 

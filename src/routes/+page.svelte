@@ -3335,14 +3335,14 @@
           durationSec: armStartMs ? Math.round((Date.now() - armStartMs) / 1000) : null,
         });
         if (choice === 'cancel') return; // stay connected
-        // Capture the flown mission now (still connected + FC-synced) for a Save/Continue commit.
-        captureEndedMission();
         // The vehicle whose session gets stashed — read before the disconnect clears the active one.
         // Only a link's PRIMARY recorder parks a pending session (secondaries auto-commit), so a selected
         // secondary maps to its link's primary; an unknown active vehicle falls back to "the only one".
         const active = get(activeVehicleId);
         const ownerLink = active ? get(links).find((l) => l.linkId === parseVehicleId(active)?.link) : undefined;
         const vid = ownerLink?.primaryVehicleId ?? active;
+        // Captured now, still connected and FC-synced, for a Save / Continue commit.
+        endedMission = endedMissionFor(vid);
         try {
           await disconnectFC(selectedBaud); // backend stashes the active flight as the pending session
         } catch (e) {
@@ -3864,11 +3864,6 @@
   // Captured at disarm, linked at commit: silently when FC-synced, else only on opt-in.
   let endedMission: FlownMission | null = null;
 
-  /** Snapshot the flown mission from the active autopilot system (at disarm / interrupt). */
-  function captureEndedMission(): void {
-    endedMission = get(activeEditor).snapshotFlown();
-  }
-
   function endedMissionHasWps(flown: FlownMission | null): flown is FlownMission {
     return flown != null && !flown.empty;
   }
@@ -3878,8 +3873,6 @@
     await flightLinkMission(flightId, id, flightLogDbPath);
   }
 
-  /** Link the captured flown mission to a freshly committed flight: FC-synced → silently;
-   *  otherwise only when the user opted in via the dialog checkbox. */
   async function linkEndedMission(flightId: number, userOptedIn: boolean): Promise<void> {
     const flown = endedMission;
     if (!endedMissionHasWps(flown)) return;

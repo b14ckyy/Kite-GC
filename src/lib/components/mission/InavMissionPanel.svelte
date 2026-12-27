@@ -226,8 +226,11 @@
     const filled = filledMissionCount();
     if (filled === 0) return;
     try {
-      let scope: 'screen' | 'all' = 'screen';
+      // Captured before the question: what it names by index and count is what gets saved.
+      const tab = editorFor('inav').libraryTarget('screen');
+      let target = tab;
       if (filled > 1) {
+        const set = editorFor('inav').libraryTarget('all');
         const ans = await confirmDialog.show({
           title: $t('mission.saveLibTitle'),
           message: $t('mission.saveLibScopeMsg', { values: { count: String(filled), index: String(currentMissionIdx) } }),
@@ -237,9 +240,8 @@
           ],
         });
         if (ans == null) return;
-        if (ans === 'all') scope = 'all';
+        if (ans === 'all') target = set;
       }
-      const target = editorFor('inav').libraryTarget(scope);
       if (target.empty) return;
       const { status } = await saveToLibrary(target, saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
       const key = saveStatusKey(status);
