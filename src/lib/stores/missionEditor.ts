@@ -8,16 +8,18 @@ import { derived, get, type Readable, type Writable } from 'svelte/store';
 import {
   mission, missionFlags, loadedMissionId, editMode, tempEditWp, launchPoint, missionWipe, missionLoadLibrary,
   applyMissionLaunchDefault, getTotalWpCount, hasLocation, toDeg, activeMissionIndex, combinedMissionWaypoints,
-  missionSetSize, markMissionSynced, markAllMissionsSynced, hashWaypoints, type Waypoint,
+  missionSetSize, markMissionSynced, markAllMissionsSynced, hashWaypoints, missionModified, anyMissionModified,
+  missionDownload, missionLoadFile, type Waypoint,
 } from './mission';
 import {
   arduMission, arduMissionFlags, arduLoadedMissionId, arduEditMode, arduTempEditWp, arduWipe, arduAdopt,
-  knownVehicleClass, markArduMissionSynced, arduLibraryHome, arduVehicleClass, serializeWaypoints, type ArduWaypoint,
+  knownVehicleClass, markArduMissionSynced, arduLibraryHome, arduVehicleClass, serializeWaypoints, arduMissionModified,
+  downloadArduMissionFromFc, type ArduWaypoint, type ArduMissionFile,
 } from './missionArdupilot';
 import { autopilotSystem, type AutopilotSystem } from './autopilotSystem';
 import { frameMissionOnMap } from './mapCamera';
 import { missionDbGet } from './flightlog';
-import { buildMissionInput, missionContentHash } from '$lib/helpers/missionLibrary';
+import { buildMissionInput, findLibraryMission, missionContentHash } from '$lib/helpers/missionLibrary';
 import { buildArduMissionInput, editorVehicleClass } from '$lib/helpers/missionLibraryArdu';
 import { arduMissionKey } from '$lib/helpers/arduStoredForm';
 import type { SyncFlags } from '$lib/helpers/missionProvenance';
@@ -59,6 +61,10 @@ export interface MissionEditor {
   readonly loadedId: Writable<number | null>;
   /** 'screen': the mission on screen; 'all': every INAV tab (the same thing on ArduPilot / PX4). */
   isEmpty(scope: 'screen' | 'all'): boolean;
+  /** Filled and without an FC, file or library mark; on INAV the marks are per tab. */
+  isUnsaved(scope: 'screen' | 'all'): boolean;
+  /** The FC's mission onto the map, framed; resolves to the waypoint count (INAV: every tab). */
+  download(opts?: { eeprom?: boolean }): Promise<number>;
   /** Edit mode off and the view-mode editor closed. */
   endEditing(): void;
   /** The clean wipe of a system switch "Clear". */
@@ -68,6 +74,27 @@ export interface MissionEditor {
   /** 'all' on INAV: every filled tab as one set. */
   libraryTarget(scope: 'screen' | 'all'): LibraryTarget;
   snapshotFlown(): FlownMission;
+}
+
+export interface InavFileOptions {
+  /** Set: the file is linked to the library entry that holds it, shown in the entry's own form. */
+  libraryDbPath?: string;
+}
+
+export interface InavMissionEditor extends MissionEditor {
+  readonly family: 'inav';
+  /** A `.mission` file; a set replaces every tab. Resolves to the waypoints as a library entry holds them. */
+  loadFile(path: string, opts?: InavFileOptions): Promise<Waypoint[]>;
+}
+
+export interface MavFileOptions {
+  /** The library entry that holds this file. */
+  libraryId?: number | null;
+}
+
+export interface MavMissionEditor extends MissionEditor {
+  readonly family: 'mav';
+  loadFile(file: ArduMissionFile, opts?: MavFileOptions): void;
 }
 
 const isSetRow = (row: LibraryMission | null): boolean =>
@@ -156,12 +183,33 @@ function mavTarget(
   };
 }
 
-const inavEditor: MissionEditor = {
+/** An entry with AGL waypoints is shown in its own form: left in the file's AMSL form, an overwrite would
+ *  turn the entry into it. */
+async function linkFileToLibrary(wps: Waypoint[], dbPath: string): Promise<void> {
+  const entry = await findLibraryMission(wps, dbPath).catch(() => null);
+  if (!entry) return;
+  if (!entry.sameForm) await missionLoadLibrary(entry.waypoints);
+  loadedMissionId.set(entry.id);
+  if (missionSetSize(wps) > 1) markAllMissionsSynced('db');
+  else markMissionSynced('db');
+}
+
+const inavEditor: InavMissionEditor = {
   family: 'inav',
   flags: missionFlags,
   count: derived(mission, (m) => m.waypoints.length),
   loadedId: loadedMissionId,
   isEmpty: (scope) => (scope === 'all' ? getTotalWpCount() : get(mission).waypoints.length) === 0,
+  isUnsaved: (scope) => (scope === 'all' ? anyMissionModified() : get(missionModified)),
+  async download(opts) {
+    await missionDownload(opts?.eeprom ?? false);
+    return getTotalWpCount();
+  },
+  async loadFile(path, opts) {
+    const wps = await missionLoadFile(path);
+    if (opts?.libraryDbPath != null) await linkFileToLibrary(wps, opts.libraryDbPath);
+    return wps;
+  },
   endEditing() {
     editMode.set(false);
     tempEditWp.set(null);
@@ -195,12 +243,25 @@ const inavEditor: MissionEditor = {
   },
 };
 
-const mavEditor: MissionEditor = {
+const mavEditor: MavMissionEditor = {
   family: 'mav',
   flags: arduMissionFlags,
   count: derived(arduMission, (wps) => wps.length),
   loadedId: arduLoadedMissionId,
   isEmpty: () => get(arduMission).length === 0,
+  isUnsaved: () => get(arduMissionModified),
+  // Framed for an empty result too.
+  async download() {
+    const n = await downloadArduMissionFromFc();
+    frameMissionOnMap();
+    return n;
+  },
+  loadFile(file, opts) {
+    const libraryId = opts?.libraryId ?? null;
+    arduAdopt(file.wps, { source: 'file', libraryId, home: file.home, vehicleClass: file.vehicleClass });
+    if (libraryId != null) markArduMissionSynced('db', file.wps);
+    frameMissionOnMap();
+  },
   endEditing() {
     arduEditMode.set(false);
     arduTempEditWp.set(null);
@@ -239,6 +300,9 @@ const mavEditor: MissionEditor = {
 };
 
 /** ArduPilot and PX4 get the same editor. */
+export function editorFor(system: 'inav'): InavMissionEditor;
+export function editorFor(system: 'ardupilot' | 'px4'): MavMissionEditor;
+export function editorFor(system: AutopilotSystem): MissionEditor;
 export function editorFor(system: AutopilotSystem): MissionEditor {
   return system === 'inav' ? inavEditor : mavEditor;
 }

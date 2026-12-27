@@ -12,7 +12,8 @@ import { connection, isArduPilotLink, linkIsArduPilot } from '$lib/stores/connec
 import { activeVehicleId, activeVehicle } from '$lib/stores/vehicles';
 import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
 import { settings } from '$lib/stores/settings';
-import { arduVehicleClass, downloadArduMissionFromFc } from '$lib/stores/missionArdupilot';
+import { arduVehicleClass } from '$lib/stores/missionArdupilot';
+import { downloadToMap } from './missionLoad';
 import { rcEngaged } from '$lib/stores/rcEngage';
 import { activeFcModes } from '$lib/stores/fcModes';
 import { type MavMode, type FcMode, modesFor, guidedModeFor, matchActiveMode, sameModeTable } from '$lib/helpers/mavModes';
@@ -411,11 +412,12 @@ export function missionRestart(): Promise<boolean> {
 }
 
 /** Download the FC's mission into the working mission so the panel can command it (enables Set active
- *  WP). Not a COMMAND_ACK action, so it manages busy/feedback directly instead of via runCommand. */
+ *  WP). Not a COMMAND_ACK action, so it manages busy/feedback directly instead of via runCommand.
+ *  A cancelled replace question is no failure: false without feedback. */
 export async function missionDownload(): Promise<boolean> {
   busyAction.set('missionDownload');
   try {
-    await downloadArduMissionFromFc();
+    if ((await downloadToMap(get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot')) == null) return false;
     lastFeedback.set({ action: 'missionDownload', ok: true, message: '', ts: Date.now() });
     return true;
   } catch (e) {

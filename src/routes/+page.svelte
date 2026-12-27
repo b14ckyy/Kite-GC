@@ -74,6 +74,7 @@
   import LogbookPanel from "$lib/components/logbook/LogbookPanel.svelte";
   import MissionPanel from "$lib/components/mission/MissionPanel.svelte";
   import SystemSwitchDialog from "$lib/components/mission/SystemSwitchDialog.svelte";
+  import MissionDialogHost from "$lib/components/mission/MissionDialogHost.svelte";
   import MavCommandPanel from "$lib/components/control/MavCommandPanel.svelte";
   import FleetPanel from "$lib/components/FleetPanel.svelte";
   import GroupCommandBar from "$lib/components/GroupCommandBar.svelte";
@@ -127,6 +128,7 @@
   import DisconnectArmedDialog from "$lib/components/logbook/DisconnectArmedDialog.svelte";
   import { haversineDistance, bearing, destinationPoint } from '$lib/utils/geo';
   import { ensureInLibrary } from '$lib/controllers/missionLibrarySave';
+  import { downloadToMap, loadInavFileToMap, loadLibraryRowToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
   import { homePosition, setVehicleHome } from '$lib/stores/home';
   import { isActive, links, activeVehicleId, refreshLinks } from '$lib/stores/vehicles';
   import { parseVehicleId } from '$lib/helpers/vehicleId';
@@ -154,12 +156,11 @@
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
-  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionDownload, missionUpload, missionFcInfo, missionImportXml, launchPoint } from "$lib/stores/mission";
+  import { editMode, tempEditWp, allJumpErrors, replayActive, mission, missionUpload, missionFcInfo, missionReadFile, launchPoint } from "$lib/stores/mission";
   import { pendingSystemSwitch, autopilotSystem, autopilotLocked, setAutopilotSystem, switchAutopilotSystem } from "$lib/stores/autopilotContext";
   import { systemOfFormat } from "$lib/stores/autopilotSystem";
   import { editorFor, activeEditor, activeMissionFlags, activeMissionCount, type FlownMission } from "$lib/stores/missionEditor";
-  import { arduEditMode, arduTempEditWp, parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition, loadArduMissionFromFile, arduMissionFlags, arduFcTransferBusy, downloadArduMissionFromFc } from "$lib/stores/missionArdupilot";
-  import { frameMissionOnMap } from "$lib/stores/mapCamera";
+  import { arduEditMode, arduTempEditWp, parseArduMissionFile, arduMissionFlags, arduFcTransferBusy } from "$lib/stores/missionArdupilot";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
   import type { AppSettings, InterfaceSettings, PanelConfig, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel } from "$lib/stores/settings";
@@ -2441,8 +2442,7 @@
     if (!m || !system) return false;
     if (get(autopilotSystem) !== system) setAutopilotSystem(system);
     if (get(autopilotSystem) !== system) return false;
-    await editorFor(system).loadLibrary(m);
-    return true;
+    return loadLibraryRowToMap(m);
   }
 
   /** Import a mission file dropped anywhere — only via Tauri's native drag-drop event (with dragDropEnabled
@@ -2451,26 +2451,21 @@
   async function importDroppedMission(path: string): Promise<void> {
     console.log('[IMPORT] mission file dropped:', path);
     try {
-      const content = await invoke<string>('read_text_file', { path });
       if (/\.mission$/i.test(path)) {
+        const file = await missionReadFile(path);
         if (get(autopilotSystem) !== 'inav') {
           if (get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
           if (!switchAutopilotSystem('inav')) return;
         }
-        await missionImportXml(content, async (count) => (await showDialog({
-          title: $t('missionMgr.replaceTitle'),
-          message: $t('missionMgr.replaceSetMsg', { values: { count: String(count) } }),
-          buttons: [{ label: $t('missionMgr.replaceYes'), value: 'replace', primary: true }],
-        })) === 'replace');
+        await loadInavFileToMap(path, { file });
       } else {
-        const isPlan = /\.plan$/i.test(path);
-        const wps = isPlan ? parsePlanFile(content) : parseWaypoints(content);
+        const content = await invoke<string>('read_text_file', { path });
+        const file = parseArduMissionFile(content, /\.plan$/i.test(path) ? 'plan' : 'waypoints');
         if (get(autopilotSystem) === 'inav') {
           if (get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
-          if (!switchAutopilotSystem(isPlan ? planFirmwareTarget(content) : 'ardupilot')) return;
+          if (!switchAutopilotSystem(file.system)) return;
         }
-        loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : waypointsHomePosition(content));
-        frameMissionOnMap(); // the INAV import frames in the store
+        await loadMavFileToMap(file);
       }
     } catch (e) {
       errorMsg = $t('mission.importFailed', { values: { error: String(e) } });
@@ -3814,7 +3809,7 @@
     const ans = await showDialog({ title: $t('mission.connTitle'), message: msg, buttons });
 
     try {
-      if (ans === 'download') await missionDownload();
+      if (ans === 'download') await downloadToMap('inav');
       else if (ans === 'upload' && allJumpErrors().length > 0) await showInfo($t('mission.connTitle'), $t('mission.jumpLock'));
       else if (ans === 'upload') await missionUpload();
     } catch (e) {
@@ -3846,8 +3841,7 @@
     });
     if (ans !== 'download') return;
     try {
-      await downloadArduMissionFromFc();
-      frameMissionOnMap();
+      await downloadToMap(get(autopilotSystem));
     } catch (e) {
       await showInfo($t('mission.connTitle'), String(e));
     }
@@ -5004,6 +4998,7 @@
       <RawTelemetryModal {telem} onclose={() => (rawTelemetryOpen = false)} />
     {/if}
     <SystemSwitchDialog />
+    <MissionDialogHost />
     <ConfirmDialog bind:this={confirmDialog} />
     {#if dbUpgrade}
       <DbUpgradeNotice title={$t('settings.dbUpgradeTitle')} message={$t('settings.dbUpgradeMsg', { values: { size: formatBackupSize(dbUpgrade.size_bytes) } })} />

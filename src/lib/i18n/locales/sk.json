@@ -1802,7 +1802,6 @@
     "exported": "Misia exportovaná",
     "exportFailed": "Export zlyhal: {error}",
     "replaceTitle": "Nahradiť misiu na mape?",
-    "replaceMsg": "Misia na mape má neuložené zmeny. Nahradiť ju vybranou misiou z knižnice?",
     "replaceSetMsg": "Počet načítaných misií: {count}. Nahradia všetky karty misií na mape. Pokračovať?",
     "kmissionFilter": "Misia Kite",
     "extraConflictTitle": "Misia už je v knižnici",

@@ -33,7 +33,6 @@
     setMode, arm, disarm, takeoff, planeTakeoff, land, rtl, missionStart, missionRestart, missionDownload, missionSetCurrent, setGuided,
     changeAlt, changeSpeed, setLoiterRadius, setHomeHere, abortLanding, setHeading, vtolTransition,
   } from '$lib/controllers/vehicleControl';
-  import { frameMissionOnMap } from '$lib/stores/mapCamera';
   import { requestMapAccess } from '$lib/stores/panelYield';
 
   const sys = $derived($autopilotSystem);
@@ -147,9 +146,8 @@
   }
 
   // Pull the FC's mission into the working mission so it can be commanded here (Start/Restart/Set WP).
-  // Frame it on the map on success, mirroring the mission panel's download.
   async function handleMissionDownload() {
-    if (await missionDownload()) frameMissionOnMap();
+    await missionDownload();
   }
   function wpLabel(i: number): string {
     const wp = $arduMission[i];

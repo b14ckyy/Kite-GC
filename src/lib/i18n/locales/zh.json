@@ -1802,7 +1802,6 @@
     "exported": "任务已导出",
     "exportFailed": "导出失败：{error}",
     "replaceTitle": "替换地图任务？",
-    "replaceMsg": "地图上的任务有未保存的更改。用选中的库任务替换它？",
     "replaceSetMsg": "将加载 {count} 个任务，并替换地图上的所有任务标签页。是否继续？",
     "kmissionFilter": "Kite 任务",
     "extraConflictTitle": "任务已在库中",

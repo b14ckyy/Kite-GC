@@ -162,6 +162,26 @@ export function knownVehicleClass(cls: string | null | undefined): VehicleClass 
   return cls != null && (VEHICLE_CLASSES as string[]).includes(cls) ? (cls as VehicleClass) : null;
 }
 
+/** A `.plan` or `.waypoints` file as the editor loads it; `system` is the firmware a plan names. */
+export interface ArduMissionFile {
+  wps: ArduWaypoint[];
+  vehicleClass: VehicleClass | null;
+  home: LatLon | null;
+  system: 'ardupilot' | 'px4';
+}
+
+/** Without `kind` by content: an Android document URI need not end in the file name, and WPL text never
+ *  starts with a brace. */
+export function parseArduMissionFile(
+  text: string,
+  kind: 'plan' | 'waypoints' = text.trimStart().startsWith('{') ? 'plan' : 'waypoints',
+): ArduMissionFile {
+  if (kind === 'plan') {
+    return { wps: parsePlanFile(text), vehicleClass: planVehicleClass(text), home: planHomePosition(text), system: planFirmwareTarget(text) };
+  }
+  return { wps: parseWaypoints(text), vehicleClass: null, home: waypointsHomePosition(text), system: 'ardupilot' };
+}
+
 export function parsePlanFile(text: string): ArduWaypoint[] {
   let root: unknown;
   try {

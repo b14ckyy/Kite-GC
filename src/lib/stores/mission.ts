@@ -154,6 +154,15 @@ export const missionFlags = derived(
 
 export const missionModified = derived([mission, missionFlags], ([$m, $f]) => isModified($m.waypoints.length, $f));
 
+/** A filled slot without a mark, the active one or another. */
+export function anyMissionModified(): boolean {
+  for (let i = 1; i <= get(missionCount); i++) {
+    const wps = slotWaypoints(i);
+    if (isModified(wps.length, prov.flags(i, wps))) return true;
+  }
+  return false;
+}
+
 // The FC flag is only valid while connected — drop it on any disconnect.
 let prevConnStatus = 'disconnected';
 connection.subscribe((c) => {
@@ -794,19 +803,11 @@ export function applyMissionLaunchDefault(m: Mission, embeddedHome?: { lat: numb
   else if (resetLaunch) launchPoint.set(null); // fresh load with no usable reference → drop the stale launch
 }
 
-/** Asked before a file with several missions replaces slots that hold waypoints; false keeps the map. */
-export type ConfirmReplaceAll = (missions: number) => Promise<boolean>;
-
 /** A file with several missions (each ending on 0xA5) replaces ALL slots, a plain one only the active
- *  slot. Returns the waypoints as a library entry would hold them, or null when the user declined. */
-async function adoptMissionFile(m: Mission, confirm?: ConfirmReplaceAll): Promise<Waypoint[] | null> {
+ *  slot. Returns the waypoints as a library entry would hold them. */
+async function adoptMissionFile(m: Mission): Promise<Waypoint[]> {
   const segments = splitMultiMission(m.waypoints);
   const isSet = segments.length > 1;
-  if (isSet && confirm && getTotalWpCount() > get(mission).waypoints.length && !(await confirm(segments.length))) {
-    // The backend store already holds the file: put the active mission back.
-    await invoke<Mission>('mission_set', { waypoints: get(mission).waypoints });
-    return null;
-  }
   const active = isSet ? await loadSegments(segments, 1) : m;
   if (!isSet) { mission.set(m); clearWpSelection(); }
   applyMissionLaunchDefault(active, undefined, true);
@@ -818,18 +819,14 @@ async function adoptMissionFile(m: Mission, confirm?: ConfirmReplaceAll): Promis
   return isSet ? combinedMissionWaypoints() : m.waypoints;
 }
 
-export async function missionImportXml(xml: string, confirm?: ConfirmReplaceAll): Promise<Waypoint[] | null> {
-  return adoptMissionFile(await invoke<Mission>('mission_import_xml', { xml }), confirm);
-}
-
 /** Save mission to a .mission file (writes the launch point as <mwp> meta) */
 export async function missionSaveFile(path: string): Promise<void> {
   await invoke<void>('mission_save_file', { path, home: launchHomeArg() });
   markMissionSynced('file');
 }
 
-export async function missionLoadFile(path: string, confirm?: ConfirmReplaceAll): Promise<Waypoint[] | null> {
-  return adoptMissionFile(await invoke<Mission>('mission_load_file', { path }), confirm);
+export async function missionLoadFile(path: string): Promise<Waypoint[]> {
+  return adoptMissionFile(await invoke<Mission>('mission_load_file', { path }));
 }
 
 /** The file parsed, nothing loaded: the editor and the Rust store keep their mission. */

@@ -22,17 +22,10 @@
   import type { LibraryMission, FlightSummary } from '$lib/stores/flightlogTypes';
   import { serializeWaypointFile, wplHome } from '$lib/stores/missionArdupilot';
   import {
-    mission, missionModified, missionLoadLibrary, loadedMissionId, markMissionSynced, markAllMissionsSynced,
-    missionLoadFile, missionReadFile, missionSetSize, getTotalWpCount, hashWaypoints,
-    combineMissions, splitMultiMission,
-    combinedMissionWaypoints, hasLocation, toDeg, type Waypoint,
+    missionReadFile, missionSetSize, combineMissions, splitMultiMission, hasLocation, toDeg, type Waypoint,
   } from '$lib/stores/mission';
-  import {
-    arduMission, arduLoadedMissionId, arduAdopt, markArduMissionSynced,
-    parseWaypoints, waypointsHomePosition, parsePlanFile, planFirmwareTarget, planVehicleClass, planHomePosition,
-    arduVehicleClass, type ArduWaypoint,
-  } from '$lib/stores/missionArdupilot';
-  import { frameMissionOnMap } from '$lib/stores/mapCamera';
+  import { arduVehicleClass, parseArduMissionFile, type ArduMissionFile, type ArduWaypoint } from '$lib/stores/missionArdupilot';
+  import type { VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { tick } from 'svelte';
   import {
@@ -40,11 +33,11 @@
   } from '$lib/stores/autopilotContext';
   import { systemOfFormat, sameFamily } from '$lib/stores/autopilotSystem';
   import { editorFor } from '$lib/stores/missionEditor';
+  import { loadInavFileToMap, loadLibraryRowToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
   import { missionManagerSelectedId, requestOpenFlightId, missionLibraryRevision } from '$lib/stores/missionManager';
   import { buildMissionInput, findLibraryMission, autoMissionName } from '$lib/helpers/missionLibrary';
   import { importMissionFile } from '$lib/helpers/missionFile';
   import { exportFile, fileSafeName } from '$lib/helpers/exportFile';
-  import type { VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters, missionFileKind } from '$lib/helpers/fileFilters';
   import { buildArduMissionInput, findArduLibraryMissionId } from '$lib/helpers/missionLibraryArdu';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
@@ -218,34 +211,9 @@
   }
 
   async function loadToMap(m: LibraryMission) {
-    const targetSys = systemOfFormat(m.format);
-    const curSys = get(autopilotSystem);
-    const size = setSize(m);
-
-    if (targetSys === curSys) {
-      // Same system: warn before discarding unsaved changes in the active editor. A set replaces every
-      // slot, so anything on the map counts — unless it is this very entry, unchanged.
-      const replacesAll = size > 1 && getTotalWpCount() > 0
-        && hashWaypoints(combinedMissionWaypoints()) !== hashWaypoints(JSON.parse(m.waypoints_json));
-      const dirty = curSys === 'inav'
-        ? (get(missionModified) && get(mission).waypoints.length > 0) || replacesAll
-        : (get(arduMission).length > 0 && get(arduLoadedMissionId) !== m.id);
-      if (dirty) {
-        const ans = await confirmDialog.show({
-          title: $t('missionMgr.replaceTitle'),
-          message: replacesAll
-            ? $t('missionMgr.replaceSetMsg', { values: { count: String(size) } })
-            : $t('missionMgr.replaceMsg'),
-          buttons: [{ label: $t('missionMgr.replaceYes'), value: 'replace', primary: true }],
-        });
-        if (ans !== 'replace') return;
-      }
-    } else if (!(await ensureSystemForFormat(targetSys))) {
-      return;
-    }
-
+    if (!(await ensureSystemForFormat(systemOfFormat(m.format)))) return;
     try {
-      await editorFor(targetSys).loadLibrary(m);
+      if (!(await loadLibraryRowToMap(m))) return;
       onBack();
       // After the manager's wide shell is gone: the request measures the panel that is left.
       await tick();
@@ -331,8 +299,7 @@
     ],
   });
 
-  /** The question comes first; "Library" leaves the map alone. A set is combined by the editor only, so
-   *  its "Library" loads it too. */
+  /** The question comes first; "Library" leaves the map alone. */
   async function importInavFile(path: string, suggestedName: string) {
     const file = await missionReadFile(path);
     if (file.waypoints.length === 0) { statusMessage = $t('missionMgr.unknownFile'); return; }
@@ -353,27 +320,12 @@
       statusMessage = $t('missionMgr.imported');
       return;
     }
-    // Asked before the system switch: a "Clear" there must not be followed by a declined replace.
-    if (segments.length > 1 && getTotalWpCount() > get(mission).waypoints.length && !(await confirmReplaceAll(segments.length))) return;
     if (!(await ensureSystemForFormat('inav'))) return;
-    const wps = await missionLoadFile(path);
-    if (wps) await linkLoadedMission(wps);
+    if (await loadInavFileToMap(path, { file, libraryDbPath: dbPath() })) statusMessage = $t('missionMgr.loadedToMap');
   }
 
-  /** After a file is loaded onto the map: link it to its library entry when the library holds it. */
-  async function linkLoadedMission(loadedWps: Waypoint[]) {
-    const entry = await findLibraryMission(loadedWps, dbPath()).catch(() => null);
-    if (entry) {
-      // An entry with AGL waypoints is shown in its own form: left in the file's AMSL form, an overwrite
-      // would turn the entry into it.
-      if (!entry.sameForm) await missionLoadLibrary(entry.waypoints);
-      loadedMissionId.set(entry.id);
-      if (missionSetSize(loadedWps) > 1) markAllMissionsSynced('db'); else markMissionSynced('db');
-    }
-    statusMessage = $t('missionMgr.loadedToMap');
-  }
-
-  async function importArduMission(wps: ArduWaypoint[], suggestedName: string, system: 'ardupilot' | 'px4' = 'ardupilot', vehicleClass: VehicleClass | null = null, home: { lat: number; lon: number } | null = null) {
+  async function importArduMission(file: ArduMissionFile, suggestedName: string) {
+    const { wps, system, vehicleClass, home } = file;
     // The class the entry would be saved with (the file's, or unknown); a file without one may also be an
     // entry saved with the editor's class.
     const find = (cls: VehicleClass | null) => findArduLibraryMissionId(wps, dbPath(), system, cls).catch(() => null);
@@ -392,19 +344,9 @@
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
       const locked = get(autopilotLocked) && sameFamily(get(autopilotSystem), system);
       if (!locked && !(await ensureSystemForFormat(system))) return;
-      arduAdopt(wps, { source: 'file', libraryId: existingId, home, vehicleClass });
-      if (existingId != null) markArduMissionSynced('db', wps);
-      statusMessage = $t('missionMgr.loadedToMap');
-      frameMissionOnMap();
+      if (await loadMavFileToMap(file, { libraryId: existingId })) statusMessage = $t('missionMgr.loadedToMap');
     }
   }
-
-  /** A file with several missions replaces every tab: ask when other tabs hold waypoints. */
-  const confirmReplaceAll = async (count: number) => (await confirmDialog.show({
-    title: $t('missionMgr.replaceTitle'),
-    message: $t('missionMgr.replaceSetMsg', { values: { count: String(count) } }),
-    buttons: [{ label: $t('missionMgr.replaceYes'), value: 'replace', primary: true }],
-  })) === 'replace';
 
   async function handleImportButton() {
     try {
@@ -423,14 +365,10 @@
         await reload();
         select(res.id);
         statusMessage = $t(res.added ? 'missionMgr.imported' : 'mission.saveLibAlready');
-      } else if (kind === 'plan') {
+      } else if (kind === 'plan' || kind === 'waypoints') {
         // The plan names its firmware: a PX4 plan must not be forced onto the ArduPilot tab (locked while a
         // PX4 vehicle is connected).
-        const text = await readText();
-        await importArduMission(parsePlanFile(text), stem || autoMissionName(), planFirmwareTarget(text), planVehicleClass(text), planHomePosition(text));
-      } else if (kind === 'waypoints') {
-        const text = await readText();
-        await importArduMission(parseWaypoints(text), stem || autoMissionName(), 'ardupilot', null, waypointsHomePosition(text));
+        await importArduMission(parseArduMissionFile(await readText(), kind), stem || autoMissionName());
       } else {
         await importInavFile(path, stem || autoMissionName());
       }

@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Marc Hoffmann (b14ckyy)
+
+// Every load onto the map goes through here: one question before it replaces an unsaved mission
+// (Dev-Docs active/MISSION_EDITOR_UNIFICATION.md D18). The caller has switched to the target system before.
+
+import { get } from 'svelte/store';
+import { t, locale } from 'svelte-i18n';
+import { settings } from '$lib/stores/settings';
+import {
+  combinedMissionWaypoints, filledMissionCount, getTotalWpCount, hashWaypoints, mission, missionReadFile,
+  missionSetSize, type Mission, type Waypoint,
+} from '$lib/stores/mission';
+import { editorFor, type InavFileOptions, type MavFileOptions, type MissionEditor } from '$lib/stores/missionEditor';
+import { systemOfFormat, type AutopilotSystem } from '$lib/stores/autopilotSystem';
+import type { ArduMissionFile } from '$lib/helpers/missionFileArdu';
+import type { LibraryMission } from '$lib/stores/flightlogTypes';
+import { saveToLibrary } from './missionLibrarySave';
+import { missionDialogs } from './missionDialogs';
+
+type Scope = 'screen' | 'all';
+
+/** True when the load may go ahead. "Save" saves to the library first; a cancelled save cancels the load. */
+export async function confirmReplace(editor: MissionEditor, scope: Scope): Promise<boolean> {
+  if (!editor.isUnsaved(scope)) return true;
+  const host = missionDialogs();
+  if (!host) return true;
+  const several = editor.family === 'inav' && scope === 'all' && filledMissionCount() > 1;
+  const ans = await host.askReplace(several);
+  if (ans === 'discard') return true;
+  if (ans !== 'save') return false;
+  // A single filled tab is saved as that tab: the set target never overwrites a plain entry.
+  const target = editor.libraryTarget(scope === 'all' && !several && !editor.isEmpty('screen') ? 'screen' : scope);
+  const { status } = await saveToLibrary(target, host.saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
+  return status !== 'cancelled';
+}
+
+/** Asked only when no tab is unsaved: a set replaces other tabs that all carry a mark. */
+async function confirmSetReplace(missions: number): Promise<boolean> {
+  if (getTotalWpCount() <= get(mission).waypoints.length) return true;
+  const host = missionDialogs();
+  if (!host) return true;
+  const tr = get(t);
+  return (await host.saveUi.confirm({
+    title: tr('missionMgr.replaceTitle'),
+    message: tr('missionMgr.replaceSetMsg', { values: { count: String(missions) } }),
+    buttons: [{ label: tr('missionMgr.replaceYes'), value: 'replace', primary: true }],
+  })) === 'replace';
+}
+
+/** A plain mission replaces the open tab, a set every tab. */
+async function confirmInavLoad(missions: number, sameAsMap = false): Promise<boolean> {
+  const inav = editorFor('inav');
+  if (missions <= 1) return confirmReplace(inav, 'screen');
+  if (inav.isUnsaved('all')) return confirmReplace(inav, 'all');
+  return sameAsMap || confirmSetReplace(missions);
+}
+
+/** Null when the question was cancelled, else the waypoint count. Every INAV download replaces all tabs. */
+export async function downloadToMap(system: AutopilotSystem, opts?: { eeprom?: boolean }): Promise<number | null> {
+  const editor = editorFor(system);
+  if (!(await confirmReplace(editor, editor.family === 'inav' ? 'all' : 'screen'))) return null;
+  return editor.download(opts);
+}
+
+export async function loadLibraryRowToMap(row: LibraryMission): Promise<boolean> {
+  const editor = editorFor(systemOfFormat(row.format));
+  if (editor.family === 'inav') {
+    const wps = JSON.parse(row.waypoints_json) as Waypoint[];
+    const missions = missionSetSize(wps);
+    // The map holds this very set already.
+    const same = missions > 1 && hashWaypoints(combinedMissionWaypoints()) === hashWaypoints(wps);
+    if (!(await confirmInavLoad(missions, same))) return false;
+  } else if (!(await confirmReplace(editor, 'screen'))) {
+    return false;
+  }
+  await editor.loadLibrary(row);
+  return true;
+}
+
+/** `file`: the file already read by the caller. Null when the question was cancelled. */
+export async function loadInavFileToMap(path: string, opts?: InavFileOptions & { file?: Mission }): Promise<Waypoint[] | null> {
+  // Read without adopting it: whether it is a set decides what the load replaces.
+  const file = opts?.file ?? (await missionReadFile(path));
+  if (!(await confirmInavLoad(missionSetSize(file.waypoints)))) return null;
+  return editorFor('inav').loadFile(path, opts);
+}
+
+export async function loadMavFileToMap(file: ArduMissionFile, opts?: MavFileOptions): Promise<boolean> {
+  const editor = editorFor('ardupilot');
+  if (!(await confirmReplace(editor, 'screen'))) return false;
+  editor.loadFile(file, opts);
+  return true;
+}

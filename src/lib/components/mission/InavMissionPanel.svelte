@@ -10,8 +10,8 @@
   import {
     mission, selectedWpIndex, selectedWpIndices, editMode,
     selectWpSingle, toggleWpSelection, selectWpRange, clearWpSelection, removeSelectedWps,
-    missionDownload, missionUpload,
-    missionSaveFile, missionLoadFile,
+    missionUpload,
+    missionSaveFile,
     activeMissionIndex, missionCount,
     switchMission, addMission, removeMission, totalWpCount,
     canUndo, canRedo, undo, redo,
@@ -38,6 +38,7 @@
   import { computeMissionStats } from '$lib/helpers/missionLibrary';
   import { editorFor } from '$lib/stores/missionEditor';
   import { saveToLibrary, saveStatusKey, type SaveUi } from '$lib/controllers/missionLibrarySave';
+  import { downloadToMap, loadInavFileToMap } from '$lib/controllers/missionLoad';
   import { locale } from 'svelte-i18n';
   import { isFlyByHome, findPreviousGeoWp, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
@@ -159,8 +160,7 @@
     if (noMsp) { statusMessage = noMsp; return; }
     statusMessage = '';
     try {
-      await missionDownload(false);
-      if ($totalWpCount === 0) statusMessage = $t('mission.fcEmpty');
+      if ((await downloadToMap('inav')) === 0) statusMessage = $t('mission.fcEmpty');
     } catch (e) {
       statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
     }
@@ -193,8 +193,7 @@
     if (noMsp) { statusMessage = noMsp; return; }
     statusMessage = '';
     try {
-      await missionDownload(true);
-      if ($totalWpCount === 0) statusMessage = $t('mission.fcEmpty');
+      if ((await downloadToMap('inav', { eeprom: true })) === 0) statusMessage = $t('mission.fcEmpty');
     } catch (e) {
       statusMessage = $t('mission.eepromLoadFailed', { values: { error: String(e) } });
     }
@@ -251,18 +250,11 @@
     }
   }
 
-  /** A file with several missions replaces every tab: ask when other tabs hold waypoints. */
-  const confirmReplaceAll = async (count: number) => (await confirmDialog.show({
-    title: $t('missionMgr.replaceTitle'),
-    message: $t('missionMgr.replaceSetMsg', { values: { count: String(count) } }),
-    buttons: [{ label: $t('missionMgr.replaceYes'), value: 'replace', primary: true }],
-  })) === 'replace';
-
   async function handleOpenFile() {
     try {
       const path = await open({ title: $t('mission.openMissionTitle'), multiple: false, filters: [{ name: 'Mission', extensions: anyCase(['mission']) }] });
       if (!path) return;
-      const wps = await missionLoadFile(path, confirmReplaceAll);
+      const wps = await loadInavFileToMap(path);
       if (!wps) return;
       statusMessage = $t('mission.loaded', { values: { count: wps.length } });
     } catch (e) {

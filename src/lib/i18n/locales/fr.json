@@ -1802,7 +1802,6 @@
     "exported": "Mission exportée",
     "exportFailed": "Échec de l'exportation : {error}",
     "replaceTitle": "Remplacer la mission de la carte ?",
-    "replaceMsg": "La mission sur la carte a des modifications non enregistrées. La remplacer par la mission sélectionnée de la bibliothèque ?",
     "replaceSetMsg": "{count} missions sont chargées et remplacent tous les onglets de mission sur la carte. Continuer ?",
     "kmissionFilter": "Mission Kite",
     "extraConflictTitle": "Mission déjà dans la bibliothèque",

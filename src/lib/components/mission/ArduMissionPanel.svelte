@@ -17,11 +17,11 @@
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode,
     arduMissionClear, arduSelectWpSingle, arduToggleWpSelection, arduSelectWpRange,
     arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, arduMoveGroup, groupArduMission, markArduMissionSynced,
-    arduMissionFlags, arduMissionModified, downloadArduMissionFromFc, uploadArduMissionToFc,
+    arduMissionFlags, arduMissionModified, uploadArduMissionToFc,
     arduUndo, arduRedo, arduCanUndo, arduCanRedo,
     arduVehicleClass, setArduVehicleClass,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    serializeWaypointFile, arduFileHome, parseWaypoints, waypointsHomePosition, parsePlanFile, planVehicleClass, planHomePosition, loadArduMissionFromFile,
+    serializeWaypointFile, arduFileHome, parseArduMissionFile,
     type ArduWaypoint,
     arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
@@ -31,7 +31,7 @@
   import { exportFile } from '$lib/helpers/exportFile';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { arduWpDetailLines } from '$lib/helpers/missionWpDetails';
-  import { frameMissionOnMap, focusWaypointOnMap } from '$lib/stores/mapCamera';
+  import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { connection, linkIsArduPilot } from '$lib/stores/connection';
   import { settings } from '$lib/stores/settings';
   import { activeVehicleId } from '$lib/stores/vehicles';
@@ -40,6 +40,7 @@
   import { computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
   import { editorFor } from '$lib/stores/missionEditor';
   import { saveToLibrary, saveStatusKey, type SaveUi } from '$lib/controllers/missionLibrarySave';
+  import { downloadToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
   import { arduPosContext, arduItemPos, locatedAtZero } from '$lib/helpers/arduTakeoffAnchor';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
@@ -199,14 +200,10 @@
         filters: openFilters('Missions', ['waypoints', 'txt', 'plan']),
       });
       if (!path) return;
-      const content = await invoke<string>('read_text_file', { path });
-      // By content, not by name: an Android document URI need not end in the file name. A plan is JSON,
-      // WPL text never starts with a brace.
-      const isPlan = content.trimStart().startsWith('{');
-      const wps = isPlan ? parsePlanFile(content) : parseWaypoints(content);
-      loadArduMissionFromFile(wps, isPlan ? planVehicleClass(content) : null, isPlan ? planHomePosition(content) : waypointsHomePosition(content));
-      statusMessage = $t('mission.loaded', { values: { count: wps.length } });
-      frameMissionOnMap();
+      // By content, not by name.
+      const file = parseArduMissionFile(await invoke<string>('read_text_file', { path }));
+      if (!(await loadMavFileToMap(file))) return;
+      statusMessage = $t('mission.loaded', { values: { count: file.wps.length } });
     } catch (e) {
       statusMessage = $t('mission.openFailed', { values: { error: String(e) } });
     }
@@ -286,8 +283,7 @@
     statusMessage = '';
     try {
       // An empty download shows neither badge nor count: say that the FC holds nothing.
-      if ((await downloadArduMissionFromFc()) === 0) statusMessage = $t('mission.fcEmpty');
-      frameMissionOnMap();
+      if ((await downloadToMap(currentSystem)) === 0) statusMessage = $t('mission.fcEmpty');
     } catch (e) {
       statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
     }

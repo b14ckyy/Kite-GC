@@ -557,11 +557,6 @@ export function arduAdopt(wps: ArduWaypoint[], opts: ArduAdoptOptions): void {
   arduLoadedMissionId.set(opts.libraryId ?? null);
 }
 
-/** Shared post-parse step of every file import (FILE provenance, not a library mission). */
-export function loadArduMissionFromFile(wps: ArduWaypoint[], vehicleClass: VehicleClass | null = null, home: LatLon | null = null): void {
-  arduAdopt(wps, { source: 'file', vehicleClass, home });
-}
-
 // ── Per-vehicle missions (multi-vehicle) ───────────────────────────────
 // The stores above are the ACTIVE vehicle's planner, the others are parked in slots. A vehicle selected
 // for the first time starts from a copy of the plan on screen with fresh provenance; with no vehicle

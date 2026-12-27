@@ -757,6 +757,46 @@ async function facadeLibrarySequence(): Promise<Section[]> {
   return steps;
 }
 
+// ── 9. Unsaved missions of the facade (the question before a load) ───────────
+
+async function facadeUnsavedSequence(): Promise<Section[]> {
+  await resetInav();
+  resetArdu();
+  const inav = editorFor('inav');
+  const mav = editorFor('ardupilot');
+  const r = new Recorder([], () => ({
+    ...inavState(), arduMission: arduText(get(arduMission)), arduMissionFlags: get(arduMissionFlags),
+  }));
+  const unsaved = () => ({
+    inav: { screen: inav.isUnsaved('screen'), all: inav.isUnsaved('all') },
+    mav: { screen: mav.isUnsaved('screen'), all: mav.isUnsaved('all') },
+  });
+  await r.step('empty', unsaved, false);
+  await r.step('INAV single mission, file mark', async () => {
+    await addInav(1);
+    await addInav(2);
+    markMissionSynced('file');
+    return unsaved();
+  }, false);
+  await r.step('INAV single mission, edited', async () => { await addInav(3); return unsaved(); }, false);
+  await r.step('INAV set from the library', async () => {
+    await inav.loadLibrary(libraryRow(61, 'inav', [...inavWps(4, 5), ...inavWps(6, 7)]));
+    return unsaved();
+  }, false);
+  await r.step('INAV set, the open tab edited', async () => { await addInav(8); return unsaved(); }, false);
+  await r.step('INAV set, the edited tab not open', async () => { await switchMission(2); return unsaved(); }, false);
+  await r.step('ArduPilot from a file', () => {
+    arduAdopt([ap(TAKEOFF, 0, 30), ap(WP, 1)], { source: 'file' });
+    return unsaved();
+  }, false);
+  await r.step('ArduPilot edited', () => { arduAddWp(ap(WP, 2)); return unsaved(); }, false);
+  await r.step('ArduPilot FC mark', () => { markArduMissionSynced('fc', get(arduMission)); return unsaved(); }, false);
+  const steps = r.stop();
+  resetArdu();
+  await resetInav();
+  return steps;
+}
+
 export async function storeSequences(): Promise<Record<string, Section>> {
   const out: Record<string, Section> = {};
   out['(store-selection)'] = { inav: await inavSelection(), ardupilot: await arduSelection() };
@@ -767,5 +807,6 @@ export async function storeSequences(): Promise<Record<string, Section>> {
   out['(store-inav-undo)'] = { steps: await inavUndo() };
   out['(store-facade)'] = { steps: await facadeSequence() };
   out['(store-facade-library)'] = { steps: await facadeLibrarySequence() };
+  out['(store-facade-unsaved)'] = { steps: await facadeUnsavedSequence() };
   return out;
 }
