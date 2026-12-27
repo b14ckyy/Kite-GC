@@ -2664,6 +2664,10 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
   none itself, so Mission Planner took the first item, usually the take-off, as home. Both are fixed. <a href="https://github.com/b14ckyy/Kite-GC/pull/463">#463</a></li>
 <li><strong>ArduPilot / PX4 mission distance.</strong> A take-off without coordinates added a leg from 0° / 0°, and
   VTOL, spline, loiter-to-altitude and payload items were left out, also in the library preview. <a href="https://github.com/b14ckyy/Kite-GC/pull/468">#468</a></li>
+<li><strong>PX4: the active waypoint was one behind.</strong> The mode widget and the highlight on the map showed the
+  waypoint before the one the aircraft was flying to. PX4 counts its mission items from 0. <a href="https://github.com/b14ckyy/Kite-GC/pull/480">#480</a></li>
+<li><strong>PX4: "Set WP" and "Restart Mission" did nothing.</strong> PX4 does not take the command Kite sent for them.
+  It gets the matching message now. <a href="https://github.com/b14ckyy/Kite-GC/pull/480">#480</a></li>
 <li><strong>3D map: a double-clicked object could not be left again, and the view could crash.</strong> A double
   click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
   button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
