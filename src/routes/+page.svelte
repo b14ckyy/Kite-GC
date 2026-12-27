@@ -2902,13 +2902,16 @@
       if (selectedFlightId !== flightId) return;
       if (linked) {
         try {
-          // The mission layer follows the active system; the switch keeps the other editor's mission.
-          const linkedSys = systemOfFormat(linked.format);
-          switchAutopilotSystem(linkedSys);
+          // The mission layer follows the active system; the switch keeps the other editor's mission. Not for a
+          // flight deselected while the replace question was open.
           const fl = data.flight;
-          await editorFor(linkedSys).loadLibrary(linked, {
-            replay: { startLat: fl?.start_lat ?? null, startLon: fl?.start_lon ?? null },
-          });
+          const loaded = await loadLibraryRowToMap(
+            linked,
+            () => selectedFlightId === flightId && (switchAutopilotSystem(systemOfFormat(linked.format)), true),
+            { replay: { startLat: fl?.start_lat ?? null, startLon: fl?.start_lon ?? null }, dbPath: activeDbPath },
+          );
+          // The mission kept on the map is not this flight's: no "track this mission?" question after it.
+          if (!loaded && selectedFlightId === flightId) replayAskedFlightId = flightId;
         } catch (e) {
           console.warn('[replay] failed to load linked mission', e);
         }

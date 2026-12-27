@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Loads onto the map (all but a replay's linked mission) go through here: one question before one replaces an
-// unsaved mission (Dev-Docs active/MISSION_EDITOR_UNIFICATION.md D18). It is about the target system's editor
-// and comes before the caller's system switch (`prepare`): a Cancel then leaves the map as it was.
+// Every load onto the map goes through here: one question before it replaces an unsaved mission (Dev-Docs
+// active/MISSION_EDITOR_UNIFICATION.md D18). It is about the target system's editor and comes before the
+// caller's system switch (`prepare`): a Cancel then leaves the map as it was.
 
 import { get } from 'svelte/store';
 import { t, locale } from 'svelte-i18n';
@@ -12,7 +12,9 @@ import {
   combinedMissionWaypoints, filledMissionCount, getTotalWpCount, hashWaypoints, mission, missionReadFile,
   missionSetSize, type Mission, type Waypoint,
 } from '$lib/stores/mission';
-import { editorFor, type InavFileOptions, type MavFileOptions, type MissionEditor } from '$lib/stores/missionEditor';
+import {
+  editorFor, type InavFileOptions, type LibraryLoadOptions, type MavFileOptions, type MissionEditor,
+} from '$lib/stores/missionEditor';
 import { autopilotSystem, systemOfFormat, type AutopilotSystem } from '$lib/stores/autopilotSystem';
 import type { ArduMissionFile } from '$lib/helpers/missionFileArdu';
 import type { LibraryMission } from '$lib/stores/flightlogTypes';
@@ -69,11 +71,11 @@ async function confirmSetReplace(missions: number): Promise<boolean> {
 }
 
 /** A plain mission replaces the open tab, a set every tab. */
-async function confirmInavLoad(missions: number, sameAsMap = false): Promise<boolean> {
+async function confirmInavLoad(missions: number, noSetQuestion = false): Promise<boolean> {
   const inav = editorFor('inav');
   if (missions <= 1) return confirmReplace(inav, 'screen');
   if (inav.isUnsaved('all')) return confirmReplace(inav, 'all');
-  return sameAsMap || confirmSetReplace(missions);
+  return noSetQuestion || confirmSetReplace(missions);
 }
 
 /** Null when the question was cancelled, else the waypoint count. Every INAV download replaces all tabs. */
@@ -83,23 +85,30 @@ export async function downloadToMap(system: AutopilotSystem, opts?: { eeprom?: b
   return editor.download(opts);
 }
 
-export async function loadLibraryRowToMap(row: LibraryMission, prepare?: Prepare): Promise<boolean> {
+/** `replay`: a flight's linked mission. Only the question about an unsaved mission is asked for it, and
+ *  `dbPath` names the database the row came from (a log opened without import has its own). */
+export async function loadLibraryRowToMap(
+  row: LibraryMission,
+  prepare?: Prepare,
+  opts?: LibraryLoadOptions & { dbPath?: string },
+): Promise<boolean> {
   const editor = editorFor(systemOfFormat(row.format));
   if (editor.family === 'inav') {
     const wps = JSON.parse(row.waypoints_json) as Waypoint[];
     const missions = missionSetSize(wps);
-    const sameAsMap = missions > 1 && hashWaypoints(combinedMissionWaypoints()) === hashWaypoints(wps);
-    if (!(await confirmInavLoad(missions, sameAsMap))) return false;
+    // No set question for the set the map already holds, nor in a replay: nothing is lost there.
+    const noSetQuestion = !!opts?.replay || (missions > 1 && hashWaypoints(combinedMissionWaypoints()) === hashWaypoints(wps));
+    if (!(await confirmInavLoad(missions, noSetQuestion))) return false;
   } else if (!(await confirmReplace(editor, 'screen'))) {
     return false;
   }
   if (!(await prepared(prepare))) return false;
   // Read again: "Save" in the question may have overwritten this very entry.
-  const fresh = await missionDbGet(row.id, get(settings).flightLogDbPath).catch((e) => {
+  const fresh = await missionDbGet(row.id, opts?.dbPath ?? get(settings).flightLogDbPath).catch((e) => {
     console.warn('[mission] library row re-read failed, loading the one read before the question', e);
     return null;
   });
-  await editor.loadLibrary(fresh ?? row);
+  await editor.loadLibrary(fresh ?? row, opts?.replay ? { replay: opts.replay } : undefined);
   return true;
 }
 
