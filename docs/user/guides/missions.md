@@ -71,7 +71,8 @@ Each waypoint has an altitude against a **reference**:
 | Stack | References |
 |---|---|
 | **INAV** | **REL** relative to the launch point (the usual default) · **AMSL** above mean sea level · **AGL** above ground (terrain-following) |
-| **ArduPilot / PX4** | a MAVLink altitude frame per item: **relative** (to home) · **absolute** (AMSL) · **terrain** |
+| **ArduPilot** | a MAVLink altitude frame per item: **relative** (to home) · **absolute** (AMSL) · **terrain** |
+| **PX4** | **relative** (to home) · **absolute** (AMSL). PX4 does not take waypoints in the terrain frame. |
 
 On INAV, **AGL is a planning aid**: INAV stores only REL and AMSL, so Kite converts each AGL point to an
 absolute altitude from the terrain when the mission is uploaded or exported.
