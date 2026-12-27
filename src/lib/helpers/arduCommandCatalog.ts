@@ -39,12 +39,8 @@ export const UI_CATEGORY_ORDER: UiCategory[] = [
   'Basic', 'Loiter', 'Flight control', 'Conditionals', 'Camera', 'Safety', 'VTOL', 'Advanced',
 ];
 
-/** One editable parameter (mirrors QGC's MissionCmdParamInfo). A number field unless `enumStrings`
- *  is set (→ dropdown). Indices 1..4 are the dedicated mission params; **5/6/7 map to x/y/z (lat/lon/
- *  alt)**. A command either uses 5/6/7 as a real coordinate (`specifiesCoordinate`/`standaloneCoordinate`
- *  → map marker, edited as lat/lon/alt) OR repurposes them as labelled data fields (e.g. DIGICAM puts
- *  Shutter/Cmd-ID/Shot in x/y/z) — in that case define params 5/6/7 here and they render as plain
- *  number fields bound to the raw lat/lon/alt values. */
+/** One editable param, a number field unless `enumStrings` is set. 5/6/7 are x/y/z: a coordinate for
+ *  `specifiesCoordinate` / `standaloneCoordinate` commands, else data fields of their own (DIGICAM). */
 export interface ParamSpec {
   label: string;
   units?: string;
@@ -557,7 +553,6 @@ export function paramUnit(spec: ParamSpec, u: KindUnits): string | undefined {
   return spec.kind && !spec.enumStrings ? convertKind(0, spec.kind, u).unit : spec.units;
 }
 
-/** A number param in the user's unit (`paramUnit`). */
 export function paramDisplay(spec: ParamSpec, raw: number, u: KindUnits): number {
   return spec.kind && converts(spec, raw, u) ? displayKind(raw, spec.kind, u, spec.decimals ?? 0) : raw;
 }

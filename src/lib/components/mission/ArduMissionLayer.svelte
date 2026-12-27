@@ -145,7 +145,10 @@
       return enumSelectHtml(dataAttr, options, value);
     }
     const step = spec.decimals && spec.decimals > 0 ? Math.pow(10, -spec.decimals) : 1;
-    return numInputHtml(dataAttr, paramDisplay(spec, value, units), { step, ...paramDisplayRange(spec, units), decimals: spec.decimals ?? 0, unit: paramUnit(spec, units) });
+    // The range is rounded inward, the value to the nearest: at a limit the field must not sit outside it.
+    const range = paramDisplayRange(spec, units);
+    const shown = Math.min(range.max ?? Infinity, Math.max(range.min ?? -Infinity, paramDisplay(spec, value, units)));
+    return numInputHtml(dataAttr, shown, { step, ...range, decimals: spec.decimals ?? 0, unit: paramUnit(spec, units) });
   }
 
   function paramRowsHtml(wp: ArduWaypoint, vehicle: VehicleClass, target: 'primary' | 'mod', modIdx = -1): string {

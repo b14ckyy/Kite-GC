@@ -114,7 +114,7 @@ export function toVerticalSpeedMs(value: number, unit: VerticalSpeedUnit): numbe
   return unit === 'fts' ? value / 3.280839895 : value;
 }
 
-/** What an edited value is: picks the interface unit that applies. Lengths stay in m / ft. */
+/** Lengths are m / ft only (`convertLength`): an input never switches to km / mi. */
 export type UnitKind = 'altitude' | 'length' | 'speed' | 'vspeed';
 export type KindUnits = Pick<InterfaceSettings, 'altitudeUnit' | 'distanceUnit' | 'speedUnit' | 'verticalSpeedUnit'>;
 

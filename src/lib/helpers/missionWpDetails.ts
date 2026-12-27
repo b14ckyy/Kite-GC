@@ -77,7 +77,6 @@ function arduFrameLabel(frame: number): string {
   return 'REL';
 }
 
-/** Whole units with the unit glued on ("120m", "394ft"), like the INAV rows. */
 export function arduAltShort(m: number, units: Pick<KindUnits, 'altitudeUnit'>): string {
   const a = convertAltitude(m, units.altitudeUnit);
   return `${Math.round(a.value)}${a.unit}`;
