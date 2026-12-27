@@ -32,7 +32,7 @@ export function framesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
  *  MAV_MISSION_UNSUPPORTED. ArduPilot keeps both as location commands. */
 const PX4_MISSION_FRAME_CMDS: ReadonlySet<number> = new Set([20, 189]);
 
-export function px4FramesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
+function px4FramesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
   return framesForUpload(wps).map((w) =>
     PX4_MISSION_FRAME_CMDS.has(w.command) && w.frame !== MAV_FRAME_MISSION ? { ...w, frame: MAV_FRAME_MISSION } : w);
 }
@@ -300,6 +300,23 @@ function px4Param(rule: string | undefined, value: number): number {
   if (rule === undefined || rule === 'k') return v;
   if (rule === 'f') return v > 0 ? 1 : 0;
   return rule === 'y' ? px4Yaw(v) : 0;
+}
+
+/** What a MISSION upload sends to PX4: its frames, and 0 in the params PX4 never keeps. PX4 1.18 refuses
+ *  the upload for a value there (MAV_MISSION_INVALID_PARAMn), older versions drop it. */
+export function px4UploadForm(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
+  return px4FramesForUpload(wps).map((w) => {
+    const rules = PX4_POSITION_PARAMS[w.command];
+    if (!rules) return w;
+    const kept = (i: number, v: number) => (rules[i] === '0' ? 0 : v);
+    return {
+      ...w,
+      param1: kept(0, w.param1),
+      param2: kept(1, w.param2),
+      param3: kept(2, w.param3),
+      param4: kept(3, w.param4),
+    };
+  });
 }
 
 /** A mission as PX4 returns it: the frames an upload sends with the INT twins folded, the params PX4
