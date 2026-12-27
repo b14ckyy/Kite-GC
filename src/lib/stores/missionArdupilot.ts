@@ -7,9 +7,9 @@ import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { homePosition } from './home';
 import { activeVehicleId, isActive, vehicles } from './vehicles';
-import { CMD, cmdDef, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
+import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
-import { arduMissionKey, arduUploadForm } from '$lib/helpers/arduStoredForm';
+import { arduMissionKey, arduUploadForm, framesForUpload } from '$lib/helpers/arduStoredForm';
 
 // ── MAV_CMD constants ─────────────────────────────────────────────────
 export const MAV_CMD_NAV_WAYPOINT        = 16;
@@ -543,23 +543,6 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
 }
 
 // ── Upload framing ────────────────────────────────────────────────────
-/** ArduPilot's `AP_Mission::stored_in_location()` — the mission commands whose x/y/z are a coordinate
- *  (NAV_* incl. GUIDED_ENABLE / PAYLOAD_PLACE, DO_SET_HOME, DO_LAND_START, DO_RETURN_PATH_START,
- *  DO_GO_AROUND, DO_SET_ROI / _LOCATION). RTL (20) is kept in the set so it goes out unchanged. */
-const ARDUPILOT_LOCATION_CMDS: ReadonlySet<number> = new Set([
-  16, 17, 18, 19, 20, 21, 22, 30, 31, 82, 84, 85, 92, 94, 179, 188, 189, 191, 195, 201,
-]);
-
-/** Catalog commands without a location go out in MAV_FRAME_MISSION: PX4 reads any global frame as a
- *  position and rejects lat 0. Unknown commands keep their frame: a wrong guess turns a relative altitude
- *  into an absolute one. Legacy ids go out as their command (`wireCommandId`). */
-export function framesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
-  return wps.map((w) => {
-    const command = wireCommandId(w.command);
-    const frame = cmdDef(command) && !ARDUPILOT_LOCATION_CMDS.has(command) ? MAV_FRAME_MISSION : w.frame;
-    return command === w.command && frame === w.frame ? w : { ...w, command, frame };
-  });
-}
 
 /** What a MISSION upload sends: to ArduPilot the stored form, so the FC holds exactly what the identity
  *  compares (the planner keeps its own values); to PX4 the planner's values. `cls` must be the FC's

@@ -1,11 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// A mission as ArduPilot's AP_Mission keeps it, i.e. what a download returns. Identity and upload run
-// over it; the planner keeps its own values. Dev-Docs active/MISSION_EDITOR_UNIFICATION.md, appendix.
+// A mission as the firmware keeps it, i.e. what a download returns (ArduPilot's AP_Mission, PX4's item
+// fields). The library identity runs over it, ArduPilot's upload too; the planner keeps its own values.
+// Dev-Docs active/MISSION_EDITOR_UNIFICATION.md, appendix.
 
 import type { ArduWaypoint, MavFrame } from '$lib/stores/missionArdupilot';
-import { wireCommandId } from './arduCommandCatalog';
+import { cmdDef, wireCommandId } from './arduCommandCatalog';
+
+const MAV_FRAME_MISSION: MavFrame = 2;
+
+/** ArduPilot's `AP_Mission::stored_in_location()` — the mission commands whose x/y/z are a coordinate
+ *  (NAV_* incl. GUIDED_ENABLE / PAYLOAD_PLACE, DO_SET_HOME, DO_LAND_START, DO_RETURN_PATH_START,
+ *  DO_GO_AROUND, DO_SET_ROI / _LOCATION). RTL (20) is kept in the set so it goes out unchanged. */
+const ARDUPILOT_LOCATION_CMDS: ReadonlySet<number> = new Set([
+  16, 17, 18, 19, 20, 21, 22, 30, 31, 82, 84, 85, 92, 94, 179, 188, 189, 191, 195, 201,
+]);
+
+/** Catalog commands without a location go out in MAV_FRAME_MISSION: PX4 reads any global frame as a
+ *  position and rejects lat 0. Unknown commands keep their frame: a wrong guess turns a relative altitude
+ *  into an absolute one. Legacy ids go out as their command (`wireCommandId`). */
+export function framesForUpload(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
+  return wps.map((w) => {
+    const command = wireCommandId(w.command);
+    const frame = cmdDef(command) && !ARDUPILOT_LOCATION_CMDS.has(command) ? MAV_FRAME_MISSION : w.frame;
+    return command === w.command && frame === w.frame ? w : { ...w, command, frame };
+  });
+}
 
 /** How AP_Mission stores one param. Casts from float are undefined in C++ out of range: saturated here. */
 type ParamRule =
@@ -244,15 +265,60 @@ export function arduUploadForm(wps: readonly ArduWaypoint[], cls: string | null 
   return wps.map((w) => storeItem(w, cls, true));
 }
 
-/** Item text over the planner's values: PX4's identity, and the hash ArduPilot rows carry until
- *  `rehashLibraryMissions` converts them. */
+/** PX4 answers a frame with its INT twin (3 comes back as 6): one frame for the identity. */
+const PX4_FRAME_OF_TWIN: Readonly<Record<number, MavFrame>> = { 5: 0, 6: 3, 11: 10 };
+
+/** PX4 keeps a position item as fields and rebuilds its params on a download (`mavlink_mission.cpp`):
+ *  per param `k` kept, `f` 1 if > 0, `y` a yaw, `0` dropped. Up to 1.16 LAND drops param1 as well.
+ *  An item in MAV_FRAME_MISSION keeps all four. */
+const PX4_POSITION_PARAMS: Readonly<Record<number, string>> = {
+  16: 'kk0y', 17: '00ky', 19: 'kfkf', 21: 'kk0y', 22: '000y', 31: 'fk0f', 84: '000y', 85: '000y', 195: '0000',
+};
+
+const f32OrZero = (v: number): number => {
+  const r = f32(v);
+  return Number.isFinite(r) ? r : 0;
+};
+
+/** PX4 stores a yaw in radians, wrapped to one turn: compared to 0.01 degrees, 360 is 0. */
+function px4Yaw(deg: number): number {
+  const r = Math.round((((deg % 360) + 360) % 360) * 100) / 100;
+  return r >= 360 ? 0 : r;
+}
+
+function px4Param(rule: string | undefined, value: number): number {
+  const v = f32OrZero(value);
+  if (rule === undefined || rule === 'k') return v;
+  if (rule === 'f') return v > 0 ? 1 : 0;
+  return rule === 'y' ? px4Yaw(v) : 0;
+}
+
+/** A mission as PX4 returns it: the frames an upload sends with the INT twins folded, the params PX4
+ *  keeps, values as the 32-bit floats of the wire. Idempotent. */
+export function px4StoredForm(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
+  return framesForUpload(wps).map((w) => {
+    const rules = PX4_POSITION_PARAMS[w.command];
+    return {
+      ...w,
+      frame: PX4_FRAME_OF_TWIN[w.frame] ?? w.frame,
+      param1: px4Param(rules?.[0], w.param1),
+      param2: px4Param(rules?.[1], w.param2),
+      param3: px4Param(rules?.[2], w.param3),
+      param4: px4Param(rules?.[3], w.param4),
+      alt: f32OrZero(w.alt),
+    };
+  });
+}
+
+/** Item text over the planner's values: the hash library rows carry until `rehashLibraryMissions`
+ *  converts them. */
 export function arduPlannerKey(wps: readonly ArduWaypoint[]): string {
   return JSON.stringify(
     wps.map((w) => [w.command, w.frame, w.param1, w.param2, w.param3, w.param4, w.lat, w.lon, w.alt]),
   );
 }
 
-/** The library identity of a MAVLink mission. PX4: the planner's values (its stored form is not modelled). */
+/** The library identity of a MAVLink mission: what the firmware returns of it. */
 export function arduMissionKey(wps: readonly ArduWaypoint[], format: string, cls: string | null | undefined): string {
-  return arduPlannerKey(format === 'px4' ? wps : arduStoredForm(wps, cls));
+  return arduPlannerKey(format === 'px4' ? px4StoredForm(wps) : arduStoredForm(wps, cls));
 }

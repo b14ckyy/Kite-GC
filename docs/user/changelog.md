@@ -890,6 +890,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       save dialog still open, the saved entry stayed linked to the downloaded mission and the next save offered to overwrite it. [#477]
     - **ArduPilot / PX4: the replay of a recorded flight never showed its active waypoint** — a flight recorded
       over MAVLink stored no waypoint number, so there was nothing to highlight. New recordings carry it. [#479]
+    - **PX4: a library mission was not recognised when it came back from the aircraft** — it lost its library
+      tag with the first download after an upload, and a flight was not linked to it. [#481]
+    - **PX4: "Set Servo" in a mission** — PX4 has no such mission command and refused the whole upload. It is
+      no longer offered for PX4. [#481]
 
     **Removed**
 
@@ -1364,3 +1368,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#477]: https://github.com/b14ckyy/Kite-GC/pull/477
 [#479]: https://github.com/b14ckyy/Kite-GC/pull/479
 [#480]: https://github.com/b14ckyy/Kite-GC/pull/480
+[#481]: https://github.com/b14ckyy/Kite-GC/pull/481
