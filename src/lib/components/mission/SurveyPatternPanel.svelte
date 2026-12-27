@@ -256,7 +256,8 @@
     // ── ArduPilot / PX4: NAV waypoints + DO_ action items (no per-WP user-action bitmask) ──
     if (system === 'ardupilot' || system === 'px4') {
       const a = cfg.params as BasePatternParams;
-      const frame: MavFrame = a.altMode === 'amsl' ? 0 : a.altMode === 'ground' ? 10 : 3;
+      // PX4 refuses the terrain frame on upload: "Ground" is not offered there.
+      const frame: MavFrame = a.altMode === 'amsl' ? 0 : a.altMode === 'ground' && system !== 'px4' ? 10 : 3;
 
       // Flatten the survey legs into NAV waypoints, tagging each as a leg entry/exit so the
       // line-start / line-end actions land on the right ones. Turn segments are connectors → skipped.
@@ -525,7 +526,7 @@
         <select class="alt-type-select" bind:value={rectangleParams.altMode} onchange={handleParamChange}>
           <option value="relative">{$t('survey.altModeRelative')}</option>
           <option value="amsl">{$t('survey.altModeAmsl')}</option>
-          <option value="ground">{$t('survey.altModeGround')}</option>
+          {#if $autopilotSystem !== 'px4'}<option value="ground">{$t('survey.altModeGround')}</option>{/if}
         </select>
       </div>
 
@@ -657,7 +658,7 @@
         <select class="alt-type-select" bind:value={circleParams.altMode} onchange={handleCircleParamChange}>
           <option value="relative">{$t('survey.altModeRelative')}</option>
           <option value="amsl">{$t('survey.altModeAmsl')}</option>
-          <option value="ground">{$t('survey.altModeGround')}</option>
+          {#if $autopilotSystem !== 'px4'}<option value="ground">{$t('survey.altModeGround')}</option>{/if}
         </select>
       </div>
 
@@ -750,7 +751,7 @@
         <select class="alt-type-select" bind:value={polygonParams.altMode} onchange={handlePolygonParamChange}>
           <option value="relative">{$t('survey.altModeRelative')}</option>
           <option value="amsl">{$t('survey.altModeAmsl')}</option>
-          <option value="ground">{$t('survey.altModeGround')}</option>
+          {#if $autopilotSystem !== 'px4'}<option value="ground">{$t('survey.altModeGround')}</option>{/if}
         </select>
       </div>
 

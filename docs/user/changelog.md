@@ -831,6 +831,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **PX4: no more waypoints in the terrain frame.** PX4 does not take them and refused the whole upload.
+      The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
+      patterns do not offer "Ground". [#491]
     - **ArduPilot / PX4 mission editor: your units everywhere.** The waypoint list, the waypoint editor on
       the map, the batch editor and the tooltips showed and took metres and m/s only, whatever was set under
       Settings. They follow the unit settings now, like the INAV editor; the mission itself stays metric. [#489]
@@ -1482,3 +1485,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#485]: https://github.com/b14ckyy/Kite-GC/pull/485
 [#488]: https://github.com/b14ckyy/Kite-GC/pull/488
 [#489]: https://github.com/b14ckyy/Kite-GC/pull/489
+[#491]: https://github.com/b14ckyy/Kite-GC/pull/491

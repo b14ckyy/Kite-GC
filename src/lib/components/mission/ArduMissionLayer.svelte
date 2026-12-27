@@ -201,7 +201,8 @@
 
   function nextFrame(frame: MavFrame): MavFrame {
     if (frame === MAV_FRAME_GLOBAL_RELATIVE_ALT) return MAV_FRAME_GLOBAL;
-    if (frame === MAV_FRAME_GLOBAL) return MAV_FRAME_GLOBAL_TERRAIN_ALT;
+    // PX4 refuses the terrain frame on upload.
+    if (frame === MAV_FRAME_GLOBAL) return firmware === 'px4' ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL_TERRAIN_ALT;
     return MAV_FRAME_GLOBAL_RELATIVE_ALT;
   }
 
