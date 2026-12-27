@@ -369,7 +369,8 @@ fn recv_own(
 
 /// A refusal instead of the list or an item: ArduPilot answers a fence or rally request on a MAVLink 1 port
 /// with MAV_MISSION_UNSUPPORTED ("Need mavlink2 for item transfer").
-fn rejected_download(result: MavMissionResult) -> String {
+fn rejected_download(mission_type: MavMissionType, result: MavMissionResult) -> String {
+    log::warn!("MAVLink {mission_type:?} download refused by the FC: {result:?}");
     format!("FC rejected download: {:?}", result)
 }
 
@@ -387,7 +388,7 @@ fn wait_for_count(
         match recv_own(rx, mission_type, remaining, false) {
             Ok(MavMessage::MISSION_COUNT(mc)) => return Ok(mc.count),
             Ok(MavMessage::MISSION_ACK(a)) if a.mavtype != MavMissionResult::MAV_MISSION_ACCEPTED => {
-                return Err(rejected_download(a.mavtype));
+                return Err(rejected_download(mission_type, a.mavtype));
             }
             Ok(_) => continue,
             Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -417,7 +418,7 @@ fn wait_for_item(
                 return Ok(item_to_wp(&item));
             }
             Ok(MavMessage::MISSION_ACK(a)) if a.mavtype != MavMissionResult::MAV_MISSION_ACCEPTED => {
-                return Err(rejected_download(a.mavtype));
+                return Err(rejected_download(mission_type, a.mavtype));
             }
             Ok(_) => continue, // wrong seq or other mission msg — skip
             Err(mpsc::RecvTimeoutError::Timeout) => {
