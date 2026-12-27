@@ -2612,6 +2612,10 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   save dialog still open, the saved entry stayed linked to the downloaded mission and the next save offered to overwrite it. <a href="https://github.com/b14ckyy/Kite-GC/pull/477">#477</a></li>
 <li><strong>ArduPilot / PX4: the replay of a recorded flight never showed its active waypoint</strong> — a flight recorded
   over MAVLink stored no waypoint number, so there was nothing to highlight. New recordings carry it. <a href="https://github.com/b14ckyy/Kite-GC/pull/479">#479</a></li>
+<li><strong>PX4: a library mission was not recognised when it came back from the aircraft</strong> — it lost its library
+  tag with the first download after an upload, and a flight was not linked to it. <a href="https://github.com/b14ckyy/Kite-GC/pull/481">#481</a></li>
+<li><strong>PX4: "Set Servo" in a mission</strong> — PX4 has no such mission command and refused the whole upload. It is
+  no longer offered for PX4. <a href="https://github.com/b14ckyy/Kite-GC/pull/481">#481</a></li>
 </ul>
 <p><strong>Removed</strong></p>
 <ul>
