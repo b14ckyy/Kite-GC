@@ -540,7 +540,8 @@
     "loiterQlandHint": "Loiter QLand: kreist im Vorwärtsflug auf Q_RTL_ALT herunter und landet dann senkrecht. Im Schwebeflug landet es sofort.",
     "autolandHint": "AutoLand: automatische Landung am Home in Startrichtung. Geht nur im Flug und nur, wenn der Flugcontroller die Startrichtung erfasst hat.",
     "ack": {
-      "ok": "Angenommen"
+      "ok": "Angenommen",
+      "sent": "Gesendet"
     },
     "action": {
       "setMode": "Modus setzen",
