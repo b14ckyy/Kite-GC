@@ -2265,13 +2265,17 @@
   }
 
   async function performKflightImport(filePath: string) {
-    const libraryIds = async () => new Set((await missionDbList(flightLogDbPath)).map((m) => m.id));
+    const dbPath = flightLogDbPath;
+    const libraryIds = async () => new Set((await missionDbList(dbPath)).map((m) => m.id));
     const before = await libraryIds().catch(() => null);
     const result = await withImportProgress(dbTransferUi, () =>
-      logbookCtrl.importFromKflight(filePath, flightLogDbPath));
+      logbookCtrl.importFromKflight(filePath, dbPath));
     // A file written under an older hash rule: its mission rows join the entries the library already holds.
-    const added = before ? new Set([...(await libraryIds().catch(() => new Set<number>()))].filter((id) => !before.has(id))) : undefined;
-    await rehashLibraryMissions(flightLogDbPath, added).catch(() => {});
+    // Not awaited: an INAV row may wait for a terrain tile.
+    void (async () => {
+      const added = before ? new Set([...(await libraryIds())].filter((id) => !before.has(id))) : undefined;
+      await rehashLibraryMissions(dbPath, added);
+    })().catch((e) => console.warn('[mission] re-hash after the .kflight import failed', e));
     await loadLogbook();
     let msg = $t('logbook.importKflightResult', {
       values: { imported: result.imported, skipped: result.skipped },

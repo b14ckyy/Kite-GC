@@ -50,14 +50,15 @@ export async function missionContentHash(wps: Waypoint[]): Promise<string> {
   return sha256Hex(hashWaypoints(resolved));
 }
 
-/** Entries hashed by an older rule (INAV: the AGL form; ArduPilot / PX4: the planner's values instead of
- *  the stored form; PX4: without its system) are found by exactly that hash and re-hashed. One that cannot be
- *  (no terrain, or another entry already holds the new hash) keeps its old hash and is tried again on the next
- *  run. `imported`: rows a `.kflight` import just added; such a row is merged into the entry that holds its
- *  new hash, as the import does for a file hashed by today's rule. */
+/** Entries under an older hash rule (INAV: AGL form; ArduPilot / PX4: planner values; PX4: no system prefix) are
+ *  re-hashed; one whose new hash another entry holds keeps its old one and is tried again next run. A row in
+ *  `imported` (just added by a `.kflight` import) is merged into that entry instead. */
 export async function rehashLibraryMissions(dbPath: string, imported?: ReadonlySet<number>): Promise<void> {
-  // Oldest first: when two entries end up with one hash, the original takes it, not the later copy.
-  for (const m of (await missionDbList(dbPath)).reverse()) {
+  // Oldest first, imported rows last (they carry the file's date): of two entries that end up with one hash,
+  // the library's own takes it.
+  const rows = (await missionDbList(dbPath)).reverse();
+  const late = (id: number) => (imported?.has(id) ? 1 : 0);
+  for (const m of rows.sort((a, b) => late(a.id) - late(b.id))) {
     if (m.format !== 'inav' && m.format !== 'ardupilot' && m.format !== 'px4') continue;
     let wps: unknown;
     try {

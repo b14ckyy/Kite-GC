@@ -2618,11 +2618,23 @@ pub fn set_mission_hash(conn: &Connection, id: i64, content_hash: &str, old_hash
     Ok(n > 0)
 }
 
-/// The flights of mission `id` move to `into`, then `id` is deleted. `into` keeps its own columns.
+/// The flights of mission `id` move to `into`, then `id` is deleted. `into` keeps its own columns and takes
+/// home, vehicle class and `extra_json` of `id` only where it has none.
 pub fn merge_mission(conn: &Connection, id: i64, into: i64) -> SqlResult<()> {
     if id == into || get_mission(conn, into)?.is_none() {
         return Ok(());
     }
+    conn.execute(
+        "UPDATE missions SET
+            extra_json = COALESCE(extra_json, (SELECT extra_json FROM missions WHERE id = ?2)),
+            vehicle_class = COALESCE(vehicle_class, (SELECT vehicle_class FROM missions WHERE id = ?2)),
+            home_lon = CASE WHEN home_lat IS NULL AND home_lon IS NULL
+                            THEN (SELECT home_lon FROM missions WHERE id = ?2) ELSE home_lon END,
+            home_lat = CASE WHEN home_lat IS NULL AND home_lon IS NULL
+                            THEN (SELECT home_lat FROM missions WHERE id = ?2) ELSE home_lat END
+         WHERE id = ?1",
+        params![into, id],
+    )?;
     conn.execute("UPDATE flights SET mission_id = ?1 WHERE mission_id = ?2", params![into, id])?;
     conn.execute("DELETE FROM missions WHERE id = ?1", params![id])?;
     Ok(())
@@ -5940,6 +5952,12 @@ mod tests {
         assert!(get_mission(&conn, id3).unwrap().is_none());
         let linked: i64 = conn.query_row("SELECT mission_id FROM flights", [], |r| r.get(0)).unwrap();
         assert_eq!(linked, id);
+
+        // The target takes `extra_json` only where it has none.
+        let bare = upsert_mission(&conn, &input("h4", None)).unwrap();
+        set_mission_extra(&conn, id, Some("{}")).unwrap();
+        merge_mission(&conn, id, bare).unwrap();
+        assert_eq!(get_mission(&conn, bare).unwrap().unwrap().extra_json.as_deref(), Some("{}"));
     }
 
 

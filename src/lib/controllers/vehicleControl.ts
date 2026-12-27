@@ -156,7 +156,7 @@ connection.subscribe((c) => {
   }
 });
 
-/** PX4 only, once per connection in the connect chain: one read on the single param slot, awaited there. */
+/** PX4 only, awaited in the connect and vehicle-switch chains: one read on the single param slot. */
 export async function refreshPx4TakeoffLandReq(): Promise<void> {
   const id = get(activeVehicleId);
   const v = await invoke<number | null>('mav_read_param', targeted({ name: 'MIS_TKO_LAND_REQ' })).catch(() => null);

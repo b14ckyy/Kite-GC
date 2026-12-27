@@ -34,7 +34,7 @@ export async function findArduLibraryMissionId(
 ): Promise<number | null> {
   const hash = await arduMissionContentHash(wps, format, vehicleClass);
   const m = await missionDbFindByHash(hash, dbPath);
-  // The hash is unique over all formats, and a plain mission has one stored form under both rules.
+  // A PX4 row not re-hashed yet carries the bare stored form, which an ArduPilot hash can equal.
   return m && m.format === format ? m.id : null;
 }
 

@@ -5,6 +5,7 @@ import { writable, derived, get, type Readable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
+import { missionDbGet } from './flightlog';
 import { activeVehicleId, vehicles } from './vehicles';
 import { notSentMessage, runMissionTransfer } from './missionTransfer';
 import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
@@ -495,7 +496,6 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
   try {
     // Imported here: the helper imports this store.
     const { findArduLibraryMissionId } = await import('$lib/helpers/missionLibraryArdu');
-    const { missionDbGet } = await import('$lib/stores/flightlog');
     const format = get(autopilotSystem) === 'px4' ? 'px4' : 'ardupilot';
     const cls = get(arduVehicleClass);
     const dbPath = get(settings).flightLogDbPath;

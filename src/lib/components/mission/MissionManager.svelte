@@ -382,10 +382,8 @@
         select(res.id);
         statusMessage = $t(res.added ? 'missionMgr.imported' : 'mission.saveLibAlready');
       } else if (kind === 'plan' || kind === 'waypoints') {
-        // The plan names its firmware: a PX4 plan must not be forced onto the ArduPilot tab (locked while a
-        // PX4 vehicle is connected).
+        // `.plan` names its firmware; `.waypoints` names none and is a PX4 mission on the PX4 editor.
         const file = parseArduMissionFile(await readText(), kind);
-        // A `.waypoints` file names no firmware: on the PX4 editor it is a PX4 mission.
         const px4 = kind === 'waypoints' && get(autopilotSystem) === 'px4';
         await importArduMission(px4 ? { ...file, system: 'px4' } : file, stem || autoMissionName());
       } else {

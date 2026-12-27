@@ -324,9 +324,8 @@ async function openPrimaryLink(params: ConnectParams, gen: number): Promise<FcIn
     void loadSafehomeConfig().finally(step);
     void loadGeozoneConfig().finally(step);
   }
-  // ArduPilot/PX4 geofence + rally ride the mission microprotocol, so they run SEQUENTIALLY, then the loiter
-  // radius and PX4's MIS_TKO_LAND_REQ and COM_RC_IN_MODE (one param-receiver slot). Not on an MSP-over-MAVLink
-  // link: that FC is INAV.
+  // SEQUENTIAL: geofence and rally share the mission microprotocol, the param reads the one param-receiver slot.
+  // Not on an MSP-over-MAVLink link: that FC is INAV.
   if (arduPilot) {
     void (async () => {
       await loadFenceConfig().finally(step);
@@ -478,9 +477,7 @@ async function applyActiveVehicle(vehicleId: string, linkList: LinkSummary[] = g
   setFcVariant(fcInfo.fc_variant);
   px4RcInMode.set(null);
   px4RcInModeError.set(null);
-  // Same config loads as connectFC, for the new active vehicle: INAV (direct MSP or MSP over MAVLink)
-  // → safehomes + geozones; ArduPilot/PX4 → fence, rally, loiter radius, then PX4's MIS_TKO_LAND_REQ and
-  // COM_RC_IN_MODE, SEQUENTIALLY.
+  // The config reads of connectFC for the new active vehicle, sequential for the same reason.
   if (get(hasMsp)) {
     void loadSafehomeConfig();
     void loadGeozoneConfig();
