@@ -75,9 +75,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       figures, in the panel and in the library, leave a POI out now. [#PRNUM]
     - **Selection box (ArduPilot / PX4)** — Ctrl+drag skipped a take-off without coordinates of its own. The
       box picks every item where the map shows it. [#PRNUM]
-    - **Active waypoint in an ArduPilot / PX4 replay** — the highlight and the "track this mission?" question
-      looked at the INAV mission, whatever was on the map. An imported log with a linked mission shows its
-      active waypoint now, and arming no longer asks about an INAV mission kept in memory. [#PRNUM]
+    - **Active waypoint in a replay** — for an ArduPilot / PX4 log the highlight looked at the INAV mission; the
+      "track this mission?" question was asked about the mission left on the map before the linked one loaded. [#PRNUM]
 
 [#418]: https://github.com/b14ckyy/Kite-GC/pull/418
 [#433]: https://github.com/b14ckyy/Kite-GC/pull/433
