@@ -23,6 +23,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       temporary layer, and several flights or files side by side in it. See [A flight track as a layer](guides/airspace.md#a-flight-track-as-a-layer). [#442]
     - **A start point for ArduPilot missions** — a mission without a take-off gets a movable launch marker
       as its home reference while you plan offline, as on INAV; a `.waypoints` file carries it as its home line. [#462] [#467]
+    - **AGL altitudes on ArduPilot and PX4** — a waypoint can be planned above ground on every flight stack now.
+      Kite turns it into an absolute altitude from its terrain data at upload, as on INAV; ArduPilot keeps its own
+      terrain frame ("TRN") as a fourth choice. See [Altitudes](guides/missions.md#altitudes). [#PRNUM]
     - **Clear FC mission** — a small red button next to **FC Upload** removes the mission the flight controller
       holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. [#PRNUM]
 
@@ -64,6 +67,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       while its waypoint mode is active (before 8.0: while armed). **FC Upload** is locked then and says why. [#PRNUM]
     - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number** — 800 m AMSL became
       800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. [#PRNUM]
+    - **PX4: altitude references after a download** — PX4 answers with other frame numbers than it was sent; an
+      absolute waypoint could read "REL" and the first click on the reference switch did nothing. [#PRNUM]
+    - **ArduPilot / PX4: altitudes below the start** — waypoints can carry a negative altitude now (take-off items
+      keep a minimum), for a launch from a hill. [#PRNUM]
     - **Batch edit: Apply without a change took an undo step** — and emptied the redo history. It does nothing
       now; after removing a waypoint the multi-selection follows the list (ArduPilot / PX4). [#PRNUM]
     - **Mission transfers could overlap** — a second upload or download could start while one was running,

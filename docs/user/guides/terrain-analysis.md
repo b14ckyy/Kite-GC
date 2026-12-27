@@ -96,9 +96,10 @@ route passes twice keeps one altitude. Tune it with:
   fixed waypoint, widen the range, or add a waypoint.
 
 !!! note "How the corrected altitude is stored"
-    INAV stores corrected waypoints as **AGL**, resolved to an absolute height from the terrain at
-    upload. ArduPilot / PX4 store them in the **terrain** frame: the aircraft follows them as intended
-    only with terrain following / a terrain database enabled on the flight controller.
+    Corrected waypoints become **AGL** on every flight stack, resolved to an absolute height from the
+    terrain at upload (see [Altitudes](missions.md#altitudes)). An ArduPilot / PX4 take-off stays REL or
+    AMSL; its corrected height is converted at its position, and without terrain data there it is left
+    as it is.
 
 ---
 
