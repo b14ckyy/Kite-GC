@@ -9,8 +9,8 @@ import { get } from 'svelte/store';
 import { t, locale } from 'svelte-i18n';
 import { settings } from '$lib/stores/settings';
 import {
-  combinedMissionWaypoints, filledMissionCount, getTotalWpCount, hashWaypoints, mission, missionReadFile,
-  missionSetSize, type Mission, type Waypoint,
+  combinedMissionWaypoints, filledMissionCount, firstFilledMission, getTotalWpCount, hashWaypoints, mission,
+  missionReadFile, missionSetSize, switchMission, type Mission, type Waypoint,
 } from '$lib/stores/mission';
 import {
   editorFor, type InavFileOptions, type LibraryLoadOptions, type MavFileOptions, type MissionEditor,
@@ -44,9 +44,14 @@ export async function confirmReplace(editor: MissionEditor, scope: Scope): Promi
   const ans = await host.askReplace({ several, hidden });
   if (ans === 'discard') return true;
   if (ans !== 'save') return false;
-  // One filled tab: saved as the open tab when it is that one (the set target never overwrites a plain
-  // entry), else through the set target.
-  const target = editor.libraryTarget(scope === 'all' && !several && !editor.isEmpty('screen') ? 'screen' : scope);
+  // One filled tab is saved as a plain mission, never through the set target (which may overwrite a loaded
+  // set entry): when it is not the open one, it is opened first.
+  const single = scope === 'all' && !several;
+  if (single && editor.family === 'inav' && editor.isEmpty('screen')) {
+    const filled = firstFilledMission();
+    if (filled != null) await switchMission(filled);
+  }
+  const target = editor.libraryTarget(single ? 'screen' : scope);
   try {
     const { status } = await saveToLibrary(target, host.saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
     return status !== 'cancelled';

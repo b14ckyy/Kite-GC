@@ -344,6 +344,12 @@ export function filledMissionCount(): number {
   return n;
 }
 
+/** The first tab that holds waypoints, null when none does. */
+export function firstFilledMission(): number | null {
+  for (let i = 1; i <= get(missionCount); i++) if (slotWaypoints(i).length > 0) return i;
+  return null;
+}
+
 /** All filled slots as ONE list (library set / `.mission` form): each mission ends on 0xA5, the only
  *  boundary INAV knows. A final fly-by-home cannot keep 0x48 next to it and becomes lat/lon 0 (= home). */
 export function combinedMissionWaypoints(): Waypoint[] {
