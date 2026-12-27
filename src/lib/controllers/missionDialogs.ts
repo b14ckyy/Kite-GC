@@ -7,10 +7,17 @@ import type { SaveUi } from './missionLibrarySave';
 
 export type ReplaceAnswer = 'discard' | 'save' | null;
 
+/** `several`: more than one INAV tab is replaced. `hidden`: the mission is the one kept in memory for the
+ *  editor that is not on screen. */
+export interface ReplaceSubject {
+  several: boolean;
+  hidden: 'inav' | 'mav' | null;
+}
+
 export interface MissionDialogHost {
   saveUi: SaveUi;
-  /** `several`: more than one INAV tab is replaced. Null is Cancel. */
-  askReplace(several: boolean): Promise<ReplaceAnswer>;
+  /** Null is Cancel. */
+  askReplace(subject: ReplaceSubject): Promise<ReplaceAnswer>;
 }
 
 let host: MissionDialogHost | null = null;

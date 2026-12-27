@@ -1826,6 +1826,7 @@
     "replaceUnsavedTitle": "Unsaved mission",
     "replaceUnsavedMsg": "The mission on the map is not saved. Loading replaces it.",
     "replaceUnsavedAllMsg": "Not every mission on the map is saved. Loading replaces all of them.",
+    "replaceUnsavedHiddenMsg": "The {system} mission kept in memory is not saved. Loading replaces it.",
     "replaceDiscard": "Discard",
     "replaceSave": "Save to library",
     "connTitle": "Mission sync",

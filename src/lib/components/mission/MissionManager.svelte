@@ -184,15 +184,19 @@
     return 'INAV';
   }
 
+  /** A connected FC of another system: says so. Checked before any question about the load. */
+  function systemLocked(targetSys: AutopilotSystem): boolean {
+    if (get(autopilotSystem) === targetSys || !get(autopilotLocked)) return false;
+    statusMessage = $t('missionMgr.systemLocked');
+    return true;
+  }
+
   /** Switches to the system of the mission to load; a mission on screen in the other family is kept or
    *  cleared as the user answers here. False when a connected FC locks the system or the question is cancelled. */
   async function ensureSystemForFormat(targetSys: AutopilotSystem): Promise<boolean> {
     const cur = get(autopilotSystem);
     if (cur === targetSys) return true;
-    if (get(autopilotLocked)) {
-      statusMessage = $t('missionMgr.systemLocked');
-      return false;
-    }
+    if (systemLocked(targetSys)) return false;
     const curHasMission = !editorFor(cur).isEmpty('screen');
     let action: 'keep' | 'clear' = 'keep';
     if (curHasMission && !sameFamily(cur, targetSys)) {
@@ -211,9 +215,10 @@
   }
 
   async function loadToMap(m: LibraryMission) {
-    if (!(await ensureSystemForFormat(systemOfFormat(m.format)))) return;
+    const sys = systemOfFormat(m.format);
+    if (systemLocked(sys)) return;
     try {
-      if (!(await loadLibraryRowToMap(m))) return;
+      if (!(await loadLibraryRowToMap(m, () => ensureSystemForFormat(sys)))) return;
       onBack();
       // After the manager's wide shell is gone: the request measures the panel that is left.
       await tick();
@@ -320,8 +325,10 @@
       statusMessage = $t('missionMgr.imported');
       return;
     }
-    if (!(await ensureSystemForFormat('inav'))) return;
-    if (await loadInavFileToMap(path, { file, libraryDbPath: dbPath() })) statusMessage = $t('missionMgr.loadedToMap');
+    if (systemLocked('inav')) return;
+    if (await loadInavFileToMap(path, { file, libraryDbPath: dbPath() }, () => ensureSystemForFormat('inav'))) {
+      statusMessage = $t('missionMgr.loadedToMap');
+    }
   }
 
   async function importArduMission(file: ArduMissionFile, suggestedName: string) {
@@ -343,8 +350,10 @@
     } else {
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
       const locked = get(autopilotLocked) && sameFamily(get(autopilotSystem), system);
-      if (!locked && !(await ensureSystemForFormat(system))) return;
-      if (await loadMavFileToMap(file, { libraryId: existingId })) statusMessage = $t('missionMgr.loadedToMap');
+      if (!locked && systemLocked(system)) return;
+      if (await loadMavFileToMap(file, { libraryId: existingId }, () => locked || ensureSystemForFormat(system))) {
+        statusMessage = $t('missionMgr.loadedToMap');
+      }
     }
   }
 

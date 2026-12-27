@@ -1826,6 +1826,7 @@
     "replaceUnsavedTitle": "Nicht gespeicherte Mission",
     "replaceUnsavedMsg": "Die Mission auf der Karte ist nicht gespeichert. Das Laden ersetzt sie.",
     "replaceUnsavedAllMsg": "Nicht alle Missionen auf der Karte sind gespeichert. Das Laden ersetzt alle.",
+    "replaceUnsavedHiddenMsg": "Die im Speicher behaltene {system}-Mission ist nicht gespeichert. Das Laden ersetzt sie.",
     "replaceDiscard": "Verwerfen",
     "replaceSave": "In Bibliothek speichern",
     "connTitle": "Missions-Sync",

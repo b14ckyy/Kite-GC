@@ -2453,19 +2453,14 @@
     try {
       if (/\.mission$/i.test(path)) {
         const file = await missionReadFile(path);
-        if (get(autopilotSystem) !== 'inav') {
-          if (get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
-          if (!switchAutopilotSystem('inav')) return;
-        }
-        await loadInavFileToMap(path, { file });
+        if (get(autopilotSystem) !== 'inav' && get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
+        await loadInavFileToMap(path, { file }, () => switchAutopilotSystem('inav'));
       } else {
         const content = await invoke<string>('read_text_file', { path });
         const file = parseArduMissionFile(content, /\.plan$/i.test(path) ? 'plan' : 'waypoints');
-        if (get(autopilotSystem) === 'inav') {
-          if (get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
-          if (!switchAutopilotSystem(file.system)) return;
-        }
-        await loadMavFileToMap(file);
+        if (get(autopilotSystem) === 'inav' && get(autopilotLocked)) { errorMsg = $t('missionMgr.systemLocked'); return; }
+        // ArduPilot and PX4 share the editor: only a drop onto INAV switches.
+        await loadMavFileToMap(file, undefined, () => get(autopilotSystem) !== 'inav' || switchAutopilotSystem(file.system));
       }
     } catch (e) {
       errorMsg = $t('mission.importFailed', { values: { error: String(e) } });
