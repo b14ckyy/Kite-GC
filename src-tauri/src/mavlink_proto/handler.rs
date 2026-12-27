@@ -1353,12 +1353,15 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
         }
 
         // ── MISSION_CURRENT → telemetry-nav-status (active waypoint) ─
-        // The FC's current mission item sequence, mapped to the displayed 1-based WP number (see
-        // `active_wp_from_mission_current`). Reuses the unified nav-status event (same shape MSP emits)
-        // so the widget + map highlight work identically.
+        // Same event shape as MSP_NAV_STATUS, so widget and map highlight need no protocol branch;
+        // numbering in `active_wp_from_mission_current`.
         MavMessage::MISSION_CURRENT(mc) => {
+            let active_wp = active_wp_from_mission_current(mc.seq, mc.mission_mode, inav_tunnel);
+            if let Some(ref rec) = recorder {
+                if let Ok(mut r) = rec.lock() { r.on_active_wp(active_wp); }
+            }
             let _ = app_handle.emit("telemetry-nav-status", serde_json::json!({
-                "active_wp_number": active_wp_from_mission_current(mc.seq, mc.mission_mode, inav_tunnel),
+                "active_wp_number": active_wp,
                 "nav_state": 0u8, // ArduPilot has no INAV nav_state; mission detection uses flight mode
                 // Items without the home slot. 0 = field not filled (ArduPilot also sends it for an empty
                 // mission), 65535 = no mission: both say nothing to offer.
