@@ -235,7 +235,7 @@ fn assemble_multi_mission(missions: &[Vec<Waypoint>]) -> Vec<Waypoint> {
     out
 }
 
-/// Prefix of a `mission_upload_multi` refusal before anything went to the FC; the frontend strips it.
+/// Prefix of an upload refusal before anything went to the FC; the frontend strips it.
 const NOT_SENT_ERROR: &str = "not-sent:";
 
 /// Upload all slots as one INAV multi-mission (`assemble_multi_mission`); the FC's active mission
@@ -456,20 +456,27 @@ pub fn ardu_mission_upload(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let not_sent = |e: String| format!("{NOT_SENT_ERROR}{e}");
     if waypoints.is_empty() {
-        return Err("No waypoints to upload".into());
+        return Err(not_sent("No waypoints to upload".into()));
     }
     // PX4 has no home mission-slot (item 0 is a real waypoint); ArduPilot reserves slot 0 for home.
-    let t = state.mav_target(vehicle_id.as_deref())?;
+    let t = state.mav_target(vehicle_id.as_deref()).map_err(not_sent)?;
     let (px4, vehicle) = (t.is_px4(), t.vehicle_id());
+    // `upload` reports progress first right before its first send: an error before that left the FC alone.
+    let started = std::cell::Cell::new(false);
     mavlink_proto::mission::upload(
         &t,
         &waypoints,
         !px4,
         ::mavlink::ardupilotmega::MavMissionType::MAV_MISSION_TYPE_MISSION,
         px4, // unset yaw goes out as NaN, see wp_to_item
-        |current, total| emit_progress(&app, MISSION_UPLOAD_PROGRESS, current, total, Some(&vehicle)),
+        |current, total| {
+            started.set(true);
+            emit_progress(&app, MISSION_UPLOAD_PROGRESS, current, total, Some(&vehicle))
+        },
     )
+    .map_err(|e| if started.get() { e } else { not_sent(e) })
 }
 
 /// Read a text file from disk (used for .waypoints and similar formats)

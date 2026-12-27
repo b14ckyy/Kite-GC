@@ -14,6 +14,13 @@ export interface MissionTransfer {
  *  panel that is closed and reopened, and the connect prompt and the control panel start one too. */
 export const missionTransfer = writable<MissionTransfer | null>(null);
 
+/** An upload refused before anything went to the FC, which holds what it held (`NOT_SENT_ERROR`,
+ *  commands/mission.rs): its message without the prefix, else null. */
+export function notSentMessage(e: unknown): string | null {
+  const s = String(e);
+  return s.startsWith('not-sent:') ? s.slice('not-sent:'.length) : null;
+}
+
 /** Rejects while another transfer runs: two transfers would cross their planner state. MSP and MAVLink
  *  emit the same progress events, no total before the first. MAVLink events name their vehicle; with
  *  `vehicleId` given, another vehicle's (a fleet upload) do not move this transfer's progress. */

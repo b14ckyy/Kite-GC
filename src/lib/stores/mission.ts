@@ -11,7 +11,7 @@ import { connection } from './connection';
 import { homePosition } from './home';
 import { settings } from './settings';
 import { frameMissionOnMap } from './mapCamera';
-import { runMissionTransfer } from './missionTransfer';
+import { notSentMessage, runMissionTransfer } from './missionTransfer';
 import {
   WpAction, WP_FLAG_NORMAL, WP_FLAG_LAST, WP_FLAG_FBH, hasLocation, isModifier, toDeg, hashWaypoints,
   type Waypoint, type MissionInfo, type Mission,
@@ -744,8 +744,6 @@ export function missionUpload(saveEeprom = false): Promise<Mission> {
   return runMissionTransfer('upload', () => uploadToFc(saveEeprom));
 }
 
-const NOT_SENT = 'not-sent:';
-
 async function uploadToFc(saveEeprom: boolean): Promise<Mission> {
   if (allJumpErrors().length > 0) throw new Error('a JUMP has no valid target');
   saveCurrentToSlot();
@@ -759,8 +757,8 @@ async function uploadToFc(saveEeprom: boolean): Promise<Mission> {
   try {
     m = await invoke<Mission>('mission_upload_multi', { missions, saveEeprom });
   } catch (e) {
-    // NOT_SENT_ERROR (commands/mission.rs): refused before the first send, the FC holds what it held.
-    if (String(e).startsWith(NOT_SENT)) throw String(e).slice(NOT_SENT.length);
+    const refused = notSentMessage(e);
+    if (refused != null) throw refused;
     clearFcFlags(); // what the FC holds after a broken upload is unknown
     throw e;
   }

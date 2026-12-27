@@ -20,6 +20,7 @@ import type { VehicleSummary } from '$lib/stores/vehicles';
 import { vehicles } from '$lib/stores/vehicles';
 import { allTelemetry } from '$lib/stores/telemetry';
 import { guidedModeFor } from '$lib/helpers/mavModes';
+import { notSentMessage } from '$lib/stores/missionTransfer';
 import { arduDropVehicleFcFlag, arduSetVehicleMission, detectVehicleClass, missionForUpload, withArduFcTransfer, type ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { offsetWaypoints } from '$lib/helpers/missionGeo';
 import {
@@ -116,6 +117,8 @@ async function sendOne(kind: GroupCommandKind, v: VehicleSummary, p: GroupComman
         try {
           await invoke('ardu_mission_upload', { vehicleId: id, waypoints });
         } catch (e) {
+          const refused = notSentMessage(e);
+          if (refused != null) throw refused;
           arduDropVehicleFcFlag(id);
           throw e;
         }

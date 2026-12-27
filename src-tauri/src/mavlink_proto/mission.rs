@@ -154,7 +154,8 @@ pub fn upload(
     let (cmd_tx, fc_sysid) = (&target.cmd_tx, target.sysid);
     let session = Session::open(target)?;
     let rx = &session.rx;
-    // Progress counts real waypoints (the home slot is excluded), as in `download`.
+    // Progress counts real waypoints (the home slot is excluded), as in `download`. This first call stays
+    // ahead of the first send: `ardu_mission_upload` tells a refusal from a broken upload by it.
     let progress_total = waypoints.len() as u16;
     progress(0, progress_total);
     // ArduPilot reserves mission slot 0 for home, so the wire count is waypoints + 1: seq 0 is a

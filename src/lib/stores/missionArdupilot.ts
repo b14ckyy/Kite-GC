@@ -6,7 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { activeVehicleId, vehicles } from './vehicles';
-import { runMissionTransfer } from './missionTransfer';
+import { notSentMessage, runMissionTransfer } from './missionTransfer';
 import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
 import { arduMissionKey, arduUploadForm, framesForUpload, px4UploadForm } from '$lib/helpers/arduStoredForm';
@@ -459,6 +459,8 @@ export async function uploadArduMissionToFc(wps: ArduWaypoint[], vehicleId: stri
       try {
         await invoke<void>('ardu_mission_upload', { waypoints, vehicleId });
       } catch (e) {
+        const refused = notSentMessage(e);
+        if (refused != null) throw refused;
         // What the FC holds after a broken upload is unknown.
         if (vehicleId) arduDropVehicleFcFlag(vehicleId);
         else if (noVehicle()) clearArduFcFlag();
