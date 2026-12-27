@@ -927,6 +927,14 @@ inside the box of the feature release they belong to, so the notes for one relea
       keeps for the selected vehicle type, and a timed loiter has a direction instead. PX4 is unchanged. [#473]
     - **ArduPilot / PX4: Save to library while a download finishes** — when a mission download ended with the
       save dialog still open, the saved entry stayed linked to the downloaded mission and the next save offered to overwrite it. [#477]
+    - **ArduPilot / PX4: the replay of a recorded flight never showed its active waypoint** — a flight recorded
+      over MAVLink stored no waypoint number, so there was nothing to highlight. New recordings carry it. [#479]
+    - **PX4: a library mission was not recognised when it came back from the aircraft** — it lost its library
+      tag with the first download after an upload, and a flight was not linked to it. [#481]
+    - **PX4: "Set Servo" in a mission** — PX4 has no such mission command and refused the whole upload. It is
+      no longer offered for PX4. [#481]
+    - **PX4: a mission with RTL or "Landing Sequence Start" could not be uploaded** — PX4 refused the whole
+      mission. "Set Home" is no longer offered for PX4: it cannot work there as a mission item. [#483]
 
     **Removed**
 
@@ -982,6 +990,10 @@ inside the box of the feature release they belong to, so the notes for one relea
       none itself, so Mission Planner took the first item, usually the take-off, as home. Both are fixed. [#463]
     - **ArduPilot / PX4 mission distance.** A take-off without coordinates added a leg from 0° / 0°, and
       VTOL, spline, loiter-to-altitude and payload items were left out, also in the library preview. [#468]
+    - **PX4: the active waypoint was one behind.** The mode widget and the highlight on the map showed the
+      waypoint before the one the aircraft was flying to. PX4 counts its mission items from 0. [#480]
+    - **PX4: "Set WP" and "Restart Mission" did nothing.** PX4 does not take the command Kite sent for them.
+      It gets the matching message now. [#480]
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
@@ -1395,3 +1407,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#473]: https://github.com/b14ckyy/Kite-GC/pull/473
 [#474]: https://github.com/b14ckyy/Kite-GC/pull/474
 [#477]: https://github.com/b14ckyy/Kite-GC/pull/477
+[#479]: https://github.com/b14ckyy/Kite-GC/pull/479
+[#480]: https://github.com/b14ckyy/Kite-GC/pull/480
+[#481]: https://github.com/b14ckyy/Kite-GC/pull/481
+[#483]: https://github.com/b14ckyy/Kite-GC/pull/483
