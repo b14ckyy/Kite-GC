@@ -129,6 +129,12 @@
   const uploadLocked = $derived(terrainLocked || jumpLocked);
   const uploadLockText = $derived(terrainLocked ? terrainLockText : jumpLockText);
   let statusMessage = $state('');
+  // A result that worked is confirmed in green, a refusal or failure in amber.
+  let statusOk = $state(false);
+  function setStatus(text: string, ok = false) {
+    statusOk = ok;
+    statusMessage = text;
+  }
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
   $effect(() => {
     if (!statusMessage) return;
@@ -157,45 +163,45 @@
 
   async function handleDownload() {
     const noMsp = noMspReason();
-    if (noMsp) { statusMessage = noMsp; return; }
-    statusMessage = '';
+    if (noMsp) { setStatus(noMsp); return; }
+    setStatus('');
     try {
-      if ((await downloadToMap('inav')) === 0) statusMessage = $t('mission.fcEmpty');
+      if ((await downloadToMap('inav')) === 0) setStatus($t('mission.fcEmpty'));
     } catch (e) {
-      statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.downloadFailed', { values: { error: String(e) } }));
     }
   }
 
   async function handleUpload() {
     const noMsp = noMspReason();
-    if (noMsp) { statusMessage = noMsp; return; }
-    statusMessage = '';
+    if (noMsp) { setStatus(noMsp); return; }
+    setStatus('');
     try {
       await missionUpload(false);
     } catch (e) {
-      statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
     }
   }
 
   async function handleEepromSave() {
     const noMsp = noMspReason();
-    if (noMsp || isArmed()) { statusMessage = isArmed() ? $t('mission.eepromSaveArmedMsg') : (noMsp ?? ''); return; }
-    statusMessage = '';
+    if (noMsp || isArmed()) { setStatus(isArmed() ? $t('mission.eepromSaveArmedMsg') : (noMsp ?? '')); return; }
+    setStatus('');
     try {
       await missionUpload(true);
     } catch (e) {
-      statusMessage = $t('mission.eepromSaveFailed', { values: { error: String(e) } });
+      setStatus($t('mission.eepromSaveFailed', { values: { error: String(e) } }));
     }
   }
 
   async function handleEepromLoad() {
     const noMsp = noMspReason();
-    if (noMsp) { statusMessage = noMsp; return; }
-    statusMessage = '';
+    if (noMsp) { setStatus(noMsp); return; }
+    setStatus('');
     try {
-      if ((await downloadToMap('inav', { eeprom: true })) === 0) statusMessage = $t('mission.fcEmpty');
+      if ((await downloadToMap('inav', { eeprom: true })) === 0) setStatus($t('mission.fcEmpty'));
     } catch (e) {
-      statusMessage = $t('mission.eepromLoadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.eepromLoadFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -208,9 +214,9 @@
         write: (p) => missionSaveFile(p),
       });
       if (!path) return;
-      statusMessage = $t('mission.missionSaved');
+      setStatus($t('mission.missionSaved'), true);
     } catch (e) {
-      statusMessage = $t('mission.saveFailed', { values: { error: String(e) } });
+      setStatus($t('mission.saveFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -244,9 +250,9 @@
       if (target.empty) return;
       const { status } = await saveToLibrary(target, saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
       const key = saveStatusKey(status);
-      if (key) statusMessage = $t(key);
+      if (key) setStatus($t(key), true);
     } catch (e) {
-      statusMessage = $t('mission.saveLibFailed', { values: { error: String(e) } });
+      setStatus($t('mission.saveLibFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -256,9 +262,9 @@
       if (!path) return;
       const wps = await loadInavFileToMap(path);
       if (!wps) return;
-      statusMessage = $t('mission.loaded', { values: { count: wps.length } });
+      setStatus($t('mission.loaded', { values: { count: wps.length } }), true);
     } catch (e) {
-      statusMessage = $t('mission.openFailed', { values: { error: String(e) } });
+      setStatus($t('mission.openFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -276,7 +282,7 @@
       if (ans !== 'clear') return;
     }
     await removeMission(currentMissionIdx);
-    statusMessage = $t('mission.missionCleared');
+    setStatus($t('mission.missionCleared'), true);
   }
 
   function togglePattern() {
@@ -562,12 +568,11 @@
       {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
     {/if}
 
-    {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
 
-    {#if showStats || $missionTransfer}
+    {#if showStats || $missionTransfer || statusMessage}
       <div class="mission-slot">
         {#if showStats}
-          <div class="mission-stats" class:covered={!!$missionTransfer}>
+          <div class="mission-stats" class:covered={!!$missionTransfer || !!statusMessage}>
             <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
             {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
             <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
@@ -576,6 +581,7 @@
             {/if}
           </div>
         {/if}
+        {#if statusMessage && !$missionTransfer}<div class="mission-status" class:ok={statusOk}>{statusMessage}</div>{/if}
         {#if $missionTransfer}
           <div class="mission-progress">
             <ProgressBar
@@ -677,10 +683,14 @@
   .detail-value { color: #ccc; font-size: 12px; }
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
-  .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
+  .mission-status {
+    margin: 0 6px; padding: 3px 8px; font-size: 12px; text-align: center; border-radius: 4px;
+    color: #f5b041; background: rgba(243, 156, 18, 0.14); border: 1px solid rgba(243, 156, 18, 0.5);
+  }
+  .mission-status.ok { color: #8fd45f; background: rgba(89, 170, 41, 0.16); border-color: rgba(89, 170, 41, 0.55); }
   /* One grid cell for the stats and the bar: the bar covers the stats instead of adding a row. */
   .mission-slot { display: grid; align-items: center; min-height: 26px; }
-  .mission-slot > .mission-stats, .mission-slot > .mission-progress { grid-area: 1 / 1; }
+  .mission-slot > .mission-stats, .mission-slot > .mission-progress, .mission-slot > .mission-status { grid-area: 1 / 1; }
   .mission-stats.covered { visibility: hidden; }
   .mission-progress { padding: 0 6px; }
   .terrain-lock { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; white-space: pre-line; }

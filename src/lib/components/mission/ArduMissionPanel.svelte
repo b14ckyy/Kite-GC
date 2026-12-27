@@ -61,6 +61,12 @@
   let currentEditing  = $state<boolean>(get(arduEditMode));
   let currentConn     = $state(get(connection));
   let statusMessage   = $state('');
+  // A result that worked is confirmed in green, a refusal or failure in amber.
+  let statusOk = $state(false);
+  function setStatus(text: string, ok = false) {
+    statusOk = ok;
+    statusMessage = text;
+  }
   let confirmDialog: ReturnType<typeof ConfirmDialog>;
   let missionSaveDialog: ReturnType<typeof MissionSaveDialog>;
   // Auto-clear the transient status line after 10s — persistent state is shown by the flags.
@@ -194,9 +200,9 @@
       });
       if (!path) return;
       markArduMissionSynced('file', written);
-      statusMessage = $t('mission.missionSaved');
+      setStatus($t('mission.missionSaved'), true);
     } catch (e) {
-      statusMessage = $t('mission.saveFailed', { values: { error: String(e) } });
+      setStatus($t('mission.saveFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -212,9 +218,9 @@
       if (!path) return;
       const file = parseArduMissionFile(await invoke<string>('read_text_file', { path }));
       if (!(await loadMavFileToMap(file))) return;
-      statusMessage = $t('mission.loaded', { values: { count: file.wps.length } });
+      setStatus($t('mission.loaded', { values: { count: file.wps.length } }), true);
     } catch (e) {
-      statusMessage = $t('mission.openFailed', { values: { error: String(e) } });
+      setStatus($t('mission.openFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -233,9 +239,9 @@
     try {
       const { status } = await saveToLibrary(target, saveUi, get(settings).flightLogDbPath, get(locale) ?? 'en');
       const key = saveStatusKey(status);
-      if (key) statusMessage = $t(key);
+      if (key) setStatus($t(key), true);
     } catch (e) {
-      statusMessage = $t('mission.saveLibFailed', { values: { error: String(e) } });
+      setStatus($t('mission.saveLibFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -249,7 +255,7 @@
     });
     if (ans !== 'clear') return;
     arduMissionClear();
-    statusMessage = $t('mission.missionCleared');
+    setStatus($t('mission.missionCleared'), true);
   }
   // List selection (mirrors the INAV panel). Plain click = single; Ctrl/⌘ = toggle; Shift = range; a tap
   // on the number badge toggles. Multi-select gestures are edit-mode only.
@@ -289,19 +295,19 @@
   function removeSelected() { if (currentSel.size > 0) arduRemoveSelectedWps(); }
 
   async function handleFcDownload() {
-    statusMessage = '';
+    setStatus('');
     try {
       // An empty download shows neither badge nor count: say that the FC holds nothing.
-      if ((await downloadToMap(currentSystem)) === 0) statusMessage = $t('mission.fcEmpty');
+      if ((await downloadToMap(currentSystem)) === 0) setStatus($t('mission.fcEmpty'));
     } catch (e) {
-      statusMessage = $t('mission.downloadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.downloadFailed', { values: { error: String(e) } }));
     }
   }
 
   async function handleFcUpload() {
     const wps = get(arduMission);
     const vehicleId = get(activeVehicleId);
-    if (wps.length === 0) { statusMessage = $t('mission.noWpToUpload'); return; }
+    if (wps.length === 0) { setStatus($t('mission.noWpToUpload')); return; }
     // Commands the connected vehicle type doesn't support get rejected or silently skipped by the FC —
     // say so before sending rather than after.
     const invalid = wps.filter((w) => cmdInvalid(w.command)).length;
@@ -314,11 +320,11 @@
       // Another vehicle became active under the question: this plan is not its plan.
       if (ans !== 'upload' || get(activeVehicleId) !== vehicleId) return;
     }
-    statusMessage = '';
+    setStatus('');
     try {
       await uploadArduMissionToFc(wps, vehicleId);
     } catch (e) {
-      statusMessage = $t('mission.uploadFailed', { values: { error: String(e) } });
+      setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -516,13 +522,12 @@
       <Button variant="standard" icon="save" full onclick={handleSaveFile}>{$t('mission.save')}</Button>
     </div>
 
-    {#if statusMessage && !$missionTransfer}<div class="mission-status">{statusMessage}</div>{/if}
     {#if invalidCount > 0}<div class="mission-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
     {#if px4ReqGap}<div class="mission-warn">⚠ {$t(PX4_REQ_KEY[px4ReqGap])}</div>{/if}
-    {#if stats.geoCount >= 2 || $missionTransfer}
+    {#if stats.geoCount >= 2 || $missionTransfer || statusMessage}
       <div class="mission-slot">
         {#if stats.geoCount >= 2}
-          <div class="mission-stats" class:covered={!!$missionTransfer}>
+          <div class="mission-stats" class:covered={!!$missionTransfer || !!statusMessage}>
             <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
             {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
             <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
@@ -531,6 +536,7 @@
             {/if}
           </div>
         {/if}
+        {#if statusMessage && !$missionTransfer}<div class="mission-status" class:ok={statusOk}>{statusMessage}</div>{/if}
         {#if $missionTransfer}
           <div class="mission-progress">
             <ProgressBar
@@ -628,10 +634,14 @@
   .detail-value { color: #ccc; font-size: 12px; }
   .detail-hint { color: #37a8db; font-size: 11px; text-align: center; margin-top: 4px; font-style: italic; }
   .ctrl-row { display: flex; gap: 4px; }
-  .mission-status { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
+  .mission-status {
+    margin: 0 6px; padding: 3px 8px; font-size: 12px; text-align: center; border-radius: 4px;
+    color: #f5b041; background: rgba(243, 156, 18, 0.14); border: 1px solid rgba(243, 156, 18, 0.5);
+  }
+  .mission-status.ok { color: #8fd45f; background: rgba(89, 170, 41, 0.16); border-color: rgba(89, 170, 41, 0.55); }
   /* One grid cell for the stats and the bar: the bar covers the stats instead of adding a row. */
   .mission-slot { display: grid; align-items: center; min-height: 26px; }
-  .mission-slot > .mission-stats, .mission-slot > .mission-progress { grid-area: 1 / 1; }
+  .mission-slot > .mission-stats, .mission-slot > .mission-progress, .mission-slot > .mission-status { grid-area: 1 / 1; }
   .mission-stats.covered { visibility: hidden; }
   .mission-progress { padding: 0 6px; }
   .mission-warn { padding: 3px 6px; font-size: 11px; color: #f39c12; text-align: center; }
