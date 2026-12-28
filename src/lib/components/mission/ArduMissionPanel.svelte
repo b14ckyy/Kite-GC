@@ -228,20 +228,7 @@
     const wps = get(arduMission);
     const vehicleId = get(activeVehicleId);
     if (wps.length === 0) { setStatus($t('mission.noWpToUpload')); return; }
-    // Placed as this plan is shown now: the question below can outlast an edit.
     const ctx = arduPosContext(currentSystem, wps, $arduTakeoffAnchor, $arduTakeoffFallback, $arduClimbOut);
-    // Commands the connected vehicle type doesn't support get rejected or silently skipped by the FC —
-    // say so before sending rather than after.
-    const invalid = wps.filter((w) => cmdInvalid(w.command)).length;
-    if (invalid > 0) {
-      const ans = await frame.confirm({
-        title: $t('mission.uploadInvalidTitle'),
-        message: $t('mission.uploadInvalidMsg', { values: { count: String(invalid) } }),
-        buttons: [{ label: $t('mission.uploadInvalidYes'), value: 'upload', danger: true }],
-      });
-      // Another vehicle became active under the question: this plan is not its plan.
-      if (ans !== 'upload' || get(activeVehicleId) !== vehicleId) return;
-    }
     setStatus('');
     try {
       await uploadArduMissionToFc(wps, vehicleId, ctx);
