@@ -166,6 +166,7 @@ mod tests {
                 msp_rc_override: false,
             }),
             airspeed: None,
+            ..TelemetryCache::default()
         }
     }
 

@@ -91,7 +91,7 @@ impl Encoder for SmartportEncoder {
             frame(ID_ASPD, (asp.airspeed / 0.514444).round() as u32, &mut out); // m/s → knots
         }
         if let Some(s) = cache.status.as_ref() {
-            frame(ID_MODES, encode_modes(s.flight_mode_flags, s.arming_flags), &mut out);
+            frame(ID_MODES, encode_modes(super::super::mode::inav_flags(cache), s.arming_flags), &mut out);
         }
         out
     }
