@@ -5,6 +5,7 @@
 // layers drawn at the take-off anchor in place. Placement, visibility and identities stay in the layers.
 
 import L from 'leaflet';
+import { segmentDistanceDeg } from '$lib/utils/geo';
 import { focusWaypointOnMap } from '$lib/stores/mapCamera';
 import { batchEditOpen, openBatchEdit, closeBatchEdit, type BatchOwner } from '$lib/stores/batchEdit';
 import { editorMarkerTarget } from '$lib/helpers/missionEditorPopup.svelte';
@@ -113,14 +114,7 @@ export function nearestLeg(points: L.LatLng[], at: L.LatLng, skip: (s: number) =
   let bestDist = Infinity;
   for (let s = 0; s < points.length - 1; s++) {
     if (skip(s)) continue;
-    // Planar, longitude scaled at the click's latitude: legs are short against the globe.
-    const k = Math.cos((at.lat * Math.PI) / 180);
-    const ax = (points[s].lng - at.lng) * k, ay = points[s].lat - at.lat;
-    const bx = (points[s + 1].lng - at.lng) * k, by = points[s + 1].lat - at.lat;
-    const dx = bx - ax, dy = by - ay;
-    const len2 = dx * dx + dy * dy;
-    const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2));
-    const d = Math.hypot(ax + t * dx, ay + t * dy);
+    const d = segmentDistanceDeg(at, points[s], points[s + 1]);
     if (d < bestDist) { bestDist = d; best = s; }
   }
   return best;

@@ -8,9 +8,8 @@
 import { derived, get, writable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  mission, activeMissionIndex, missionCount, allMissionWaypoints, isModifier, hasLocation, toDeg, ALT_MODE_AGL,
+  mission, activeMissionIndex, missionCount, allMissionWaypoints, isModifier, hasLocation, toDeg, ALT_MODE_AGL, fliesOverHome,
 } from './mission';
-import { fliesOverHome } from '$lib/helpers/inavMissionTypes';
 
 export interface AglTerrainGap {
   /** 1-based mission slot. */
