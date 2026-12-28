@@ -187,8 +187,8 @@ take-off keeps a height above 0.
 
 Press **Edit** in the mission toolbar to switch edit mode on, then:
 
-- **Add** a waypoint by clicking the map, or click a leg of the route to **insert** one there. **Drag**
-  a marker to move it.
+- **Add** a waypoint by clicking the map, or click a leg of the route to **insert** one there; the new
+  waypoint is selected and its editor opens. **Drag** a marker to move it.
 - **Edit** a waypoint (type, altitude, parameters) in its popup or in the list. The **trash can**
   buttons in the popup remove the waypoint or one of its modifiers.
 - **Reorder** with **▲ / ▼** in the waypoint editor; the waypoint moves together with its modifiers.
@@ -232,8 +232,8 @@ ArduPilot and PX4.
 | Where | How |
 |---|---|
 | **List** | **Ctrl/⌘-click** toggles a row, **Shift-click** selects a range, a tap on a number badge toggles one |
-| **Map** | a tap on a marker toggles it (no modifier key, so it works on a touchscreen); a tap on empty map clears the selection |
-| **ArduPilot / PX4 only** | **Ctrl/⌘+A** selects every waypoint; dragging one selected marker moves them all; **Ctrl/⌘+drag** on the 2D map draws a selection box |
+| **Map** | a tap on a marker toggles it (no modifier key, so it works on a touchscreen); a tap on empty map clears the selection; **Ctrl/⌘+drag** on the 2D map draws a selection box |
+| **Everything** | **Ctrl/⌘+A** selects every waypoint; dragging one selected marker moves them all |
 
 With more than one waypoint selected, **Batch Edit** opens next to the waypoint picked last. It sets:
 

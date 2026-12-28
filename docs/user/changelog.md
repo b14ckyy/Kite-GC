@@ -31,6 +31,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Improved**
 
+    - **INAV: move several waypoints at once** — Ctrl+drag on the 2D map draws a selection box, and dragging one
+      selected marker moves the whole selection, as on ArduPilot / PX4. A click on a leg opens the new waypoint's editor. [#PRNUM]
     - **A scrollbar no longer moves a panel's content** — scroll fields in panels and dialogs keep the
       bar's width free on both sides, so the content stays centred when the bar appears. [#433]
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
