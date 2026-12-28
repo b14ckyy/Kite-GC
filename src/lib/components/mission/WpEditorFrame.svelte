@@ -8,7 +8,7 @@
 <script lang="ts" generics="M extends { idx: number }">
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { REMOVE_ICON_HTML } from '$lib/helpers/missionEditorPopup.svelte';
+  import { iconSvg } from '$lib/components/panel/Button.svelte';
 
   type Props = {
     class?: string;
@@ -37,6 +37,9 @@
     class: cls = '', header, children, mods, modHeader, modBody, modRemoveTitle, modClass, onModRemove,
     addModOptions, addModDisabled = false, onAddMod, extra, canMoveUp, canMoveDown, onMoveUp, onMoveDown, onRemove,
   }: Props = $props();
+
+  /** The trash can of the panel buttons: an X reads as "close". */
+  const REMOVE_ICON_HTML = iconSvg('delete');
 
   function addMod(e: Event & { currentTarget: HTMLSelectElement }) {
     const value = e.currentTarget.value;

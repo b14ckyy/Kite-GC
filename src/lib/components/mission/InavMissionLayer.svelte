@@ -3,47 +3,41 @@
   Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 -->
 
-<!-- InavMissionLayer — INAV mission waypoints on the Leaflet map. -->
+<!-- InavMissionLayer — INAV mission waypoints on the Leaflet map and their editor popup (InavWpEditor). -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import L from 'leaflet';
+  import InavWpEditor from './InavWpEditor.svelte';
   import {
     mission, selectedWpIndex, selectedWpIndices,
     selectWpSingle, toggleWpSelection, clearWpSelection, editMode, showMission, replayActive, launchPoint,
-    missionAddWp, missionUpdateWp, missionRemoveWp, missionInsertWp,
-    missionMoveGroup, beginUndoGroup, endUndoGroup,
+    missionAddWp, missionUpdateWp, missionInsertWp,
     getTotalWpCount, MAX_WAYPOINTS_TOTAL,
-    ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL,
     type Waypoint, type Mission, type LaunchPoint, WpAction, hasLocation, isModifier, toDeg, fromDeg, altFromM,
-    WP_ACTION_LABELS, WP_ACTION_KEYS, WP_FLAG_FBH,
-    tempEditWp, missionCount, activeMissionIndex, moveWaypointToMission, wpListPick,
+    WP_ACTION_KEYS,
+    tempEditWp, missionCount, activeMissionIndex, wpListPick,
   } from '$lib/stores/mission';
   import { startReference, startMarker } from '$lib/stores/startPoint';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
-  import { invoke } from '@tauri-apps/api/core';
   import { iconForWp, fbhDivIcon } from '$lib/helpers/missionIcons';
   import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
   import {
     paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, jumpConnector, nearestLeg, startConnector,
     panToEditorTarget, launchMarker, batchPopupSync, type LayerSelection,
   } from '$lib/helpers/missionLayerShared';
-  import {
-    isFlyByHome, jumpTargetDisplayNum, jumpTargetFromDisplayNum, inavWpGroups, inavGroupIndexOf, canMoveInavGroup, inavEditorOwner,
-  } from '$lib/helpers/missionGeometry';
+  import { isFlyByHome, jumpTargetDisplayNum, inavEditorOwner } from '$lib/helpers/missionGeometry';
   import { transferRunning } from '$lib/stores/missionTransfer';
   import { activeWpNumber } from '$lib/stores/navStatus';
-  import { convertAltCm, nextAltMode, hasTerrain } from '$lib/helpers/altConvert';
   import { wrapLng } from '$lib/utils/geo';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { aglTerrainGapsActive } from '$lib/stores/missionTerrain';
   import { jumpErrorsActive } from '$lib/stores/missionJumps';
   import { get } from 'svelte/store';
-  import { parseDegreesField } from '$lib/helpers/coordinateParse';
   import { settings } from '$lib/stores/settings';
   import type { InterfaceSettings } from '$lib/stores/settings';
-  import { convertAltitude, toAltitudeM, convertSpeed, toSpeedMs } from '$lib/utils/units';
+  import { convertAltitude, convertSpeed } from '$lib/utils/units';
   import { inavWpDetailLines } from '$lib/helpers/missionWpDetails';
-  import { numInputHtml as sharedNumInputHtml, newPopupState, renderEditorPopup, closeEditorPopup, deferWhileStepping, REMOVE_ICON_HTML } from '$lib/helpers/missionEditorPopup.svelte';
+  import { newPopupState, renderEditorView, closeEditorPopup, deferWhileStepping } from '$lib/helpers/missionEditorPopup.svelte';
   import { t } from 'svelte-i18n';
 
   const IFACE_FALLBACK: InterfaceSettings = {
@@ -131,42 +125,16 @@
     markJumpErrors();
   });
 
-  /** The toggle says why AGL is missing from its cycle, or why an AGL altitude without ground stays AGL. */
-  function flagAltToggle(btn: HTMLButtonElement | null, w: Waypoint) {
-    if (!btn) return;
-    void hasTerrain(w).then((ok) => {
-      if (ok) return;
-      // Without a position (a closing fly-by-home) the ground is home's: AGL leaves as REL with its number.
-      const agl = (w.alt_mode ?? 0) === ALT_MODE_AGL && (w.lat !== 0 || w.lon !== 0);
-      btn.title = $t(agl ? 'missionLayer.aglLocked' : 'missionLayer.aglNoTerrain');
-      if (agl) btn.classList.add('wpe-toggle-warn');
-    });
-  }
-
-  /** The cycle step of one waypoint; null: an AGL altitude without ground data keeps its reference. */
-  async function altModeStep(w: Waypoint): Promise<{ alt_mode: number; altitude: number } | null> {
-    const cur = w.alt_mode ?? ((w.p3 & 1) ? 1 : 0);
-    const next = await nextAltMode(w, cur);
-    const conv = await convertAltCm(w, cur, next);
-    if (conv == null && cur === ALT_MODE_AGL && (w.lat !== 0 || w.lon !== 0)) {
-      // The ground at the start is missing, not the waypoint's: AMSL needs only the latter.
-      const amsl = await convertAltCm(w, cur, ALT_MODE_AMSL);
-      return amsl == null ? null : { alt_mode: ALT_MODE_AMSL, altitude: amsl };
-    }
-    // Between REL and AMSL the number is kept without a ground reference: the operator sets the value.
-    return { alt_mode: next, altitude: conv ?? w.altitude };
-  }
-
   // svelte-ignore state_referenced_locally
   const missionGroup = L.layerGroup().addTo(map);
   let wpMarkers: L.Marker[] = [];
   let flightPath: L.Polyline | undefined;
   let modifierLines: L.Polyline[] = [];
   let paramLabels: L.Marker[] = [];
-  /** The WP editor popup — lifecycle, redraw guard and mounted steppers live in the shared helper. */
   const popupState = newPopupState();
-  // Content signature for the redraw guard: only rewrite the popup DOM when the rendered HTML changes,
-  // so unrelated map redraws don't tear down an open dropdown (shared concept with missionEditorPopup).
+  // Read by the editor at its event time.
+  const startRefNow = () => currentStartRef;
+  const panToCoord = (lat: number, lon: number) => map.panTo(L.latLng(lat, lon));
 
   function buildDisplayNumbers(waypoints: Waypoint[]): Map<number, number> {
     const nums = new Map<number, number>();
@@ -184,15 +152,6 @@
       else break;
     }
     return mods;
-  }
-
-  /** Move a waypoint one place, together with its group: moved alone it would leave its modifiers behind,
-   *  and a modifier at the head of the list belongs to no waypoint. */
-  async function moveWpGroup(idx: number, dir: -1 | 1) {
-    const groups = inavWpGroups(currentMission.waypoints);
-    const to = inavGroupIndexOf(groups, idx) + dir;
-    if (to < 0 || to >= groups.length) return;
-    await missionMoveGroup(idx, groups.slice(0, to).reduce((n, g) => n + g.length, 0), dir === 1);
   }
 
   function isFlightPathWp(action: WpAction): boolean {
@@ -242,304 +201,6 @@
       }
     }
     return lines;
-  }
-
-  /** The shared popup stepper (a mounted `NumberStepper`, `helpers/missionEditorPopup.svelte.ts`) with
-   *  this layer's data-attribute convention. The unit shows inside the field. */
-  function numInputHtml(field: string, value: number, step: number, min?: number, max?: number, modIdx?: number,
-    unit = '', decimals = 0): string {
-    const dataAttrs = modIdx !== undefined ? `data-field="${field}" data-mod-idx="${modIdx}"` : `data-field="${field}"`;
-    return sharedNumInputHtml(dataAttrs, value, { step, min, max, unit, decimals });
-  }
-
-  function buildEditorHtml(wp: Waypoint, idx: number, total: number, displayNum: number,
-    modifiers: { wp: Waypoint; idx: number }[], fbhChild: { wp: Waypoint; idx: number; num: number } | null = null,
-    withMove = false): string {
-    const altC = altDisp(wp.altitude / 100);
-    const altVal = Math.round(altC.value);
-    const altType = altLabel(wp);
-    const geoTypes: WpAction[] = [WpAction.Waypoint, WpAction.PosholdUnlim, WpAction.PosholdTime, WpAction.SetPoi, WpAction.Land];
-    const typeOptions = geoTypes.map(v => `<option value="${v}" ${v === wp.action ? 'selected' : ''}>${$t(WP_ACTION_KEYS[v])}</option>`).join('');
-
-    let html = `<div class="wp-editor-popup ctl-flight">`;
-    html += `<div class="wpe-header">${$t('missionLayer.wpHeader', { values: { number: displayNum } })} <span class="wpe-type-name">${$t(WP_ACTION_KEYS[wp.action])}</span></div>`;
-    html += `<div class="wpe-row"><label>${$t('missionLayer.type')}</label><select data-field="action">${typeOptions}</select></div>`;
-    html += `<div class="wpe-row"><label>${$t('missionLayer.alt')}</label>${numInputHtml('altitude', altVal, 1, undefined, undefined, undefined, altC.unit)}<button data-field="altToggle" class="wpe-toggle">${altType}</button></div>`;
-
-    const latDeg = toDeg(wp.lat).toFixed(7);
-    const lonDeg = toDeg(wp.lon).toFixed(7);
-    html += `<div class="wpe-row"><label>${$t('missionLayer.lat')}</label><input type="text" data-field="lat" value="${latDeg}" class="wpe-coord-input"/></div>`;
-    html += `<div class="wpe-row"><label>${$t('missionLayer.lon')}</label><input type="text" data-field="lon" value="${lonDeg}" class="wpe-coord-input"/></div>`;
-
-    if (wp.action === WpAction.Waypoint || wp.action === WpAction.Land) {
-      const spd = spdDisp(wp.p1);
-      html += `<div class="wpe-row"><label>${$t('missionLayer.speed')}</label>${numInputHtml('p1', Math.round(spd.value * 10) / 10, 1, 0, undefined, undefined, spd.unit, 1)}</div>`;
-    }
-    if (wp.action === WpAction.PosholdTime) {
-      html += `<div class="wpe-row"><label>${$t('missionLayer.hold')}</label>${numInputHtml('p1', wp.p1, 1, 0, undefined, undefined, $t('missionLayer.sec'))}</div>`;
-    }
-
-    if (wp.action === WpAction.Waypoint || wp.action === WpAction.PosholdUnlim ||
-        wp.action === WpAction.PosholdTime || wp.action === WpAction.Land) {
-      const ua1 = (wp.p3 >> 1) & 1; const ua2 = (wp.p3 >> 2) & 1;
-      const ua3 = (wp.p3 >> 3) & 1; const ua4 = (wp.p3 >> 4) & 1;
-      html += `<div class="wpe-row wpe-ua-row"><label>${$t('missionLayer.actions')}</label>`;
-      html += `<button data-field="ua" data-ua-bit="1" class="wpe-ua-btn ${ua1 ? 'active' : ''}">UA1</button>`;
-      html += `<button data-field="ua" data-ua-bit="2" class="wpe-ua-btn ${ua2 ? 'active' : ''}">UA2</button>`;
-      html += `<button data-field="ua" data-ua-bit="3" class="wpe-ua-btn ${ua3 ? 'active' : ''}">UA3</button>`;
-      html += `<button data-field="ua" data-ua-bit="4" class="wpe-ua-btn ${ua4 ? 'active' : ''}">UA4</button>`;
-      html += `</div>`;
-    }
-
-    for (const mod of modifiers) {
-      const mi = mod.idx;
-      html += `<div class="wpe-mod-section">`;
-      html += `<div class="wpe-mod-header">${$t(WP_ACTION_KEYS[mod.wp.action])}<button data-action="removeMod" data-mod-idx="${mi}" class="wpe-mod-remove" title="${$t('missionLayer.removeModifier')}">${REMOVE_ICON_HTML}</button></div>`;
-      if (mod.wp.action === WpAction.Rth) {
-        html += `<div class="wpe-row"><label>${$t('missionLayer.landField')}</label><button data-field="rthLand" data-mod-idx="${mi}" class="wpe-toggle">${mod.wp.p1 ? $t('missionLayer.yes') : $t('missionLayer.no')}</button></div>`;
-      }
-      if (mod.wp.action === WpAction.Jump) {
-        html += `<div class="wpe-row"><label>${$t('missionLayer.toWp')}</label>${numInputHtml('mod-p1', jumpTargetDisplayNum(currentMission.waypoints, mod.wp.p1), 1, 1, undefined, mi)}</div>`;
-        html += `<div class="wpe-row"><label>${$t('mission.repeat')}</label>${numInputHtml('mod-p2', mod.wp.p2, 1, -1, undefined, mi, mod.wp.p2 === -1 ? '∞' : '')}</div>`;
-      }
-      if (mod.wp.action === WpAction.SetHead) {
-        html += `<div class="wpe-row"><label>${$t('missionLayer.headingField')}</label>${numInputHtml('mod-p1', mod.wp.p1, 1, -1, 359, mi, mod.wp.p1 === -1 ? $t('missionLayer.free') : '°')}</div>`;
-      }
-      html += `</div>`;
-    }
-
-    // Fly-by-Home child section: edited nested under its parent (a real, numbered WP
-    // with flag 0x48 routed via home — sub-type + altitude + the type's params, no coords).
-    if (fbhChild) {
-      const f = fbhChild.wp;
-      const fAltC = altDisp(f.altitude / 100);
-      const fAltVal = Math.round(fAltC.value);
-      const fAltType = altLabel(f);
-      const fbhTypes: WpAction[] = [WpAction.Waypoint, WpAction.PosholdTime, WpAction.Land];
-      const fbhTypeOptions = fbhTypes.map(v => `<option value="${v}" ${v === f.action ? 'selected' : ''}>${$t(WP_ACTION_KEYS[v])}</option>`).join('');
-      html += `<div class="wpe-mod-section wpe-fbh-section">`;
-      html += `<div class="wpe-mod-header">${$t('mission.flagFbh')} (${$t('missionLayer.wpHeader', { values: { number: fbhChild.num } })})<button data-action="removeFbh" class="wpe-mod-remove" title="${$t('missionLayer.removeWp')}">${REMOVE_ICON_HTML}</button></div>`;
-      html += `<div class="wpe-row"><label>${$t('missionLayer.type')}</label><select data-field="fbh-action">${fbhTypeOptions}</select></div>`;
-      html += `<div class="wpe-row"><label>${$t('missionLayer.alt')}</label>${numInputHtml('fbh-altitude', fAltVal, 1, undefined, undefined, undefined, fAltC.unit)}<button data-field="fbh-altToggle" class="wpe-toggle">${fAltType}</button></div>`;
-      if (f.action === WpAction.Waypoint || f.action === WpAction.Land) {
-        const fSpd = spdDisp(f.p1);
-        html += `<div class="wpe-row"><label>${$t('missionLayer.speed')}</label>${numInputHtml('fbh-p1', Math.round(fSpd.value * 10) / 10, 1, 0, undefined, undefined, fSpd.unit, 1)}</div>`;
-      }
-      if (f.action === WpAction.PosholdTime) {
-        html += `<div class="wpe-row"><label>${$t('missionLayer.hold')}</label>${numInputHtml('fbh-p1', f.p1, 1, 0, undefined, undefined, $t('missionLayer.sec'))}</div>`;
-      }
-      const fua1 = (f.p3 >> 1) & 1; const fua2 = (f.p3 >> 2) & 1;
-      const fua3 = (f.p3 >> 3) & 1; const fua4 = (f.p3 >> 4) & 1;
-      html += `<div class="wpe-row wpe-ua-row"><label>${$t('missionLayer.actions')}</label>`;
-      html += `<button data-field="fbh-ua" data-ua-bit="1" class="wpe-ua-btn ${fua1 ? 'active' : ''}">UA1</button>`;
-      html += `<button data-field="fbh-ua" data-ua-bit="2" class="wpe-ua-btn ${fua2 ? 'active' : ''}">UA2</button>`;
-      html += `<button data-field="fbh-ua" data-ua-bit="3" class="wpe-ua-btn ${fua3 ? 'active' : ''}">UA3</button>`;
-      html += `<button data-field="fbh-ua" data-ua-bit="4" class="wpe-ua-btn ${fua4 ? 'active' : ''}">UA4</button>`;
-      html += `</div></div>`;
-    }
-
-    const atLimit = getTotalWpCount() >= MAX_WAYPOINTS;
-    html += `<div class="wpe-add-mod"><select data-field="addModType" ${atLimit ? 'disabled' : ''}>`;
-    html += `<option value="">${atLimit ? $t('missionLayer.maxWpReached') : $t('missionLayer.addModifier')}</option>`;
-    if (!atLimit) {
-      html += `<option value="${WpAction.SetHead}">${$t('missionLayer.modSetHead')}</option>`;
-      html += `<option value="${WpAction.Jump}">${$t('missionLayer.modJump')}</option>`;
-      html += `<option value="${WpAction.Rth}">${$t('missionLayer.modRth')}</option>`;
-      // FBH only on flight-path WP types, and only one per parent.
-      if (!fbhChild && isFlightPathWp(wp.action) && !isFlyByHome(wp)) {
-        html += `<option value="fbh">${$t('missionLayer.modFbh')}</option>`;
-      }
-    }
-    html += `</select></div>`;
-
-    const others = Array.from({ length: get(missionCount) }, (_, k) => k + 1).filter((n) => n !== get(activeMissionIndex));
-    if (withMove && others.length) {
-      html += `<div class="wpe-row"><select data-field="moveTo"><option value="">${$t('mission.moveToMission')}</option>`;
-      html += others.map((n) => `<option value="${n}">${$t('mission.missionN', { values: { index: n } })}</option>`).join('');
-      html += `</select><button data-action="moveTo" class="wpe-toggle">${$t('mission.moveWp')}</button></div>`;
-    }
-
-    html += `<div class="wpe-actions">`;
-    html += `<button data-action="moveUp" ${canMoveInavGroup(currentMission.waypoints, idx, -1) ? '' : 'disabled'} title="${$t('missionLayer.moveUp')}">▲</button>`;
-    html += `<button data-action="moveDown" ${canMoveInavGroup(currentMission.waypoints, idx, 1) ? '' : 'disabled'} title="${$t('missionLayer.moveDown')}">▼</button>`;
-    html += `<button data-action="remove" class="wpe-remove" title="${$t('missionLayer.removeWp')}">${REMOVE_ICON_HTML}</button>`;
-    html += `</div></div>`;
-    return html;
-  }
-
-  function attachEditorEvents(popup: L.Popup, wp: Waypoint, idx: number,
-    modifiers: { wp: Waypoint; idx: number }[],
-    fbhChild: { wp: Waypoint; idx: number; num: number } | null = null) {
-    const el = popup.getElement();
-    if (!el) return;
-
-    // The handlers outlive the render that wired them — a stepper change does not rewrite the DOM — so
-    // they take the waypoint as it is now, not as it was then.
-    const live = (i: number, then: Waypoint): Waypoint => currentMission.waypoints[i] ?? then;
-
-    const typeSelect = el.querySelector('select[data-field="action"]') as HTMLSelectElement | null;
-    typeSelect?.addEventListener('change', () => {
-      const newAction = Number(typeSelect.value) as WpAction;
-      const updated = { ...live(idx, wp), action: newAction };
-      if (newAction === WpAction.PosholdTime) { updated.p1 = get(settings).defaultPhTimeSec; updated.p2 = 0; }
-      else { updated.p1 = 0; updated.p2 = 0; }
-      missionUpdateWp(idx, updated);
-    });
-
-    const altInput = el.querySelector('input[data-field="altitude"]') as HTMLInputElement | null;
-    altInput?.addEventListener('change', () => {
-      const m = toAltitudeM(Number(altInput.value), iface().altitudeUnit);
-      missionUpdateWp(idx, { ...live(idx, wp), altitude: altFromM(m) });
-    });
-
-    const altToggle = el.querySelector('button[data-field="altToggle"]') as HTMLButtonElement | null;
-    altToggle?.addEventListener('click', async () => {
-      const step = await altModeStep(live(idx, wp));
-      if (step) missionUpdateWp(idx, { ...live(idx, wp), ...step });
-    });
-    flagAltToggle(altToggle, wp);
-
-    const p1Input = el.querySelector('input[data-field="p1"]') as HTMLInputElement | null;
-    p1Input?.addEventListener('change', () => {
-      // Waypoint/Land p1 is speed (display unit → cm/s); otherwise raw (e.g. hold seconds)
-      const isSpeed = wp.action === WpAction.Waypoint || wp.action === WpAction.Land;
-      const p1 = isSpeed
-        ? Math.round(toSpeedMs(Number(p1Input.value), iface().speedUnit) * 100)
-        : Number(p1Input.value);
-      missionUpdateWp(idx, { ...live(idx, wp), p1 });
-    });
-
-    const latInput = el.querySelector('input[data-field="lat"]') as HTMLInputElement | null;
-    const lonInput = el.querySelector('input[data-field="lon"]') as HTMLInputElement | null;
-    function applyCoordChange() {
-      const newLat = parseDegreesField(latInput?.value ?? '', 90);
-      const newLon = parseDegreesField(lonInput?.value ?? '', 180);
-      if (isNaN(newLat) || isNaN(newLon)) return;
-      missionUpdateWp(idx, { ...live(idx, wp), lat: fromDeg(newLat), lon: fromDeg(newLon) });
-      map.panTo(L.latLng(newLat, newLon));
-    }
-    latInput?.addEventListener('change', applyCoordChange);
-    lonInput?.addEventListener('change', applyCoordChange);
-
-    el.querySelectorAll('button[data-field="ua"]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const bit = Number((btn as HTMLElement).dataset.uaBit);
-        missionUpdateWp(idx, { ...live(idx, wp), p3: live(idx, wp).p3 ^ (1 << bit) });
-      });
-    });
-
-    for (const mod of modifiers) {
-      const mi = mod.idx;
-      const rthBtn = el.querySelector(`button[data-field="rthLand"][data-mod-idx="${mi}"]`) as HTMLButtonElement | null;
-      rthBtn?.addEventListener('click', () => { missionUpdateWp(mi, { ...live(mi, mod.wp), p1: live(mi, mod.wp).p1 ? 0 : 1 }); });
-      const modP1 = el.querySelector(`input[data-field="mod-p1"][data-mod-idx="${mi}"]`) as HTMLInputElement | null;
-      modP1?.addEventListener('change', () => {
-        const value = Number(modP1.value);
-        const wp = live(mi, mod.wp);
-        if (wp.action !== WpAction.Jump) { missionUpdateWp(mi, { ...wp, p1: value }); return; }
-        const p1 = jumpTargetFromDisplayNum(currentMission.waypoints, value);
-        if (p1) missionUpdateWp(mi, { ...wp, p1 });
-        else modP1.value = String(jumpTargetDisplayNum(currentMission.waypoints, wp.p1));
-      });
-      const modP2 = el.querySelector(`input[data-field="mod-p2"][data-mod-idx="${mi}"]`) as HTMLInputElement | null;
-      modP2?.addEventListener('change', () => { missionUpdateWp(mi, { ...live(mi, mod.wp), p2: Number(modP2.value) }); });
-      const rmBtn = el.querySelector(`button[data-action="removeMod"][data-mod-idx="${mi}"]`) as HTMLButtonElement | null;
-      rmBtn?.addEventListener('click', () => { missionRemoveWp(mi); });
-    }
-
-    if (fbhChild) {
-      const fi = fbhChild.idx;
-      const fwp = fbhChild.wp;
-      const fActionSel = el.querySelector('select[data-field="fbh-action"]') as HTMLSelectElement | null;
-      fActionSel?.addEventListener('change', () => {
-        const newAction = Number(fActionSel.value) as WpAction;
-        const updated = { ...live(fi, fwp), action: newAction };
-        if (newAction === WpAction.PosholdTime) { updated.p1 = get(settings).defaultPhTimeSec; updated.p2 = 0; }
-        else { updated.p1 = 0; updated.p2 = 0; }
-        missionUpdateWp(fi, updated);
-      });
-      const fAltInput = el.querySelector('input[data-field="fbh-altitude"]') as HTMLInputElement | null;
-      fAltInput?.addEventListener('change', () => {
-        const m = toAltitudeM(Number(fAltInput.value), iface().altitudeUnit);
-        missionUpdateWp(fi, { ...live(fi, fwp), altitude: altFromM(m) });
-      });
-      const fAltToggle = el.querySelector('button[data-field="fbh-altToggle"]') as HTMLButtonElement | null;
-      fAltToggle?.addEventListener('click', async () => {
-        const step = await altModeStep(live(fi, fwp));
-        if (step) missionUpdateWp(fi, { ...live(fi, fwp), ...step });
-      });
-      flagAltToggle(fAltToggle, fwp);
-      const fP1Input = el.querySelector('input[data-field="fbh-p1"]') as HTMLInputElement | null;
-      fP1Input?.addEventListener('change', () => {
-        const isSpeed = fwp.action === WpAction.Waypoint || fwp.action === WpAction.Land;
-        const p1 = isSpeed
-          ? Math.round(toSpeedMs(Number(fP1Input.value), iface().speedUnit) * 100)
-          : Number(fP1Input.value);
-        missionUpdateWp(fi, { ...live(fi, fwp), p1 });
-      });
-      el.querySelectorAll('button[data-field="fbh-ua"]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const bit = Number((btn as HTMLElement).dataset.uaBit);
-          missionUpdateWp(fi, { ...live(fi, fwp), p3: live(fi, fwp).p3 ^ (1 << bit) });
-        });
-      });
-      const fRemove = el.querySelector('button[data-action="removeFbh"]') as HTMLButtonElement | null;
-      fRemove?.addEventListener('click', () => { missionRemoveWp(fi); });
-    }
-
-    const addModSelect = el.querySelector('select[data-field="addModType"]') as HTMLSelectElement | null;
-    addModSelect?.addEventListener('change', () => {
-      if (getTotalWpCount() >= MAX_WAYPOINTS) { addModSelect.value = ''; return; }
-      const insertIdx = modifiers.length > 0 ? modifiers[modifiers.length - 1].idx + 1 : idx + 1;
-
-      // Fly-by-Home: insert a real WAYPOINT at the home/launch point with flag 0x48.
-      if (addModSelect.value === 'fbh') {
-        const lp = currentStartRef;
-        const lat = lp ? fromDeg(lp.lat) : 0;
-        const lon = lp ? fromDeg(lp.lng) : 0;
-        const alt = altFromM(get(settings).defaultWpAltitudeM);
-        beginUndoGroup();
-        (async () => {
-          const m2 = await missionInsertWp(insertIdx, WpAction.Waypoint, lat, lon, alt);
-          const cur = m2.waypoints[insertIdx];
-          if (cur) await missionUpdateWp(insertIdx, { ...cur, flag: WP_FLAG_FBH });
-          endUndoGroup();
-          selectWpSingle(idx); // keep the parent selected so its popup (with the FBH section) stays open
-        })();
-        return;
-      }
-
-      const modAction = Number(addModSelect.value) as WpAction;
-      if (!modAction) return;
-      let p1 = 0, p2 = 0;
-      if (modAction === WpAction.SetHead) p1 = -1;
-      else if (modAction === WpAction.Jump) { p1 = 1; p2 = 1; }
-      missionInsertWp(insertIdx, modAction, 0, 0, 0, p1, p2);
-    });
-
-    const moveTo = el.querySelector('select[data-field="moveTo"]') as HTMLSelectElement | null;
-    el.querySelector('button[data-action="moveTo"]')?.addEventListener('click', (e) => {
-      if (!moveTo?.value) return;
-      (e.currentTarget as HTMLButtonElement).disabled = true;
-      void moveWaypointToMission(idx, Number(moveTo.value));
-    });
-
-    el.querySelector('button[data-action="moveUp"]')?.addEventListener('click', () => { void moveWpGroup(idx, -1); });
-    el.querySelector('button[data-action="moveDown"]')?.addEventListener('click', () => { void moveWpGroup(idx, 1); });
-    el.querySelector('button[data-action="remove"]')?.addEventListener('click', () => {
-      // WP + its attached modifiers = a single undo step.
-      beginUndoGroup();
-      for (let k = modifiers.length - 1; k >= 0; k--) missionRemoveWp(modifiers[k].idx);
-      missionRemoveWp(idx);
-      endUndoGroup();
-      // Clear BOTH the primary index and the multi-select set — otherwise the stale set entry would
-      // re-highlight whichever WP shifts into this index (and a next click would start multi-select).
-      clearWpSelection();
-    });
-
-    el.querySelectorAll('input, select, button').forEach(input => {
-      L.DomEvent.disableClickPropagation(input as HTMLElement);
-    });
   }
 
   /** The pattern generator and a running transfer leave the mission visible but not editable (no drag / popup /
@@ -640,14 +301,18 @@
         }
 
         if (popupOn && primaryForPopup && !greyed) {
-          renderEditorPopup(
-            map, popupState, popupOwner, latLng,
-            buildEditorHtml(wp, i, m.waypoints.length, dn, modifiers, fbhChild, editing),
-            (popup) => attachEditorEvents(popup, wp, i, modifiers, fbhChild),
+          const moveTargets = editing
+            ? Array.from({ length: get(missionCount) }, (_, k) => k + 1).filter((n) => n !== get(activeMissionIndex))
+            : [];
+          renderEditorView(
+            map, popupState, popupOwner, latLng, InavWpEditor,
             {
-              // autoPan off: Leaflet's default only fits the popup into the map *container*,
-              // ignoring the panels/widgets overlapping the edges — which dumps the WP at the
-              // edge (worse at higher UI scale). We pan it into the visible area ourselves.
+              wp, idx: i, displayNum: dn, modifiers, fbhChild, waypoints: m.waypoints, units: iface(),
+              atLimit: getTotalWpCount() >= MAX_WAYPOINTS, moveTargets, startRef: startRefNow, onCoordMoved: panToCoord,
+            },
+            {
+              // Leaflet's autoPan only fits the popup into the map container, which spans the full window under
+              // the panels: centred in the visible area ourselves, on creation only.
               popupOptions: { autoPan: false },
               onCreate: (_popup, ll) => panToEditorTarget(map, ll),
             },

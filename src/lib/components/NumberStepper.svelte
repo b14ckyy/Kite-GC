@@ -4,25 +4,9 @@
 -->
 
 <script lang="ts">
-  /**
-   * NumberStepper.svelte
-   * 
-   * Reusable stepper control with +/- buttons and a styled number input.
-   * Uses the project's dark theme and follows the established stepper pattern.
-   * 
-   * Usage:
-   *   <NumberStepper bind:value={myVar} min={0} max={500} step={5} />
-   * 
-   * Two-way binding via bind:value, or use onchange for imperative handling.
-   *
-   * Mouse wheel: once the field has focus (one click into it), the wheel over the control steps the
-   * value — up increases, down decreases — and the page does not scroll. Without focus the wheel is
-   * left alone, so scrolling a panel never edits a field by accident. Fast turning accelerates: more
-   * than 4 notches within a second step 2×, more than 8 step 4× (Marc, 2026-09-14).
-   *
-   * This component is the ONE stepper of the app — the mission editor popups mount it too
-   * (`helpers/missionEditorPopup.svelte.ts`), so a look or behaviour change here lands everywhere.
-   */
+  // The ONE stepper of the app (panels, and the map's waypoint editors through mission/WpEditorStepper.svelte):
+  // a look or behaviour change lands everywhere. The wheel steps only while the field has focus, so scrolling
+  // a panel never edits a value; fast turning accelerates (more than 4 notches a second 2x, more than 8 4x).
   let {
     value = $bindable(0),
     min = -Infinity as number,

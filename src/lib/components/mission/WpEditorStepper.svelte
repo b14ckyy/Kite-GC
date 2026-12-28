@@ -11,8 +11,9 @@
 
   type Props = {
     value: number; min?: number; max?: number; step?: number; unit?: string; decimals?: number;
-    /** A typed value as the input holds it (unclamped, empty = 0), a ± / wheel step as stepped. */
-    oncommit: (value: number) => void;
+    /** A typed value as the input holds it (unclamped, empty = 0), a ± / wheel step as stepped. False refuses
+     *  it: the field shows `value` again. */
+    oncommit: (value: number) => void | false;
   };
   let { value, min = -Infinity, max = Infinity, step = 1, unit = '', decimals, oncommit }: Props = $props();
 
@@ -28,7 +29,7 @@
   });
 
   function onchange(e: Event) {
-    oncommit(e.target instanceof HTMLInputElement ? Number(e.target.value) : mirror);
+    if (oncommit(e.target instanceof HTMLInputElement ? Number(e.target.value) : mirror) === false) mirror = value;
   }
 </script>
 
