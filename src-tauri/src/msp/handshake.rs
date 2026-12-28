@@ -21,6 +21,22 @@ pub struct HomeFix {
     pub alt: f64,
 }
 
+/// `MSP_WP #0` reply to INAV's home. Raw-parsed: its action byte is no nav action (not `decode_wp`);
+/// lat == lon == 0 or a short reply = no home.
+pub fn parse_home(p: &[u8]) -> Option<HomeFix> {
+    if p.len() < 14 {
+        return None;
+    }
+    let lat_e7 = i32::from_le_bytes([p[2], p[3], p[4], p[5]]);
+    let lon_e7 = i32::from_le_bytes([p[6], p[7], p[8], p[9]]);
+    let alt_cm = i32::from_le_bytes([p[10], p[11], p[12], p[13]]);
+    (lat_e7 != 0 || lon_e7 != 0).then(|| HomeFix {
+        lat: lat_e7 as f64 / 1e7,
+        lon: lon_e7 as f64 / 1e7,
+        alt: alt_cm as f64 / 100.0,
+    })
+}
+
 /// Result of a successful INAV handshake.
 pub struct MspHandshake {
     pub fc_info: FcInfo,
@@ -165,25 +181,14 @@ pub fn run(transport: &mut dyn Transport, attempts: u32) -> Result<MspHandshake,
         Err(e) => log::debug!("MSP_BLACKBOX_CONFIG not answered: {}", e),
     }
 
-    // 7) Home: MSP_WP #0 is INAV's RTH home (deg·1e7) — read once so a mid-flight connect recovers it.
-    //    Raw-parsed (its action byte is no nav action, so not decode_wp); lat == lon == 0 = no home yet.
+    // 7) Home, read once so a mid-flight connect recovers it.
     let mut home = None;
     match request(transport, MSP_WP, &[0], attempts) {
         Ok(resp) if resp.payload.len() >= 14 => {
-            let p = &resp.payload;
-            let lat_e7 = i32::from_le_bytes([p[2], p[3], p[4], p[5]]);
-            let lon_e7 = i32::from_le_bytes([p[6], p[7], p[8], p[9]]);
-            let alt_cm = i32::from_le_bytes([p[10], p[11], p[12], p[13]]);
-            if lat_e7 != 0 || lon_e7 != 0 {
-                let fix = HomeFix {
-                    lat: lat_e7 as f64 / 1e7,
-                    lon: lon_e7 as f64 / 1e7,
-                    alt: alt_cm as f64 / 100.0,
-                };
-                log::info!("Home from FC (MSP_WP 0): {:.7}, {:.7}", fix.lat, fix.lon);
-                home = Some(fix);
-            } else {
-                log::info!("MSP_WP(0): no home set on FC yet");
+            home = parse_home(&resp.payload);
+            match home {
+                Some(fix) => log::info!("Home from FC (MSP_WP 0): {:.7}, {:.7}", fix.lat, fix.lon),
+                None => log::info!("MSP_WP(0): no home set on FC yet"),
             }
         }
         Ok(_) => log::warn!("MSP_WP(0) home response too short"),

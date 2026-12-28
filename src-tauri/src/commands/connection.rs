@@ -32,10 +32,25 @@ const DISCONNECT_TXN_WAIT: std::time::Duration = std::time::Duration::from_secs(
 /// Home position pushed to the frontend (event `home-position`). Same shape/name regardless of
 /// protocol so MAVLink (HOME_POSITION) can emit it identically later.
 #[derive(serde::Serialize, Clone)]
-struct HomeEvent {
+pub struct HomeEvent {
     lat: f64,
     lon: f64,
     alt: f64,
+}
+
+/// INAV's home read again (`MSP_WP 0`), `None` while the FC has none. For a link where it is not pushed.
+#[tauri::command]
+pub async fn inav_home_query(app: AppHandle) -> Result<Option<HomeEvent>, String> {
+    crate::state::with_msp_blocking(&app, |_, msp| {
+        let reply = msp.msp_request(crate::msp::MSP_WP, &[0])?;
+        let home = crate::msp::handshake::parse_home(&reply);
+        if let Some(fix) = home {
+            log::info!("Home from FC (MSP_WP 0): {:.7}, {:.7}", fix.lat, fix.lon);
+            crate::link_status::on_home(fix.lat, fix.lon);
+        }
+        Ok(home.map(|fix| HomeEvent { lat: fix.lat, lon: fix.lon, alt: fix.alt }))
+    })
+    .await
 }
 
 /// What `connect` hands back: the registry ids of the new link / its primary vehicle plus the
