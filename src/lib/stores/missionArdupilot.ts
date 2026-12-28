@@ -388,12 +388,12 @@ export function arduMoveWp(from: number, to: number): void {
   });
 }
 
-/** Translate the located waypoints among `indices` by a 1e7-degree delta — a group drag on the map or
- *  a whole-mission move (Ctrl+A, then drag). One undo step. */
+/** Translate the items among `indices` that carry a coordinate, ROI-style points included, by a 1e7-degree
+ *  delta: a group drag (Ctrl+A, then drag = the whole mission). One undo step. */
 export function arduTranslateWps(indices: ReadonlySet<number>, dLat1e7: number, dLon1e7: number): void {
   if (indices.size === 0 || (dLat1e7 === 0 && dLon1e7 === 0)) return;
   arduRecordUndo();
-  arduMission.update(wps => translateWaypoints(wps, dLat1e7, dLon1e7, indices));
+  arduMission.update(wps => translateWaypoints(wps, dLat1e7, dLon1e7, indices, true));
 }
 
 /** Move a whole group (a location command + its trailing modifiers) so that it lands where the group
