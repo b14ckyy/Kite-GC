@@ -103,7 +103,8 @@ view.
 The last two rows appear while a flight controller that has them is connected.
 
 **On the 3D map** airspaces are drawn as volumes from floor to ceiling, within about 10 km of the
-aircraft; with the free camera, around the point you look at, and further out as you zoom out. The
+aircraft; with the free camera, from the point under the camera out past the point you look at, and
+further out as you zoom out. The
 airspace you are inside is drawn as well, unless it is very large.
 Obstacles become columns as high as the obstacle: orange for a published height, yellow for an
 estimated one.

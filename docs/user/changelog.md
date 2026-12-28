@@ -31,6 +31,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Improved**
 
+    - **3D map: airspaces, obstacles and airfields stay through a turn** — with a free camera their range window sits
+      under the camera instead of at the point it looks at, so turning in place no longer rebuilds them a moment later. [#PRNUM]
     - **INAV: move several waypoints at once** — Ctrl+drag on the 2D map draws a selection box, and dragging one
       selected marker moves the whole selection, as on ArduPilot / PX4. A click on a leg opens the new waypoint's editor. [#500]
     - **The waypoint editor on the map stays put** — changing a waypoint's coordinates moves the map under the
