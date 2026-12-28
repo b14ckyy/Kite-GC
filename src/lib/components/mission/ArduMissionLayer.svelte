@@ -22,7 +22,7 @@
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduVehicleClass,
     arduSelectWpSingle, arduToggleWpSelection, arduClearWpSelection,
     arduUpdateWp, arduRemoveWp, arduAddWp, arduRecordUndo, arduTranslateWps,
-    groupArduMission, groupEndIndex, type ArduGroup,
+    groupArduMission, groupEndIndex, moveArduGroup, type ArduGroup,
     MAV_CMD_NAV_WAYPOINT,
     MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
     type ArduWaypoint, type MavFrame, arduTempEditWp, arduWpListPick,
@@ -268,22 +268,15 @@
   }
 
   function moveGroup(group: ArduGroup, dir: -1 | 1) {
-    const groups = groupArduMission(get(arduMission));
+    const wps = get(arduMission);
+    const groups = groupArduMission(wps);
     const gi = groups.findIndex(g => g.anchorIdx === group.anchorIdx);
-    const target = gi + dir;
-    if (gi < 0 || target < 0 || target >= groups.length) return;
-    const order = [...groups];
-    const [moved] = order.splice(gi, 1);
-    order.splice(target, 0, moved);
-    const flat: ArduWaypoint[] = [];
-    let newAnchor = -1;
-    for (const g of order) {
-      if (g === moved) newAnchor = flat.length;
-      if (g.anchor) flat.push(g.anchor);
-      for (const m of g.modifiers) flat.push(m.wp);
-    }
-    arduMission.set(flat);
-    reselect(newAnchor);
+    if (gi < 0 || gi + dir < 0 || gi + dir >= groups.length) return;
+    const next = moveArduGroup(wps, gi, dir < 0 ? gi - 1 : gi + 2);
+    if (next === wps) return;
+    const anchor = groups[gi].anchor;
+    arduMission.set(next);
+    reselect(anchor ? next.indexOf(anchor) : -1);
   }
 
   /** Re-point the editor after a structural edit; a view-mode edit follows it. */
