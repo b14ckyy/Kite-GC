@@ -4,6 +4,7 @@
 -->
 
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   // Modal dialog of the panel kit: fixed title, scrolling body, button row outside the scroller.
   // Declare it outside a PanelShell (or move it with helpers/outOfPanel): a blurred ancestor traps `fixed`.
   import { onMount, type Snippet } from 'svelte';
@@ -79,6 +80,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div
   class="kdlg-backdrop"
+  use:modalLayer
   style:z-index={zIndex}
   use:escape={onclose}
   onpointerdown={(e) => (downOnBackdrop = e.target === e.currentTarget)}

@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
   import { escapeKey } from '$lib/actions/escapeKey';
 
@@ -35,7 +36,7 @@
 {#if open}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="dialog-backdrop" use:escapeKey={() => close(null)}>
+  <div class="dialog-backdrop" use:escapeKey={() => close(null)} use:modalLayer>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="dialog-box" onclick={(e) => e.stopPropagation()}>

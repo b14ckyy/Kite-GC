@@ -6,6 +6,7 @@
 <!-- Asks what happens to the planner's mission when the autopilot system changes. Mounted at page level:
      a connect to another system has to ask with every panel closed. -->
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { get } from 'svelte/store';
   import { t } from 'svelte-i18n';
   import {
@@ -29,7 +30,7 @@
 
 {#if $pendingSystemSwitch}
   {@const req = $pendingSystemSwitch}
-  <div class="switch-overlay">
+  <div class="switch-overlay" use:modalLayer>
     <div class="switch-dialog">
       <div class="switch-title">{$t('mission.systemSwitchTitle')}</div>
       {#if req.trigger === 'connection'}

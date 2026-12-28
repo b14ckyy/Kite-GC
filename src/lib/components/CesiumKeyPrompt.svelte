@@ -4,6 +4,7 @@
 -->
 
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   // Asks for a Cesium Ion token: on entering the 3D view without one, and when Cesium ion refused the
   // stored one (`rejected`). Without a working token the 3D view runs on the ellipsoid.
   import { t } from 'svelte-i18n';
@@ -37,7 +38,7 @@
 </script>
 
 {#if open}
-  <div class="dialog-backdrop">
+  <div class="dialog-backdrop" use:modalLayer>
     <div class="dialog-box">
       <div class="dialog-title">{$t(rejected ? 'cesiumKey.rejectedTitle' : 'cesiumKey.title')}</div>
       <p class="ck-text">{$t(rejected ? 'cesiumKey.rejectedBody' : 'cesiumKey.body')}</p>

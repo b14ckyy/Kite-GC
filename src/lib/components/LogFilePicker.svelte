@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   // Picker behind the mobile "Share log file" button: the Android log folder is app-private, so the share
   // sheet is the only way out, and the needed file is often yesterday's. One finger-sized row per
   // day-file, newest first; the list scrolls inside a 60vh cap so it fits a 5.5" landscape phone.
@@ -57,7 +58,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div class="dialog-backdrop" onclick={onClose} onkeydown={onKeydown}>
+<div class="dialog-backdrop" use:modalLayer onclick={onClose} onkeydown={onKeydown}>
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div class="dialog-box" role="dialog" aria-modal="true" aria-labelledby="log-picker-title" tabindex="-1" bind:this={box} onclick={(e) => e.stopPropagation()}>
     <div class="dialog-title" id="log-picker-title">{$t('settings.logPickerTitle')}</div>

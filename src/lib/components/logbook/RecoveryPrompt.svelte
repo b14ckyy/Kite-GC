@@ -21,6 +21,7 @@
 </script>
 
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
   import { formatDurationSec } from '$lib/stores/flightlog';
 
@@ -64,7 +65,7 @@
 
 {#if open && info}
   <!-- Modal: no backdrop/Escape dismiss — an explicit choice is required. -->
-  <div class="dialog-backdrop">
+  <div class="dialog-backdrop" use:modalLayer>
     <div class="dialog-box">
       <div class="dialog-title">{reason === 'lost' ? $t('recovery.titleLost') : $t('recovery.title')}</div>
       <div class="rec-note">{reason === 'lost' ? $t('recovery.introLost') : $t('recovery.intro')}</div>

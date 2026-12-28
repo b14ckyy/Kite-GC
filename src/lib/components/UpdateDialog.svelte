@@ -7,6 +7,7 @@
      later, open the release page, or "Update and Restart" (installs in place, then relaunches). Mobile
      cannot install: a store installation links to its listing, an Android APK to the release page. -->
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
   import { marked } from 'marked';
   import DOMPurify from 'dompurify';
@@ -61,7 +62,7 @@
 
 {#if info}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="dialog-backdrop" onclick={dismiss} onkeydown={onKeydown}>
+  <div class="dialog-backdrop" use:modalLayer onclick={dismiss} onkeydown={onKeydown}>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="dialog-box" onclick={(e) => e.stopPropagation()}>

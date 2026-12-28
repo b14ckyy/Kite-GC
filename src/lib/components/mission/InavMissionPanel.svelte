@@ -45,6 +45,7 @@
   import { connection, hasMsp } from '$lib/stores/connection';
   import { telemetry, type TelemetryData } from '$lib/stores/telemetry';
   import { inavUploadLockKey } from '$lib/helpers/telemetry';
+  import { modalOpen } from '$lib/actions/modalLayer';
   import { get } from 'svelte/store';
   import { settings } from '$lib/stores/settings';
   import type { InterfaceSettings } from '$lib/stores/settings';
@@ -90,10 +91,10 @@
 
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubTelem(); unsubMissionIdx(); unsubMissionCount(); unsubCanUndo(); unsubCanRedo(); });
 
-  // Keyboard: Ctrl+Z = undo, Ctrl+Y / Ctrl+Shift+Z = redo. Edit-mode only and
-  // not while a text field is focused (so native input undo keeps working).
+  // Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo: edit mode, not over a dialog, not in a text field (its own undo
+  // keeps working).
   function onKeydown(e: KeyboardEvent) {
-    if (!currentEditing || showPatternPanel) return;
+    if (!currentEditing || showPatternPanel || modalOpen()) return;
     if (!(e.ctrlKey || e.metaKey)) return;
     const tgt = e.target as HTMLElement | null;
     const tag = tgt?.tagName;
