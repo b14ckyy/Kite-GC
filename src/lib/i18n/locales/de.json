@@ -589,6 +589,7 @@
     "downloading": "Wird heruntergeladen… {pct}%",
     "installing": "Wird installiert…",
     "failed": "Update fehlgeschlagen: {error}",
+    "noRestart": "Das Installationsprogramm hat die App nicht neu gestartet",
     "portableNote": "Portable-Version: die Programmdatei wird an Ort und Stelle ersetzt, dann startet Kite neu."
   },
   "airspace": {

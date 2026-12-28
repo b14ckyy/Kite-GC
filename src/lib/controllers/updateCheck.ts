@@ -8,6 +8,7 @@
 import { writable, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { t } from 'svelte-i18n';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { settings } from '$lib/stores/settings';
 import { APP_VERSION, APP_STORE_URL, PLAY_STORE_URL } from '$lib/buildInfo';
@@ -148,7 +149,7 @@ export async function installUpdate(): Promise<void> {
     await invoke('install_update', { tag: info.tag, version: info.version });
     // Only reached if the backend returned instead of restarting — treat like a failure so the user
     // is not left staring at a frozen dialog.
-    installState.set({ phase: 'failed', percent: null, error: 'The installer did not restart the app' });
+    installState.set({ phase: 'failed', percent: null, error: get(t)('update.noRestart') });
   } catch (e) {
     console.warn('[update] install failed:', e);
     installState.set({ phase: 'failed', percent: null, error: String(e) });
