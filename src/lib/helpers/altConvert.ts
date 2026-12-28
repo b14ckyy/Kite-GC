@@ -7,7 +7,7 @@
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { launchPoint, toDeg, fliesOverHome, ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL, type Waypoint } from '$lib/stores/mission';
-import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
+import { arduFrameRef, type ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { homePosition } from '$lib/stores/home';
 import { cmdHasLocation, cmdIsTakeoff } from './arduCommandCatalog';
 
@@ -50,10 +50,9 @@ export async function convertAltCm(wp: Waypoint, fromMode: number, toMode: numbe
 }
 
 /** INAV's altitude mode of a MAVLink frame; the terrain frame is above the ground at the item. */
-function frameAltMode(frame: number): number {
-  if (frame === 0 || frame === 5) return ALT_MODE_AMSL;
-  if (frame === 10 || frame === 11) return ALT_MODE_AGL;
-  return ALT_MODE_REL;
+export function frameAltMode(frame: number): number {
+  const ref = arduFrameRef(frame);
+  return ref === 'amsl' ? ALT_MODE_AMSL : ref === 'trn' ? ALT_MODE_AGL : ALT_MODE_REL;
 }
 
 /** REL reference of an ArduPilot / PX4 mission: the FC home or the replay's start, else the first item with

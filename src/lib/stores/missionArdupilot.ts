@@ -30,7 +30,29 @@ export const MAV_FRAME_GLOBAL_RELATIVE_ALT   = 3;   // relative to home
 export const MAV_FRAME_GLOBAL_TERRAIN_ALT    = 10;  // terrain-relative
 export const MAV_FRAME_MISSION               = 2;   // no position — pure action items (DO_* / CONDITION_*)
 
-export type MavFrame = 0 | 2 | 3 | 10;
+// A download keeps the frame the FC sent: PX4 answers with the INT twins 5 / 6; files may carry 11.
+export type MavFrame = 0 | 2 | 3 | 5 | 6 | 10 | 11;
+
+export type ArduFrameRef = 'rel' | 'amsl' | 'trn';
+
+/** Altitude reference of a frame, INT twins included. Any other frame counts as relative. */
+export function arduFrameRef(frame: number): ArduFrameRef {
+  if (frame === 0 || frame === 5) return 'amsl';
+  if (frame === 10 || frame === 11) return 'trn';
+  return 'rel';
+}
+
+const ARDU_FRAME_LABEL: Readonly<Record<ArduFrameRef, string>> = { rel: 'REL', amsl: 'AMSL', trn: 'TRN' };
+
+export const arduFrameLabel = (frame: number): string => ARDU_FRAME_LABEL[arduFrameRef(frame)];
+
+/** The next reference's frame: REL → AMSL → TRN → REL, PX4 without TRN (it refuses the terrain frame on
+ *  upload). Always an old number, also from a twin. */
+export function arduNextFrame(frame: number, px4: boolean): MavFrame {
+  const ref = arduFrameRef(frame);
+  if (ref === 'rel') return MAV_FRAME_GLOBAL;
+  return ref === 'amsl' && !px4 ? MAV_FRAME_GLOBAL_TERRAIN_ALT : MAV_FRAME_GLOBAL_RELATIVE_ALT;
+}
 
 // ── Types ─────────────────────────────────────────────────────────────
 

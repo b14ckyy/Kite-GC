@@ -760,6 +760,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **INAV over MAVLink showed wrong flight modes.** A fixed wing's Angle read as Loiter, its mission as an
       unknown mode. Over MSP/MAV the modes carry INAV's own names now; a multirotor's Angle and Horizon share
       one, "Angle / Horizon". [#503]
+    - **PX4: a mission read from the aircraft showed absolute altitudes as relative ones**, in the waypoint
+      list, on the map, in the 3D view and in the terrain analysis. They read as AMSL now. [#504]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
@@ -1416,3 +1418,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#502]: https://github.com/b14ckyy/Kite-GC/pull/502
 [#501]: https://github.com/b14ckyy/Kite-GC/pull/501
 [#503]: https://github.com/b14ckyy/Kite-GC/pull/503
+[#504]: https://github.com/b14ckyy/Kite-GC/pull/504

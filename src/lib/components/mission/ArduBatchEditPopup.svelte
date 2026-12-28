@@ -12,7 +12,7 @@
     arduMission, arduSelectedWpIndices, arduVehicleClass, arduUpdateWp, arduClearWpSelection,
     arduBeginUndoGroup, arduEndUndoGroup,
     groupArduMission, groupEndIndex,
-    MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
+    MAV_FRAME_GLOBAL_RELATIVE_ALT, arduFrameRef, arduFrameLabel, arduNextFrame,
     type ArduWaypoint, type MavFrame,
   } from '$lib/stores/missionArdupilot';
   import { arduBatchEdit, closeArduBatchEdit } from '$lib/stores/arduBatchEdit';
@@ -43,21 +43,10 @@
       .filter((x): x is { i: number; wp: ArduWaypoint } => !!x.wp),
   );
   const locWps = $derived(selWps.filter((x) => cmdHasLocation(x.wp.command)));
-  const frames = $derived(new Set(locWps.map((x) => x.wp.frame)));
-  const frameMixed = $derived(frames.size > 1);
-  const frameCommon = $derived(frames.size === 1 ? ([...frames][0] as MavFrame) : null);
-
-  function frameLabel(frame: MavFrame): string {
-    if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
-    if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) return 'TRN';
-    return 'REL';
-  }
-  function nextFrame(frame: MavFrame): MavFrame {
-    if (frame === MAV_FRAME_GLOBAL_RELATIVE_ALT) return MAV_FRAME_GLOBAL;
-    // PX4 refuses the terrain frame on upload.
-    if (frame === MAV_FRAME_GLOBAL) return firmware === 'px4' ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL_TERRAIN_ALT;
-    return MAV_FRAME_GLOBAL_RELATIVE_ALT;
-  }
+  // By reference: a PX4 download's twin (6) and a new item (3) are the same REL.
+  const frameRefs = $derived(new Set(locWps.map((x) => arduFrameRef(x.wp.frame))));
+  const frameMixed = $derived(frameRefs.size > 1);
+  const frameCommon = $derived(frameRefs.size === 1 ? locWps[0].wp.frame : null);
 
   // ── Editable field state (metres; NaN = "mixed/empty") ──────────────
   let altM = $state(NaN);
@@ -126,7 +115,7 @@
     try {
       const target: MavFrame = frameMixed
         ? MAV_FRAME_GLOBAL_RELATIVE_ALT
-        : nextFrame(frameCommon ?? MAV_FRAME_GLOBAL_RELATIVE_ALT);
+        : arduNextFrame(frameCommon ?? MAV_FRAME_GLOBAL_RELATIVE_ALT, firmware === 'px4');
       const wps = get(arduMission);
       const sel = locWps;
       const edits: { i: number; wp: ArduWaypoint }[] = [];
@@ -242,7 +231,7 @@
           disabled={frameMixed || busy}
         />
         <button class="bp-toggle" onclick={cycleFrame} disabled={busy} title={$t('batch.frameHint')}>
-          {frameMixed ? '---' : frameLabel(frameCommon ?? MAV_FRAME_GLOBAL_RELATIVE_ALT)}
+          {frameMixed ? '---' : arduFrameLabel(frameCommon ?? MAV_FRAME_GLOBAL_RELATIVE_ALT)}
         </button>
       </div>
       {#if frameMixed}
