@@ -9,7 +9,7 @@
   import {
     mission, selectedWpIndices, missionUpdateWp, WpAction, hasLocation,
     ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL, beginUndoGroup, endUndoGroup, type Waypoint,
-    missionCount, activeMissionIndex, moveSelectedWpsToMission,
+    missionCount, activeMissionIndex, moveSelectedWpsToMission, fliesOverHome,
   } from '$lib/stores/mission';
   import { batchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
@@ -138,7 +138,7 @@
       const from = wpMode(wp);
       const conv = from === target ? wp.altitude : await convertAltCm(wp, from, target);
       // Without a position (a closing fly-by-home) the ground is home's: AGL leaves with its number.
-      if (conv == null && from === ALT_MODE_AGL && (wp.lat !== 0 || wp.lon !== 0)) {
+      if (conv == null && from === ALT_MODE_AGL && !fliesOverHome(wp)) {
         return (await hasTerrain(wp)) ? 'start' : 'locked';
       }
       // Between REL and AMSL the number is kept without a ground reference: the operator sets the value.
