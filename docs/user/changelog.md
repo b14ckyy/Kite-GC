@@ -747,6 +747,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **INAV: a fly-by-home waypoint with an AGL altitude could be flown at the wrong height.** Its altitude
       was taken above the ground at the position stored with it; INAV flies it over home. It goes as height
       above home now. [#497]
+    - **Mission Manager opens tidy.** Every location was unfolded and every flight stack's missions were
+      listed. The locations open closed now, and the filter starts on the planner's flight stack. [#497]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
