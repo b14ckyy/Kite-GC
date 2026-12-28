@@ -2248,6 +2248,7 @@
     "amsl": "AMSL",
     "rel": "REL",
     "aglNoTerrain": "AGL tu nie je k dispozícii: pre tento bod chýbajú údaje o teréne.",
+    "aglLocked": "Pre tento bod chýbajú údaje o teréne: jeho výšku AGL nemožno prepočítať, referencia zostáva AGL.",
     "holdTime": "Zotrvať {seconds}s",
     "holdUnlimited": "Zotrvať ∞",
     "rthLand": "⮐ RTH pristátie",

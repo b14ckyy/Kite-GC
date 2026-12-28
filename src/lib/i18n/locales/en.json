@@ -2379,6 +2379,7 @@
     "amsl": "AMSL",
     "rel": "REL",
     "aglNoTerrain": "AGL is not available here: no terrain data for this waypoint.",
+    "aglLocked": "No terrain data for this waypoint: its AGL altitude cannot be converted, so the reference stays AGL.",
     "holdTime": "Hold {seconds}s",
     "holdUnlimited": "Hold ∞",
     "rthLand": "⮐ RTH Land",

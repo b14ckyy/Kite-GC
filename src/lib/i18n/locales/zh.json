@@ -2248,6 +2248,7 @@
     "amsl": "AMSL",
     "rel": "REL",
     "aglNoTerrain": "此处无法使用 AGL：该航点没有地形数据。",
+    "aglLocked": "该航点没有地形数据：无法换算其 AGL 高度，基准保持为 AGL。",
     "holdTime": "悬停 {seconds}秒",
     "holdUnlimited": "悬停 ∞",
     "rthLand": "⮐ RTH 降落",
