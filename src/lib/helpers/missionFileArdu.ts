@@ -6,6 +6,7 @@
 import { cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import type { LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { MAV_FRAME_GLOBAL_RELATIVE_ALT, VEHICLE_CLASSES, mavTypeToClass, type ArduWaypoint, type MavFrame } from '$lib/helpers/arduMissionTypes';
+import { arduAglIndices } from '$lib/helpers/arduAltRef';
 
 // ── .waypoints file format ────────────────────────────────────────────
 
@@ -33,6 +34,12 @@ export function serializeWaypoints(wps: ArduWaypoint[]): string {
   return lines.join('\n') + '\n';
 }
 
+/** The provenance text: `serializeWaypoints` plus the AGL items, which a switch between AGL and TRN changes alone. */
+export function arduContentText(wps: ArduWaypoint[]): string {
+  const agl = arduAglIndices(wps);
+  return agl.length > 0 ? `${serializeWaypoints(wps)}agl ${JSON.stringify(agl)}\n` : serializeWaypoints(wps);
+}
+
 /** "nan" (QGC) / blanks → 0: NaN cannot cross the JSON IPC boundary, and 0 means "not set". */
 function num(s: string): number {
   const v = parseFloat(s);
@@ -42,9 +49,11 @@ function num(s: string): number {
 /** Home of a `.waypoints` file: line 0 in Mission Planner, MAVProxy and QGC files (degrees, metres AMSL). */
 export interface WplHome { lat: number; lon: number; alt: number }
 
-/** Without the home line Mission Planner and MAVProxy take the first item as home. `serializeWaypoints`
- *  stays the identity text (items only). */
+/** Without the home line Mission Planner and MAVProxy take the first item as home. The identity text
+ *  (`arduContentText`) has none. */
 export function serializeWaypointFile(wps: ArduWaypoint[], home: WplHome | null): string {
+  // The file has no AGL: written as it is, the number would be read as a terrain altitude.
+  if (arduAglIndices(wps).length > 0) throw new Error('AGL items must be resolved before a file export');
   const items = serializeWaypoints(wps).split('\n').slice(1).filter((l) => l !== '').map((l, i) => {
     const c = l.split('\t');
     c[0] = String(i + 1);

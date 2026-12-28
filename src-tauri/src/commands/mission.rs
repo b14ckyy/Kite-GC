@@ -305,6 +305,39 @@ pub async fn mission_upload_multi(
     .map_err(|e| if entered.load(Ordering::Relaxed) { e } else { format!("{NOT_SENT_ERROR}{e}") })
 }
 
+/// INAV has no command for an empty mission: WP 1 resets its list, and an RTH flagged last is a valid
+/// one-waypoint mission. p1 0 = no landing at the end of that RTH.
+fn fc_clear_waypoint() -> Waypoint {
+    let mut wp = Waypoint::new(1, WpAction::Rth, 0, 0, 0);
+    wp.flag = WP_FLAG_LAST;
+    wp
+}
+
+/// Replace the FC's mission in RAM with `fc_clear_waypoint`; the EEPROM and the editor's `MissionStore`
+/// stay untouched. Same transport and refusal prefix as `mission_upload_multi`.
+#[tauri::command]
+pub async fn mission_clear_fc(app: tauri::AppHandle) -> Result<MissionInfo, String> {
+    let entered = Arc::new(AtomicBool::new(false));
+    let entered_in = entered.clone();
+    with_msp_blocking(&app, move |app, handle| {
+        entered_in.store(true, Ordering::Relaxed);
+        let wp = fc_clear_waypoint();
+        emit_progress(app, MISSION_UPLOAD_PROGRESS, 0, 1, None);
+        handle.msp_request(MSP_SET_WP, &codec::encode_wp(&wp))?;
+        emit_progress(app, MISSION_UPLOAD_PROGRESS, 1, 1, None);
+        // INAV acks an MSP_SET_WP it ignores (waypoint mode on): only the count tells.
+        let info = codec::decode_wp_getinfo(&handle.msp_request(MSP_WP_GETINFO, &[])?)?;
+        if info.wp_count != 1 || !info.is_valid {
+            log::warn!("MSP FC mission clear not taken: FC reports valid={} wpCount={}", info.is_valid, info.wp_count);
+            return Err(format!("The flight controller did not take the waypoint (it reports {} waypoints)", info.wp_count));
+        }
+        log::info!("MSP FC mission cleared (single RTH)");
+        Ok(info)
+    })
+    .await
+    .map_err(|e| if entered.load(Ordering::Relaxed) { e } else { format!("{NOT_SENT_ERROR}{e}") })
+}
+
 /// Read the FC's active multi-mission index (`nav_wp_multi_mission_index`). Defaults to 1 when the
 /// setting is absent (single-mission / older firmware); a failed read (timeout, link gone) is an error —
 /// never a silent 1 while the FC flies another mission. `(async)` — the setting read blocks on the
@@ -495,6 +528,13 @@ pub fn ardu_mission_upload(
     .map_err(|e| if started.get() { e } else { not_sent(e) })
 }
 
+/// MISSION_CLEAR_ALL for the mission items only (fence and rally stay). `(async)`: waits for the ACK.
+#[tauri::command(async)]
+pub fn ardu_mission_clear(vehicle_id: Option<String>, state: State<'_, AppState>) -> Result<(), String> {
+    let t = state.mav_target(vehicle_id.as_deref()).map_err(|e| format!("{NOT_SENT_ERROR}{e}"))?;
+    mavlink_proto::mission::clear(&t, ::mavlink::ardupilotmega::MavMissionType::MAV_MISSION_TYPE_MISSION)
+}
+
 /// Read a text file from disk (used for .waypoints and similar formats)
 #[tauri::command]
 pub fn read_text_file(path: String) -> Result<String, String> {
@@ -561,6 +601,16 @@ mod tests {
         assert_eq!((out[2].flag, out[2].lat, out[2].lon), (WP_FLAG_LAST, 0, 0));
         assert_eq!(out[3].flag, WP_FLAG_LAST);
         assert_eq!(out.iter().map(|w| w.number).collect::<Vec<_>>(), vec![1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn fc_clear_is_one_rth_waypoint_flagged_last() {
+        let bytes = codec::encode_wp(&fc_clear_waypoint());
+        let mut expected = vec![0u8; 21];
+        expected[0] = 1;
+        expected[1] = WpAction::Rth as u8;
+        expected[20] = WP_FLAG_LAST;
+        assert_eq!(bytes, expected);
     }
 
     #[test]

@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Convert a waypoint's altitude (cm) between REL / AMSL / AGL using terrain + the start reference as the
+// Convert a waypoint's altitude between REL / AMSL / AGL (TERRAIN) using terrain + the start reference as the
 // home. null when a needed ground reference is missing.
 
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { toDeg, fliesOverHome, ALT_MODE_REL, ALT_MODE_AGL, type Waypoint } from '$lib/stores/mission';
+import { toDeg, fliesOverHome, ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL, type Waypoint } from '$lib/stores/mission';
 import { startReference } from '$lib/stores/startPoint';
+import type { ArduWaypoint } from './arduMissionTypes';
+import { arduAltMode, refAltMode, type ArduAltRef } from './arduAltRef';
+import { arduTerrainPos } from './arduTerrainInput';
+import type { ArduPosContext } from './arduTakeoffAnchor';
 
 /** Terrain elevation (m, ≈ MSL) at lat/lon via backend, or null. */
 async function terrainElev(lat: number, lon: number): Promise<number | null> {
@@ -40,11 +44,27 @@ export async function convertAltCm(wp: Waypoint, fromMode: number, toMode: numbe
     if (toMode === ALT_MODE_AGL) toMode = ALT_MODE_REL;
   }
   if (fromMode === toMode) return wp.altitude;
-  const valM = wp.altitude / 100;
+  const m = await convertM(wp.altitude / 100, fromMode, toMode, { lat: toDeg(wp.lat), lon: toDeg(wp.lon) });
+  return m == null ? null : Math.round(m * 100);
+}
+
+/** Item `i`'s altitude (m, cm-rounded) in reference `to`; AGL and TRN over the ground where the terrain profile
+ *  places it. Only the number changes. */
+export async function convertArduAltM(wps: readonly ArduWaypoint[], i: number, to: ArduAltRef, ctx: ArduPosContext): Promise<number | null> {
+  const w = wps[i];
+  const fromMode = arduAltMode(w);
+  const toMode = refAltMode(to);
+  if (fromMode === toMode) return w.alt;
+  const m = await convertM(w.alt, fromMode, toMode, arduTerrainPos(wps, i, ctx));
+  return m == null ? null : Math.round(m * 100) / 100;
+}
+
+/** `at`: where the AGL ground is read. */
+async function convertM(valM: number, fromMode: number, toMode: number, at: { lat: number; lon: number } | null): Promise<number | null> {
   const lp = get(startReference);
   const needWpGround = fromMode === ALT_MODE_AGL || toMode === ALT_MODE_AGL;
   const needLaunch = fromMode === ALT_MODE_REL || toMode === ALT_MODE_REL;
-  const wpGround = needWpGround ? await terrainElev(toDeg(wp.lat), toDeg(wp.lon)) : 0;
+  const wpGround = needWpGround ? (at ? await terrainElev(at.lat, at.lon) : null) : 0;
   const launchGround = needLaunch ? (lp ? await terrainElev(lp.lat, lp.lon) : null) : 0;
   if ((needWpGround && wpGround == null) || (needLaunch && launchGround == null)) {
     return null;
@@ -59,5 +79,5 @@ export async function convertAltCm(wp: Waypoint, fromMode: number, toMode: numbe
   if (toMode === ALT_MODE_REL) outM = absM - (launchGround as number);
   else if (toMode === ALT_MODE_AGL) outM = absM - (wpGround as number);
   else outM = absM;
-  return Math.round(outM * 100);
+  return outM;
 }

@@ -3,6 +3,7 @@
 
 import { writable, derived, get, type Readable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
+import { t } from 'svelte-i18n';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { missionDbGet } from './flightlog';
@@ -11,13 +12,15 @@ import { notSentMessage, runMissionTransfer } from './missionTransfer';
 import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
 import { arduMissionKey, arduUploadForm, framesForUpload, px4UploadForm } from '$lib/helpers/arduStoredForm';
-import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, arduEffectiveStart, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
+import { firstTakeoffIndices, firstTakeoffStored, placeNewFirstTakeoff, placeFormerFirstTakeoff, arduEffectiveStart, type ArduPosContext, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
+import { hasArduAgl } from '$lib/helpers/arduAltRef';
+import { resolveArduAgl } from '$lib/helpers/arduAglResolve';
 import { nextStartPoint } from '$lib/helpers/startPoint';
 import { wrapLng } from '$lib/utils/geo';
 import { homePosition } from './home';
 import { replayActive } from './missionView';
 import { MAV_FRAME_MISSION, detectVehicleClass, type ArduWaypoint } from '$lib/helpers/arduMissionTypes';
-import { serializeWaypoints, wplHome, type WplHome } from '$lib/helpers/missionFileArdu';
+import { arduContentText, wplHome, type WplHome } from '$lib/helpers/missionFileArdu';
 import { createWpSelection } from '$lib/helpers/missionSelection';
 import { createUndoHistory } from '$lib/helpers/missionUndo';
 import { createProvenance, dropFc, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
@@ -105,7 +108,7 @@ export const arduLoadedMissionId = writable<number | null>(null);
 // ── Mission provenance (FC / FILE / DB) of the live planner; a parked vehicle slot holds its own copy ──
 export type ArduSyncFlag = SyncFlag;
 const LIVE = 'live';
-const arduProv = createProvenance<typeof LIVE, ArduWaypoint>(serializeWaypoints);
+const arduProv = createProvenance<typeof LIVE, ArduWaypoint>(arduContentText);
 const arduProvVersion = arduProv.version;
 
 /** Call after FC download / upload, file open, DB load / save. */
@@ -303,6 +306,7 @@ export function arduAddWp(wp: ArduWaypoint): void {
 export function arduRemoveWp(index: number): void {
   arduRecordUndo();
   arduSetEdited(get(arduMission).filter((_, i) => i !== index));
+  arduSelectedWpIndices.update((s) => new Set([...s].filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))));
   arduSelectedWpIndex.update(i => (i >= index ? Math.max(-1, i - 1) : i));
 }
 
@@ -357,21 +361,6 @@ export function moveArduGroup(wps: ArduWaypoint[], from: number, before: number)
   const head = wps.filter((_, i) => !moved.has(i) && i < first);
   const tail = wps.filter((_, i) => !moved.has(i) && i >= first);
   return [...head, ...block, ...tail];
-}
-
-/** List drag-reorder: the group anchored at `fromAnchorIdx` lands in front of the one at `toAnchorIdx`
- *  (`after` = behind it). One undo step. */
-export function arduMoveGroup(fromAnchorIdx: number, toAnchorIdx: number, after = false): void {
-  if (fromAnchorIdx === toAnchorIdx) return;
-  const wps = get(arduMission);
-  const groups = groupArduMission(wps);
-  const from = groups.findIndex(g => g.anchorIdx === fromAnchorIdx);
-  const to = groups.findIndex(g => g.anchorIdx === toAnchorIdx);
-  if (from < 0 || to < 0) return;
-  const next = moveArduGroup(wps, from, after ? to + 1 : to);
-  if (next === wps) return;
-  arduReplaceWps(next);
-  arduClearWpSelection();
 }
 
 // ── Undo / redo ────────────────────────────────────────────────────────────
@@ -460,13 +449,14 @@ function uploadFormFor(vehicleId: string | null): { system: 'ardupilot' | 'px4';
 
 /** The FC mark runs after the transfer lock is released, inside the busy window (the FC reports its mission
  *  size before it). Both flags go to `vehicleId`, also when it is parked by then; with no vehicle, to the
- *  planner while still none is active. */
-export async function uploadArduMissionToFc(wps: ArduWaypoint[], vehicleId: string | null): Promise<void> {
+ *  planner while still none is active. `ctx` places the AGL items, whose ground the upload reads. */
+export async function uploadArduMissionToFc(wps: ArduWaypoint[], vehicleId: string | null, ctx: ArduPosContext): Promise<void> {
   const noVehicle = () => vehicleId == null && get(activeVehicleId) == null;
   const { system, cls } = uploadFormFor(vehicleId);
-  const waypoints = missionForUpload(wps, system, cls);
   await withArduFcTransfer(async () => {
     await runMissionTransfer('upload', async () => {
+      // Refused before anything is sent: the FC keeps what it holds.
+      const waypoints = missionForUpload(await resolvedForUpload(wps, ctx), system, cls);
       try {
         await invoke<void>('ardu_mission_upload', { waypoints, vehicleId });
       } catch (e) {
@@ -481,6 +471,26 @@ export async function uploadArduMissionToFc(wps: ArduWaypoint[], vehicleId: stri
     if (vehicleId) arduMarkVehicleFcSynced(vehicleId, wps);
     else if (noVehicle()) markArduMissionSynced('fc', wps);
   });
+}
+
+/** MISSION_CLEAR_ALL on `vehicleId`; the plan stays. Its FC mark goes after anything that reached the FC:
+ *  a refusal or a lost ACK leaves what it holds unknown too. */
+export async function clearArduFcMission(vehicleId: string | null): Promise<void> {
+  const dropMark = () => {
+    if (vehicleId) arduDropVehicleFcFlag(vehicleId);
+    else if (get(activeVehicleId) == null) clearArduFcFlag();
+  };
+  await withArduFcTransfer(() => runMissionTransfer('upload', async () => {
+    try {
+      await invoke<void>('ardu_mission_clear', { vehicleId });
+    } catch (e) {
+      const refused = notSentMessage(e);
+      if (refused != null) throw refused;
+      dropMark();
+      throw e;
+    }
+    dropMark();
+  }, vehicleId, true));
 }
 
 /** Set while Kite transfers a mission: the size the FC reports changes before the plan counts as FC-synced. */
@@ -500,7 +510,8 @@ export async function withArduFcTransfer<T>(task: () => Promise<T>): Promise<T> 
 }
 
 /** What the FC returned may be a mission the library already holds: same content hash → linked and
- *  DB-synced, and the entry's saved home replaces the fresh seed unless the point was moved meanwhile. */
+ *  DB-synced, and the entry's saved home replaces the fresh seed unless the point was moved meanwhile. An entry
+ *  with AGL items replaces the download, as on INAV: the FC holds their resolved form. */
 async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; wps: ArduWaypoint[] } | null): Promise<void> {
   if (wps.length === 0) return;
   const seeded = get(arduLaunchPoint);
@@ -516,11 +527,20 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
     if (id == null && shown && arduMissionKey(shown.wps, format, cls) === arduMissionKey(wps, format, cls)
       && (await missionDbGet(shown.id, dbPath))?.format === format) id = shown.id;
     if (id == null || get(arduMission) !== wps) return;
+    const row = await missionDbGet(id, dbPath).catch(() => null);
+    if (get(arduMission) !== wps) return;
+    const home = row?.home_lat != null && row.home_lon != null ? { lat: row.home_lat, lon: row.home_lon } : null;
+    const entry = row ? (JSON.parse(row.waypoints_json) as ArduWaypoint[]) : [];
+    if (hasArduAgl(entry)) {
+      const keep = get(arduLaunchPoint) !== seeded ? get(arduLaunchPoint) : null;
+      arduAdopt(entry, { source: 'fc', libraryId: id, home: keep ?? home });
+      markArduMissionSynced('db', entry);
+      return;
+    }
     arduLoadedMissionId.set(id);
     markArduMissionSynced('db', wps);
-    const row = await missionDbGet(id, dbPath);
-    if (row?.home_lat == null || row.home_lon == null || get(arduMission) !== wps || get(arduLaunchPoint) !== seeded) return;
-    arduLaunchPoint.set({ lat: row.home_lat, lon: row.home_lon });
+    if (!home || get(arduLaunchPoint) !== seeded) return;
+    arduLaunchPoint.set(home);
   } catch (e) {
     console.warn('[mission] library lookup after the FC download failed', e);
   }
@@ -532,7 +552,16 @@ async function linkDownloadToLibrary(wps: ArduWaypoint[], shown: { id: number; w
  *  compares (the planner keeps its own values); to PX4 the planner's values without the params it never
  *  keeps. `cls` must be the FC's own class, null when not detected: a wrong one drops params the FC would keep. */
 export function missionForUpload(wps: readonly ArduWaypoint[], system: 'ardupilot' | 'px4', cls: VehicleClass | null): ArduWaypoint[] {
+  // Sent unresolved, an AGL number would be flown as a terrain altitude, on PX4 the upload refused.
+  if (hasArduAgl(wps)) throw new Error('AGL items must be resolved before an upload (resolvedForUpload)');
   return system === 'px4' ? px4UploadForm(wps) : framesForUpload(arduUploadForm(wps, cls));
+}
+
+/** AGL items resolved to AMSL (`resolveArduAgl`); throws, naming the item, where terrain data is missing. */
+export async function resolvedForUpload(wps: readonly ArduWaypoint[], ctx: ArduPosContext): Promise<ArduWaypoint[]> {
+  const r = await resolveArduAgl(wps, ctx);
+  if (r.missing != null) throw new Error(get(t)('mission.noTerrainWp', { values: { number: String(r.missing) } }));
+  return r.wps;
 }
 
 /** The class the connected FC reports, or null (not detected, or not an ArduPilot / PX4 link). */
@@ -643,7 +672,7 @@ export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fc
   }
   const prev = arduSlots.get(vehicleId);
   const refs: SyncRefs = { ...prev?.syncRefs };
-  if (fcSynced) refs.fc = serializeWaypoints(wps); else delete refs.fc;
+  if (fcSynced) refs.fc = arduContentText(wps); else delete refs.fc;
   arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: fresh ? null : (prev?.loadedId ?? null), undo: [], redo: [] });
   publishArduMissions();
 }
@@ -654,7 +683,7 @@ export function arduMarkVehicleFcSynced(vehicleId: string, wps: ArduWaypoint[]):
   if (vehicleId === arduSlotOwner) { markArduMissionSynced('fc', wps); return; }
   const slot = arduSlots.get(vehicleId);
   if (!slot) return;
-  slot.syncRefs.fc = serializeWaypoints(wps);
+  slot.syncRefs.fc = arduContentText(wps);
   publishArduMissions();
 }
 

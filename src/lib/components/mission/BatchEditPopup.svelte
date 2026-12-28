@@ -11,12 +11,11 @@
     ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL, beginUndoGroup, endUndoGroup, type Waypoint,
     missionCount, activeMissionIndex, moveSelectedWpsToMission, fliesOverHome,
   } from '$lib/stores/mission';
-  import { batchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
-  import { autopilotSystem } from '$lib/stores/autopilotContext';
-  import { get } from 'svelte/store';
   import { convertAltCm, hasTerrain } from '$lib/helpers/altConvert';
   import UnitStepper from '$lib/components/UnitStepper.svelte';
   import NumberStepper from '$lib/components/NumberStepper.svelte';
+  import BatchEditFrame from './BatchEditFrame.svelte';
+  import BatchRow from './BatchRow.svelte';
   import type { InterfaceSettings } from '$lib/stores/settings';
 
   let { interfaceSettings }: { interfaceSettings: InterfaceSettings } = $props();
@@ -30,6 +29,7 @@
       .map((i) => ({ i, wp: $mission.waypoints[i] }))
       .filter((x): x is { i: number; wp: Waypoint } => !!x.wp),
   );
+  const selKey = $derived(selWps.map((x) => x.i).join(','));
   const altWps = $derived(selWps.filter((x) => hasLocation(x.wp.action)));
   const speedWps = $derived(selWps.filter((x) => x.wp.action === WpAction.Waypoint || x.wp.action === WpAction.Land));
   const holdWps = $derived(selWps.filter((x) => x.wp.action === WpAction.PosholdTime));
@@ -52,7 +52,6 @@
   let initHoldS = NaN;
   let busy = $state(false);
   let aglLocked = $state(false);
-  let loadedKey = '';
 
   /** Common raw value across a list, or NaN if they differ / empty. */
   function commonRaw(vals: number[]): number {
@@ -73,45 +72,6 @@
       ua[b - 1] = bits.length === 0 ? 'keep' : bits.every((v) => v === 1) ? 'on' : bits.every((v) => v === 0) ? 'off' : 'keep';
     }
   }
-
-  // Load when the popup opens and when the selection changes while it is open; value edits keep the fields.
-  $effect(() => {
-    const key = $batchEdit ? selWps.map((x) => x.i).join(',') : '';
-    if (key && key !== loadedKey) load();
-    loadedKey = key;
-  });
-
-  // Close if the selection empties (e.g. leaving edit mode clears it).
-  $effect(() => {
-    if ($batchEdit && selWps.length === 0) closeBatchEdit();
-  });
-
-  // Close when the autopilot system switches out from under the popup.
-  let lastSystem = get(autopilotSystem); // plain (not $state) → the effect only tracks the store
-  $effect(() => {
-    const s = $autopilotSystem;
-    if (s !== lastSystem) { lastSystem = s; closeBatchEdit(); }
-  });
-
-  // Click / tap outside closes it, except on the map and the waypoint table: picks there change the
-  // selection, and the layer moves or closes the popup with it.
-  let popupEl: HTMLDivElement | undefined = $state();
-  function onWinPointerDown(e: PointerEvent) {
-    if (!$batchEdit) return;
-    if (popupEl && e.target instanceof Node && popupEl.contains(e.target)) return;
-    if (e.target instanceof Element && e.target.closest('.leaflet-container, .wp-row')) return;
-    closeBatchEdit();
-  }
-
-  // Right of the marker, or left of it where the window ends.
-  let popW = $state(0);
-  let popH = $state(0);
-  const pos = $derived.by(() => {
-    const a = $batchEdit;
-    if (!a) return { x: 0, y: 0 };
-    const x = a.right + 8 + popW > window.innerWidth ? a.left - 8 - popW : a.right + 8;
-    return { x: Math.max(0, Math.min(x, window.innerWidth - popW)), y: Math.max(0, Math.min(a.top, window.innerHeight - popH)) };
-  });
 
   const otherMissions = $derived(Array.from({ length: $missionCount }, (_, k) => k + 1).filter((n) => n !== $activeMissionIndex));
   let moveTarget = $state(0);
@@ -151,7 +111,7 @@
     if (busy || altWps.length === 0) return;
     busy = true;
     try {
-      let target = ((altModeCommon ?? ALT_MODE_REL) + 1) % 3;
+      let target = altModeMixed ? ALT_MODE_REL : ((altModeCommon ?? ALT_MODE_REL) + 1) % 3;
       // AGL only where every selected waypoint has terrain data; else the cycle goes on to REL.
       if (target === ALT_MODE_AGL) {
         for (const { wp } of altWps) {
@@ -178,10 +138,10 @@
     if (busy) return;
     busy = true;
     try {
-      const updates = new Map<number, Waypoint>();
+      const updates = new Map<number, { wp: Waypoint; next: Waypoint }>();
       const draft = (i: number, wp: Waypoint) => {
-        if (!updates.has(i)) updates.set(i, { ...wp });
-        return updates.get(i) as Waypoint;
+        if (!updates.has(i)) updates.set(i, { wp, next: { ...wp } });
+        return (updates.get(i) as { next: Waypoint }).next;
       };
 
       // Altitude: relative delta wins if given, else absolute set (modes uniform)
@@ -215,10 +175,13 @@
         }
       }
 
-      if (updates.size > 0) {
+      // A uniform UA state loads as on / off, so drafts can equal their waypoint: no step for those.
+      const changed = [...updates].filter(([, { wp, next }]) =>
+        next.altitude !== wp.altitude || next.p1 !== wp.p1 || next.p3 !== wp.p3);
+      if (changed.length > 0) {
         beginUndoGroup(); // whole batch apply = one undo step
         try {
-          for (const [i, wp] of updates) await missionUpdateWp(i, wp);
+          for (const [i, { next }] of changed) await missionUpdateWp(i, next);
         } finally {
           endUndoGroup();
         }
@@ -230,192 +193,91 @@
   }
 </script>
 
-<svelte:window
-  onkeydown={(e) => { if (e.key === 'Escape') closeBatchEdit(); }}
-  onpointerdown={onWinPointerDown}
-/>
+<BatchEditFrame owner="inav" {selKey} count={selWps.length} {busy} onload={load} onapply={apply}>
+  {#if altWps.length}
+    <BatchRow
+      label={$t('missionLayer.alt')}
+      ref={{
+        text: MODE_LABEL[altModeCommon ?? 0], mixed: altModeMixed, title: $t('batch.altModeHint'),
+        disabled: busy, onclick: cycleAltMode,
+      }}
+      warn={aglLocked ? $t('missionLayer.aglLocked') : altModeMixed ? $t('batch.mixedAltWarn') : ''}
+    >
+      <UnitStepper
+        kind="altitude"
+        settings={interfaceSettings}
+        bind:value={altM}
+        decimals={0}
+        allowEmpty
+        placeholder="---"
+        disabled={altModeMixed || busy}
+      />
+    </BatchRow>
+    <BatchRow label={$t('batch.relAlt')}>
+      <UnitStepper kind="altitude" settings={interfaceSettings} bind:value={relM} decimals={0} disabled={busy} />
+    </BatchRow>
+  {/if}
 
-{#if $batchEdit}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="batch-popup ctl-flight" bind:this={popupEl} bind:offsetWidth={popW} bind:offsetHeight={popH} style="left:{pos.x}px; top:{pos.y}px;">
-    <div class="bp-header">
-      <span class="bp-title">{$t('mission.batchEdit')} · {selWps.length}</span>
-      <button class="bp-x" onclick={closeBatchEdit} title={$t('video.close')}>✕</button>
+  {#if speedWps.length}
+    <BatchRow label={$t('missionLayer.speed')}>
+      <UnitStepper
+        kind="speed"
+        settings={interfaceSettings}
+        bind:value={speedMs}
+        min={0}
+        decimals={1}
+        displayStep={0.1}
+        allowEmpty
+        placeholder="---"
+        disabled={busy}
+      />
+    </BatchRow>
+  {/if}
+
+  {#if holdWps.length}
+    <BatchRow label={$t('missionLayer.hold')}>
+      <NumberStepper bind:value={holdSec} min={0} step={1} decimals={0} unit={$t('missionLayer.sec')} allowEmpty placeholder="---" disabled={busy} />
+    </BatchRow>
+  {/if}
+
+  {#if uaWps.length}
+    <BatchRow label={$t('missionLayer.actions')}>
+      <div class="bp-ua">
+        {#each [0, 1, 2, 3] as b}
+          <button
+            class="bp-ua-btn"
+            class:on={ua[b] === 'on'}
+            class:off={ua[b] === 'off'}
+            onclick={() => cycleUa(b)}
+            disabled={busy}
+            title="UA{b + 1}"
+          >UA{b + 1}{ua[b] === 'keep' ? ' –' : ua[b] === 'on' ? ' ✓' : ' ✕'}</button>
+        {/each}
+      </div>
+    </BatchRow>
+  {/if}
+
+  {#if otherMissions.length}
+    <div class="bp-move">
+      <select class="bp-select" bind:value={moveTarget} disabled={busy}>
+        <option value={0}>{$t('mission.moveToMission')}</option>
+        {#each otherMissions as n}
+          <option value={n}>{$t('mission.missionN', { values: { index: n } })}</option>
+        {/each}
+      </select>
+      <button class="bp-move-btn" onclick={moveToMission} disabled={busy || !moveTarget}>{$t('mission.moveWp')}</button>
     </div>
-
-    {#if altWps.length}
-      <div class="bp-row">
-        <span class="bp-label">{$t('missionLayer.alt')}</span>
-        <UnitStepper
-          kind="altitude"
-          settings={interfaceSettings}
-          bind:value={altM}
-          decimals={0}
-          allowEmpty
-          placeholder="---"
-          disabled={altModeMixed || busy}
-        />
-        <button class="bp-toggle" onclick={cycleAltMode} disabled={busy} title={$t('batch.altModeHint')}>
-          {altModeMixed ? '---' : MODE_LABEL[altModeCommon ?? 0]}
-        </button>
-      </div>
-      {#if aglLocked}
-        <div class="bp-warn">{$t('missionLayer.aglLocked')}</div>
-      {:else if altModeMixed}
-        <div class="bp-warn">{$t('batch.mixedAltWarn')}</div>
-      {/if}
-      <div class="bp-row">
-        <span class="bp-label">{$t('batch.relAlt')}</span>
-        <UnitStepper kind="altitude" settings={interfaceSettings} bind:value={relM} decimals={0} disabled={busy} />
-      </div>
-    {/if}
-
-    {#if speedWps.length}
-      <div class="bp-row">
-        <span class="bp-label">{$t('missionLayer.speed')}</span>
-        <UnitStepper
-          kind="speed"
-          settings={interfaceSettings}
-          bind:value={speedMs}
-          min={0}
-          decimals={1}
-          displayStep={0.1}
-          allowEmpty
-          placeholder="---"
-          disabled={busy}
-        />
-      </div>
-    {/if}
-
-    {#if holdWps.length}
-      <div class="bp-row">
-        <span class="bp-label">{$t('missionLayer.hold')}</span>
-        <NumberStepper bind:value={holdSec} min={0} step={1} decimals={0} unit={$t('missionLayer.sec')} allowEmpty placeholder="---" disabled={busy} />
-      </div>
-    {/if}
-
-    {#if uaWps.length}
-      <div class="bp-row">
-        <span class="bp-label">{$t('missionLayer.actions')}</span>
-        <div class="bp-ua">
-          {#each [0, 1, 2, 3] as b}
-            <button
-              class="bp-ua-btn"
-              class:on={ua[b] === 'on'}
-              class:off={ua[b] === 'off'}
-              onclick={() => cycleUa(b)}
-              disabled={busy}
-              title="UA{b + 1}"
-            >UA{b + 1}{ua[b] === 'keep' ? ' –' : ua[b] === 'on' ? ' ✓' : ' ✕'}</button>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    {#if otherMissions.length}
-      <div class="bp-row bp-move">
-        <select class="bp-select" bind:value={moveTarget} disabled={busy}>
-          <option value={0}>{$t('mission.moveToMission')}</option>
-          {#each otherMissions as n}
-            <option value={n}>{$t('mission.missionN', { values: { index: n } })}</option>
-          {/each}
-        </select>
-        <button class="bp-toggle" onclick={moveToMission} disabled={busy || !moveTarget}>{$t('mission.moveWp')}</button>
-      </div>
-    {/if}
-
-    <div class="bp-actions">
-      <button class="bp-apply" onclick={apply} disabled={busy}>{$t('batch.apply')}</button>
-    </div>
-  </div>
-{/if}
+  {/if}
+</BatchEditFrame>
 
 <style>
-  /* Mix of side-panel frame + widget background, like the context menu. */
-  .batch-popup {
-    position: fixed;
-    z-index: 1900;
-    width: 290px;
-    padding: 8px;
-    background: rgba(30, 30, 30, 0.82);
-    backdrop-filter: var(--panel-blur, blur(10px));
-    -webkit-backdrop-filter: var(--panel-blur, blur(10px));
-    border: 1px solid rgba(55, 168, 219, 0.35);
-    border-radius: 8px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-    color: #e0e0e0;
-    font-size: 12px;
-  }
-  .bp-header {
-    display: flex;
-    align-items: center;
-    margin-bottom: 8px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid #444;
-  }
-  /* Wider stepper fields so the value never collides with the unit (e.g. km/h),
-     kept uniform across all rows for symmetry. */
-  .batch-popup :global(.ns-input) {
-    width: 70px;
-    padding-right: 30px;
-  }
-  .bp-title {
-    flex: 1;
-    font-weight: 600;
-    color: #37a8db;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-size: 11px;
-  }
-  .bp-x {
-    width: 18px;
-    height: 18px;
-    border: none;
-    background: transparent;
-    color: #aaa;
-    cursor: pointer;
-    border-radius: 3px;
-  }
-  .bp-x:hover {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
-  }
-  .bp-row {
+  .bp-move {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: 6px;
-  }
-  .bp-label {
-    width: 46px;
-    color: #999;
-    flex-shrink: 0;
-  }
-  .bp-toggle {
-    box-sizing: border-box;
-    height: var(--ctl-h);
-    flex-shrink: 0;
-    min-width: 46px;
-    background: #333;
-    color: #cfe8f5;
-    border: 1px solid rgba(55, 168, 219, 0.4);
-    border-radius: 4px;
-    padding: 0 6px;
-    font-size: 11px;
-    cursor: pointer;
-  }
-  .bp-toggle:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .bp-move {
-    margin-top: 8px;
+    margin: 8px 0 6px;
     padding-top: 8px;
     border-top: 1px solid #444;
-  }
-  .bp-move .bp-select,
-  .bp-move .bp-toggle {
-    font-size: 12px;
   }
   .bp-select {
     box-sizing: border-box;
@@ -426,14 +288,25 @@
     border: 1px solid #555;
     border-radius: 4px;
     padding: 4px 6px;
-    font-size: 11px;
+    font-size: 12px;
     color-scheme: dark;
   }
-  .bp-warn {
-    color: #f1c40f;
-    font-size: 10.5px;
-    line-height: 1.25;
-    margin: -2px 0 6px;
+  .bp-move-btn {
+    box-sizing: border-box;
+    height: var(--ctl-h);
+    flex-shrink: 0;
+    min-width: 46px;
+    background: #333;
+    color: #cfe8f5;
+    border: 1px solid rgba(55, 168, 219, 0.4);
+    border-radius: 4px;
+    padding: 0 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .bp-move-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   .bp-ua {
     display: flex;
@@ -460,30 +333,5 @@
   .bp-ua-btn.off {
     border-color: #c0392b;
     color: #e74c3c;
-  }
-  .bp-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid #444;
-  }
-  .bp-apply {
-    box-sizing: border-box;
-    height: var(--ctl-h);
-    background: rgba(55, 168, 219, 0.18);
-    color: #cfe8f5;
-    border: 1px solid rgba(55, 168, 219, 0.5);
-    border-radius: 5px;
-    padding: 0 14px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .bp-apply:hover {
-    background: rgba(55, 168, 219, 0.3);
-  }
-  .bp-apply:disabled {
-    opacity: 0.5;
-    cursor: default;
   }
 </style>

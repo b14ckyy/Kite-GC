@@ -39,6 +39,9 @@ export interface ArduWaypoint {
   lon: number;
   alt: number;           // metres float
   autocontinue: boolean;
+  /** Kite's AGL reference (`helpers/arduAltRef.ts`): `alt` above the ground at the item; frame TERRAIN, the nearest
+   *  meaning for code that ignores the flag. Never on the wire: resolved to AMSL before an upload or a file export. */
+  agl?: boolean;
 }
 
 export const MAV_CMD_SHORT: Record<number, string> = {

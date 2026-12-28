@@ -142,11 +142,21 @@ Each waypoint has an altitude against a **reference**:
 | Stack | References |
 |---|---|
 | **INAV** | **REL** relative to home, planned from the [start reference](#the-start-point) (the usual default) · **AMSL** above mean sea level · **AGL** above ground (terrain-following) |
-| **ArduPilot** | a MAVLink altitude frame per item: **relative** (to home) · **absolute** (AMSL) · **terrain** |
-| **PX4** | **relative** (to home) · **absolute** (AMSL). PX4 does not take waypoints in the terrain frame. |
+| **ArduPilot / PX4** | **REL** relative to home · **AMSL** above mean sea level · **AGL** above ground · on ArduPilot also **TRN**, the flight controller's own terrain frame |
 
-On INAV, **AGL is a planning aid**: INAV stores only REL and AMSL, so Kite converts each AGL point to an
-absolute altitude from the terrain when the mission is uploaded or exported.
+**AGL is a planning aid on every flight stack**: Kite keeps the AGL value in the planner, the library
+and `.kmission` files, and converts each AGL point to an absolute (AMSL) altitude from the terrain when
+the mission is uploaded or saved as a `.mission` / `.waypoints` file. A library mission downloaded again is
+recognised and shown with its AGL altitudes (see [Sending it to the aircraft](#sending-it-to-the-aircraft)).
+
+**TRN** (ArduPilot only) is the MAVLink terrain frame, sent as it is: the flight controller flies it from
+its own terrain data on its SD card, which Kite does not provide. Without that data it refuses to arm in its
+default setup, and a plane flies such a waypoint as a height above home. PX4 does not take the terrain frame and refuses the
+upload. While a mission holds a TRN waypoint, the panel shows a warning; nothing is blocked.
+
+A **take-off** item is never AGL or TRN: its altitude-mode button switches between REL and AMSL only. An
+altitude may be **negative** (a waypoint below home, after a launch from a hill); on ArduPilot / PX4 a
+take-off keeps a height above 0.
 
 !!! warning "AGL needs terrain data"
     Without terrain data for a waypoint (offline and the area not loaded before, or a place without
@@ -157,9 +167,9 @@ absolute altitude from the terrain when the mission is uploaded or exported.
       above ground is not generated.
     - A waypoint that already has one (a library mission or a `.kmission` opened offline) gets an
       **amber ring** on the map and an amber altitude in the list, and the panel names it. **FC
-      Upload**, **EEPROM Save** and saving a `.mission` file are locked. The `.mission` lock applies
-      to the mission that has such a waypoint; an upload sends all missions and is locked by any of
-      them.
+      Upload**, **EEPROM Save** (INAV) and saving a `.mission` / `.waypoints` file are locked. On INAV
+      the `.mission` lock applies to the mission that has such a waypoint; an upload sends all missions
+      and is locked by any of them.
     - **Save to library** stays available and keeps the AGL altitudes, so nothing is lost until the
       terrain data is back.
     - Kite asks for the terrain of an area once per session. If it was offline then, **restart Kite**
@@ -180,12 +190,15 @@ as REL with the same number and needs no terrain data for it.
 
 Press **Edit** in the mission toolbar to switch edit mode on, then:
 
-- **Add** a waypoint by clicking the map, or click a leg of the route to **insert** one there. **Drag**
-  a marker to move it.
+- **Add** a waypoint by clicking the map, or click a leg of the route to **insert** one there; the new
+  waypoint is selected and its editor opens. **Drag** a marker to move it.
 - **Edit** a waypoint (type, altitude, parameters) in its popup or in the list. The **trash can**
   buttons in the popup remove the waypoint or one of its modifiers.
-- **Reorder** with **▲ / ▼** in the waypoint editor. On ArduPilot / PX4 you can also drag a row in the
-  list; the waypoint moves together with its modifiers.
+- **Reorder** with **▲ / ▼** in the waypoint editor; the waypoint moves together with its modifiers.
+- **Switch the altitude reference** of a waypoint (or of a selection in the batch editor) and Kite
+  converts the number, so the waypoint stays at the same height, on every flight stack. Without the
+  terrain data it needs for that, the reference changes and the number is kept; an AGL waypoint
+  [stays AGL](#altitudes).
 - **Undo / redo** with **Ctrl+Z** / **Ctrl+Y** (or **Ctrl+Shift+Z**); **clear** removes the whole
   mission.
 - **Survey patterns** fill an area for you, see [below](#survey-patterns).
@@ -222,8 +235,8 @@ ArduPilot and PX4.
 | Where | How |
 |---|---|
 | **List** | **Ctrl/⌘-click** toggles a row, **Shift-click** selects a range, a tap on a number badge toggles one |
-| **Map** | a tap on a marker toggles it (no modifier key, so it works on a touchscreen); a tap on empty map clears the selection |
-| **ArduPilot / PX4 only** | **Ctrl/⌘+A** selects every waypoint; dragging one selected marker moves them all; **Ctrl/⌘+drag** on the 2D map draws a selection box |
+| **Map** | a tap on a marker toggles it (no modifier key, so it works on a touchscreen); a tap on empty map clears the selection; **Ctrl/⌘+drag** on the 2D map draws a selection box |
+| **List and map** | **Ctrl/⌘+A** selects every waypoint; dragging one selected marker moves them all |
 
 With more than one waypoint selected, **Batch Edit** opens next to the waypoint picked last. It sets:
 
@@ -325,6 +338,7 @@ checked, with the option to truncate.
 |---|---|---|
 | **FC Upload** (GCS → FC) | over MSP | over MAVLink |
 | **FC Download** (FC → GCS) | over MSP | over MAVLink |
+| **Clear FC mission** (the red bin next to **FC Upload**) | replaces the mission in memory with a single RTH waypoint | removes the mission |
 | **Keep it over a power cycle** | **EEPROM Save** / **EEPROM Load** | nothing to do: the FC keeps the uploaded mission |
 
 **When you connect, Kite offers the mission the aircraft holds.** On INAV it asks the flight controller
@@ -344,16 +358,27 @@ INAV column, EEPROM save and multiple missions included; see
   of the mission. The waypoint it hangs on gets a dashed red ring, its row a **⚠**. **FC Upload** and
   **EEPROM Save** stay locked until it is corrected. Saving to a file or the library still works, so a
   jump can name a waypoint you place later.
-- **An AGL waypoint without terrain data** (INAV), see [Altitudes](#altitudes).
-- **ArduPilot / PX4:** a command that does not apply to the selected vehicle type is marked **⚠**. It
-  is not blocked, but **FC Upload** asks first (*Upload with unsupported commands?*, with their number).
+- **An AGL waypoint without terrain data**, see [Altitudes](#altitudes).
+- **ArduPilot / PX4:** a command that does not apply to the selected vehicle type is marked **⚠**, and
+  a banner above the list gives their number. The upload is not blocked: whether the flight controller
+  refuses or skips such a command depends on its firmware.
+- **INAV in flight:** the flight controller takes no waypoints while its waypoint mode is active (before
+  INAV 8.0: while it is armed). **FC Upload** and **Clear FC mission** are locked then, and **EEPROM Save**
+  while armed.
+- **Not connected:** the transfer buttons are greyed; their tooltip names the reason.
+
+**Clear FC mission** asks first, then removes the mission the aircraft holds. The mission in the planner
+stays, only its **FC** tag goes. ArduPilot and PX4 delete their mission (geofence and rally points stay);
+ArduPilot refuses while it is flying the mission, and on PX4 the button is locked in that case. INAV has no
+command for an empty mission, so Kite replaces the mission in its memory with a single Return-to-Home
+waypoint; missions saved in the EEPROM are not changed.
 
 **After a download** the plan is tagged **FC**: what you see is exactly what the aircraft will fly. If
 the library already holds this mission, it is tagged **DB** as well and counts as that library entry:
-saving it again or linking it to a flight uses the entry instead of creating a second one. On INAV this
-also works for a mission planned with **AGL** altitudes, which the aircraft stores as AMSL: Kite
-recognises it and shows it as it is in the library, with its AGL altitudes. The same holds for a
-`.mission` file you open. This needs the terrain data of the mission's area.
+saving it again or linking it to a flight uses the entry instead of creating a second one. This also
+works for a mission planned with **AGL** altitudes, which the aircraft stores as AMSL: Kite recognises it
+and shows it as it is in the library, with its AGL altitudes. On INAV the same holds for a `.mission`
+file you open. This needs the terrain data of the mission's area.
 
 On ArduPilot the aircraft keeps only part of what a mission item can carry: a timed loiter has a
 direction but no radius, a plane's waypoint no hold time, and most values are stored as whole numbers.

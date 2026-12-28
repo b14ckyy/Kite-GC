@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Stands in for `@tauri-apps/api/core` in the golden-master bundle: the INAV mission commands the store
-// sequences reach, on one in-memory list, and `mission_db_get` on given rows. Wire shape only, not the Rust
-// store's renumbering.
+// sequences reach, on one in-memory list, `mission_db_get` on given rows and `terrain_elevations` from a given
+// function. Wire shape only, not the Rust store's renumbering.
 
 import type { Mission, Waypoint } from '$lib/helpers/inavMissionTypes';
 
@@ -20,10 +20,17 @@ interface StubArgs {
   p3?: number;
   flag?: number;
   altMode?: number;
+  points?: [number, number][];
 }
 
 let stored: Waypoint[] = [];
 const libraryRows = new Map<number, unknown>();
+let terrain: ((lat: number, lon: number) => number | null) | null = null;
+
+/** The ground `terrain_elevations` answers with; null: the command is refused, as without a stub. */
+export function setTerrain(fn: ((lat: number, lon: number) => number | null) | null): void {
+  terrain = fn;
+}
 
 /** The rows `mission_db_get` answers with. */
 export function setLibraryRows(rows: { id: number }[]): void {
@@ -48,6 +55,11 @@ export async function invoke<T>(cmd: string, args: StubArgs = {}): Promise<T> {
   const index = args.index ?? 0;
   switch (cmd) {
     case 'mission_db_get': return (libraryRows.get(args.id ?? -1) ?? null) as T;
+    case 'terrain_elevations': {
+      const ground = terrain;
+      if (!ground) throw new Error('mission golden master: no terrain set');
+      return (args.points ?? []).map(([lat, lon]) => ground(lat, lon)) as T;
+    }
     case 'mission_set': stored = copy(args.waypoints ?? []); break;
     case 'mission_clear': stored = []; break;
     case 'mission_add_wp': stored.push(fromArgs(args, stored.length + 1)); break;

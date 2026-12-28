@@ -140,11 +140,11 @@ use commands::weather::{flightlog_set_lookups, weather_set_reference, weather_wa
 use commands::mission::{
     mission_clear, mission_set, mission_add_wp, mission_insert_wp,
     mission_remove_wp, mission_update_wp,
-    mission_download, mission_upload_multi, mission_get_active_index,
+    mission_download, mission_upload_multi, mission_clear_fc, mission_get_active_index,
     mission_fc_info,
     mission_save_file, mission_save_file_from_json, mission_load_file, mission_resolve_agl,
     read_text_file, write_text_file,
-    ardu_mission_download, ardu_mission_upload,
+    ardu_mission_download, ardu_mission_upload, ardu_mission_clear,
 };
 use commands::control::{
     mav_set_mode, mav_arm, mav_takeoff, mav_land, mav_rtl, mav_rc_release, mav_reposition,
@@ -662,6 +662,7 @@ pub fn run() {
             mission_update_wp,
             mission_download,
             mission_upload_multi,
+            mission_clear_fc,
             mission_get_active_index,
             mission_fc_info,
             mission_save_file,
@@ -672,6 +673,7 @@ pub fn run() {
             write_text_file,
             ardu_mission_download,
             ardu_mission_upload,
+            ardu_mission_clear,
             mav_set_mode,
             mav_arm,
             mav_takeoff,

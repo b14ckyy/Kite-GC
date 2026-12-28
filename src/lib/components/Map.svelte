@@ -53,9 +53,10 @@
   import { homePosition, homeMarkerShown, vehicleHomes, type VehicleHome } from "$lib/stores/home";
   import { arduTakeoffStandIn, arduTakeoffAnchor, arduTakeoffFallback } from "$lib/stores/arduTakeoffAnchor";
   import { startMarker } from "$lib/stores/startPoint";
-  import { arduPosContext, arduItemPos, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
+  import { arduPosContext, arduItemPos, arduMarkerPos, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
   import { vehicleSystem } from "$lib/helpers/fleetStatus";
-  import { editMode, geoWaypoints, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
+  import { editMode, geoWaypoints, replayActive, toDeg, selectedWpIndex, mission, setWpSelection } from "$lib/stores/mission";
+  import { hasOwnPosition } from "$lib/helpers/missionGeometry";
   import { autopilotSystem } from "$lib/stores/autopilotContext";
   import { arduMission, arduVehicleClass, arduEditMode, detectVehicleClass, arduMissionsByVehicle, arduSetWpSelection, arduSelectedWpIndex, type ArduWaypoint } from "$lib/stores/missionArdupilot";
   import { activeSurveyPattern } from "$lib/stores/surveyPattern.svelte";
@@ -3061,7 +3062,7 @@
     if (viewMode === 'fleet') viewMode = 'free';
   }
 
-  // ── Ctrl+drag box select ── selects waypoints in the ArduPilot/PX4 editor, else vehicles (group commands).
+  // ── Ctrl+drag box select ── selects waypoints in the mission editor, else vehicles (group commands).
   // Leaflet's drag handler already started on this mousedown, so it is off for the gesture and restored on
   // mouseup; Shift+drag stays Leaflet's zoom box, a plain Ctrl+click goes to the marker handlers.
   const BOX_MIN_PX = 4;
@@ -3075,7 +3076,7 @@
   function onBoxDown(ev: MouseEvent) {
     if (!map || ev.button !== 0 || !(ev.ctrlKey || ev.metaKey)) return;
     // Selecting vehicles is a fleet feature (the `--fleet` gate); waypoints can always be box-selected.
-    if (!fleetOn && !(get(arduEditMode) && get(autopilotSystem) !== 'inav')) return;
+    if (!fleetOn && !wpBoxEditor()) return;
     const tgt = ev.target as HTMLElement | null;
     if (tgt?.closest('.leaflet-marker-icon, .leaflet-interactive, .leaflet-popup, .leaflet-control, .map-controls, button')) return;
     boxStart = map.mouseEventToContainerPoint(ev);
@@ -3120,14 +3121,30 @@
     setTimeout(() => c.removeEventListener('click', swallow, true), 300);
     applyBoxSelection(bounds);
   }
+  /** The editor in edit mode a box selects waypoints in; each edit flag counts only for its own system. */
+  function wpBoxEditor(): 'inav' | 'mav' | null {
+    const inav = get(autopilotSystem) === 'inav';
+    if (inav) return get(editMode) ? 'inav' : null;
+    return get(arduEditMode) ? 'mav' : null;
+  }
   function applyBoxSelection(b: L.LatLngBounds) {
-    if (get(arduEditMode) && get(autopilotSystem) !== 'inav') {
-      // By where each item is shown, the take-offs too.
+    const editor = wpBoxEditor();
+    if (editor === 'inav') {
+      // The open tab only, at stored coordinates: fly-by-home and modifiers have no marker of their own there.
+      const idx: number[] = [];
+      get(mission).waypoints.forEach((w, i) => {
+        if (hasOwnPosition(w) && b.contains([toDeg(w.lat), toDeg(w.lon)])) idx.push(i);
+      });
+      setWpSelection(idx);
+      return;
+    }
+    if (editor === 'mav') {
+      // By where each marker is shown: the take-offs, and ROI-style points at their own coordinate.
       const wps = get(arduMission);
       const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback));
       const idx: number[] = [];
       wps.forEach((_, i) => {
-        const p = arduItemPos(wps, i, ctx);
+        const p = arduMarkerPos(wps, i, ctx);
         if (p && b.contains([p.lat, p.lon])) idx.push(i);
       });
       arduSetWpSelection(idx);

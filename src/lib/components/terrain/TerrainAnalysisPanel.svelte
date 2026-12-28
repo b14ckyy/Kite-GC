@@ -36,11 +36,15 @@
     fromDeg,
   } from '$lib/stores/mission';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
+  import { transferRunning } from '$lib/stores/missionTransfer';
   import {
     arduMission, arduUpdateWp, arduInsertWp, arduBeginUndoGroup, arduEndUndoGroup,
-    MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
+    MAV_CMD_NAV_TAKEOFF, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL,
     type ArduWaypoint,
   } from '$lib/stores/missionArdupilot';
+  import { arduAltRef, takeoffAltFloor, withArduRef } from '$lib/helpers/arduAltRef';
+  import { convertArduAltM } from '$lib/helpers/altConvert';
+  import { cmdIsTakeoff } from '$lib/helpers/arduCommandCatalog';
   import { arduTerrainInput } from '$lib/helpers/arduTerrainInput';
   import { startReference, arduClimbOut } from '$lib/stores/startPoint';
   import { arduTakeoffAnchorCoarse, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
@@ -418,14 +422,14 @@
   let applying = $state(false);
   async function applyCorrection() {
     const c = correction;
-    if (!c || c.changedCount === 0) return;
+    if (!c || c.changedCount === 0 || get(transferRunning)) return;
     if (confirm) {
       const ans = await confirm({
         title: $t('terrain.applyTitle'),
         message: $t('terrain.applyConfirm', { values: { changed: c.changedCount } }),
         buttons: [{ label: $t('terrain.apply'), value: 'apply', primary: true }],
       });
-      if (ans !== 'apply') return;
+      if (ans !== 'apply' || get(transferRunning)) return;
     }
     applying = true;
     try {
@@ -441,23 +445,31 @@
           endUndoGroup();
         }
       } else {
-        // ArduPilot/PX4: map the converted WP index back to the source mission item and write the
-        // corrected height in the terrain (AGL) frame — the same semantics as INAV's AGL write.
+        // ArduPilot/PX4: the corrected height as AGL (resolved by Kite at upload, as on INAV). A take-off is
+        // never AGL: it keeps REL / AMSL, converted at its position; without terrain data it stays as it is.
         const map = arduInput?.srcIdx;
-        if (map) {
-          arduBeginUndoGroup();
-          try {
-            for (const ch of c.changes) {
-              const srcIdx = map[ch.index];
-              const wp = get(arduMission)[srcIdx];
-              if (!wp) continue;
-              // PX4 refuses the terrain frame on upload: the corrected height goes in as AMSL.
-              arduUpdateWp(srcIdx, $autopilotSystem === 'px4'
-                ? { ...wp, frame: MAV_FRAME_GLOBAL, alt: ch.newAltMsl }
-                : { ...wp, frame: MAV_FRAME_GLOBAL_TERRAIN_ALT, alt: ch.aglValue });
+        const ctx = arduCtx;
+        if (map && ctx) {
+          const before = get(arduMission);
+          const edits: { i: number; wp: ArduWaypoint }[] = [];
+          for (const ch of c.changes) {
+            const srcIdx = map[ch.index];
+            const wp = before[srcIdx];
+            if (!wp) continue;
+            if (!cmdIsTakeoff(wp.command)) { edits.push({ i: srcIdx, wp: withArduRef(wp, 'agl', ch.aglValue) }); continue; }
+            const ref = arduAltRef(wp) === 'amsl' ? 'amsl' : 'rel';
+            const probe = before.map((w, k) => (k === srcIdx ? withArduRef(w, 'agl', ch.aglValue) : w));
+            const alt = await convertArduAltM(probe, srcIdx, ref, ctx);
+            if (alt != null) edits.push({ i: srcIdx, wp: withArduRef(wp, ref, takeoffAltFloor(wp, alt, interfaceSettings)) });
+          }
+          // Edited while the take-off heights were converted: the correction is stale.
+          if (get(arduMission) === before) {
+            arduBeginUndoGroup();
+            try {
+              for (const { i, wp } of edits) arduUpdateWp(i, wp);
+            } finally {
+              arduEndUndoGroup();
             }
-          } finally {
-            arduEndUndoGroup();
           }
         }
       }
@@ -489,7 +501,7 @@
   // altitude (AMSL). The user then re-runs Terrain Follow to adjust it. Works for all autopilots.
   async function addWaypointAtMarker() {
     const p = get(terrainCursor).placed;
-    if (!p || !data || placedDist == null) return;
+    if (!p || !data || placedDist == null || get(transferRunning)) return;
     const m = data.markers;
     let leftIdx = -1;
     for (let i = 0; i < m.length - 1; i++) {
@@ -813,7 +825,8 @@
             {/if}
 
             <div class="addwp-row">
-              <button class="addwp-btn" disabled={!canAddWp} onclick={addWaypointAtMarker}>
+              <button class="addwp-btn" disabled={!canAddWp || $transferRunning} onclick={addWaypointAtMarker}
+                title={$transferRunning ? $t('mission.transferLocked') : undefined}>
                 ＋ {$t('terrain.addWp')}
               </button>
               {#if !canAddWp}<span class="addwp-hint">{$t('terrain.addWpHint')}</span>{/if}
@@ -828,7 +841,8 @@
               {#if correction.changedCount > 0 && correction.unresolvableLeg}<p class="corr-warn">{$t('terrain.warnUnresolvable')}</p>{/if}
               <button
                 class="apply-btn"
-                disabled={applying || correction.changedCount === 0}
+                disabled={applying || correction.changedCount === 0 || $transferRunning}
+                title={$transferRunning ? $t('mission.transferLocked') : undefined}
                 onclick={applyCorrection}
               >
                 {$t('terrain.apply')}

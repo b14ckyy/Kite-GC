@@ -19,7 +19,7 @@ import {
 import {
   arduMissionContentHash, buildArduMissionInput, computeArduMissionMetadata, computeArduMissionStats,
 } from '$lib/helpers/missionLibraryArdu';
-import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm, framesForUpload } from '$lib/helpers/arduStoredForm';
+import { arduMissionKey, arduPlannerKey, arduStoredForm, arduUploadForm, framesForUpload, px4StoredForm } from '$lib/helpers/arduStoredForm';
 import {
   NO_TAKEOFF_FALLBACK, anchorChanged, arduEffectiveStart, arduItemPos, arduLibraryPosContext, arduMarkerPos, arduMissionPoints, arduPosContext,
   arduPosSource, arduRoutePath, arduRoutePos, arduTakeoffPositions, distanceM, firstTakeoffIndices, firstTakeoffPos, firstTakeoffStored, outOfFit,
@@ -41,6 +41,12 @@ import {
 import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionRoute';
 import { px4RequirementUnmet } from '$lib/helpers/px4MissionRequirement';
 import { storeSequences } from './mission-golden-stores';
+import { setTerrain } from './mission-golden-tauri';
+import {
+  ARDU_REF_LABEL, arduAltMode, arduAltRef, arduRefLabel, hasArduAgl, nextArduRef, withArduRef, type ArduAltRef,
+} from '$lib/helpers/arduAltRef';
+import { applyArduAgl, arduAglGaps, arduAglPoints, nextArduRefChecked, resolveArduAgl } from '$lib/helpers/arduAglResolve';
+import { arduContentText } from '$lib/helpers/missionFileArdu';
 
 type Section = Record<string, unknown>;
 
@@ -592,6 +598,104 @@ function planEdges(): Section {
   }]));
 }
 
+// ── ArduPilot / PX4: Kite's AGL (D30) ────────────────────────────────────────
+
+// RA and RB have ground, RC none (north of -35.3615).
+const stubGround = (lat: number): number | null => (lat > -35.3615 ? null : 580 + Math.round((-35.3615 - lat) * 1e5) / 100);
+
+const REFS: ArduAltRef[] = ['rel', 'amsl', 'agl', 'trn'];
+
+async function arduAgl(): Promise<Section> {
+  const out: Section = {};
+  const ref = (command: number, frame: number, agl?: boolean): ArduWaypoint =>
+    ({ ...item(command, ...RA, 50), frame: frame as ArduWaypoint['frame'], ...(agl === undefined ? {} : { agl }) });
+  out.arduAltRef = Object.fromEntries([16, 178].flatMap((cmd) => [0, 2, 3, 5, 6, 10, 11].flatMap((f) =>
+    [undefined, false, true].map((agl) => {
+      const w = ref(cmd, f, agl);
+      return [`${cmd}/${f}/${String(agl)}`, [arduAltRef(w), arduRefLabel(w), arduAltMode(w)]];
+    }))));
+  out.nextArduRef = Object.fromEntries((['ardupilot', 'px4'] as const).flatMap((sys) => [false, true].map((tk) =>
+    [`${sys}/${tk ? 'takeoff' : 'item'}`, REFS.map((r) => [r, nextArduRef(r, sys, tk)])])));
+  out.withArduRef = REFS.map((r) => {
+    const w = withArduRef(ref(16, 10, true), r, 12.5);
+    return [r, w.frame, 'agl' in w ? w.agl : '<absent>', w.alt, ARDU_REF_LABEL[r]];
+  });
+
+  const agl = (command: number, lat: number, lon: number, alt: number): ArduWaypoint => withArduRef(item(command, lat, lon, alt), 'agl');
+  const mission: ArduWaypoint[] = [
+    item(22, ...RA, 30), agl(16, ...RA, 50), { ...item(16, ...RB, 60), frame: 10 }, agl(16, ...RB, 70.004),
+    item(178, 0, 0, 0), agl(19, 0, 0, 40), { ...item(16, ...RA, 80), frame: 0 },
+  ];
+  const noGround = [item(22, ...RA, 30), agl(16, ...RC, 50), agl(16, ...RB, 60)];
+  const ctxs: Record<string, ArduPosContext> = {
+    ardupilot: arduLibraryPosContext('ardupilot', mission, PLANNED, 'plane'),
+    px4: arduLibraryPosContext('px4', mission, PLANNED, 'copter'),
+  };
+  out.hasArduAgl = { mission: hasArduAgl(mission), noAgl: hasArduAgl([item(16, ...RA)]), aglOnDoItem: hasArduAgl([{ ...item(178, 0, 0), agl: true }]) };
+  out.arduAglPoints = Object.fromEntries(Object.entries(ctxs).map(([k, c]) => [k, arduAglPoints(mission, c)]));
+  out.applyArduAgl = {
+    all: applyArduAgl(mission, new Map([[1, 600], [3, 610.5], [5, 590]])),
+    oneMissing: applyArduAgl(mission, new Map([[1, 600], [3, null], [5, 590]])),
+  };
+
+  setTerrain((lat) => stubGround(lat));
+  const resolved = await resolveArduAgl(mission, ctxs.ardupilot);
+  out.resolveArduAgl = {
+    ardupilot: resolved,
+    px4: await resolveArduAgl(mission, ctxs.px4),
+    noGround: await resolveArduAgl(noGround, ctxs.ardupilot),
+    noAgl: await resolveArduAgl([item(16, ...RC)], ctxs.ardupilot),
+  };
+  out.arduAglGaps = { mission: await arduAglGaps(mission, ctxs.ardupilot), noGround: await arduAglGaps(noGround, ctxs.ardupilot) };
+  out.nextArduRefChecked = {
+    'amsl with ground, ardupilot': await nextArduRefChecked(mission, [1], 'amsl', 'ardupilot', ctxs.ardupilot),
+    'amsl without ground, ardupilot': await nextArduRefChecked(noGround, [1], 'amsl', 'ardupilot', ctxs.ardupilot),
+    'amsl without ground, px4': await nextArduRefChecked(noGround, [1], 'amsl', 'px4', ctxs.px4),
+    'selection with a take-off': await nextArduRefChecked(mission, [0, 1], 'amsl', 'ardupilot', ctxs.ardupilot),
+  };
+  const r = resolved.wps;
+  // Without the item at 0/0, which PX4 places at 0°/0°.
+  const px4Mission = mission.filter((_, i) => i !== 5);
+  const px4Plain = await resolveArduAgl(px4Mission, ctxs.px4);
+  const hash = {
+    ardupilot: await arduMissionContentHash(mission, 'ardupilot', 'plane', PLANNED),
+    px4: await arduMissionContentHash(px4Mission, 'px4', 'copter', PLANNED),
+  };
+  out.identity = {
+    keyUnresolved: { ardupilot: arduMissionKey(mission, 'ardupilot', 'plane'), px4: arduMissionKey(mission, 'px4', 'copter') },
+    keyResolved: arduMissionKey(r, 'ardupilot', 'plane'),
+    // The entry holds AGL, the FC returns the stored form of the resolved upload.
+    downloadMatchesEntry: {
+      ardupilot: (await sha256Hex(arduMissionKey(arduStoredForm(r, 'plane'), 'ardupilot', 'plane'))) === hash.ardupilot,
+      px4: (await sha256Hex(arduMissionKey(px4StoredForm(px4Plain.wps), 'px4', 'copter'))) === hash.px4,
+    },
+    aglDiffersFromTrn: arduMissionKey([agl(16, ...RA, 50)], 'ardupilot', 'plane') !== arduMissionKey([{ ...item(16, ...RA, 50), frame: 10 }], 'ardupilot', 'plane'),
+    contentText: { agl: arduContentText([agl(16, ...RA, 50)]), trn: arduContentText([{ ...item(16, ...RA, 50), frame: 10 }]) },
+    buildArduMissionInput: (await buildArduMissionInput(mission, { name: 'agl', format: 'ardupilot', vehicleClass: 'plane', home: PLANNED })).content_hash === hash.ardupilot,
+  };
+  const px4Resolved = await resolveArduAgl(mission, ctxs.px4);
+  out.wire = {
+    unresolved: attempt(() => missionForUpload(mission, 'ardupilot', 'plane')),
+    ardupilot: missionForUpload(r, 'ardupilot', 'plane').map(itemRow),
+    // PX4 flies the item at 0/0 to 0°/0°: no ground, nothing resolved, the upload refused.
+    px4AtZero: attempt(() => missionForUpload(px4Resolved.wps, 'px4', 'copter')),
+    px4: missionForUpload(px4Plain.wps, 'px4', 'copter').map(itemRow),
+    fileUnresolved: attempt(() => serializeWaypointFile(mission, null)),
+    file: serializeWaypointFile(r, null),
+  };
+  // No terrain: the AGL form is hashed, the form `rehashLibraryMissions` recognises.
+  setTerrain(() => null);
+  out.hashWithoutTerrain = (await arduMissionContentHash(mission, 'ardupilot', 'plane', PLANNED))
+    === (await sha256Hex(arduMissionKey(mission, 'ardupilot', 'plane')));
+  setTerrain(null);
+
+  const METRIC = { altitudeUnit: 'm', distanceUnit: 'metric', speedUnit: 'ms', verticalSpeedUnit: 'ms' } as const;
+  out.arduWpDetailLines = mission.map((w) => detailText(arduWpDetailLines(w, stubT, 'ardupilot', 'plane', METRIC)));
+  out.arduTerrainInput = arduTerrainInput(mission, ctxs.ardupilot).waypoints.map((w) => [w.action, w.altitude, w.alt_mode]);
+  out.arduToInavIndexed = arduToInavIndexed(mission).waypoints.map((w) => [w.action, w.altitude, w.alt_mode]);
+  return out;
+}
+
 // ── INAV ─────────────────────────────────────────────────────────────────────
 
 function inavGeometry(wps: Waypoint[]): Section {
@@ -691,6 +795,7 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   out['(ardu-plan-edges)'] = planEdges();
   out['(inav-basics)'] = await inavBasics();
   out['(route-stats)'] = routeStats();
+  out['(ardu-agl)'] = await arduAgl();
   Object.assign(out, await storeSequences());
   return out;
 }

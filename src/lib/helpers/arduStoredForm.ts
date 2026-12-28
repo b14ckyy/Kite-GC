@@ -7,6 +7,7 @@
 
 import type { ArduWaypoint, MavFrame } from '$lib/helpers/arduMissionTypes';
 import { cmdDef, wireCommandId } from './arduCommandCatalog';
+import { arduAglIndices } from './arduAltRef';
 
 const MAV_FRAME_MISSION: MavFrame = 2;
 
@@ -284,6 +285,11 @@ const PX4_POSITION_PARAMS: Readonly<Record<number, string>> = {
   16: 'kk0y', 17: '00ky', 19: 'kfkf', 21: 'kk0y', 22: '000y', 31: 'fk0f', 84: '000y', 85: '000y', 195: '0000',
 };
 
+/** PX4 never keeps param `n` (1-4) of this command: the upload zeroes it, the editor does not offer it. */
+export function px4DropsParam(command: number, n: number): boolean {
+  return PX4_POSITION_PARAMS[wireCommandId(command)]?.[n - 1] === '0';
+}
+
 const f32OrZero = (v: number): number => {
   const r = f32(v);
   return Number.isFinite(r) ? r : 0;
@@ -306,15 +312,14 @@ function px4Param(rule: string | undefined, value: number): number {
  *  the upload for a value there (MAV_MISSION_INVALID_PARAMn), older versions drop it. */
 export function px4UploadForm(wps: readonly ArduWaypoint[]): ArduWaypoint[] {
   return px4FramesForUpload(wps).map((w) => {
-    const rules = PX4_POSITION_PARAMS[w.command];
-    if (!rules) return w;
-    const kept = (i: number, v: number) => (rules[i] === '0' ? 0 : v);
+    if (!PX4_POSITION_PARAMS[w.command]) return w;
+    const kept = (n: number, v: number) => (px4DropsParam(w.command, n) ? 0 : v);
     return {
       ...w,
-      param1: kept(0, w.param1),
-      param2: kept(1, w.param2),
-      param3: kept(2, w.param3),
-      param4: kept(3, w.param4),
+      param1: kept(1, w.param1),
+      param2: kept(2, w.param2),
+      param3: kept(3, w.param3),
+      param4: kept(4, w.param4),
     };
   });
 }
@@ -354,7 +359,10 @@ export function px4BareKey(wps: readonly ArduWaypoint[]): string {
 }
 
 /** The library identity of a MAVLink mission: what the firmware returns of it. A PX4 mission carries its
- *  system: a plain mission has the same stored form under both rules and the library's hash is unique. */
+ *  system: a plain mission has the same stored form under both rules and the library's hash is unique. Unresolved
+ *  AGL items are named, or an AGL item would equal a TRN one (the content hash resolves them first). */
 export function arduMissionKey(wps: readonly ArduWaypoint[], format: string, cls: string | null | undefined): string {
-  return format === 'px4' ? `px4:${px4BareKey(wps)}` : arduPlannerKey(arduStoredForm(wps, cls));
+  const key = format === 'px4' ? `px4:${px4BareKey(wps)}` : arduPlannerKey(arduStoredForm(wps, cls));
+  const agl = arduAglIndices(wps);
+  return agl.length > 0 ? `${key}|agl:${JSON.stringify(agl)}` : key;
 }

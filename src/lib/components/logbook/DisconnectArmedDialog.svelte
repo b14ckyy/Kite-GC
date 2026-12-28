@@ -12,6 +12,7 @@
 </script>
 
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
   import { formatDurationSec } from '$lib/stores/flightlog';
 
@@ -36,7 +37,7 @@
 
 {#if open}
   <!-- Modal: no backdrop/Escape dismiss — an explicit choice is required. -->
-  <div class="dialog-backdrop">
+  <div class="dialog-backdrop" use:modalLayer>
     <div class="dialog-box">
       <div class="dialog-title">{$t('disconnectArmed.title')}</div>
       <div class="da-note">{$t('disconnectArmed.intro')}</div>

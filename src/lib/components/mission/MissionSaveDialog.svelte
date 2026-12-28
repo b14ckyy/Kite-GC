@@ -11,6 +11,7 @@
 <script lang="ts">
   import { t } from 'svelte-i18n';
   import { escapeKey } from '$lib/actions/escapeKey';
+  import { modalLayer } from '$lib/actions/modalLayer';
 
   let open = $state(false);
   let name = $state('');
@@ -30,12 +31,14 @@
     if (resolver) { resolver(value); resolver = null; }
   }
   function confirm() { close({ name: name.trim(), notes: notes.trim() }); }
+  /** Closes an open dialog; its caller gets null. */
+  export function cancel(): void { close(null); }
 </script>
 
 {#if open}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="dialog-backdrop" use:escapeKey={() => close(null)}>
+  <div class="dialog-backdrop" use:escapeKey={() => close(null)} use:modalLayer>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="dialog-box" onclick={(e) => e.stopPropagation()}>

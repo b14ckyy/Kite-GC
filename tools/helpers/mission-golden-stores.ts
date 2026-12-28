@@ -7,12 +7,12 @@
 
 import { get, type Readable } from 'svelte/store';
 import {
-  WP_FLAG_LAST, WpAction, activeMissionIndex, addMission, allMissionWaypoints, beginUndoGroup, canRedo, canUndo,
+  WP_FLAG_FBH, WP_FLAG_LAST, WpAction, activeMissionIndex, addMission, allMissionWaypoints, beginUndoGroup, canRedo, canUndo,
   clearFcFlags, clearUndoHistory, clearWpSelection, editMode, endUndoGroup, launchPoint, loadedMissionId, markAllMissionsSynced,
   markMissionSynced, mission, missionAddWp, missionClear, missionCount, missionFlags, missionModified,
-  missionRemoveWp, missionUpdateWp, missionWipe, moveWaypointToMission, redo, removeMission, removeSelectedWps,
-  selectWpRange, selectWpSingle, selectedWpIndex, selectedWpIndices, switchMission, tempEditWp,
-  toggleWpSelection, undo, wpListPick, type Waypoint,
+  missionRemoveWp, missionSetWaypoints, missionTranslateWps, missionUpdateWp, missionWipe, moveWaypointToMission, redo,
+  removeMission, removeSelectedWps, selectWpRange, selectWpSingle, selectedWpIndex, selectedWpIndices, setWpSelection,
+  switchMission, tempEditWp, toggleWpSelection, undo, wpListPick, type Waypoint,
 } from '$lib/stores/mission';
 import {
   arduAddWp, arduAdopt, arduBeginUndoGroup, arduCanRedo, arduCanUndo, arduClearUndoHistory, arduClearWpSelection,
@@ -35,6 +35,8 @@ import { clearHome, homePosition } from '$lib/stores/home';
 import { telemetry } from '$lib/stores/telemetry';
 import { startMarker, startReference } from '$lib/stores/startPoint';
 import { replayActive } from '$lib/stores/missionView';
+import { loadMavFileToMap } from '$lib/controllers/missionLoad';
+import { arduAglIndices, withArduRef } from '$lib/helpers/arduAltRef';
 
 type Section = Record<string, unknown>;
 
@@ -925,6 +927,86 @@ async function startPointSequence(): Promise<Section[]> {
   return steps;
 }
 
+// ── 11. A resolved copy of an AGL library entry ──────────────────────────────
+
+async function arduAglEntrySequence(): Promise<Section[]> {
+  const system = get(autopilotSystem);
+  writeAutopilotSystem('ardupilot');
+  resetArdu();
+  const mav = editorFor('ardupilot');
+  const r = new Recorder([], () => ({
+    mission: arduText(get(arduMission)), agl: arduAglIndices(get(arduMission)), arduMissionFlags: get(arduMissionFlags),
+    arduLoadedMissionId: get(arduLoadedMissionId), arduCanUndo: get(arduCanUndo),
+  }));
+  // The entry holds AGL items; the file is their resolved (AMSL) copy, as a `.waypoints` export writes it.
+  const entry = [ap(TAKEOFF, 0, 30), withArduRef(ap(WP, 1, 50), 'agl'), ap(WP, 2, 60)];
+  const copy = [ap(TAKEOFF, 0, 30), withArduRef(ap(WP, 1, 631), 'amsl'), ap(WP, 2, 60)];
+  const plain = [ap(TAKEOFF, 0, 30), ap(WP, 1, 50), ap(WP, 2, 60)];
+  setLibraryRows([libraryRow(81, 'ardupilot', entry), libraryRow(82, 'ardupilot', plain)]);
+  const file = (wps: ArduWaypoint[]) => ({ wps, vehicleClass: null, home: null, system: 'ardupilot' as const });
+
+  await r.step('file of the AGL entry, linked: the entry\'s form is loaded', () => loadMavFileToMap(file(copy), { libraryId: 81 }), false);
+  await r.step('file of a plain entry, linked: the file as it is', () => loadMavFileToMap(file(plain), { libraryId: 82 }), false);
+  await r.step('file without a link', () => loadMavFileToMap(file(copy)), false);
+  await r.step('save: the AGL entry takes the place of its copy', () => mav.libraryTarget('screen').adoptEntry?.(81, ''), false);
+  await r.step('undo: the copy is back', () => arduUndo(), false);
+  await r.step('save: a plain entry, the caller links it', () => mav.libraryTarget('screen').adoptEntry?.(82, ''), false);
+  await r.step('save: the mission changed under the lookup', () => {
+    const t = mav.libraryTarget('screen');
+    arduAddWp(ap(WP, 3));
+    return t.adoptEntry?.(81, '');
+  }, false);
+  const steps = r.stop();
+  setLibraryRows([]);
+  writeAutopilotSystem(system);
+  resetArdu();
+  return steps;
+}
+
+// ── 12. INAV box selection and group drag ────────────────────────────────────
+
+async function inavTranslateSequence(): Promise<Section[]> {
+  await resetInav();
+  const r = new Recorder([
+    probe('mission', mission, (m) => inavText(m.waypoints)),
+    probe('canUndo', canUndo),
+    probe('canRedo', canRedo),
+    probe('launchPoint', launchPoint),
+    probe('selectedWpIndex', selectedWpIndex),
+    probe('selectedWpIndices', selectedWpIndices, order),
+  ], () => ({
+    mission: inavText(get(mission).waypoints), canUndo: get(canUndo), canRedo: get(canRedo), launchPoint: get(launchPoint),
+    selectedWpIndex: get(selectedWpIndex), selectedWpIndices: order(get(selectedWpIndices)),
+  }));
+  const wp = (number: number, action: WpAction, lat: number, lon: number, flag = 0, p1 = 0): Waypoint =>
+    ({ number, action, lat, lon, altitude: 5000, p1, p2: 0, p3: 0, flag, alt_mode: 0 });
+  const list = [
+    wp(1, WpAction.Waypoint, 470001000, 80001000),
+    wp(2, WpAction.SetHead, 0, 0, 0, 90),
+    wp(3, WpAction.Waypoint, 0, 0, WP_FLAG_FBH),
+    wp(4, WpAction.SetPoi, 470003000, 80003000),
+    wp(5, WpAction.Waypoint, 470004000, 1799999000, WP_FLAG_LAST),
+  ];
+  await r.step('load: waypoint, set head, fly-by-home, POI, waypoint next to the antimeridian', async () => {
+    await missionSetWaypoints(list);
+    clearUndoHistory();
+  });
+  await r.step('box: set 4, 0, 3', () => setWpSelection([4, 0, 3]));
+  await r.step('box: set 2', () => setWpSelection([2]));
+  await r.step('box: set empty', () => setWpSelection([]));
+  await r.step('translate 0 to 3: the modifier and the fly-by-home stay', () => missionTranslateWps(new Set([0, 1, 2, 3]), 1000, -2000));
+  await r.step('translate 4 across the antimeridian', () => missionTranslateWps(new Set([4]), 0, 2000));
+  await r.step('translate the modifier alone: no step', () => missionTranslateWps(new Set([1]), 500, 500));
+  await r.step('zero delta: no step', () => missionTranslateWps(new Set([0]), 0, 0));
+  await r.step('empty set: no step', () => missionTranslateWps(new Set(), 10, 10));
+  await r.step('undo the antimeridian move', () => undo());
+  await r.step('undo the first move', () => undo());
+  await r.step('redo', () => redo());
+  const steps = r.stop();
+  await resetInav();
+  return steps;
+}
+
 export async function storeSequences(): Promise<Record<string, Section>> {
   const out: Record<string, Section> = {};
   out['(store-selection)'] = { inav: await inavSelection(), ardupilot: await arduSelection() };
@@ -937,5 +1019,7 @@ export async function storeSequences(): Promise<Record<string, Section>> {
   out['(store-facade-library)'] = { steps: await facadeLibrarySequence() };
   out['(store-facade-unsaved)'] = { steps: await facadeUnsavedSequence() };
   out['(store-start-point)'] = { steps: await startPointSequence() };
+  out['(store-ardu-agl-entry)'] = { steps: await arduAglEntrySequence() };
+  out['(store-inav-translate)'] = { steps: await inavTranslateSequence() };
   return out;
 }

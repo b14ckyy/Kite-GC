@@ -9,6 +9,7 @@
      user-unit conversion — that is what the widgets are for). Bitfields as decimal + hex. Purely
      informational: no actions. Live-reactive on `telem`. -->
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
   import type { TelemetryData } from '$lib/stores/telemetry';
 
@@ -159,7 +160,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="dialog-backdrop" onclick={onclose}>
+<div class="dialog-backdrop" use:modalLayer onclick={onclose}>
   <div class="dialog-box" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()}>
     <div class="head">
       <div>

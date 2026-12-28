@@ -95,8 +95,9 @@
   import { wpIconSpec, type WpIconSpec } from "$lib/helpers/missionIcons";
   import {
     arduMission, arduTempEditWp, type ArduWaypoint,
-    MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT, MAV_CMD_DO_JUMP,
+    MAV_CMD_DO_JUMP,
   } from "$lib/stores/missionArdupilot";
+  import { arduAltRef } from "$lib/helpers/arduAltRef";
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
   import { arduWpIconSpec, arduTakeoffStandInSpec } from "$lib/helpers/missionIconsArdupilot";
   import { arduTakeoffAnchor, arduTakeoffFallback } from "$lib/stores/arduTakeoffAnchor";
@@ -2379,7 +2380,8 @@
             n++;
             const p = arduItemPos(wps, i, ctx);
             if (!p) continue;
-            const relative = wp.frame === 3 || wp.frame === 10; // home-relative / terrain (MavFrame = 0 | 3 | 10)
+            // Above the ground (AGL / TRN) is stacked on home as well: no terrain is read here.
+            const relative = arduAltRef(wp) !== 'amsl';
             const wpAlt = relative ? homeAlt + wp.alt : wp.alt;
             pts.push({ n, pos: Cesium.Cartesian3.fromDegrees(p.lon, p.lat, Math.max(wpAlt + geoidOffset, 0)) });
           }
@@ -5262,9 +5264,10 @@
       const ground = grounds[k] ?? null;
       const wp = wps[i];
       let altMsl: number;
-      if (wp.frame === MAV_FRAME_GLOBAL) altMsl = wp.alt;                                          // AMSL
-      else if (wp.frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) altMsl = (ground ?? homeRefMsl ?? 0) + wp.alt; // TERRAIN
-      else altMsl = (homeRefMsl ?? 0) + wp.alt;                                                    // REL
+      const ref = arduAltRef(wp);
+      if (ref === 'amsl') altMsl = wp.alt;
+      else if (ref === 'rel') altMsl = (homeRefMsl ?? 0) + wp.alt;
+      else altMsl = (ground ?? homeRefMsl ?? 0) + wp.alt;
       out.set(i, { altMsl, ground, lat, lon });
     }
     return out;
@@ -5282,7 +5285,7 @@
     if (ref) parts.push(`S${ref.kind},${ref.lat.toFixed(7)},${ref.lon.toFixed(7)}`);
     for (let i = 0; i < wps.length; i++) {
       const w = wps[i];
-      parts.push(`${i}:${w.command},${w.frame},${w.lat},${w.lon},${w.alt}`);
+      parts.push(`${i}:${w.command},${arduAltRef(w)},${w.lat},${w.lon},${w.alt}`);
     }
     return parts.join('|');
   }

@@ -13,6 +13,7 @@
   } from '$lib/stores/autopilotContext';
   import { connection } from '$lib/stores/connection';
   import { disconnectFC } from '$lib/controllers/connectionController';
+  import { modalLayer } from '$lib/actions/modalLayer';
 
   function systemLabel(system: AutopilotSystem): string {
     if (system === 'ardupilot') return 'ArduPilot';
@@ -29,7 +30,7 @@
 
 {#if $pendingSystemSwitch}
   {@const req = $pendingSystemSwitch}
-  <div class="switch-overlay">
+  <div class="switch-overlay" use:modalLayer>
     <div class="switch-dialog">
       <div class="switch-title">{$t('mission.systemSwitchTitle')}</div>
       {#if req.trigger === 'connection'}

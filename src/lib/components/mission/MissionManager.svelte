@@ -35,11 +35,14 @@
   import { editorFor } from '$lib/stores/missionEditor';
   import { loadInavFileToMap, loadLibraryRowToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
   import { missionManagerSelectedId, requestOpenFlightId, missionLibraryRevision } from '$lib/stores/missionManager';
+  import { transferRunning } from '$lib/stores/missionTransfer';
   import { buildMissionInput, findLibraryMission, autoMissionName } from '$lib/helpers/missionLibrary';
   import { importMissionFile } from '$lib/helpers/missionFile';
   import { exportFile, fileSafeName } from '$lib/helpers/exportFile';
   import { openFilters, missionFileKind } from '$lib/helpers/fileFilters';
   import { buildArduMissionInput, findArduLibraryMissionId } from '$lib/helpers/missionLibraryArdu';
+  import { resolveArduAgl } from '$lib/helpers/arduAglResolve';
+  import { arduLibraryPosContext } from '$lib/helpers/arduTakeoffAnchor';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
@@ -293,9 +296,13 @@
           if (kind === 'kmission') {
             await missionFileWrite(p, m.id, dbPath());
           } else if (isMav) {
-            const wps = JSON.parse(m.waypoints_json) as ArduWaypoint[];
+            const saved = JSON.parse(m.waypoints_json) as ArduWaypoint[];
             const home = m.home_lat != null && m.home_lon != null && (m.home_lat !== 0 || m.home_lon !== 0)
               ? { lat: m.home_lat, lon: m.home_lon, alt: 0 } : null;
+            // AGL items as the FC would get them, placed by the entry's start point.
+            const r = await resolveArduAgl(saved, arduLibraryPosContext(m.format, saved, home, m.vehicle_class));
+            if (r.missing != null) throw new Error($t('mission.noTerrainWp', { values: { number: String(r.missing) } }));
+            const wps = r.wps;
             await invoke<void>('write_text_file', { path: p, content: serializeWaypointFile(wps, wplHome(wps, home)) });
           } else {
             // Library numbering may restart per mission; a `.mission` file numbers through.
@@ -540,7 +547,8 @@
 
 {#snippet detailToolbar()}
   <div class="mmv2-detail-actions">
-    <Button variant="data" icon="map" onclick={() => selected && loadToMap(selected)}>{$t('missionMgr.loadToMap')}</Button>
+    <Button variant="data" icon="map" disabled={$transferRunning} title={$transferRunning ? $t('mission.transferLocked') : undefined}
+      onclick={() => selected && loadToMap(selected)}>{$t('missionMgr.loadToMap')}</Button>
     <Button variant="data" icon="export" onclick={() => selected && exportMission(selected, 'platform')} title={selected ? `${$t('missionMgr.export')} .${platformExt(selected)}` : undefined}>{selected ? `.${platformExt(selected)}` : ''}</Button>
     <Button variant="data" icon="export" onclick={() => selected && exportMission(selected, 'kmission')} title={`${$t('missionMgr.export')} .kmission`}>{'.kmission'}</Button>
     <Button variant="danger" icon="delete" onclick={() => selected && deleteMission(selected)} title={$t('missionMgr.delete')} />
