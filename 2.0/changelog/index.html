@@ -2471,6 +2471,14 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   above home now. <a href="https://github.com/b14ckyy/Kite-GC/pull/497">#497</a></li>
 <li><strong>Mission Manager opens tidy.</strong> Every location was unfolded and every flight stack's missions were
   listed. The locations open closed now, and the filter starts on the planner's flight stack. <a href="https://github.com/b14ckyy/Kite-GC/pull/497">#497</a></li>
+<li><strong>INAV: an upload in flight was reported as done although INAV ignored it.</strong> INAV takes no mission while
+  its waypoint mode is on (8.0 and newer) or while armed (older). <strong>FC Upload</strong> is locked then. <a href="https://github.com/b14ckyy/Kite-GC/pull/501">#501</a></li>
+<li><strong>ArduPilot / PX4: switching a waypoint's altitude reference kept the number.</strong> 800 m AMSL became 800 m
+  above home. The altitude is converted with the terrain now, so the waypoint keeps its height. <a href="https://github.com/b14ckyy/Kite-GC/pull/501">#501</a></li>
+<li><strong>INAV: "Clear &amp; Switch" at a flight-stack switch did not clear for good.</strong> The next waypoint you added brought
+  the cleared mission back. <a href="https://github.com/b14ckyy/Kite-GC/pull/501">#501</a></li>
+<li><strong>Mission shortcuts acted under an open dialog.</strong> Ctrl+Z and Ctrl+Y changed the mission behind a
+  question, and <strong>Overwrite</strong> then saved the wrong mission to the library. They do nothing while a dialog is open. <a href="https://github.com/b14ckyy/Kite-GC/pull/501">#501</a></li>
 <li><strong>iPhone and iPad: Kite opens on iOS 27.</strong> A build made with Xcode 27 closed right at launch
   on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
   declares them.</li>

@@ -2336,6 +2336,10 @@ would fly it as a height above home. Kite does not let that happen:</p>
 </div>
 <p>A <strong>fly-by-home</strong> waypoint is flown over home, so its AGL altitude is a height above home: Kite sends it
 as REL with the same number and needs no terrain data for it.</p>
+<p>On <strong>ArduPilot / PX4</strong>, switching an item to another frame converts its altitude, so it stays at the same
+height: relative from the ground at the flight controller's home (without one, at the first waypoint),
+terrain from the ground under the item. Without the terrain data it needs, the number is kept as it is; an
+item in the terrain frame keeps its frame then.</p>
 <div class="admonition tip">
 <p class="admonition-title">Check your clearance</p>
 <p>The <strong>Terrain</strong> tool plots the ground beneath a planned route, so you can check the clearance
@@ -2598,6 +2602,9 @@ INAV column, EEPROM save and multiple missions included; see
   <strong>EEPROM Save</strong> stay locked until it is corrected. Saving to a file or the library still works, so a
   jump can name a waypoint you place later.</li>
 <li><strong>An AGL waypoint without terrain data</strong> (INAV), see <a href="#altitudes">Altitudes</a>.</li>
+<li><strong>INAV in flight:</strong> INAV ignores a mission sent while its waypoint mode is active (INAV 8.0 and newer)
+  or, on older versions, while armed, and still confirms it. <strong>FC Upload</strong> is locked then, its tooltip
+  says why; the upload offered at connect is refused with the same reason.</li>
 <li><strong>ArduPilot / PX4:</strong> a command that does not apply to the selected vehicle type is marked <strong>⚠</strong>. It
   is not blocked, but <strong>FC Upload</strong> asks first (<em>Upload with unsupported commands?</em>, with their number).</li>
 </ul>
