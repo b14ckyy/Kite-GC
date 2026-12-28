@@ -175,8 +175,9 @@ take-off keeps a height above 0.
     - Kite asks for the terrain of an area once per session. If it was offline then, **restart Kite**
       once the connection is back; the lock then clears.
     - Switching a waypoint to another altitude mode converts its altitude with the terrain, so it
-      stays at the same height. Without terrain data the mode still changes but the **number is kept
-      as it is**: set the right value for the new mode yourself.
+      stays at the same height. Between REL and AMSL the mode still changes without terrain data
+      and the **number is kept as it is**: set the right value yourself. An **AGL** waypoint
+      without terrain data **keeps AGL**: its button says why and does not switch.
 
 !!! tip "Check your clearance"
     The **Terrain** tool plots the ground beneath a planned route, so you can check the clearance
@@ -193,7 +194,8 @@ Press **Edit** in the mission toolbar to switch edit mode on, then:
 - **Reorder** with **▲ / ▼** in the waypoint editor; the waypoint moves together with its modifiers.
 - **Switch the altitude reference** of a waypoint (or of a selection in the batch editor) and Kite
   converts the number, so the waypoint stays at the same height, on every flight stack. Without the
-  terrain data it needs for that, the reference changes and the number is kept.
+  terrain data it needs for that, the reference changes and the number is kept; an AGL waypoint
+  [stays AGL](#altitudes).
 - **Undo / redo** with **Ctrl+Z** / **Ctrl+Y** (or **Ctrl+Shift+Z**); **clear** removes the whole
   mission.
 - **Survey patterns** fill an area for you, see [below](#survey-patterns).
