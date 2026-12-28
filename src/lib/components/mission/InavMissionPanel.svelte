@@ -44,6 +44,7 @@
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { connection, hasMsp } from '$lib/stores/connection';
   import { telemetry, type TelemetryData } from '$lib/stores/telemetry';
+  import { inavUploadLockKey } from '$lib/helpers/telemetry';
   import { get } from 'svelte/store';
   import { settings } from '$lib/stores/settings';
   import type { InterfaceSettings } from '$lib/stores/settings';
@@ -157,6 +158,9 @@
     return currentTelem.lastUpdate > 0 && (currentTelem.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
   }
 
+  const flightLockKey = $derived(inavUploadLockKey(currentTelem, $connection.fcInfo?.features?.version.major));
+  const flightLockText = $derived(flightLockKey ? $t(flightLockKey) : '');
+
   // Live "x of n" status while the FC streams waypoints. Returns the unlisten fn (call in `finally`).
   function listenDownloadProgress() {
     return onMissionDownloadProgress(({ current, total }) => {
@@ -190,7 +194,7 @@
 
   async function handleUpload() {
     const noMsp = noMspReason();
-    if (noMsp) { statusMessage = noMsp; return; }
+    if (noMsp || flightLockText) { statusMessage = noMsp ?? flightLockText; return; }
     uploadLoading = true; statusMessage = $t('mission.uploading');
     const un = await listenUploadProgress();
     try {
@@ -665,7 +669,7 @@
     {#if !showPatternPanel}
       <div class="ctrl-row">
         <Button variant="data" icon="download" full disabled={downloadLoading} onclick={handleDownload}>{$t('mission.fcDownload')}</Button>
-        <Button variant="data" icon="upload" full disabled={uploadLoading || uploadLocked} title={uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
+        <Button variant="data" icon="upload" full disabled={uploadLoading || uploadLocked || !!flightLockText} title={flightLockText || uploadLockText} onclick={handleUpload}>{$t('mission.fcUpload')}</Button>
       </div>
       <div class="ctrl-row">
         <Button variant="warning" icon="download" full disabled={eepromLoadLoading} onclick={handleEepromLoad}>{$t('mission.eepromLoad')}</Button>

@@ -1768,6 +1768,8 @@
     "infiniteRepeatTip": "Mission repeats forever (infinite JUMP loop) — distance/time shown are for one full pass",
     "notConnected": "Not connected",
     "noMspLink": "This link has no MSP access to an INAV flight controller",
+    "uploadArmedLocked": "This INAV version takes a mission only while disarmed",
+    "uploadWpModeLocked": "INAV takes no mission while the waypoint mode is active",
     "downloaded": "Downloaded {count} WPs",
     "downloading": "Downloading waypoints…",
     "downloadingProgress": "Downloading waypoints… {current} of {total}",
