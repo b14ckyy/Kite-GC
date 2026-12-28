@@ -275,7 +275,7 @@
     {@render uaRow(m.wp, m.idx)}
   {:else if m.wp.action === WpAction.Rth}
     <WpEditorRow label={$t('missionLayer.landField')}>
-      <Toggle checked={!!m.wp.p1} onchange={() => { const w = live(m.idx, m.wp); missionUpdateWp(m.idx, { ...w, p1: w.p1 ? 0 : 1 }); }} />
+      <span class="wpe-end"><Toggle checked={!!m.wp.p1} onchange={() => { const w = live(m.idx, m.wp); missionUpdateWp(m.idx, { ...w, p1: w.p1 ? 0 : 1 }); }} /></span>
     </WpEditorRow>
   {:else if m.wp.action === WpAction.Jump}
     <WpEditorRow label={$t('missionLayer.toWp')}>
