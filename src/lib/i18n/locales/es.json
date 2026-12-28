@@ -2245,6 +2245,7 @@
     "amsl": "AMSL",
     "rel": "REL",
     "aglNoTerrain": "AGL no está disponible aquí: no hay datos de terreno para este waypoint.",
+    "aglLocked": "Sin datos de terreno para este waypoint: su altitud AGL no se puede convertir, la referencia sigue siendo AGL.",
     "holdTime": "Espera {seconds} s",
     "holdUnlimited": "Espera ∞",
     "rthLand": "⮐ RTH aterrizar",

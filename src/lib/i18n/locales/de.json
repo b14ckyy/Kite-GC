@@ -2397,6 +2397,7 @@
     "amsl": "AMSL",
     "rel": "REL",
     "aglNoTerrain": "AGL ist hier nicht verfügbar: keine Geländedaten für diesen Wegpunkt.",
+    "aglLocked": "Keine Geländedaten für diesen Wegpunkt: Seine AGL-Höhe kann nicht umgerechnet werden, der Bezug bleibt AGL.",
     "holdTime": "Halten {seconds}s",
     "holdUnlimited": "Halten ∞",
     "rthLand": "⮐ RTH Landen",

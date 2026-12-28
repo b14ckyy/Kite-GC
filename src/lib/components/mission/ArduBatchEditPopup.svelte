@@ -62,6 +62,7 @@
   let pendingAction = $state<ArduAction | null>(null);
   let initAlt = NaN;
   let busy = $state(false);
+  let aglLocked = $state(false);
 
   /** Common raw value across a list, or NaN if they differ / empty. */
   function commonRaw(vals: number[]): number {
@@ -72,6 +73,7 @@
   const cm = (m: number) => Math.round(m * 100) / 100;
 
   function load() {
+    aglLocked = false;
     initAlt = commonRaw(locWps.map((x) => x.wp.alt));
     altM = Number.isNaN(initAlt) ? NaN : initAlt;
     relM = 0;
@@ -79,7 +81,7 @@
   }
 
   // Converts every selected location WP to one reference, one undo step; a mixed selection goes to REL first.
-  // Without a ground reference the number is kept, as on INAV.
+  // Without a ground reference the number is kept, except out of AGL: that switch is refused.
   async function cycleFrame() {
     if (busy || locWps.length === 0) return;
     busy = true;
@@ -93,8 +95,9 @@
         : await nextArduRefChecked(wps, sel.map((x) => x.i), frameCommon ?? 'rel', firmware, ctx);
       const edits: { i: number; wp: ArduWaypoint }[] = [];
       for (const { i, wp } of sel) {
-        const alt = (await convertArduAltM(wps, i, target, ctx)) ?? wp.alt;
-        edits.push({ i, wp: withArduRef(wp, target, takeoffAltFloor(wp, alt, units)) });
+        const conv = await convertArduAltM(wps, i, target, ctx);
+        if (conv == null && arduAltRef(wp) === 'agl') { aglLocked = true; return; }
+        edits.push({ i, wp: withArduRef(wp, target, takeoffAltFloor(wp, conv ?? wp.alt, units)) });
       }
       // An item changed while the elevations were read: the converted numbers are stale.
       const now = get(arduMission);
@@ -188,7 +191,7 @@
         text: ARDU_REF_LABEL[frameCommon ?? 'rel'], mixed: frameMixed, title: $t('batch.frameHint'),
         disabled: busy, onclick: cycleFrame,
       }}
-      warn={frameMixed ? $t('batch.mixedFrameWarn') : ''}
+      warn={aglLocked ? $t('missionLayer.aglLocked') : frameMixed ? $t('batch.mixedFrameWarn') : ''}
     >
       <UnitStepper
         kind="altitude"

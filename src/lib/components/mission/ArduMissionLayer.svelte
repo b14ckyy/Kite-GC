@@ -364,8 +364,9 @@
     const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
     void arduHasGround(wps, idx, ctx).then((ok) => {
       if (ok) return;
-      btn.title = $t('missionLayer.aglNoTerrain');
-      if (arduAltRef(w) === 'agl') btn.classList.add('wpe-toggle-warn');
+      const agl = arduAltRef(w) === 'agl';
+      btn.title = $t(agl ? 'missionLayer.aglLocked' : 'missionLayer.aglNoTerrain');
+      if (agl) btn.classList.add('wpe-toggle-warn');
     });
   }
 
@@ -384,7 +385,10 @@
       const ref = arduAltRef(cur);
       if (cmdIsTakeoff(newCmd) && (ref === 'agl' || ref === 'trn')) {
         const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
-        next = withArduRef(next, 'rel', (await convertArduAltM(wps, idx, 'rel', ctx)) ?? cur.alt);
+        const relAlt = await convertArduAltM(wps, idx, 'rel', ctx);
+        // An AGL altitude without ground data keeps its reference, so the item cannot become a take-off.
+        if (relAlt == null && ref === 'agl') { (e.target as HTMLSelectElement).value = String(cur.command); return; }
+        next = withArduRef(next, 'rel', relAlt ?? cur.alt);
         if (wp() !== cur) return;
       }
       arduUpdateWp(idx, { ...next, alt: takeoffAltFloor(next, next.alt, units) });
@@ -395,17 +399,18 @@
       arduUpdateWp(idx, { ...cur, alt: takeoffAltFloor(cur, fromDisplayKind(Number((e.target as HTMLInputElement).value), 'altitude', units), units) });
     });
 
-    // Keeps the height: without a ground reference the number stays, as on INAV.
+    // Keeps the height. Without a ground reference the number stays, except out of AGL: that switch is refused.
     const refToggle = el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null;
     refToggle?.addEventListener('click', async () => {
       const wps = get(arduMission);
       const cur = wps[idx]; if (!cur) return;
       const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
       const ref = await nextArduRefChecked(wps, [idx], arduAltRef(cur), firmware, ctx);
-      const alt = (await convertArduAltM(wps, idx, ref, ctx)) ?? cur.alt;
+      const conv = await convertArduAltM(wps, idx, ref, ctx);
+      if (conv == null && arduAltRef(cur) === 'agl') return;
       // Changed while the elevations were read: the converted number is stale.
       if (wp() !== cur) return;
-      arduUpdateWp(idx, withArduRef(cur, ref, takeoffAltFloor(cur, alt, units)));
+      arduUpdateWp(idx, withArduRef(cur, ref, takeoffAltFloor(cur, conv ?? cur.alt, units)));
     });
     flagRefToggle(refToggle, idx);
 

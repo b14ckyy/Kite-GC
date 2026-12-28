@@ -51,6 +51,7 @@
   let initSpeedCms = NaN;
   let initHoldS = NaN;
   let busy = $state(false);
+  let aglLocked = $state(false);
 
   /** Common raw value across a list, or NaN if they differ / empty. */
   function commonRaw(vals: number[]): number {
@@ -58,6 +59,7 @@
   }
 
   function load() {
+    aglLocked = false;
     initAltCm = commonRaw(altWps.map((x) => x.wp.altitude));
     altM = Number.isNaN(initAltCm) ? NaN : initAltCm / 100;
     relM = 0;
@@ -92,7 +94,6 @@
   async function cycleAltMode() {
     if (busy || altWps.length === 0) return;
     busy = true;
-    beginUndoGroup();
     try {
       let target = altModeMixed ? ALT_MODE_REL : ((altModeCommon ?? ALT_MODE_REL) + 1) % 3;
       // AGL only where every selected waypoint has terrain data; else the cycle goes on to REL.
@@ -101,15 +102,23 @@
           if (!(await hasTerrain(wp))) { target = ALT_MODE_REL; break; }
         }
       }
+      const edits: { i: number; wp: Waypoint }[] = [];
       for (const { i, wp } of altWps) {
         const from = wpMode(wp);
-        // Without a ground reference the number is kept: the operator sets the value.
-        const altitude = from === target ? wp.altitude : (await convertAltCm(wp, from, target)) ?? wp.altitude;
-        await missionUpdateWp(i, { ...wp, alt_mode: target, altitude });
+        const conv = from === target ? wp.altitude : await convertAltCm(wp, from, target);
+        // An AGL altitude without ground data keeps its reference: the number would mean another height.
+        if (conv == null && from === ALT_MODE_AGL) { aglLocked = true; return; }
+        // Between REL and AMSL the number is kept without a ground reference: the operator sets the value.
+        edits.push({ i, wp: { ...wp, alt_mode: target, altitude: conv ?? wp.altitude } });
+      }
+      beginUndoGroup();
+      try {
+        for (const e of edits) await missionUpdateWp(e.i, e.wp);
+      } finally {
+        endUndoGroup();
       }
       load();
     } finally {
-      endUndoGroup();
       busy = false;
     }
   }
@@ -181,7 +190,7 @@
         text: MODE_LABEL[altModeCommon ?? 0], mixed: altModeMixed, title: $t('batch.altModeHint'),
         disabled: busy, onclick: cycleAltMode,
       }}
-      warn={altModeMixed ? $t('batch.mixedAltWarn') : ''}
+      warn={aglLocked ? $t('missionLayer.aglLocked') : altModeMixed ? $t('batch.mixedAltWarn') : ''}
     >
       <UnitStepper
         kind="altitude"
