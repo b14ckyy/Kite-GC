@@ -706,24 +706,31 @@
     applyTrackRestore();
   });
 
-  // INAV pushes no home, and no arm edge is seen on a link that was armed already. Armed without an FC
-  // home on an MSP link (direct or over MAVLink), the read is repeated until it answers.
-  const INAV_HOME_RETRY_MS = 3000;
+  // INAV pushes no home: not after an arm edge that was never seen, not when it is reset in flight. While
+  // armed on an MSP link (direct or over MAVLink) it is read again, faster as long as there is none.
+  const INAV_HOME_MISSING_MS = 3000;
+  const INAV_HOME_REFRESH_MS = 10000;
   let inavHomeBusy = false;
-  let inavHomeNextMs = 0;
+  let inavHomeLastMs = 0;
   function refreshInavHome(): void {
     if (inavHomeBusy || !linkHasMsp(get(connection))) return;
-    const h = get(homePosition);
-    if ((h.set && h.source === 'fc') || Date.now() < inavHomeNextMs) return;
+    const known = get(homePosition);
+    const every = known.set && known.source === 'fc' ? INAV_HOME_REFRESH_MS : INAV_HOME_MISSING_MS;
+    if (Date.now() - inavHomeLastMs < every) return;
     inavHomeBusy = true;
     void invoke<{ lat: number; lon: number; alt: number } | null>('inav_home_query')
       .then((home) => {
         if (!home || !linkHasMsp(get(connection))) return;
+        const h = get(homePosition);
+        // Same dead band as the `home-position` listener: a store write rebuilds the mission overlays.
+        const unchanged = h.set && h.source === 'fc'
+          && Math.abs(h.lat - home.lat) < 5e-6 && Math.abs(h.lon - home.lon) < 5e-6 && Math.abs(h.alt - home.alt) < 1;
+        if (unchanged) return;
         homePosition.set({ lat: home.lat, lon: home.lon, alt: home.alt, set: true, source: 'fc' });
         launchPoint.set({ lat: home.lat, lng: home.lon });
       })
       .catch(() => {})
-      .finally(() => { inavHomeBusy = false; inavHomeNextMs = Date.now() + INAV_HOME_RETRY_MS; });
+      .finally(() => { inavHomeBusy = false; inavHomeLastMs = Date.now(); });
   }
 
   // Mirror the manual launch reference into the Home store so the Home widget points at the

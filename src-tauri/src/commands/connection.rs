@@ -38,14 +38,13 @@ pub struct HomeEvent {
     alt: f64,
 }
 
-/// INAV's home read again (`MSP_WP 0`), `None` while the FC has none. For a link where it is not pushed.
+/// INAV's home read again (`MSP_WP 0`), `None` while the FC has none: INAV pushes it on no link.
 #[tauri::command]
 pub async fn inav_home_query(app: AppHandle) -> Result<Option<HomeEvent>, String> {
     crate::state::with_msp_blocking(&app, |_, msp| {
         let reply = msp.msp_request(crate::msp::MSP_WP, &[0])?;
         let home = crate::msp::handshake::parse_home(&reply);
         if let Some(fix) = home {
-            log::info!("Home from FC (MSP_WP 0): {:.7}, {:.7}", fix.lat, fix.lon);
             crate::link_status::on_home(fix.lat, fix.lon);
         }
         Ok(home.map(|fix| HomeEvent { lat: fix.lat, lon: fix.lon, alt: fix.alt }))
