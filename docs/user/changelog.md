@@ -757,6 +757,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       the cleared mission back. [#501]
     - **Mission shortcuts acted under an open dialog.** Ctrl+Z and Ctrl+Y changed the mission behind a
       question, and **Overwrite** then saved the wrong mission to the library. They do nothing while a dialog is open. [#501]
+    - **INAV over MAVLink showed wrong flight modes.** A fixed wing's Angle read as Loiter, its mission as an
+      unknown mode. Over MSP/MAV the modes carry INAV's own names now; a multirotor's Angle and Horizon share
+      one, "Angle / Horizon". [#503]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
@@ -1412,3 +1415,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#497]: https://github.com/b14ckyy/Kite-GC/pull/497
 [#502]: https://github.com/b14ckyy/Kite-GC/pull/502
 [#501]: https://github.com/b14ckyy/Kite-GC/pull/501
+[#503]: https://github.com/b14ckyy/Kite-GC/pull/503

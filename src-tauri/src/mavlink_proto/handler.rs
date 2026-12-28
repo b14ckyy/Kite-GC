@@ -1295,11 +1295,9 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
             let armed_bit = ::mavlink::ardupilotmega::MavModeFlag::MAV_MODE_FLAG_SAFETY_ARMED;
             let armed = hb.base_mode.bits() & armed_bit.bits() != 0;
 
-            // Encode arming_flags compatible with recorder's ARMED_FLAG (bit 2 = 0x04)
-            // Recorder checks: (arming_flags & 0x04) != 0 → armed
+            // The recorder's ARMED_FLAG is bit 2 (0x04).
             let arming_flags: u32 = if armed { 0x04 } else { 0 };
-            // ArduPilot encodes the flight mode as a single raw custom_mode value. We keep it in
-            // StatusData as a forensic field, and classify it into the canonical model below.
+            // Raw custom_mode, forensic only: its numbering depends on the autopilot and the vehicle table.
             let flight_mode_flags = hb.custom_mode;
 
             let data = StatusData {
@@ -1312,7 +1310,12 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
             let _ = app_handle.emit("telemetry-status", &data);
 
             // Flight mode (canonical, protocol-agnostic). See docs/active/FLIGHT_MODE_UNIFIED.md.
-            let fm = crate::flightmode::classify_mavlink(hb.custom_mode, fc_variant);
+            // Only the tunnel proves INAV; a plain MAVLink INAV keeps the ArduPilot names.
+            let fm = if inav_tunnel {
+                crate::flightmode::classify_inav_heartbeat(hb.custom_mode, hb.base_mode, hb.mavtype)
+            } else {
+                crate::flightmode::classify_mavlink(hb.custom_mode, fc_variant, hb.mavtype)
+            };
             let _ = app_handle.emit("telemetry-flightmode", &fm);
             if primary { crate::link_status::on_status(&data); }
             if primary { crate::link_status::on_flightmode(&fm); }
