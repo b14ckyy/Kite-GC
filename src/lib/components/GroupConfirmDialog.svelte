@@ -28,6 +28,7 @@
 </script>
 
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
   import { escapeKey } from '$lib/actions/escapeKey';
   import { get } from 'svelte/store';
@@ -131,7 +132,7 @@
 
 {#if open}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="gc-backdrop" use:escapeKey={() => close(null)}>
+  <div class="gc-backdrop" use:modalLayer use:escapeKey={() => close(null)}>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="gc-box" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()}>

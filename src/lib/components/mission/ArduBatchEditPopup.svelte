@@ -23,6 +23,7 @@
   import type { ArduAction } from '$lib/stores/surveyPattern.svelte';
   import { settings } from '$lib/stores/settings';
   import { isBaseUnit } from '$lib/utils/units';
+  import { convertArduAltM, isTerrainFrame } from '$lib/helpers/altConvert';
   import UnitStepper from '$lib/components/UnitStepper.svelte';
   import SurveyArduAction from '$lib/components/mission/SurveyArduAction.svelte';
 
@@ -117,18 +118,34 @@
     return { x: Math.max(0, Math.min(x, window.innerWidth - popW)), y: Math.max(0, Math.min(a.top, window.innerHeight - popH)) };
   });
 
-  // ── Frame toggle: unify ALL selected location WPs to one frame ──────
-  function cycleFrame() {
+  // One undo step; an item without a needed ground elevation keeps its number under the new frame, and a
+  // terrain item without ground keeps the whole selection where it is.
+  async function cycleFrame() {
     if (busy || locWps.length === 0) return;
     busy = true;
-    arduBeginUndoGroup(); // batch frame change = one undo step
     try {
       const target: MavFrame = frameMixed
-        ? MAV_FRAME_GLOBAL_RELATIVE_ALT // mixed → unify to REL first; further clicks cycle
+        ? MAV_FRAME_GLOBAL_RELATIVE_ALT
         : nextFrame(frameCommon ?? MAV_FRAME_GLOBAL_RELATIVE_ALT);
-      for (const { i, wp } of locWps) arduUpdateWp(i, { ...wp, frame: target });
+      const wps = get(arduMission);
+      const sel = locWps;
+      const edits: { i: number; wp: ArduWaypoint }[] = [];
+      for (const { i, wp } of sel) {
+        const alt = await convertArduAltM(wps, i, target);
+        if (alt == null && isTerrainFrame(wp.frame)) return;
+        edits.push({ i, wp: { ...wp, frame: target, alt: alt ?? wp.alt } });
+      }
+      // An item changed while the elevations were read: the converted numbers are stale.
+      const now = get(arduMission);
+      if (sel.every(({ i, wp }) => now[i] === wp)) {
+        arduBeginUndoGroup();
+        try {
+          for (const e of edits) arduUpdateWp(e.i, e.wp);
+        } finally {
+          arduEndUndoGroup();
+        }
+      }
     } finally {
-      arduEndUndoGroup();
       busy = false;
     }
     load();

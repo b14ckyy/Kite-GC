@@ -37,6 +37,7 @@
   import { activeVehicleId } from '$lib/stores/vehicles';
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import { missionManagerOpen } from '$lib/stores/missionManager';
+  import { modalOpen } from '$lib/actions/modalLayer';
   import { buildArduMissionInput, computeArduMissionStats } from '$lib/helpers/missionLibraryArdu';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import { missionDbSave, missionDbUpdate, missionDbGet, missionDbFindByHash, missionDbGeocode } from '$lib/stores/flightlog';
@@ -83,10 +84,10 @@
     }
   });
 
-  // Keyboard: Ctrl+Z = undo, Ctrl+Y / Ctrl+Shift+Z = redo. Edit-mode only, not while in the pattern
-  // panel, and not while a text field is focused (so native input undo keeps working). Mirrors INAV.
+  // Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, Ctrl+A select all: edit mode, not over a dialog, not in a text field
+  // (its own undo keeps working).
   function onKeydown(e: KeyboardEvent) {
-    if (!currentEditing || showPatternPanel) return;
+    if (!currentEditing || showPatternPanel || modalOpen()) return;
     if (!(e.ctrlKey || e.metaKey)) return;
     const tgt = e.target as HTMLElement | null;
     const tag = tgt?.tagName;

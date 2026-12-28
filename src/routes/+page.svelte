@@ -104,7 +104,7 @@
   import * as phoneCtrl from '$lib/controllers/phoneWidgetController';
   import { PHONE_GRID_PAD } from '$lib/config/phoneGrid';
   import type { PhoneWidgetsConfig } from '$lib/controllers/phoneWidgetController';
-  import { isValidGpsCoordinate, isArmed } from '$lib/helpers/telemetry';
+  import { isValidGpsCoordinate, isArmed, inavUploadLockKey } from '$lib/helpers/telemetry';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { liveTrack, appendLivePoint, clearLiveTrack, backfillLivePoints, restoreLivePoints, type LiveTrackPoint } from '$lib/stores/liveTrack';
   import { liveTrueMsl, liveTrueMslOfGps, liveHeightNewFlight } from '$lib/stores/liveHeight';
@@ -3718,9 +3718,12 @@
       ? $t('mission.connMsgFcHas', { values: { count: fcWpCount } })
       : $t('mission.connMsgUploadOnly');
     const ans = await showDialog({ title: $t('mission.connTitle'), message: msg, buttons });
+    // A reconnect in flight: INAV would ack the upload and keep its mission.
+    const flightLock = ans === 'upload' ? inavUploadLockKey(get(telemetry), get(connection).fcInfo?.features?.version.major, get(connection).mspTunnel) : null;
 
     try {
       if (ans === 'download') await missionDownload();
+      else if (flightLock) await showInfo($t('mission.connTitle'), $t(flightLock));
       else if (ans === 'upload' && allJumpErrors().length > 0) await showInfo($t('mission.connTitle'), $t('mission.jumpLock'));
       else if (ans === 'upload') await missionUpload();
     } catch (e) {

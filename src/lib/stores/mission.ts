@@ -531,20 +531,20 @@ export function missionSetSize(wps: Waypoint[]): number {
   return splitMultiMission(wps).length;
 }
 
-/** Reset multi-mission state (e.g., after file load or FC download) */
-export function resetMultiMission(): void {
+/** "Clear" at a system switch: every slot, the Rust store, selection, history and provenance; not undoable.
+ *  The frontend is wiped before the first await. The launch point stays. */
+export async function missionWipe(): Promise<void> {
   missionSlots.clear();
   missionCount.set(1);
   activeMissionIndex.set(1);
-  loadedMissionId.set(null);
-  clearUndoHistory();
-}
-
-/** Reset in-memory mission without touching the FC (used when switching autopilot systems) */
-export function missionResetMemory(): void {
   mission.set(createEmptyMission());
+  clearWpSelection();
   loadedMissionId.set(null);
+  syncRefs.clear();
+  bumpProv();
   clearUndoHistory();
+  // Else the next `mission_add_wp` appends to the waypoints the backend still holds.
+  await invoke('mission_clear');
 }
 
 // ── Undo / Redo ─────────────────────────────────────────────────────
