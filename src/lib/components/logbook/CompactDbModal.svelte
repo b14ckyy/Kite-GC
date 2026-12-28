@@ -7,6 +7,7 @@
      buttons/Escape — it can't be cancelled); indeterminate bar, since SQLite reports no VACUUM progress. The page
      makes everything else `inert`, so this must stay outside those subtrees (+page.svelte, panels layer). -->
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
 
   const started = Date.now();
@@ -22,7 +23,7 @@
   const elapsed = $derived(`${Math.floor(elapsedSec / 60)}:${String(elapsedSec % 60).padStart(2, '0')}`);
 </script>
 
-<div class="dialog-backdrop">
+<div class="dialog-backdrop" use:modalLayer>
   <div
     class="dialog-box"
     role="alertdialog"

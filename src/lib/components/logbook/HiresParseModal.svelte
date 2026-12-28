@@ -7,6 +7,7 @@
      re-parsed at full resolution. Deliberately modal and self-dismissing — the parse can take a
      while on slower machines, and the user must see that the wait is expected. No buttons. -->
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
   import type { BlackboxImportProgress } from '$lib/stores/flightlog';
 
@@ -27,7 +28,7 @@
   });
 </script>
 
-<div class="dialog-backdrop">
+<div class="dialog-backdrop" use:modalLayer>
   <div class="dialog-box">
     <div class="dialog-title">{$t('player.hiresParsingTitle')}</div>
     <div class="dialog-message">

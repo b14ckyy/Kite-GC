@@ -51,6 +51,7 @@
   import { settings } from '$lib/stores/settings';
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
+  import { convertArduAltM, isTerrainFrame } from '$lib/helpers/altConvert';
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
@@ -311,9 +312,17 @@
       arduUpdateWp(idx, { ...cur, alt: fromDisplayKind(Number((e.target as HTMLInputElement).value), 'altitude', units) });
     });
 
-    (el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null)?.addEventListener('click', () => {
-      const cur = wp(); if (!cur) return;
-      arduUpdateWp(idx, { ...cur, frame: nextFrame(cur.frame) });
+    // Keeps the height; without a needed ground elevation the number stays, except out of the terrain frame:
+    // that item keeps its frame (its number would become a height above home).
+    (el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null)?.addEventListener('click', async () => {
+      const wps = get(arduMission);
+      const cur = wps[idx]; if (!cur) return;
+      const frame = nextFrame(cur.frame);
+      const alt = await convertArduAltM(wps, idx, frame);
+      if (alt == null && isTerrainFrame(cur.frame)) return;
+      // Changed while the elevations were read: the converted number is stale.
+      if (get(arduMission)[idx] !== cur) return;
+      arduUpdateWp(idx, { ...cur, frame, alt: alt ?? cur.alt });
     });
 
     const latInput = el.querySelector('input[data-field="lat"]') as HTMLInputElement | null;

@@ -13,6 +13,25 @@ export function isArmed(armingFlags: number, lastUpdate: number): boolean {
   return lastUpdate > 0 && (armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
 }
 
+const FLIGHT_MODE_NAV_WP = 1 << 11;
+
+/** Locale key of the reason INAV would ignore an upload now, else null. INAV acks MSP_SET_WP and drops it:
+ *  8.0+ while the waypoint mode is on, older while armed. A version not read yet counts as 8.0+.
+ *  `tunnel` (MSP over MAVLink): the flags field holds the HEARTBEAT's custom_mode there, the canonical mode
+ *  tells the mission (INAV sends AUTO for it, and only while no higher mode covers it). */
+export function inavUploadLockKey(
+  t: { armingFlags: number; lastUpdate: number; flightModeFlags: number; flightMode: { primary: string } },
+  fcMajor: number | undefined,
+  tunnel: boolean,
+): 'mission.uploadArmedLocked' | 'mission.uploadWpModeLocked' | null {
+  if (!isArmed(t.armingFlags, t.lastUpdate)) return null;
+  if ((fcMajor ?? 8) < 8) return 'mission.uploadArmedLocked';
+  const wpMode = tunnel
+    ? t.flightMode.primary === 'ardu_auto' || t.flightMode.primary === 'mission'
+    : (t.flightModeFlags & FLIGHT_MODE_NAV_WP) !== 0;
+  return wpMode ? 'mission.uploadWpModeLocked' : null;
+}
+
 export function hasKnownLocation(name: string | null | undefined): boolean {
   const n = (name ?? '').trim();
   if (!n) return false;

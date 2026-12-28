@@ -749,6 +749,14 @@ inside the box of the feature release they belong to, so the notes for one relea
       above home now. [#497]
     - **Mission Manager opens tidy.** Every location was unfolded and every flight stack's missions were
       listed. The locations open closed now, and the filter starts on the planner's flight stack. [#497]
+    - **INAV: an upload in flight was reported as done although INAV ignored it.** INAV takes no mission while
+      its waypoint mode is on (8.0 and newer) or while armed (older). **FC Upload** is locked then. [#501]
+    - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number.** 800 m AMSL became 800 m
+      above home. The altitude is converted with the terrain now, so the waypoint keeps its height. [#501]
+    - **INAV: "Clear & Switch" at a flight-stack switch did not clear for good.** The next waypoint you added brought
+      the cleared mission back. [#501]
+    - **Mission shortcuts acted under an open dialog.** Ctrl+Z and Ctrl+Y changed the mission behind a
+      question, and **Overwrite** then saved the wrong mission to the library. They do nothing while a dialog is open. [#501]
     - **INAV over MAVLink showed wrong flight modes.** A fixed wing's Angle read as Loiter, its mission as an
       unknown mode. Over MSP/MAV the modes carry INAV's own names now; a multirotor's Angle and Horizon share
       one, "Angle / Horizon". [#PRNUM]
@@ -1403,3 +1411,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#493]: https://github.com/b14ckyy/Kite-GC/pull/493
 [#495]: https://github.com/b14ckyy/Kite-GC/pull/495
 [#497]: https://github.com/b14ckyy/Kite-GC/pull/497
+[#501]: https://github.com/b14ckyy/Kite-GC/pull/501
