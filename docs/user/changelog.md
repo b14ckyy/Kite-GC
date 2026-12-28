@@ -67,8 +67,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       while its waypoint mode is active (before 8.0: while armed). **FC Upload** is locked then and says why. [#PRNUM]
     - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number** — 800 m AMSL became
       800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. [#PRNUM]
-    - **An AGL waypoint without terrain data could be switched to another reference** — 50 m above ground became
-      50 m above home, and the upload lock was gone. Such a waypoint keeps AGL now until the terrain data is back. [#PRNUM]
     - **PX4: altitude references after a download** — PX4 answers with other frame numbers than it was sent; an
       absolute waypoint could read "REL" and the first click on the reference switch did nothing. [#PRNUM]
     - **ArduPilot / PX4: altitudes below the start** — waypoints can carry a negative altitude now (take-off items
@@ -854,6 +852,9 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **ArduPilot / PX4 mission editor: your units everywhere.** The waypoint list, the waypoint editor on
       the map, the batch editor and the tooltips showed and took metres and m/s only, whatever was set under
       Settings. They follow the unit settings now, like the INAV editor; the mission itself stays metric. [#489]
+    - **INAV: an AGL waypoint without terrain data could be switched to another reference.** 50 m above
+      ground became 50 m above home, and the upload lock was gone. Such a waypoint keeps AGL now until the
+      terrain data is back. [#493]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
@@ -1503,3 +1504,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#488]: https://github.com/b14ckyy/Kite-GC/pull/488
 [#489]: https://github.com/b14ckyy/Kite-GC/pull/489
 [#491]: https://github.com/b14ckyy/Kite-GC/pull/491
+[#493]: https://github.com/b14ckyy/Kite-GC/pull/493
