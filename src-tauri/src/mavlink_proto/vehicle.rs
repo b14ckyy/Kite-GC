@@ -96,11 +96,19 @@ mod tests {
     /// A VTOL tiltrotor in custom_mode 19 is QLOITER (Plane table), not "Avoid ADSB".
     #[test]
     fn vtol_mode_19_resolves_as_qloiter_not_avoid_adsb() {
-        let (variant, _) = identify(
-            MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA,
-            MavType::MAV_TYPE_VTOL_TILTROTOR,
-        );
-        assert_eq!(crate::flightmode::classify_mavlink(19, &variant).primary, "qloiter");
+        let t = MavType::MAV_TYPE_VTOL_TILTROTOR;
+        let (variant, _) = identify(MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA, t);
+        assert_eq!(crate::flightmode::classify_mavlink(19, &variant, t).primary, "qloiter");
+    }
+
+    /// INAV's GENERIC fixed wing keeps the "Generic" variant; the mode table comes from the MAV_TYPE.
+    #[test]
+    fn generic_fixed_wing_decodes_plane_modes() {
+        let t = MavType::MAV_TYPE_FIXED_WING;
+        let (variant, platform) = identify(MavAutopilot::MAV_AUTOPILOT_GENERIC, t);
+        assert_eq!((variant.as_str(), platform), ("Generic", platform::AIRPLANE));
+        assert_eq!(crate::flightmode::classify_mavlink(10, &variant, t).primary, "ardu_auto");
+        assert_eq!(crate::flightmode::classify_mavlink(5, &variant, t).primary, "fbwa");
     }
 
     /// Multirotors map to the multirotor platform, not to 2 (*Helicopter* in the enum).

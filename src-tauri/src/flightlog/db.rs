@@ -3592,7 +3592,9 @@ pub fn read_flight_track(
                 let derived = if variant.eq_ignore_ascii_case("INAV") {
                     crate::flightmode::classify_inav(flags as u32)
                 } else {
-                    crate::flightmode::classify_mavlink(flags as u32, variant)
+                    // No MAV_TYPE is stored per row: GENERIC keeps a non-ArduPilot autopilot on the Copter table.
+                    let mav_type = ::mavlink::ardupilotmega::MavType::MAV_TYPE_GENERIC;
+                    crate::flightmode::classify_mavlink(flags as u32, variant, mav_type)
                 };
                 rec.mode_primary = Some(derived.primary.clone());
                 if rec.mode_modifiers.is_none() && !derived.modifiers.is_empty() {

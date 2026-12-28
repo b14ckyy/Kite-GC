@@ -381,7 +381,8 @@ fn decode_tlog(bytes: &[u8]) -> (Vec<Sample>, Identity) {
 }
 
 /// Update the snapshot from a MAVLink message; returns true if this is a high-rate message that should
-/// emit a sample (ATTITUDE / GLOBAL_POSITION_INT). `variant` selects the ArduPilot mode table.
+/// emit a sample (ATTITUDE / GLOBAL_POSITION_INT). `variant`, and for a non-ArduPilot autopilot each
+/// HEARTBEAT's MAV_TYPE, selects the mode table.
 fn update_from_mav(msg: &MavMessage, s: &mut Snap, armed: &mut bool, variant: &str) -> bool {
     match msg {
         MavMessage::HEARTBEAT(hb) => {
@@ -390,7 +391,7 @@ fn update_from_mav(msg: &MavMessage, s: &mut Snap, armed: &mut bool, variant: &s
             if hb.mavtype != MavType::MAV_TYPE_GCS {
                 *armed = hb.base_mode.bits() & MavModeFlag::MAV_MODE_FLAG_SAFETY_ARMED.bits() != 0;
                 s.flight_mode_flags = Some(hb.custom_mode);
-                let fm = crate::flightmode::classify_mavlink(hb.custom_mode, variant);
+                let fm = crate::flightmode::classify_mavlink(hb.custom_mode, variant, hb.mavtype);
                 // As in the live recorder: a target does not outlive the mode it was reported in.
                 if s.mode_primary.as_deref() != Some(fm.primary.as_str()) {
                     s.target = None;
@@ -764,6 +765,26 @@ mod tests {
         let sample = samples.last().expect("ATTITUDE should emit a sample");
         assert_eq!(sample.rec.mode_primary.as_deref(), Some("guided"));
         assert!(sample.armed, "the autopilot heartbeat is armed");
+    }
+
+    /// INAV (GENERIC) VTOL switching mixer profiles: each HEARTBEAT's MAV_TYPE picks the table for its
+    /// own custom_mode (5 = FBWA on the Plane table, Loiter on Copter's).
+    #[test]
+    fn generic_heartbeats_are_decoded_by_their_own_mav_type() {
+        let generic = MavAutopilot::MAV_AUTOPILOT_GENERIC;
+        let att = || MavMessage::ATTITUDE(ATTITUDE_DATA::default());
+        let log = tlog(vec![
+            (1, 1, heartbeat(MavType::MAV_TYPE_FIXED_WING, generic, 5)),
+            (1, 1, att()),
+            (1, 1, heartbeat(MavType::MAV_TYPE_QUADROTOR, generic, 5)),
+            (1, 1, att()),
+            (1, 1, heartbeat(MavType::MAV_TYPE_FIXED_WING, generic, 10)),
+            (1, 1, att()),
+        ]);
+        let (samples, identity) = decode_tlog(&log);
+        assert_eq!(identity.fc_variant.as_deref(), Some("Generic"));
+        let modes: Vec<_> = samples.iter().map(|s| s.rec.mode_primary.as_deref()).collect();
+        assert_eq!(modes, [Some("fbwa"), Some("loiter"), Some("ardu_auto")]);
     }
 
     /// A tlog of a link shared by two vehicles (fleet mode): once the first autopilot is locked from its
