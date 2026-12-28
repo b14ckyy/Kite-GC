@@ -193,7 +193,9 @@ impl DecodeTimes {
 struct Open {
     part: usize,
     file: MkvFile,
-    /// Time of the last picture handed over; `None` right after a seek.
+    /// Place on the replay's clock of the last picture handed over: its due time in normal play, its
+    /// presentation time when paused or keyframes-only, the target when the file starts after it;
+    /// `None` right after a seek.
     shown_ms: Option<i64>,
     /// Read ahead of the clock.
     pending: Option<Timed>,
@@ -395,6 +397,20 @@ mod tests {
         // Without B-frames nothing changes, however long the file.
         let plain: Vec<i64> = (0..40).map(|i| i * 33).collect();
         assert_eq!(retimed(&plain).iter().map(|f| f.0).collect::<Vec<_>>(), plain);
+    }
+
+    #[test]
+    fn a_reorder_depth_of_16_still_gets_rising_due_times() {
+        // Each group is stored newest first: its earliest picture comes 16 places late, the most H.264 allows.
+        let mut file = vec![0i64];
+        for g in 0..4 {
+            file.extend((1..=17).rev().map(|i| (g * 17 + i) * 40));
+        }
+        let out = retimed(&file);
+        let mut sorted = file.clone();
+        sorted.sort();
+        assert_eq!(out.iter().map(|f| f.0).collect::<Vec<_>>(), sorted);
+        assert_eq!(out.iter().map(|f| f.1).collect::<Vec<_>>(), file);
     }
 
     #[test]
