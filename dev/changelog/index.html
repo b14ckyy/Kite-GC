@@ -1811,16 +1811,10 @@ inside the box of the feature release they belong to, so the notes for one relea
 </ul>
 <p><strong>Fixed</strong></p>
 <ul>
-<li><strong>INAV: an upload in flight could report success although nothing was stored</strong> — INAV ignores waypoints
-  while its waypoint mode is active (before 8.0: while armed). <strong>FC Upload</strong> is locked then and says why. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
-<li><strong>ArduPilot / PX4: switching a waypoint's altitude reference kept the number</strong> — 800 m AMSL became
-  800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>A typed number could be stored outside its field's limits</strong> — 400 in a heading stored 400 while the
   field showed 359, and a fraction in a whole-number field was dropped without a word. Typed values keep to the limits now. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>ArduPilot / PX4: the selection box left ROI points out</strong> — an ROI, Set Home or Land Start marker inside
   the box was not selected. The box takes every marker it covers. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
-<li><strong>PX4: altitude references after a download</strong> — PX4 answers with other frame numbers than it was sent; an
-  absolute waypoint could read "REL" and the first click on the reference switch did nothing. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>ArduPilot / PX4: altitudes below the start</strong> — waypoints can carry a negative altitude now (take-off items
   keep a minimum), for a launch from a hill. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>Batch edit: Apply without a change took an undo step</strong> — and emptied the redo history. It does nothing
@@ -1831,14 +1825,12 @@ inside the box of the feature release they belong to, so the notes for one relea
   sending anything, the flight controller still holds what it held, and the badge now says so. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
 <li><strong>ArduPilot mission editor: undo covers the waypoint popup</strong> — moving a waypoint up or down and adding a
   modifier are undo steps now, and removing a waypoint with its modifiers is one step. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
-<li><strong>ArduPilot mission editor: a jump tag stays with its waypoint</strong> — moving a waypoint in the popup or in
-  the list left its jump tag behind, or took a tag at the end of the mission along. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
 <li><strong>ArduPilot mission editor: items stayed selected</strong> — after loading another mission, or after moving or
   removing a waypoint in its popup, items you never picked could be drawn selected. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
 <li><strong>ArduPilot missions: File and DB badges</strong> — a mission shown from a replay, loaded with "Map only" or
   saved to a file now shows where it is stored, and a replay sets the vehicle type saved with it. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
-<li><strong>"Clear &amp; Switch" left the mission behind</strong> — after changing the autopilot system with Clear, an INAV
-  mission came back with the next waypoint you added, an ArduPilot mission with Ctrl+Z. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
+<li><strong>"Clear &amp; Switch" left the mission behind</strong> — after changing the autopilot system with Clear, an
+  ArduPilot mission came back with Ctrl+Z. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
 <li><strong>Undo after loading a library mission (INAV)</strong> — Ctrl+Z after "Load to map" brought back the mission
   that was replaced. Loading a mission starts a fresh undo history now. <a href="https://github.com/b14ckyy/Kite-GC/pull/488">#488</a></li>
 <li><strong>Mission Manager: importing an INAV file</strong> — the file went onto the map before Kite asked, and with
@@ -2588,6 +2580,19 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   above home now. <a href="https://github.com/b14ckyy/Kite-GC/pull/497">#497</a></li>
 <li><strong>Mission Manager opens tidy.</strong> Every location was unfolded and every flight stack's missions were
   listed. The locations open closed now, and the filter starts on the planner's flight stack. <a href="https://github.com/b14ckyy/Kite-GC/pull/497">#497</a></li>
+<li><strong>INAV: an upload in flight was reported as done although INAV ignored it.</strong> INAV takes no mission while
+  its waypoint mode is on (8.0 and newer) or while armed (older). <strong>FC Upload</strong> is locked then. <a href="https://github.com/b14ckyy/Kite-GC/pull/501">#501</a></li>
+<li><strong>ArduPilot / PX4: switching a waypoint's altitude reference kept the number.</strong> 800 m AMSL became 800 m
+  above home. The altitude is converted with the terrain now, so the waypoint keeps its height. <a href="https://github.com/b14ckyy/Kite-GC/pull/501">#501</a></li>
+<li><strong>Mission shortcuts acted under an open dialog.</strong> Ctrl+Z and Ctrl+Y changed the mission behind a
+  question, and <strong>Overwrite</strong> then saved the wrong mission to the library. They do nothing while a dialog is open. <a href="https://github.com/b14ckyy/Kite-GC/pull/501">#501</a></li>
+<li><strong>INAV over MAVLink showed wrong flight modes.</strong> A fixed wing's Angle read as Loiter, its mission as an
+  unknown mode. Over MSP/MAV the modes carry INAV's own names now; a multirotor's Angle and Horizon share
+  one, "Angle / Horizon". <a href="https://github.com/b14ckyy/Kite-GC/pull/503">#503</a></li>
+<li><strong>INAV: a home set or reset in flight did not reach the map</strong>, and the home marker could stay missing
+  after a connect in flight. While armed, Kite now reads the home from the aircraft every 10 s. <a href="https://github.com/b14ckyy/Kite-GC/pull/506">#506</a></li>
+<li><strong>PX4: a mission read from the aircraft showed absolute altitudes as relative ones</strong>, in the waypoint
+  list, on the map, in the 3D view and in the terrain analysis. They read as AMSL now. <a href="https://github.com/b14ckyy/Kite-GC/pull/504">#504</a></li>
 <li><strong>iPhone and iPad: Kite opens on iOS 27.</strong> A build made with Xcode 27 closed right at launch
   on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
   declares them.</li>
@@ -2757,6 +2762,8 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
   mission. "Set Home" is no longer offered for PX4: it cannot work there as a mission item. <a href="https://github.com/b14ckyy/Kite-GC/pull/483">#483</a></li>
 <li><strong>PX4 1.18: a mission with a pass radius or a take-off pitch was refused</strong> — PX4 1.18 rejects an upload
   with a value in a field it does not use. Kite sends those fields empty to PX4 now. <a href="https://github.com/b14ckyy/Kite-GC/pull/485">#485</a></li>
+<li><strong>ArduPilot: moving a waypoint separated it from its jump tag.</strong> After ▲ / ▼ or a drag in the list, a
+  jump to that tag skipped it or went to another waypoint. A tag stays in front of its waypoint now. <a href="https://github.com/b14ckyy/Kite-GC/pull/502">#502</a></li>
 </ul>
 <p><strong>Removed</strong></p>
 <ul>
@@ -2813,6 +2820,8 @@ flight logbook with replay, FPV video, radar / airspace awareness and telemetry 
   waypoint before the one the aircraft was flying to. PX4 counts its mission items from 0. <a href="https://github.com/b14ckyy/Kite-GC/pull/480">#480</a></li>
 <li><strong>PX4: "Set WP" and "Restart Mission" did nothing.</strong> PX4 does not take the command Kite sent for them.
   It gets the matching message now. <a href="https://github.com/b14ckyy/Kite-GC/pull/480">#480</a></li>
+<li><strong>INAV: "Clear &amp; Switch" at a flight-stack switch did not clear for good.</strong> The next waypoint you
+  added brought the cleared mission back. <a href="https://github.com/b14ckyy/Kite-GC/pull/501">#501</a></li>
 <li><strong>3D map: a double-clicked object could not be left again, and the view could crash.</strong> A double
   click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
   button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
