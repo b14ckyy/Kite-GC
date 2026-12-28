@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Small geodesy helpers for moving ArduPilot/PX4 mission plans as a whole: a metric offset along a
-// bearing → a lat/lon delta, applied to every location command (coordinate-less items and 0,0
-// placeholders — "take off in place", DO_ commands — are left untouched).
-// See docs/02-design/features/fleet-mission.design.md §2.3.
+// Geodesy helpers for moving ArduPilot/PX4 mission items by a metric offset or a 1e7-degree delta.
+// Coordinate-less items and 0/0 placeholders ("take off in place") never move; ROI-style points only with `withRoi`.
 
 import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
 import { wrapLng } from '$lib/utils/geo';

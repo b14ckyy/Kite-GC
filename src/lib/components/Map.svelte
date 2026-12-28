@@ -53,7 +53,7 @@
   import { homePosition, homeMarkerShown, vehicleHomes, type VehicleHome } from "$lib/stores/home";
   import { arduTakeoffStandIn, arduTakeoffAnchor, arduTakeoffFallback } from "$lib/stores/arduTakeoffAnchor";
   import { startMarker } from "$lib/stores/startPoint";
-  import { arduPosContext, arduItemPos, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
+  import { arduPosContext, arduItemPos, arduMarkerPos, arduMissionPoints } from "$lib/helpers/arduTakeoffAnchor";
   import { vehicleSystem } from "$lib/helpers/fleetStatus";
   import { editMode, geoWaypoints, replayActive, toDeg, selectedWpIndex } from "$lib/stores/mission";
   import { autopilotSystem } from "$lib/stores/autopilotContext";
@@ -3122,12 +3122,12 @@
   }
   function applyBoxSelection(b: L.LatLngBounds) {
     if (get(arduEditMode) && get(autopilotSystem) !== 'inav') {
-      // By where each item is shown, the take-offs too.
+      // By where each marker is shown: the take-offs, and ROI-style points at their own coordinate.
       const wps = get(arduMission);
       const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback));
       const idx: number[] = [];
       wps.forEach((_, i) => {
-        const p = arduItemPos(wps, i, ctx);
+        const p = arduMarkerPos(wps, i, ctx);
         if (p && b.contains([p.lat, p.lon])) idx.push(i);
       });
       arduSetWpSelection(idx);
