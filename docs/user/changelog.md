@@ -71,8 +71,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       while its waypoint mode is active (before 8.0: while armed). **FC Upload** is locked then and says why. [#PRNUM]
     - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number** — 800 m AMSL became
       800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. [#PRNUM]
-    - **A click on a long leg could insert the waypoint into the short leg next to it** — the leg was picked
-      by its midpoint, so a click near the end of a long leg landed in its neighbour. [#PRNUM]
     - **PX4: altitude references after a download** — PX4 answers with other frame numbers than it was sent; an
       absolute waypoint could read "REL" and the first click on the reference switch did nothing. [#PRNUM]
     - **ArduPilot / PX4: altitudes below the start** — waypoints can carry a negative altitude now (take-off items

@@ -179,6 +179,9 @@ take-off keeps a height above 0.
       and the **number is kept as it is**: set the right value yourself. An **AGL** waypoint
       without terrain data **keeps AGL**: its button says why and does not switch.
 
+A **fly-by-home** waypoint is flown over home, so its AGL altitude is a height above home: Kite sends it
+as REL with the same number and needs no terrain data for it.
+
 !!! tip "Check your clearance"
     The **Terrain** tool plots the ground beneath a planned route, so you can check the clearance
     above ground before you fly. See **[Terrain & RF analysis](terrain-analysis.md)**.
