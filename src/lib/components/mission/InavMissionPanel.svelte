@@ -463,7 +463,7 @@
     switch (wp.action) {
       case WpAction.PosholdTime: return `${wp.p1}s`;
       case WpAction.Jump:        return `→${jumpTargetDisplayNum(currentMission.waypoints, wp.p1) || '?'} ×${wp.p2 === -1 ? '∞' : wp.p2}`;
-      case WpAction.SetHead:     return wp.p1 === -1 ? 'Free' : `${wp.p1}°`;
+      case WpAction.SetHead:     return wp.p1 === -1 ? $t('mission.headingFree') : `${wp.p1}°`;
       case WpAction.Waypoint:
       case WpAction.Land:        return wp.p1 > 0 ? fmtSpeed(wp.p1) : '';
       default:                   return '';
@@ -611,7 +611,7 @@
                 <td class="col-num"><span class="wp-num-badge fbh-num" onclick={(e) => onBadgeClick(e, i)}>{displayNums.get(i) ?? ''}</span></td>
                 <td class="col-type mod-indent">↳ {$t('mission.flagFbh')}</td>
                 <td class="col-alt" class:no-terrain={$aglTerrainGapsActive.has(i + 1)}>{formatAltShort(wp)}</td>
-                <td class="col-param">→ {$t('mission.home')}</td>
+                <td class="col-param">→ {$t('widgets.home')}</td>
               </tr>
             {:else if isModifier(wp.action)}
               <tr class="wp-row modifier" class:selected={currentSel.has(i)} class:greyed={missionEndIdx >= 0 && i > missionEndIdx} onclick={(e) => onRowClick(e, i)}>
