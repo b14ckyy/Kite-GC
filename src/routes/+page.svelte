@@ -3719,7 +3719,7 @@
       : $t('mission.connMsgUploadOnly');
     const ans = await showDialog({ title: $t('mission.connTitle'), message: msg, buttons });
     // A reconnect in flight: INAV would ack the upload and keep its mission.
-    const flightLock = ans === 'upload' ? inavUploadLockKey(get(telemetry), get(connection).fcInfo?.features?.version.major) : null;
+    const flightLock = ans === 'upload' ? inavUploadLockKey(get(telemetry), get(connection).fcInfo?.features?.version.major, get(connection).mspTunnel) : null;
 
     try {
       if (ans === 'download') await missionDownload();

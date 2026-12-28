@@ -159,7 +159,7 @@
     return currentTelem.lastUpdate > 0 && (currentTelem.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
   }
 
-  const flightLockKey = $derived(inavUploadLockKey(currentTelem, $connection.fcInfo?.features?.version.major));
+  const flightLockKey = $derived(inavUploadLockKey(currentTelem, $connection.fcInfo?.features?.version.major, $connection.mspTunnel));
   const flightLockText = $derived(flightLockKey ? $t(flightLockKey) : '');
 
   // Live "x of n" status while the FC streams waypoints. Returns the unlisten fn (call in `finally`).
