@@ -121,9 +121,9 @@ fn inav_plane_table(mav_type: MavType) -> bool {
     )
 }
 
-/// A HEARTBEAT of a link known to be INAV (MSP tunnel up) back to the ids `classify_inav` yields. Numbers
-/// as INAV 10 sends them (`mavlink_modes.c`); `base_mode` splits shared numbers: AUTO = RTH (else failsafe),
-/// no STABILIZE = Manual / Acro. What stays ambiguous gets a combined id, never a guess.
+/// A HEARTBEAT of a link known to be INAV (MSP tunnel up) to INAV's own mode ids. Numbers as INAV 10 sends them
+/// (`mavlink_modes.c`); `base_mode` splits shared numbers: AUTO = RTH (else failsafe), no STABILIZE = Manual.
+/// A number shared by several modes gets one id for all of them.
 pub fn classify_inav_heartbeat(custom_mode: u32, base_mode: MavModeFlag, mav_type: MavType) -> FlightModeState {
     let auto = base_mode.contains(MavModeFlag::MAV_MODE_FLAG_AUTO_ENABLED);
     let stabilize = base_mode.contains(MavModeFlag::MAV_MODE_FLAG_STABILIZE_ENABLED);
@@ -135,7 +135,8 @@ pub fn classify_inav_heartbeat(custom_mode: u32, base_mode: MavModeFlag, mav_typ
             2 => "horizon_anglehold",
             4 => "acro",
             5 => "angle",
-            6 => "althold",
+            // Altitude hold is a modifier on every other INAV link.
+            6 => return FlightModeState { primary: "angle".into(), modifiers: vec!["althold".into()] },
             // INAV's CRUISE = course hold + altitude hold, the same pair an MSP link reports.
             7 => return FlightModeState { primary: "cruise".into(), modifiers: vec!["althold".into()] },
             10 => "mission",
@@ -150,7 +151,7 @@ pub fn classify_inav_heartbeat(custom_mode: u32, base_mode: MavModeFlag, mav_typ
             0 if stabilize => "angle_horizon",
             0 => "manual",
             1 => "acro",
-            2 => "althold",
+            2 => return FlightModeState { primary: "angle_horizon".into(), modifiers: vec!["althold".into()] },
             3 => "mission",
             4 | 16 => "poshold",
             6 if auto => "rth",
@@ -420,7 +421,7 @@ mod tests {
         assert_eq!(g(3, MavType::MAV_TYPE_TRICOPTER), "ardu_auto");
         // No VTOL rule for a generic autopilot: Copter table.
         assert_eq!(g(5, MavType::MAV_TYPE_VTOL_TILTROTOR), "loiter");
-        // The variant an INAV tunnel flight is stored under decodes the same way.
+        // "INAV" names no ArduPilot vehicle: the MAV_TYPE picks the table.
         assert_eq!(classify_mavlink(5, "INAV", WING).primary, "fbwa");
     }
 
@@ -433,7 +434,7 @@ mod tests {
         assert_eq!(classify_mavlink(px4_mode(4, 4), "PX4", WING).primary, "mission");
     }
 
-    // INAV 10 base_mode values: CUSTOM_MODE 1 + MANUAL_INPUT 64, then STABILIZE 16 / AUTO 4 / GUIDED 8.
+    // INAV 10 base_mode values: CUSTOM_MODE 1, MANUAL_INPUT 64, STABILIZE 16, GUIDED 8, AUTO 4.
     const ARMED: u8 = 128;
     const BM_MANUAL: u8 = 1 | 64; // MANUAL, ACRO
     const BM_STAB: u8 = 1 | 64 | 16; // ANGLE, HORIZON, ALTHOLD, CRUISE, LAUNCH, POSHOLD without GCS
@@ -457,10 +458,11 @@ mod tests {
             assert_eq!(inav_id(2, BM_STAB, t), "horizon_anglehold", "{t:?}");
             assert_eq!(inav_id(4, BM_MANUAL, t), "acro", "{t:?}");
             assert_eq!(inav_id(5, BM_STAB, t), "angle", "{t:?}");
-            assert_eq!(inav_id(6, BM_STAB, t), "althold", "{t:?}");
+            let alt = inav(6, BM_STAB, t);
+            assert_eq!((alt.primary.as_str(), alt.modifiers), ("angle", vec!["althold".to_string()]));
             let cruise = inav(7, BM_STAB, t);
             assert_eq!((cruise.primary.as_str(), cruise.modifiers), ("cruise", vec!["althold".to_string()]));
-            // Measured live: mission on an armed INAV 10 fixed wing.
+            // 133 = ARMED | AUTO | CUSTOM_MODE: INAV 10 in a mission.
             assert_eq!(inav_id(10, 133, t), "mission", "{t:?}");
             assert_eq!(inav_id(11, ARMED | BM_AUTO, t), "rth", "{t:?}");
             assert_eq!(inav_id(11, ARMED | BM_FAILSAFE, t), "failsafe", "{t:?}");
@@ -477,7 +479,8 @@ mod tests {
             assert_eq!(inav_id(0, BM_MANUAL, t), "manual", "{t:?}");
             assert_eq!(inav_id(0, BM_STAB, t), "angle_horizon", "{t:?}");
             assert_eq!(inav_id(1, BM_MANUAL, t), "acro", "{t:?}");
-            assert_eq!(inav_id(2, BM_STAB, t), "althold", "{t:?}");
+            let alt = inav(2, BM_STAB, t);
+            assert_eq!((alt.primary.as_str(), alt.modifiers), ("angle_horizon", vec!["althold".to_string()]));
             assert_eq!(inav_id(3, ARMED | BM_AUTO, t), "mission", "{t:?}");
             assert_eq!(inav_id(4, BM_GUIDED, t), "poshold", "{t:?}");
             assert_eq!(inav_id(16, BM_STAB, t), "poshold", "{t:?}");
