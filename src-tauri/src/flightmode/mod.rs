@@ -4,6 +4,7 @@
 // Unified flight-mode model (docs/active/FLIGHT_MODE_UNIFIED.md): every protocol adapter classifies into
 // a canonical FlightModeState (`primary` + `modifiers`); nothing downstream knows the protocol.
 
+use ::mavlink::ardupilotmega::MavType;
 use serde::Serialize;
 
 /// Canonical, protocol-agnostic flight mode: a dominant `primary` mode + active `modifiers`
@@ -92,12 +93,31 @@ pub fn classify_inav(flags: u32) -> FlightModeState {
 }
 
 /// Dispatch a HEARTBEAT `custom_mode` by `fc_variant`: PX4 packs main + sub mode into it, ArduPilot uses
-/// a flat per-vehicle table.
-pub fn classify_mavlink(custom_mode: u32, variant: &str) -> FlightModeState {
+/// a flat per-vehicle table. Any other autopilot (INAV reports GENERIC) gets its table from `mav_type`,
+/// which must be the CURRENT heartbeat's: an INAV VTOL switches type and table with the mixer profile.
+pub fn classify_mavlink(custom_mode: u32, variant: &str, mav_type: MavType) -> FlightModeState {
     if variant.eq_ignore_ascii_case("PX4") {
         classify_px4(custom_mode)
-    } else {
+    } else if names_ardupilot(variant) {
         classify_ardupilot(custom_mode, variant)
+    } else {
+        classify_ardupilot(custom_mode, emulated_ardupilot_table(mav_type))
+    }
+}
+
+/// The ArduPilot spellings of a live or stored variant ("ArduPlane", DataFlash "Plane" / "Copter"): those
+/// pick their table by name, whatever the MAV_TYPE.
+fn names_ardupilot(variant: &str) -> bool {
+    let v = variant.trim().to_ascii_lowercase();
+    v.starts_with("ardu") || matches!(v.as_str(), "plane" | "copter" | "rover" | "boat" | "sub")
+}
+
+/// INAV fills `custom_mode` from the ArduPlane table on airplanes, rovers and boats (FIXED_WING_LEGACY),
+/// else from ArduCopter's. It never reports a VTOL type.
+fn emulated_ardupilot_table(mav_type: MavType) -> &'static str {
+    match mav_type {
+        MavType::MAV_TYPE_FIXED_WING | MavType::MAV_TYPE_GROUND_ROVER | MavType::MAV_TYPE_SURFACE_BOAT => "ArduPlane",
+        _ => "ArduCopter",
     }
 }
 
@@ -331,14 +351,55 @@ mod tests {
         assert_eq!(classify_px4(px4_mode(4, 99)).primary, "px4_mode_4_99");
     }
 
+    const QUAD: MavType = MavType::MAV_TYPE_QUADROTOR;
+    const WING: MavType = MavType::MAV_TYPE_FIXED_WING;
+
     #[test]
     fn dispatch_routes_by_variant() {
         // PX4 variant → PX4 table (main=4/sub=4 = Mission).
-        assert_eq!(classify_mavlink(px4_mode(4, 4), "PX4").primary, "mission");
+        assert_eq!(classify_mavlink(px4_mode(4, 4), "PX4", QUAD).primary, "mission");
         // ArduPilot variant → flat table (raw custom_mode 4 = Guided on Copter).
-        assert_eq!(classify_mavlink(4, "ArduCopter").primary, "guided");
+        assert_eq!(classify_mavlink(4, "ArduCopter", QUAD).primary, "guided");
         // The same raw value 4 under PX4 is main_mode 0 (no high bytes) → unknown.
-        assert_eq!(classify_mavlink(4, "PX4").primary, "px4_mode_0_0");
+        assert_eq!(classify_mavlink(4, "PX4", QUAD).primary, "px4_mode_0_0");
+    }
+
+    /// INAV's GENERIC heartbeat: fixed wing, rover and boat use the ArduPlane numbers, the rest Copter's.
+    #[test]
+    fn generic_autopilot_picks_the_table_by_mav_type() {
+        let g = |mode, t| classify_mavlink(mode, "Generic", t).primary;
+        assert_eq!(g(0, WING), "manual");
+        assert_eq!(g(4, WING), "acro");
+        assert_eq!(g(5, WING), "fbwa");
+        assert_eq!(g(10, WING), "ardu_auto");
+        assert_eq!(g(10, MavType::MAV_TYPE_GROUND_ROVER), "ardu_auto");
+        assert_eq!(g(5, MavType::MAV_TYPE_SURFACE_BOAT), "fbwa");
+        assert_eq!(g(3, QUAD), "ardu_auto");
+        assert_eq!(g(5, QUAD), "loiter");
+        assert_eq!(g(3, MavType::MAV_TYPE_TRICOPTER), "ardu_auto");
+        // No VTOL rule for a generic autopilot: Copter table.
+        assert_eq!(g(5, MavType::MAV_TYPE_VTOL_TILTROTOR), "loiter");
+        // The variant an INAV tunnel flight is stored under decodes the same way.
+        assert_eq!(classify_mavlink(5, "INAV", WING).primary, "fbwa");
+    }
+
+    /// ArduPilot and PX4 ignore `mav_type`: the variant alone picks the table.
+    #[test]
+    fn ardupilot_and_px4_ignore_mav_type() {
+        assert_eq!(classify_mavlink(5, "ArduCopter", WING).primary, "loiter");
+        assert_eq!(classify_mavlink(5, "Copter", WING).primary, "loiter");
+        assert_eq!(classify_mavlink(4, "ArduRover", WING).primary, "rover_hold");
+        assert_eq!(classify_mavlink(px4_mode(4, 4), "PX4", WING).primary, "mission");
+    }
+
+    /// The table follows each heartbeat, not the type latched at connect (INAV VTOL profile switch).
+    #[test]
+    fn generic_table_follows_each_heartbeat() {
+        use ::mavlink::ardupilotmega::MavAutopilot;
+        let (variant, _) = crate::mavlink_proto::vehicle::identify(MavAutopilot::MAV_AUTOPILOT_GENERIC, WING);
+        assert_eq!(classify_mavlink(5, &variant, WING).primary, "fbwa");
+        assert_eq!(classify_mavlink(5, &variant, QUAD).primary, "loiter");
+        assert_eq!(classify_mavlink(5, &variant, WING).primary, "fbwa");
     }
 
     fn ap(mode: u32, variant: &str) -> String {
@@ -409,18 +470,21 @@ mod tests {
             assert_eq!(ap(4, v), "guided", "{v}");
         }
         // Through the MAVLink dispatcher, as the live handler, tlog import and stored-flight read do.
-        assert_eq!(classify_mavlink(4, "ArduRover").primary, "rover_hold");
-        assert_eq!(classify_mavlink(19, "ArduSub").primary, "manual");
+        assert_eq!(classify_mavlink(4, "ArduRover", MavType::MAV_TYPE_GROUND_ROVER).primary, "rover_hold");
+        assert_eq!(classify_mavlink(19, "ArduSub", MavType::MAV_TYPE_SUBMARINE).primary, "manual");
     }
 
     /// The live handshake and the tlog importer derive the variant from HEARTBEAT; a rover, boat and
     /// sub must reach their own tables end to end.
     #[test]
     fn heartbeat_identity_reaches_the_vehicle_table() {
-        use ::mavlink::ardupilotmega::{MavAutopilot, MavType};
-        let id = |t| crate::mavlink_proto::vehicle::identify(MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA, t).0;
-        assert_eq!(classify_mavlink(4, &id(MavType::MAV_TYPE_GROUND_ROVER)).primary, "rover_hold");
-        assert_eq!(classify_mavlink(4, &id(MavType::MAV_TYPE_SURFACE_BOAT)).primary, "rover_hold");
-        assert_eq!(classify_mavlink(19, &id(MavType::MAV_TYPE_SUBMARINE)).primary, "manual");
+        use ::mavlink::ardupilotmega::MavAutopilot;
+        let mode = |custom_mode, t| {
+            let variant = crate::mavlink_proto::vehicle::identify(MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA, t).0;
+            classify_mavlink(custom_mode, &variant, t).primary
+        };
+        assert_eq!(mode(4, MavType::MAV_TYPE_GROUND_ROVER), "rover_hold");
+        assert_eq!(mode(4, MavType::MAV_TYPE_SURFACE_BOAT), "rover_hold");
+        assert_eq!(mode(19, MavType::MAV_TYPE_SUBMARINE), "manual");
     }
 }

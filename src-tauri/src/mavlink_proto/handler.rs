@@ -1312,7 +1312,7 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
             let _ = app_handle.emit("telemetry-status", &data);
 
             // Flight mode (canonical, protocol-agnostic). See docs/active/FLIGHT_MODE_UNIFIED.md.
-            let fm = crate::flightmode::classify_mavlink(hb.custom_mode, fc_variant);
+            let fm = crate::flightmode::classify_mavlink(hb.custom_mode, fc_variant, hb.mavtype);
             let _ = app_handle.emit("telemetry-flightmode", &fm);
             if primary { crate::link_status::on_status(&data); }
             if primary { crate::link_status::on_flightmode(&fm); }
