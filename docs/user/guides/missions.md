@@ -233,7 +233,7 @@ ArduPilot and PX4.
 |---|---|
 | **List** | **Ctrl/⌘-click** toggles a row, **Shift-click** selects a range, a tap on a number badge toggles one |
 | **Map** | a tap on a marker toggles it (no modifier key, so it works on a touchscreen); a tap on empty map clears the selection; **Ctrl/⌘+drag** on the 2D map draws a selection box |
-| **Everything** | **Ctrl/⌘+A** selects every waypoint; dragging one selected marker moves them all |
+| **List and map** | **Ctrl/⌘+A** selects every waypoint; dragging one selected marker moves them all |
 
 With more than one waypoint selected, **Batch Edit** opens next to the waypoint picked last. It sets:
 
