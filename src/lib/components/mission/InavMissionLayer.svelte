@@ -16,7 +16,7 @@
     ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL,
     type Waypoint, type Mission, type LaunchPoint, WpAction, hasLocation, isModifier, toDeg, fromDeg, altFromM,
     WP_ACTION_LABELS, WP_ACTION_KEYS, WP_FLAG_FBH,
-    tempEditWp, missionCount, activeMissionIndex, moveWaypointToMission, wpListPick,
+    tempEditWp, missionCount, activeMissionIndex, moveWaypointToMission, wpListPick, fliesOverHome,
   } from '$lib/stores/mission';
   import { batchEdit, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { homePosition, homeLocked } from '$lib/stores/home';
@@ -27,7 +27,7 @@
   import { isFlyByHome, jumpTargetDisplayNum, jumpTargetFromDisplayNum } from '$lib/helpers/missionGeometry';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { convertAltCm, nextAltMode, hasTerrain } from '$lib/helpers/altConvert';
-  import { wrapLng } from '$lib/utils/geo';
+  import { wrapLng, segmentDistanceDeg } from '$lib/utils/geo';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { aglTerrainGapsActive } from '$lib/stores/missionTerrain';
@@ -182,7 +182,7 @@
     void hasTerrain(w).then((ok) => {
       if (ok) return;
       // Without a position (a closing fly-by-home) the ground is home's: AGL leaves as REL with its number.
-      const agl = (w.alt_mode ?? 0) === ALT_MODE_AGL && (w.lat !== 0 || w.lon !== 0);
+      const agl = (w.alt_mode ?? 0) === ALT_MODE_AGL && !fliesOverHome(w);
       btn.title = $t(agl ? 'missionLayer.aglLocked' : 'missionLayer.aglNoTerrain');
       if (agl) btn.classList.add('wpe-toggle-warn');
     });
@@ -193,7 +193,7 @@
     const cur = w.alt_mode ?? ((w.p3 & 1) ? 1 : 0);
     const next = await nextAltMode(w, cur);
     const conv = await convertAltCm(w, cur, next);
-    if (conv == null && cur === ALT_MODE_AGL && (w.lat !== 0 || w.lon !== 0)) {
+    if (conv == null && cur === ALT_MODE_AGL && !fliesOverHome(w)) {
       // The ground at the start is missing, not the waypoint's: AMSL needs only the latter.
       const amsl = await convertAltCm(w, cur, ALT_MODE_AMSL);
       return amsl == null ? null : { alt_mode: ALT_MODE_AMSL, altitude: amsl };
@@ -833,8 +833,8 @@
         let bestDist = Infinity;
         for (let s = 0; s < fpPositions.length - 1; s++) {
           if (fpGreyed[s] || fpGreyed[s + 1] || fpBreakAfter.has(s)) continue;
-          const mid = L.latLng((fpPositions[s].lat + fpPositions[s + 1].lat) / 2, (fpPositions[s].lng + fpPositions[s + 1].lng) / 2);
-          const d = clickLatLng.distanceTo(mid);
+          // To the leg, not its midpoint: a click near the end of a long leg belongs to it, not to a short neighbour.
+          const d = segmentDistanceDeg(clickLatLng, fpPositions[s], fpPositions[s + 1]);
           if (d < bestDist) { bestDist = d; bestInsertIdx = fpIndices[s + 1]; }
         }
         if (getTotalWpCount() < MAX_WAYPOINTS) {

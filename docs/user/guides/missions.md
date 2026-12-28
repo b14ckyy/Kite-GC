@@ -98,6 +98,9 @@ absolute altitude from the terrain when the mission is uploaded or exported.
       and the **number is kept as it is**: set the right value yourself. An **AGL** waypoint
       without terrain data **keeps AGL**: its button says why and does not switch.
 
+A **fly-by-home** waypoint is flown over home, so its AGL altitude is a height above home: Kite sends it
+as REL with the same number and needs no terrain data for it.
+
 !!! tip "Check your clearance"
     The **Terrain** tool plots the ground beneath a planned route, so you can check the clearance
     above ground before you fly. See **[Terrain & RF analysis](terrain-analysis.md)**.
@@ -322,9 +325,10 @@ when an upload fails or the connection ends: what the flight controller holds is
 unchanged plan adds no copy. The **Manager** button on the mission toolbar (shown while edit mode is
 off) opens the **Mission Manager**:
 
-- Missions are grouped by **location** (named from their coordinates) and can be **searched**. With
-  missions of more than one flight stack in the library, a format filter next to **Import** shows one
-  stack at a time.
+- Missions are grouped by **location** (named from their coordinates) and can be **searched**. The
+  groups open closed; click a place to see its missions. With missions of more than one flight stack in
+  the library, a format filter next to **Import** shows one stack at a time. It starts on the flight
+  stack the planner is set to; pick another or **All** to see the rest.
 - **Click a mission** for its details: a preview, **Name** and **Notes** (edit them and press **Save
   name & notes**), the waypoint count, distance, altitudes, location, and the flights linked to it. A
   click on a flight opens it in the Logbook.

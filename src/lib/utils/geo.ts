@@ -12,6 +12,19 @@ export function wrapLng(lng: number): number {
   return ((((lng + 180) % 360) + 360) % 360) - 180;
 }
 
+/** Distance from `at` to the segment a → b, in degrees of latitude (planar, longitude scaled at `at`): for
+ *  comparing short legs, not a length. */
+export function segmentDistanceDeg(
+  at: { lat: number; lng: number }, a: { lat: number; lng: number }, b: { lat: number; lng: number },
+): number {
+  const k = Math.cos((at.lat * Math.PI) / 180);
+  const ax = (a.lng - at.lng) * k, ay = a.lat - at.lat;
+  const dx = (b.lng - a.lng) * k, dy = b.lat - a.lat;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2));
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+
 /** Haversine distance between two GPS points (meters) */
 export function haversineDistance(
   lat1: number, lon1: number,
