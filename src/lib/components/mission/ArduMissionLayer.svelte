@@ -14,7 +14,7 @@
   import L from 'leaflet';
   import { get } from 'svelte/store';
   import { parseDegreesField } from '$lib/helpers/coordinateParse';
-  import { wrapLng } from '$lib/utils/geo';
+  import { wrapLng, segmentDistanceDeg } from '$lib/utils/geo';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { t } from 'svelte-i18n';
@@ -701,8 +701,8 @@
         let bestInsertIdx = wps.length;
         let bestDist = Infinity;
         for (let s = 0; s < fpPositions.length - 1; s++) {
-          const mid = L.latLng((fpPositions[s].lat + fpPositions[s + 1].lat) / 2, (fpPositions[s].lng + fpPositions[s + 1].lng) / 2);
-          const d = e.latlng.distanceTo(mid);
+          // To the leg, not its midpoint: a click near the end of a long leg belongs to it, not to a short neighbour.
+          const d = segmentDistanceDeg(e.latlng, fpPositions[s], fpPositions[s + 1]);
           if (d < bestDist) { bestDist = d; bestInsertIdx = fpWpIndices[s + 1] ?? wps.length; }
         }
         const updated = [...wps];

@@ -6,7 +6,7 @@
 
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { hashWaypoints, toDeg, altToM, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
+import { hashWaypoints, toDeg, altToM, fliesOverHome, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import { missionDbFindByHash, missionDbList, missionDbMerge, missionDbSetHash } from '$lib/stores/flightlog';
 import {
@@ -86,7 +86,14 @@ export async function rehashLibraryMissions(dbPath: string, imported?: ReadonlyS
 }
 
 async function inavRehash(wps: Waypoint[], current: string): Promise<string | null> {
-  if (!hasAgl(wps) || current !== (await sha256Hex(hashWaypoints(wps)))) return null;
+  if (!hasAgl(wps)) return null;
+  // An AGL fly-by-home was hashed as AMSL over its stored position: no old form to know the entry by, so its
+  // hash is taken anew (no terrain: thrown, the entry keeps its hash until the next run).
+  if (wps.some((w) => (w.alt_mode ?? 0) === ALT_MODE_AGL && fliesOverHome(w))) {
+    const hash = await sha256Hex(hashWaypoints(await invoke<Waypoint[]>('mission_resolve_agl', { waypoints: wps })));
+    return hash !== current ? hash : null;
+  }
+  if (current !== (await sha256Hex(hashWaypoints(wps)))) return null;
   const hash = await missionContentHash(wps);
   return hash !== current ? hash : null;
 }

@@ -43,6 +43,12 @@ export const WP_FLAG_NORMAL = 0x00;
 export const WP_FLAG_LAST = 0xa5;
 export const WP_FLAG_FBH = 0x48;
 
+/** INAV flies it over home whatever position it stores (flag 0x48, or lat / lon 0): the backend's rule for an
+ *  AGL altitude there (`agl_over_home`), any located action. */
+export function fliesOverHome(wp: { flag: number; lat: number; lon: number }): boolean {
+  return wp.flag === WP_FLAG_FBH || (wp.lat === 0 && wp.lon === 0);
+}
+
 /** Altitude reference mode (GCS-side). INAV only knows REL/AMSL; AGL is a
  *  planning-only mode resolved to AMSL on export. */
 export const ALT_MODE_REL = 0;
