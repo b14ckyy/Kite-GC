@@ -8,7 +8,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { open } from "$lib/helpers/fileDialog";
-  import { connection, availablePorts, bleDevices, defaultNetPort, netHostOrLocal, hasMsp, isArduPilotLink } from "$lib/stores/connection";
+  import { connection, availablePorts, bleDevices, defaultNetPort, netHostOrLocal, hasMsp, linkHasMsp, isArduPilotLink } from "$lib/stores/connection";
   import type { FcInfo, PortInfo, BleDeviceInfo, TransportType, ProtocolType } from "$lib/stores/connection";
   import { settings } from "$lib/stores/settings";
   import { tickSnapshot } from "$lib/helpers/telemetryTick.svelte";
@@ -702,30 +702,28 @@
       if (t.statusSeen) armStartMs = 0;
     }
     prevArmed = armed;
-    if (armed && t.statusSeen) refreshTunnelHome();
+    if (armed && t.statusSeen) refreshInavHome();
     applyTrackRestore();
   });
 
-  // MSP over MAVLink: INAV pushes no home, and no arm edge is seen on a link that was armed already.
-  // Armed without an FC home, the read is repeated until it answers.
-  const TUNNEL_HOME_RETRY_MS = 3000;
-  let tunnelHomeBusy = false;
-  let tunnelHomeNextMs = 0;
-  function refreshTunnelHome(): void {
-    const c = get(connection);
-    if (tunnelHomeBusy || c.status !== 'connected' || !c.mspTunnel) return;
+  // INAV pushes no home, and no arm edge is seen on a link that was armed already. Armed without an FC
+  // home on an MSP link (direct or over MAVLink), the read is repeated until it answers.
+  const INAV_HOME_RETRY_MS = 3000;
+  let inavHomeBusy = false;
+  let inavHomeNextMs = 0;
+  function refreshInavHome(): void {
+    if (inavHomeBusy || !linkHasMsp(get(connection))) return;
     const h = get(homePosition);
-    if ((h.set && h.source === 'fc') || Date.now() < tunnelHomeNextMs) return;
-    tunnelHomeBusy = true;
+    if ((h.set && h.source === 'fc') || Date.now() < inavHomeNextMs) return;
+    inavHomeBusy = true;
     void invoke<{ lat: number; lon: number; alt: number } | null>('inav_home_query')
       .then((home) => {
-        const now = get(connection);
-        if (!home || now.status !== 'connected' || !now.mspTunnel) return;
+        if (!home || !linkHasMsp(get(connection))) return;
         homePosition.set({ lat: home.lat, lon: home.lon, alt: home.alt, set: true, source: 'fc' });
         launchPoint.set({ lat: home.lat, lng: home.lon });
       })
       .catch(() => {})
-      .finally(() => { tunnelHomeBusy = false; tunnelHomeNextMs = Date.now() + TUNNEL_HOME_RETRY_MS; });
+      .finally(() => { inavHomeBusy = false; inavHomeNextMs = Date.now() + INAV_HOME_RETRY_MS; });
   }
 
   // Mirror the manual launch reference into the Home store so the Home widget points at the
