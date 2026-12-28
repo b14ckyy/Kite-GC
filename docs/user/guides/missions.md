@@ -103,7 +103,8 @@ as REL with the same number and needs no terrain data for it.
 
 On **ArduPilot / PX4**, switching an item to another frame converts its altitude, so it stays at the same
 height: relative from the ground at the flight controller's home (without one, at the first waypoint),
-terrain from the ground under the item. Without the terrain data it needs, the number is kept as it is.
+terrain from the ground under the item. Without the terrain data it needs, the number is kept as it is; an
+item in the terrain frame keeps its frame then.
 
 !!! tip "Check your clearance"
     The **Terrain** tool plots the ground beneath a planned route, so you can check the clearance
@@ -280,7 +281,8 @@ INAV column, EEPROM save and multiple missions included; see
 - **An AGL waypoint without terrain data** (INAV), see [Altitudes](#altitudes).
 - **INAV in flight:** INAV ignores a mission sent while its waypoint mode is active (INAV 8.0 and newer)
   or, on older versions, while armed, and still confirms it. **FC Upload** is locked then, its tooltip
-  says why; the upload offered at connect is refused with the same reason.
+  says why; the upload offered at connect is refused with the same reason. This needs a direct MSP link:
+  over MSP/MAV Kite cannot see the waypoint mode, so do not upload in flight there.
 - **ArduPilot / PX4:** a command that does not apply to the selected vehicle type is marked **⚠**. It
   is not blocked, but **FC Upload** asks first (*Upload with unsupported commands?*, with their number).
 

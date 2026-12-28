@@ -750,13 +750,13 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Mission Manager opens tidy.** Every location was unfolded and every flight stack's missions were
       listed. The locations open closed now, and the filter starts on the planner's flight stack. [#497]
     - **INAV: an upload in flight was reported as done although INAV ignored it.** INAV takes no mission while
-      its waypoint mode is on (8.0 and newer) or while armed (older). **FC Upload** is locked then. [#PRNUM]
+      its waypoint mode is on (8.0 and newer) or while armed (older). On an MSP link **FC Upload** is locked then. [#PRNUM]
     - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number.** 800 m AMSL became 800 m
       above home. The altitude is converted with the terrain now, so the waypoint keeps its height. [#PRNUM]
-    - **INAV: "Clear" at a flight-stack switch did not clear for good.** The next waypoint you added brought
+    - **INAV: "Clear & Switch" at a flight-stack switch did not clear for good.** The next waypoint you added brought
       the cleared mission back. [#PRNUM]
-    - **Mission shortcuts acted under an open dialog.** Ctrl+Z, Ctrl+Y and Ctrl+A changed the mission behind a
-      question, and **Overwrite** then saved the wrong mission to the library. They wait for the dialog now. [#PRNUM]
+    - **Mission shortcuts acted under an open dialog.** Ctrl+Z and Ctrl+Y changed the mission behind a
+      question, and **Overwrite** then saved the wrong mission to the library. They do nothing while a dialog is open. [#PRNUM]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
