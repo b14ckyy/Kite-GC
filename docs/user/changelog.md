@@ -68,7 +68,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     **Fixed**
 
     - **Telemetry relay: the flight mode behind a relay was wrong or missing** — the MAVLink output always reported a
-      generic vehicle in its first mode, and LTM / CRSF / SmartPort sent wrong modes for an ArduPilot or PX4 vehicle. [#PRNUM]
+      generic vehicle in its first mode, and LTM / CRSF / SmartPort sent wrong modes for an ArduPilot or PX4 vehicle. [#512]
     - **A typed number could be stored outside its field's limits** — 400 in a heading stored 400 while the
       field showed 359, and a fraction in a whole-number field was dropped without a word. Typed values keep to the limits now. [#500]
     - **ArduPilot / PX4: the selection box left ROI points out** — an ROI, Set Home or Land Start marker inside
@@ -1543,3 +1543,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#503]: https://github.com/b14ckyy/Kite-GC/pull/503
 [#504]: https://github.com/b14ckyy/Kite-GC/pull/504
 [#506]: https://github.com/b14ckyy/Kite-GC/pull/506
+[#512]: https://github.com/b14ckyy/Kite-GC/pull/512
