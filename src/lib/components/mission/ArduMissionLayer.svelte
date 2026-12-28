@@ -405,9 +405,14 @@
       const wps = get(arduMission);
       const cur = wps[idx]; if (!cur) return;
       const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
-      const ref = await nextArduRefChecked(wps, [idx], arduAltRef(cur), firmware, ctx);
-      const conv = await convertArduAltM(wps, idx, ref, ctx);
-      if (conv == null && arduAltRef(cur) === 'agl') return;
+      let ref = await nextArduRefChecked(wps, [idx], arduAltRef(cur), firmware, ctx);
+      let conv = await convertArduAltM(wps, idx, ref, ctx);
+      if (conv == null && arduAltRef(cur) === 'agl') {
+        // The ground at the start may be the missing one: AMSL needs only the item's.
+        ref = 'amsl';
+        conv = await convertArduAltM(wps, idx, ref, ctx);
+        if (conv == null) return;
+      }
       // Changed while the elevations were read: the converted number is stale.
       if (wp() !== cur) return;
       arduUpdateWp(idx, withArduRef(cur, ref, takeoffAltFloor(cur, conv ?? cur.alt, units)));

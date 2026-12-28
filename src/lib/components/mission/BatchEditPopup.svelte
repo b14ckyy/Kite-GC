@@ -90,7 +90,23 @@
     ua[b] = ua[b] === 'keep' ? 'on' : ua[b] === 'on' ? 'off' : 'keep';
   }
 
-  // Converts every selected waypoint to one mode, one undo step; a mixed selection goes to REL first.
+  // One undo step for the whole selection; nothing is written while one waypoint cannot leave AGL.
+  /** The selection in `target`. 'locked': an AGL waypoint has no ground; 'start': only the start's ground is missing. */
+  async function altModeEdits(target: number): Promise<{ i: number; wp: Waypoint }[] | 'locked' | 'start'> {
+    const edits: { i: number; wp: Waypoint }[] = [];
+    for (const { i, wp } of altWps) {
+      const from = wpMode(wp);
+      const conv = from === target ? wp.altitude : await convertAltCm(wp, from, target);
+      // Without a position (a closing fly-by-home) the ground is home's: AGL leaves with its number.
+      if (conv == null && from === ALT_MODE_AGL && (wp.lat !== 0 || wp.lon !== 0)) {
+        return (await hasTerrain(wp)) ? 'start' : 'locked';
+      }
+      // Between REL and AMSL the number is kept without a ground reference: the operator sets the value.
+      edits.push({ i, wp: { ...wp, alt_mode: target, altitude: conv ?? wp.altitude } });
+    }
+    return edits;
+  }
+
   async function cycleAltMode() {
     if (busy || altWps.length === 0) return;
     busy = true;
@@ -102,15 +118,10 @@
           if (!(await hasTerrain(wp))) { target = ALT_MODE_REL; break; }
         }
       }
-      const edits: { i: number; wp: Waypoint }[] = [];
-      for (const { i, wp } of altWps) {
-        const from = wpMode(wp);
-        const conv = from === target ? wp.altitude : await convertAltCm(wp, from, target);
-        // An AGL altitude without ground data keeps its reference: the number would mean another height.
-        if (conv == null && from === ALT_MODE_AGL) { aglLocked = true; return; }
-        // Between REL and AMSL the number is kept without a ground reference: the operator sets the value.
-        edits.push({ i, wp: { ...wp, alt_mode: target, altitude: conv ?? wp.altitude } });
-      }
+      let edits = await altModeEdits(target);
+      // Only the ground at the start is missing: AMSL needs the waypoints' ground alone.
+      if (edits === 'start' && target === ALT_MODE_REL && altWps.every((x) => wpMode(x.wp) === ALT_MODE_AGL)) edits = await altModeEdits(ALT_MODE_AMSL);
+      if (typeof edits === 'string') { aglLocked = true; return; }
       beginUndoGroup();
       try {
         for (const e of edits) await missionUpdateWp(e.i, e.wp);

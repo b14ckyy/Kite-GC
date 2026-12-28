@@ -154,7 +154,8 @@
     if (!btn) return;
     void hasTerrain(w).then((ok) => {
       if (ok) return;
-      const agl = (w.alt_mode ?? 0) === ALT_MODE_AGL;
+      // Without a position (a closing fly-by-home) the ground is home's: AGL leaves as REL with its number.
+      const agl = (w.alt_mode ?? 0) === ALT_MODE_AGL && (w.lat !== 0 || w.lon !== 0);
       btn.title = $t(agl ? 'missionLayer.aglLocked' : 'missionLayer.aglNoTerrain');
       if (agl) btn.classList.add('wpe-toggle-warn');
     });
@@ -165,7 +166,11 @@
     const cur = w.alt_mode ?? ((w.p3 & 1) ? 1 : 0);
     const next = await nextAltMode(w, cur);
     const conv = await convertAltCm(w, cur, next);
-    if (conv == null && cur === ALT_MODE_AGL) return null;
+    if (conv == null && cur === ALT_MODE_AGL && (w.lat !== 0 || w.lon !== 0)) {
+      // The ground at the start is missing, not the waypoint's: AMSL needs only the latter.
+      const amsl = await convertAltCm(w, cur, ALT_MODE_AMSL);
+      return amsl == null ? null : { alt_mode: ALT_MODE_AMSL, altitude: amsl };
+    }
     // Between REL and AMSL the number is kept without a ground reference: the operator sets the value.
     return { alt_mode: next, altitude: conv ?? w.altitude };
   }
@@ -417,7 +422,6 @@
 
     const altToggle = el.querySelector('button[data-field="altToggle"]') as HTMLButtonElement | null;
     altToggle?.addEventListener('click', async () => {
-      // REL → AMSL → AGL (only with terrain) → REL, keeping the physical height.
       const step = await altModeStep(live(idx, wp));
       if (step) missionUpdateWp(idx, { ...live(idx, wp), ...step });
     });
@@ -471,7 +475,6 @@
       rmBtn?.addEventListener('click', () => { missionRemoveWp(mi); });
     }
 
-    // FBH child section wiring (sub-type / altitude / params / remove).
     if (fbhChild) {
       const fi = fbhChild.idx;
       const fwp = fbhChild.wp;
