@@ -20,7 +20,6 @@ export function paramLabel(latLng: L.LatLng, lines: string[]): L.Marker {
   });
 }
 
-/** `modifiers`: one line each, after the detail lines. */
 export function wpTooltipHtml(head: string, detail: WpDetailLine[], modifiers: string[] = []): string {
   const lines = [...detail.map((l) => `${l.label}: ${l.value}`), ...modifiers].join('<br>');
   return `<b>${head}</b>${lines ? '<br>' + lines : ''}`;
@@ -107,15 +106,21 @@ export function jumpConnector(
   return { line, badge };
 }
 
-/** Index of the leg (points[s] → points[s + 1]) whose midpoint is nearest to `at`; -1 when `skip` leaves none.
- *  The first of equally near legs wins. */
+/** Index of the leg (points[s] → points[s + 1]) nearest to `at`, measured to the segment (a midpoint would hand
+ *  a click near the end of a long leg to its short neighbour); -1 when `skip` leaves none. The first of equals wins. */
 export function nearestLeg(points: L.LatLng[], at: L.LatLng, skip: (s: number) => boolean = () => false): number {
   let best = -1;
   let bestDist = Infinity;
   for (let s = 0; s < points.length - 1; s++) {
     if (skip(s)) continue;
-    const mid = L.latLng((points[s].lat + points[s + 1].lat) / 2, (points[s].lng + points[s + 1].lng) / 2);
-    const d = at.distanceTo(mid);
+    // Planar, longitude scaled at the click's latitude: legs are short against the globe.
+    const k = Math.cos((at.lat * Math.PI) / 180);
+    const ax = (points[s].lng - at.lng) * k, ay = points[s].lat - at.lat;
+    const bx = (points[s + 1].lng - at.lng) * k, by = points[s + 1].lat - at.lat;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2));
+    const d = Math.hypot(ax + t * dx, ay + t * dy);
     if (d < bestDist) { bestDist = d; best = s; }
   }
   return best;

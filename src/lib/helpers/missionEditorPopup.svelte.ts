@@ -53,6 +53,8 @@ export function deferWhileStepping(state: PopupState, render: () => void): boole
   const stepping = !!active && active.classList.contains('ns-input') && !!state.popup?.getElement()?.contains(active);
   if (state.renderTimer !== undefined) { clearTimeout(state.renderTimer); state.renderTimer = undefined; }
   if (!stepping) return false;
+  // The hold of a coordinate edit must outlive the render it waits for.
+  if (state.holdUntil > performance.now()) state.holdUntil = performance.now() + STEPPING_RENDER_DELAY_MS + HOLD_ON_SCREEN_MS;
   state.renderTimer = setTimeout(() => { state.renderTimer = undefined; render(); }, STEPPING_RENDER_DELAY_MS);
   return true;
 }

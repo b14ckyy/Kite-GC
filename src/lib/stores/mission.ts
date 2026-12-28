@@ -80,7 +80,6 @@ export function selectAllWps(): void {
   selection.set(get(mission).waypoints.map((_, i) => i));
 }
 
-/** Box select on the map. */
 export function setWpSelection(indices: Iterable<number>): void {
   selection.set(indices);
 }

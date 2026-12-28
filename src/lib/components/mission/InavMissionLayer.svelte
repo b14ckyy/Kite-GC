@@ -285,13 +285,13 @@
         }).addTo(missionGroup);
         markersByWpNumber.set(wp.number, [...(markersByWpNumber.get(wp.number) ?? []), marker]);
 
-        // A marker at 0°/0° does not move with a group: the translation leaves it there.
+        // A marker at 0°/0° does not move with a group (the translation leaves it there); dragged itself, it moves alone.
         if (hasOwnPosition(wp)) locatedMarkers.set(i, marker);
 
         onMarkerClick(marker, editing, i, selection);
         if (editing && !locked) {
           markerDrag(marker, i, {
-            selection: () => get(selectedWpIndices),
+            selection: () => (hasOwnPosition(wp) ? get(selectedWpIndices) : null),
             markerFor: (j) => locatedMarkers.get(j),
             group: missionTranslateWps,
             single: (pos) => missionUpdateWp(i, { ...wp, lat: fromDeg(pos.lat), lon: fromDeg(wrapLng(pos.lng)) }),
