@@ -63,6 +63,9 @@
   // Location groups open on request: a long library opens as a list of places.
   let expanded = $state<Set<string>>(new Set());
   let statusMessage = $state('');
+  // A result that worked is confirmed in green, a refusal or failure in amber (as in the mission panel).
+  let statusOk = $state(false);
+  function setStatus(text: string, ok = false) { statusOk = ok; statusMessage = text; }
   // Auto-clear the transient status line after 10s — persistent state is shown elsewhere.
   $effect(() => {
     if (!statusMessage) return;
@@ -140,7 +143,7 @@
     try {
       missions = await missionDbList(dbPath());
     } catch (e) {
-      statusMessage = $t('missionMgr.loadFailed', { values: { error: String(e) } });
+      setStatus($t('missionMgr.loadFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -185,9 +188,9 @@
     try {
       await missionDbSetMeta(id, nameDraft.trim(), notesDraft.trim() || null, dbPath());
       await reload();
-      statusMessage = $t('missionMgr.saved');
+      setStatus($t('missionMgr.saved'), true);
     } catch (e) {
-      statusMessage = $t('missionMgr.saveFailed', { values: { error: String(e) } });
+      setStatus($t('missionMgr.saveFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -222,7 +225,7 @@
     const cur = get(autopilotSystem);
     if (cur === targetSys) return true;
     if (get(autopilotLocked)) {
-      statusMessage = $t('missionMgr.systemLocked');
+      setStatus($t('missionMgr.systemLocked'));
       return false;
     }
     const curHasMission = cur === 'inav'
@@ -302,7 +305,7 @@
       await tick();
       requestMapAccess();
     } catch (e) {
-      statusMessage = $t('missionMgr.loadToMapFailed', { values: { error: String(e) } });
+      setStatus($t('missionMgr.loadToMapFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -344,9 +347,9 @@
         },
       });
       if (!path) return;
-      statusMessage = $t('missionMgr.exported');
+      setStatus($t('missionMgr.exported'), true);
     } catch (e) {
-      statusMessage = $t('missionMgr.exportFailed', { values: { error: String(e) } });
+      setStatus($t('missionMgr.exportFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -364,9 +367,9 @@
       await missionDbDelete(m.id, dbPath());
       if (get(missionManagerSelectedId) === m.id) { missionManagerSelectedId.set(null); linkedFlights = []; }
       await reload();
-      statusMessage = $t('missionMgr.deleted');
+      setStatus($t('missionMgr.deleted'), true);
     } catch (e) {
-      statusMessage = $t('missionMgr.deleteFailed', { values: { error: String(e) } });
+      setStatus($t('missionMgr.deleteFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -403,10 +406,10 @@
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
       await reload();
-      statusMessage = $t('missionMgr.imported');
+      setStatus($t('missionMgr.imported'), true);
     } else {
       await adoptEntry();
-      statusMessage = $t('missionMgr.loadedToMap');
+      setStatus($t('missionMgr.loadedToMap'), true);
     }
   }
 
@@ -431,7 +434,7 @@
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
       await reload();
-      statusMessage = $t('missionMgr.imported');
+      setStatus($t('missionMgr.imported'), true);
     } else {
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
       const locked = get(autopilotLocked) && sameFamily(get(autopilotSystem), system);
@@ -441,7 +444,7 @@
       arduSelectedWpIndex.set(-1);
       arduLoadedMissionId.set(existingId);
       arduClearUndoHistory();
-      statusMessage = $t('missionMgr.loadedToMap');
+      setStatus($t('missionMgr.loadedToMap'), true);
     }
   }
 
@@ -461,14 +464,14 @@
       const stem = fileName.replace(/\.[^.]+$/, '');
       const readText = () => invoke<string>('read_text_file', { path });
       const kind = await missionFileKind(fileName, readText);
-      if (kind == null) { statusMessage = $t('missionMgr.unknownFile'); return; }
+      if (kind == null) { setStatus($t('missionMgr.unknownFile')); return; }
       if (kind === 'kmission') {
         const res = await importMissionFile(path, dbPath(), (o) => confirmDialog.show(o), (key) => $t(key));
         if (!res) return;
         if (formatFilter !== 'all') formatFilter = 'all'; // the entry may belong to a hidden system
         await reload();
         select(res.id);
-        statusMessage = $t(res.added ? 'missionMgr.imported' : 'mission.saveLibAlready');
+        setStatus($t(res.added ? 'missionMgr.imported' : 'mission.saveLibAlready'), res.added);
       } else if (kind === 'plan') {
         // The plan names its firmware: a PX4 plan must not be forced onto the ArduPilot tab (locked while a
         // PX4 vehicle is connected).
@@ -481,7 +484,7 @@
         if (wps) await importMission(wps, stem || autoName());
       }
     } catch (e) {
-      statusMessage = $t('missionMgr.importFailed', { values: { error: String(e) } });
+      setStatus($t('missionMgr.importFailed', { values: { error: String(e) } }));
     }
   }
 
@@ -562,6 +565,7 @@
 {#snippet body()}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="mmv2-dropzone">
+    {#if statusMessage}<div class="mmv2-status" class:ok={statusOk}>{statusMessage}</div>{/if}
     {#if missions.length === 0}
       <div class="panel-empty">
         <span class="panel-empty-icon">🗂</span>
@@ -667,8 +671,6 @@
   <PanelShell {variant} title={$t('missionMgr.title')} {toolbar} {body} {detailToolbar} {detail} />
 </div>
 
-{#if statusMessage}<div class="mmv2-status">{statusMessage}</div>{/if}
-
 <ConfirmDialog bind:this={confirmDialog} />
 
 <style>
@@ -719,14 +721,10 @@
   .det-flights { border-top: 1px solid #333; padding-top: 8px; }
 
 
-  .mmv2-status { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 1001; padding: 6px 12px; font-size: 11px; color: #f39c12; background: rgba(0, 0, 0, 0.8); border-radius: 6px; }
-  /* Phone: centre on the map area — a screen-centred pill runs under the widget column. */
-  :global(html.is-phone) .mmv2-status {
-    left: calc((100vw - var(--phone-panel-w, 0px) + var(--phone-shift, 0px)) / 2);
-    max-width: calc(100vw - var(--phone-panel-w, 0px) + var(--phone-shift, 0px) - 24px);
-    box-sizing: border-box;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  /* The look of the mission panel's banners; stays in view while the list scrolls. */
+  .mmv2-status {
+    position: sticky; top: 0; z-index: 1; margin-bottom: 4px; padding: 4px 8px; font-size: 11.5px; font-weight: 600; border-radius: 4px;
+    color: #f5a623; background: rgb(60, 50, 34); border: 1px solid rgba(245, 166, 35, 0.45);
   }
+  .mmv2-status.ok { color: #8fd45f; background: rgb(40, 54, 34); border-color: rgba(89, 170, 41, 0.55); }
 </style>
