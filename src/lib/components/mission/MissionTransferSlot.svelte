@@ -69,8 +69,10 @@
 {#if showRows}
   <div class="ctrl-row">
     <Button variant="data" icon="download" full disabled={download.disabled || !!$missionTransfer} title={download.title} onclick={download.onclick}>{$t('mission.fcDownload')}</Button>
-    <Button variant="data" icon="upload" full disabled={upload.disabled || !!$missionTransfer} title={upload.title} onclick={upload.onclick}>{$t('mission.fcUpload')}</Button>
-    <span class="sq-btn"><Button variant="danger" icon="delete" disabled={clear.disabled || !!$missionTransfer} title={clear.title} onclick={clear.onclick} /></span>
+    <div class="up-cell">
+      <Button variant="data" icon="upload" full disabled={upload.disabled || !!$missionTransfer} title={upload.title} onclick={upload.onclick}>{$t('mission.fcUpload')}</Button>
+      <span class="sq-btn"><Button variant="danger" icon="delete" disabled={clear.disabled || !!$missionTransfer} title={clear.title} onclick={clear.onclick} /></span>
+    </div>
   </div>
   {@render children?.()}
 {/if}
@@ -101,7 +103,9 @@
 {/if}
 
 <style>
-  .ctrl-row { display: flex; gap: 4px; }
+  /* Two equal halves like the rows below: the clear button takes its room from the upload half. */
+  .ctrl-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+  .up-cell { display: flex; gap: 4px; min-width: 0; }
   .sq-btn { display: flex; flex: none; }
   .sq-btn :global(.kbtn) { aspect-ratio: 1; padding: 0; }
   .mission-status {
