@@ -24,8 +24,8 @@
     arduUpdateWp, arduRemoveWp, arduAddWp, arduRecordUndo, arduTranslateWps,
     groupArduMission, groupEndIndex, type ArduGroup,
     MAV_CMD_NAV_WAYPOINT,
-    MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_RELATIVE_ALT, MAV_FRAME_GLOBAL_TERRAIN_ALT,
-    type ArduWaypoint, type MavFrame, arduTempEditWp, arduWpListPick,
+    MAV_FRAME_GLOBAL_RELATIVE_ALT, arduFrameLabel, arduNextFrame,
+    type ArduWaypoint, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
   import { arduBatchEdit, openArduBatchEdit, closeArduBatchEdit } from '$lib/stores/arduBatchEdit';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
@@ -102,7 +102,7 @@
 
   /** Speed is no per-WP field in ArduPilot (DO_CHANGE_SPEED), so the edit-mode label leads with altitude. */
   function arduParamLabelHtml(wp: ArduWaypoint, vehicle: VehicleClass): string {
-    const lines = [`${arduAltShort(wp.alt, units)} ${frameLabel(wp.frame)}`];
+    const lines = [`${arduAltShort(wp.alt, units)} ${arduFrameLabel(wp.frame)}`];
     const params = cmdParams(wp.command, firmware, vehicle);
     if (params) {
       const vals = [wp.param1, wp.param2, wp.param3, wp.param4];
@@ -124,19 +124,6 @@
       icon: L.divIcon({ className: 'wp-param-label-wrapper', html, iconSize: [1, 1], iconAnchor: [-12, 10] }),
       interactive: false,
     });
-  }
-
-  function frameLabel(frame: MavFrame): string {
-    if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
-    if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) return 'TRN';
-    return 'REL';
-  }
-
-  function nextFrame(frame: MavFrame): MavFrame {
-    if (frame === MAV_FRAME_GLOBAL_RELATIVE_ALT) return MAV_FRAME_GLOBAL;
-    // PX4 refuses the terrain frame on upload.
-    if (frame === MAV_FRAME_GLOBAL) return firmware === 'px4' ? MAV_FRAME_GLOBAL_RELATIVE_ALT : MAV_FRAME_GLOBAL_TERRAIN_ALT;
-    return MAV_FRAME_GLOBAL_RELATIVE_ALT;
   }
 
   // ── Catalog-driven editor HTML ──────────────────────────────────────
@@ -222,7 +209,7 @@
     if (def?.specifiesCoordinate) {
       html += `<div class="wpe-row"><label>${$t('missionLayer.alt')}</label>`
         + numInputHtml('data-field="alt"', displayKind(wp.alt, 'altitude', units, 0), { step: 1, min: 0, decimals: 0, unit: convertAltitude(0, units.altitudeUnit).unit })
-        + `<button data-field="frameToggle" class="wpe-toggle">${frameLabel(wp.frame)}</button></div>`;
+        + `<button data-field="frameToggle" class="wpe-toggle">${arduFrameLabel(wp.frame)}</button></div>`;
       // Takeoff coords are hidden only for a connected coordinate-less "take off in place" (it uses the
       // FC home); shown when the takeoff has a real coordinate (PX4 / fixed-wing) or while planning
       // offline, so the operator can place it precisely (drag on the map or type here).
@@ -317,7 +304,7 @@
     (el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null)?.addEventListener('click', async () => {
       const wps = get(arduMission);
       const cur = wps[idx]; if (!cur) return;
-      const frame = nextFrame(cur.frame);
+      const frame = arduNextFrame(cur.frame, firmware === 'px4');
       const alt = await convertArduAltM(wps, idx, frame);
       if (alt == null && isTerrainFrame(cur.frame)) return;
       // Changed while the elevations were read: the converted number is stale.

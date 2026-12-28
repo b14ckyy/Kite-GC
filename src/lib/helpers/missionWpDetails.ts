@@ -18,7 +18,7 @@ import { isFlyByHome, jumpTargetDisplayNum } from '$lib/helpers/missionGeometry'
 import { convertAltitude, convertSpeed, type KindUnits } from '$lib/utils/units';
 import type { InterfaceSettings } from '$lib/stores/settings';
 import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
-import { MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT } from '$lib/stores/missionArdupilot';
+import { arduFrameLabel } from '$lib/stores/missionArdupilot';
 import { cmdHasLocation, cmdParams, enumLabel, paramDisplay, paramUnit, paramValue, type Firmware, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 
 export interface WpDetailLine { label: string; value: string; }
@@ -70,12 +70,6 @@ export function inavWpDetailLines(wp: Waypoint, t: TFn, units: Units, waypoints:
 }
 
 // ── ArduPilot / PX4 ──────────────────────────────────────────────────────────
-
-function arduFrameLabel(frame: number): string {
-  if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
-  if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) return 'TRN';
-  return 'REL';
-}
 
 export function arduAltShort(m: number, units: Pick<KindUnits, 'altitudeUnit'>): string {
   const a = convertAltitude(m, units.altitudeUnit);

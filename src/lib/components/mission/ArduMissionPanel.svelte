@@ -20,7 +20,7 @@
     arduMissionFlags, arduMissionModified, downloadArduMissionFromFc,
     arduUndo, arduRedo, arduCanUndo, arduCanRedo, arduClearUndoHistory,
     arduVehicleClass, setArduVehicleClass,
-    MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT,
+    arduFrameLabel,
     serializeWaypointFile, arduFileHome, parseWaypoints, parsePlanFile, planVehicleClass, loadArduMissionFromFile,
     type ArduWaypoint,
     missionForUpload, arduFcVehicleClass, arduTempEditWp, arduWpListPick, withArduFcTransfer,
@@ -385,12 +385,6 @@
   // commands are its modifiers (indented sub-rows, numbered — ArduPilot numbers every item).
   let groups = $derived(groupArduMission(currentMission));
 
-  function frameLabel(frame: number): string {
-    if (frame === MAV_FRAME_GLOBAL) return 'AMSL';
-    if (frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) return 'TRN';
-    return 'REL';
-  }
-
   // Mission stats (distance / climb+descent / flight time) for the footer — same shape + rendering as
   // the INAV panel. Units follow the global settings. Time only when WP speeds are set (see helper).
   const stats = $derived(computeArduMissionStats(currentMission));
@@ -417,7 +411,7 @@
 
   const units = $derived($settings.interface);
   function formatAltShort(wp: ArduWaypoint): string {
-    return cmdHasLocation(wp.command) ? `${arduAltShort(wp.alt, units)} ${frameLabel(wp.frame)}` : '—';
+    return cmdHasLocation(wp.command) ? `${arduAltShort(wp.alt, units)} ${arduFrameLabel(wp.frame)}` : '—';
   }
 
   /** Catalog-driven one-line param summary (enum labels / value+unit; non-zero numbers only). */

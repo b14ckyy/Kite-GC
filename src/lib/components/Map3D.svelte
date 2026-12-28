@@ -93,7 +93,7 @@
   import { wpIconSpec, type WpIconSpec } from "$lib/helpers/missionIcons";
   import {
     arduMission, arduTempEditWp, type ArduWaypoint,
-    MAV_FRAME_GLOBAL, MAV_FRAME_GLOBAL_TERRAIN_ALT, MAV_CMD_DO_JUMP,
+    arduFrameRef, MAV_CMD_DO_JUMP,
   } from "$lib/stores/missionArdupilot";
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
   import { arduWpIconSpec } from "$lib/helpers/missionIconsArdupilot";
@@ -2343,7 +2343,7 @@
             if (!cmdHasLocation(wp.command)) continue;
             n++;
             if (wp.lat === 0 && wp.lon === 0) continue;
-            const relative = wp.frame === 3 || wp.frame === 10; // home-relative / terrain (MavFrame = 0 | 3 | 10)
+            const relative = arduFrameRef(wp.frame) !== 'amsl'; // home-relative / terrain
             const wpAlt = relative ? homeAlt + wp.alt : wp.alt;
             pts.push({ n, pos: Cesium.Cartesian3.fromDegrees(wp.lon / 1e7, wp.lat / 1e7, Math.max(wpAlt + geoidOffset, 0)) });
           }
@@ -5244,9 +5244,10 @@
       const ground = grounds[k] ?? null;
       const wp = wps[i];
       let altMsl: number;
-      if (wp.frame === MAV_FRAME_GLOBAL) altMsl = wp.alt;                                          // AMSL
-      else if (wp.frame === MAV_FRAME_GLOBAL_TERRAIN_ALT) altMsl = (ground ?? homeRefMsl ?? 0) + wp.alt; // TERRAIN
-      else altMsl = (homeRefMsl ?? 0) + wp.alt;                                                    // REL
+      const ref = arduFrameRef(wp.frame);
+      if (ref === 'amsl') altMsl = wp.alt;
+      else if (ref === 'trn') altMsl = (ground ?? homeRefMsl ?? 0) + wp.alt;
+      else altMsl = (homeRefMsl ?? 0) + wp.alt;
       out.set(i, { altMsl, ground, lat, lon });
     }
     return out;
