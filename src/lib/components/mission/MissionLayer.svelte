@@ -86,11 +86,11 @@
   :global(.wpe-num) { flex-shrink: 0; }
   :global(.wpe-type-name) { color: #888; font-weight: normal; font-size: 12px; margin-left: 4px; }
   :global(.wpe-row) { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
-  :global(.wpe-row label) { width: 64px; color: #888; font-size: 12px; flex-shrink: 0; white-space: nowrap; }
+  :global(.wpe-row > label) { width: 72px; color: #888; font-size: 12px; flex-shrink: 0; white-space: nowrap; }
   :global(.wpe-row .wpe-end), :global(.wpe-header .wpe-end) { margin-left: auto; display: flex; }
-  :global(.wpe-row input:not(.ns-input)) { background: #2a2a2a; color: #ccc; border: 1px solid #555; border-radius: 0; padding: 3px 4px; font-size: 13px; width: 52px; text-align: center; appearance: textfield; -moz-appearance: textfield; }
-  :global(.wpe-row input:not(.ns-input)::-webkit-inner-spin-button), :global(.wpe-row input:not(.ns-input)::-webkit-outer-spin-button) { -webkit-appearance: none; margin: 0; }
-  :global(.wpe-row input:not(.ns-input):focus) { border-color: #37a8db; outline: none; }
+  :global(.wpe-row input:not(.ns-input):not([type="checkbox"])) { background: #2a2a2a; color: #ccc; border: 1px solid #555; border-radius: 0; padding: 3px 4px; font-size: 13px; width: 52px; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+  :global(.wpe-row input:not(.ns-input):not([type="checkbox"])::-webkit-inner-spin-button), :global(.wpe-row input:not(.ns-input):not([type="checkbox"])::-webkit-outer-spin-button) { -webkit-appearance: none; margin: 0; }
+  :global(.wpe-row input:not(.ns-input):not([type="checkbox"]):focus) { border-color: #37a8db; outline: none; }
   :global(.wpe-coord-input) { width: 110px !important; text-align: right !important; }
   :global(.wpe-row select) { background: #2a2a2a; color: #ccc; border: 1px solid #555; border-radius: 3px; padding: 3px 4px; font-size: 13px; flex: 1; }
   :global(.wpe-toggle) { background: #2a2a2a; color: #ccc; border: 1px solid #555; border-radius: 3px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
@@ -125,7 +125,7 @@
   :global(.wp-editor-popup .wpe-toggle),
   :global(.wp-editor-popup .wpe-actions button),
   :global(.wp-editor-popup .wpe-adv-toggle),
-  :global(.wp-editor-popup .wpe-row input:not(.ns-input)) {
+  :global(.wp-editor-popup .wpe-row input:not(.ns-input):not([type="checkbox"])) {
     box-sizing: border-box;
     height: var(--ctl-h);
     background-color: #434343;
@@ -136,9 +136,9 @@
   }
   :global(.wp-editor-popup select) { padding: 0 22px 0 8px; cursor: pointer; }
   :global(.wp-editor-popup select:focus),
-  :global(.wp-editor-popup .wpe-row input:not(.ns-input):focus) { border-color: #37a8db; outline: none; }
+  :global(.wp-editor-popup .wpe-row input:not(.ns-input):not([type="checkbox"]):focus) { border-color: #37a8db; outline: none; }
   :global(.wp-editor-popup .wpe-add-mod select) { width: 100%; color: #b8b8b8; }
-  :global(.wp-editor-popup .wpe-row input:not(.ns-input)) { padding: 0 8px; }
+  :global(.wp-editor-popup .wpe-row input:not(.ns-input):not([type="checkbox"])) { padding: 0 8px; }
   :global(.wp-editor-popup .wpe-coord-input) { flex: 1; min-width: 0; width: auto !important; }
   :global(.wp-editor-popup .wpe-toggle) { min-width: 52px; padding: 0 10px; cursor: pointer; }
   :global(.wp-editor-popup .wpe-toggle.wpe-toggle-warn) { color: #f39c12; border-color: #f39c12; }
@@ -154,7 +154,7 @@
   :global(.wp-param-label) { background: rgba(30,30,30,0.88); color: #ccc; padding: 3px 8px; border-radius: 4px; font-size: 12px; line-height: 1.4; white-space: nowrap; border: 1px solid rgba(55,168,219,0.35); pointer-events: none; transform: scale(var(--ui-scale, 1)); transform-origin: top left; }
   /* After the control look: `.wpe-adv-toggle:hover` takes its colour over `.wp-editor-popup .wpe-adv-toggle`
      by order alone. ArduPilot's catalog labels run to 16 characters plus the info mark: a wider label column there. */
-  :global(.wp-editor-popup-ardu .wpe-row label) { width: 112px; }
+  :global(.wp-editor-popup-ardu .wpe-row > label) { width: 112px; }
   :global(.wpe-applies) { color: #888; font-size: 10px; font-weight: 400; margin-left: 4px; }
   :global(.wpe-canonical) { color: #7a7a7a; font-size: 10px; font-weight: 400; font-family: 'Consolas', monospace; }
   :global(.wpe-info) { color: #37a8db; font-size: 10px; cursor: help; opacity: 0.8; }

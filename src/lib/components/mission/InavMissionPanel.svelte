@@ -303,7 +303,7 @@
     switch (wp.action) {
       case WpAction.PosholdTime: return `${wp.p1}s`;
       case WpAction.Jump:        return `→${jumpTargetDisplayNum(currentMission.waypoints, wp.p1) || '?'} ×${wp.p2 === -1 ? '∞' : wp.p2}`;
-      case WpAction.SetHead:     return wp.p1 === -1 ? 'Free' : `${wp.p1}°`;
+      case WpAction.SetHead:     return wp.p1 === -1 ? $t('mission.headingFree') : `${wp.p1}°`;
       case WpAction.Waypoint:
       case WpAction.Land:        return wp.p1 > 0 ? fmtSpeed(wp.p1) : '';
       default:                   return '';
@@ -392,7 +392,7 @@
     {#if isFlyByHome(wp)}
       <WpRow idx={i} {ctl} selected={currentSel.has(i)} greyed={greyedAt(i)} kind="inav-mod"
         badge={String(displayNums.get(i) ?? '')} badgeKind="fbh" type={`↳ ${$t('mission.flagFbh')}`}
-        alt={formatAltShort(wp)} altWarn={$aglTerrainGapsActive.has(i + 1)} param={`→ ${$t('mission.home')}`} />
+        alt={formatAltShort(wp)} altWarn={$aglTerrainGapsActive.has(i + 1)} param={`→ ${$t('widgets.home')}`} />
     {:else if isModifier(wp.action)}
       {@const jumpError = $jumpErrorsActive.get(i + 1)}
       <WpRow idx={i} {ctl} selected={currentSel.has(i)} greyed={greyedAt(i)} kind="inav-mod"
