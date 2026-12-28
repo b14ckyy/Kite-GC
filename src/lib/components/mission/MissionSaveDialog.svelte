@@ -31,6 +31,8 @@
     if (resolver) { resolver(value); resolver = null; }
   }
   function confirm() { close({ name: name.trim(), notes: notes.trim() }); }
+  /** Closes an open dialog; its caller gets null. */
+  export function cancel(): void { close(null); }
 </script>
 
 {#if open}

@@ -69,6 +69,9 @@
       resolver = null;
     }
   }
+
+  /** Closes an open dialog; its caller gets null. */
+  export function cancel(): void { close(null); }
 </script>
 
 {#if open}

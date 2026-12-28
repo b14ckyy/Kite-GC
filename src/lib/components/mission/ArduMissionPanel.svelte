@@ -42,7 +42,8 @@
   import { telemetry } from '$lib/stores/telemetry';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduClimbOut } from '$lib/stores/startPoint';
-  import MissionPanelFrame, { type ListSelection, type TransferButtons } from './MissionPanelFrame.svelte';
+  import type { ListSelection, TransferButtons } from './MissionPanelFrame.svelte';
+  import MissionPanelContent from './MissionPanelContent.svelte';
   import WpRow, { type RowCtl } from './WpRow.svelte';
   import type { WpDetail } from './WpDetailCard.svelte';
   import { arduRefLabel, isArduTerrainFrame } from '$lib/helpers/arduAltRef';
@@ -55,7 +56,7 @@
   let currentEditing  = $state<boolean>(get(arduEditMode));
   let currentConn     = $state(get(connection));
 
-  let frame: ReturnType<typeof MissionPanelFrame>;
+  let frame: ReturnType<typeof MissionPanelContent>;
   const setStatus = (text: string, ok = false) => frame?.setStatus(text, ok);
 
   let currentVehicle  = $state<VehicleClass>(get(arduVehicleClass));
@@ -367,7 +368,7 @@
   {#if terrainLocked}<div class="terrain-lock">{terrainLockText}</div>{/if}
 {/snippet}
 
-<MissionPanelFrame bind:this={frame}
+<MissionPanelContent bind:this={frame}
   editing={currentEditing} ontoggleedit={() => arduEditMode.update(v => !v)}
   canUndo={$arduCanUndo} canRedo={$arduCanRedo} onundo={() => arduUndo()} onredo={() => arduRedo()}
   {selection} primary={currentSelIdx} selectionSize={currentSel.size} onremoveselected={removeSelected}

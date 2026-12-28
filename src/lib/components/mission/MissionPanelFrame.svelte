@@ -4,7 +4,13 @@
 -->
 
 <script lang="ts" module>
+  import { createContext, type Snippet } from 'svelte';
   import type { TransferButton } from './MissionTransferSlot.svelte';
+  import type { SyncFlags } from '$lib/helpers/missionProvenance';
+  import type { MissionStats } from '$lib/helpers/missionLibrary';
+  import type { SaveUi } from '$lib/controllers/missionLibrarySave';
+  import type { WpDetail } from './WpDetailCard.svelte';
+  import type { RowCtl } from './WpRow.svelte';
 
   /** The list side of an editor's waypoint selection. */
   export interface ListSelection {
@@ -22,44 +28,9 @@
     upload: TransferButton;
     clear: TransferButton;
   }
-</script>
 
-<script lang="ts">
-  // The mission panel of both editors (Dev-Docs active/MISSION_EDITOR_UNIFICATION.md, "Components"). The
-  // protocol panel supplies data, handlers, its rows and notices. Editing is locked while a transfer runs.
-  import { untrack, type Snippet } from 'svelte';
-  import { t } from 'svelte-i18n';
-  import { transferRunning } from '$lib/stores/missionTransfer';
-  import { missionManagerOpen } from '$lib/stores/missionManager';
-  import { safeHomeManagerOpen } from '$lib/stores/safehome';
-  import { requestMapAccess } from '$lib/stores/panelYield';
-  import { modalOpen } from '$lib/actions/modalLayer';
-  import type { SyncFlags } from '$lib/helpers/missionProvenance';
-  import type { MissionStats } from '$lib/helpers/missionLibrary';
-  import type { SaveUi } from '$lib/controllers/missionLibrarySave';
-  import ConfirmDialog, { type DialogOptions } from '$lib/components/ConfirmDialog.svelte';
-  import MissionSaveDialog from '$lib/components/mission/MissionSaveDialog.svelte';
-  import MissionManager from '$lib/components/mission/MissionManager.svelte';
-  import SafeHomeManager from '$lib/components/mission/SafeHomeManager.svelte';
-  import PanelShell from '$lib/components/panel/PanelShell.svelte';
-  import Button from '$lib/components/panel/Button.svelte';
-  import AutopilotSelect from '$lib/components/mission/AutopilotSelect.svelte';
-  import MissionTransferSlot from './MissionTransferSlot.svelte';
-  import MissionSyncSummary from './MissionSyncSummary.svelte';
-  import WpDetailCard, { type WpDetail } from './WpDetailCard.svelte';
-  import type { RowCtl } from './WpRow.svelte';
-
-  let {
-    editing, ontoggleedit,
-    canUndo, canRedo, onundo, onredo,
-    selection, primary, selectionSize, onremoveselected, focusRow,
-    onclear, clearDisabled = false,
-    empty, hint, patternKey = '',
-    safehomeButton = false, safehomeView = false,
-    detail, transfer, libraryDisabled, onsavelibrary, onopenfile, onsavefile, saveFileDisabled = false, saveFileTitle = '',
-    stats, summary,
-    toolbarEnd, notices, tabs, rows, eepromRow, lockNotes,
-  }: {
+  /** What a protocol panel shows in the frame: the props of `MissionPanelContent`. */
+  export interface MissionFrameContent {
     editing: boolean;
     ontoggleedit: () => void;
     canUndo: boolean;
@@ -101,26 +72,79 @@
     eepromRow?: Snippet;
     /** Under the file row. */
     lockNotes?: Snippet;
-  } = $props();
+  }
+
+  export interface MissionFrameHost {
+    /** Shows `content`; status line, pattern panel, open dialogs (cancelled) and list anchor of the one before go. */
+    attach(content: MissionFrameContent): void;
+    detach(content: MissionFrameContent): void;
+    shows(content: MissionFrameContent): boolean;
+    setStatus(text: string, ok: boolean): void;
+    saveUi: SaveUi;
+  }
+
+  export const [missionFrameHost, setMissionFrameHost] = createContext<MissionFrameHost>();
+</script>
+
+<script lang="ts">
+  // The mission panel of both editors (Dev-Docs active/MISSION_EDITOR_UNIFICATION.md, "Components"), mounted once
+  // across system switches; the protocol panel in `children` attaches its content. Editing is locked while a transfer runs.
+  import { untrack } from 'svelte';
+  import { t } from 'svelte-i18n';
+  import { transferRunning } from '$lib/stores/missionTransfer';
+  import { missionManagerOpen } from '$lib/stores/missionManager';
+  import { safeHomeManagerOpen } from '$lib/stores/safehome';
+  import { requestMapAccess } from '$lib/stores/panelYield';
+  import { modalOpen } from '$lib/actions/modalLayer';
+  import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
+  import MissionSaveDialog from '$lib/components/mission/MissionSaveDialog.svelte';
+  import MissionManager from '$lib/components/mission/MissionManager.svelte';
+  import SafeHomeManager from '$lib/components/mission/SafeHomeManager.svelte';
+  import PanelShell from '$lib/components/panel/PanelShell.svelte';
+  import Button from '$lib/components/panel/Button.svelte';
+  import AutopilotSelect from '$lib/components/mission/AutopilotSelect.svelte';
+  import MissionTransferSlot from './MissionTransferSlot.svelte';
+  import MissionSyncSummary from './MissionSyncSummary.svelte';
+  import WpDetailCard from './WpDetailCard.svelte';
+
+  let { children }: { children: Snippet } = $props();
 
   let confirmDialog: ReturnType<typeof ConfirmDialog>;
   let missionSaveDialog: ReturnType<typeof MissionSaveDialog>;
 
-  export function confirm(opts: DialogOptions): Promise<string | null> {
-    return confirmDialog.show(opts);
-  }
-  export const saveUi: SaveUi = {
-    confirm: (opts) => confirmDialog.show(opts),
-    askName: (defaultName) => missionSaveDialog.show({ defaultName }),
-  };
+  // Raw: a deep proxy would copy the props' values instead of reading through their getters.
+  let content = $state.raw<MissionFrameContent | null>(null);
+  // Identity checks use this plain copy: a teardown (detach) reads a state as it was before the current change.
+  let shown: MissionFrameContent | null = null;
 
   let statusMessage = $state('');
   // A result that worked is confirmed in green, a refusal or failure in amber.
   let statusOk = $state(false);
-  export function setStatus(text: string, ok = false) {
+  function setStatus(text: string, ok = false) {
     statusOk = ok;
     statusMessage = text;
   }
+
+  // Runs in the content's init, inside a render branch: untracked, so its reads do not become that branch's dependencies.
+  setMissionFrameHost({
+    attach: (c) => untrack(() => {
+      shown = c;
+      content = c;
+      setStatus('');
+      showPatternPanel = false;
+      shownPatternKey = c.patternKey ?? '';
+      selAnchor = -1;
+      confirmDialog?.cancel();
+      missionSaveDialog?.cancel();
+    }),
+    detach: (c) => { if (shown === c) { shown = null; content = null; } },
+    shows: (c) => shown === c,
+    setStatus,
+    saveUi: {
+      confirm: (opts) => confirmDialog.show(opts),
+      askName: (defaultName) => missionSaveDialog.show({ defaultName }),
+    },
+  });
   // The status line is transient: what persists is shown by the badges.
   $effect(() => {
     if (!statusMessage) return;
@@ -139,38 +163,43 @@
     }
   }
   $effect(() => {
-    if (editing) return;
+    if (content?.editing) return;
     untrack(() => {
       if (!showPatternPanel) return;
       showPatternPanel = false;
       import('$lib/stores/surveyPattern.svelte').then(m => m.exitPatternMode());
     });
   });
-  let shownPatternKey = untrack(() => patternKey);
+  let shownPatternKey = '';
   $effect(() => {
-    if (patternKey === shownPatternKey) return;
-    shownPatternKey = patternKey;
+    const key = content?.patternKey ?? '';
+    if (key === shownPatternKey) return;
+    shownPatternKey = key;
     untrack(() => { showPatternPanel = false; });
   });
 
   // Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, Ctrl+A select all: edit mode, not over a dialog, not in a text field
   // (its own undo keeps working).
   function onKeydown(e: KeyboardEvent) {
-    if (!editing || showPatternPanel || modalOpen()) return;
+    const c = content;
+    if (!c?.editing || showPatternPanel || modalOpen()) return;
     if (!(e.ctrlKey || e.metaKey)) return;
     const tgt = e.target as HTMLElement | null;
     const tag = tgt?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tgt?.isContentEditable) return;
     const k = e.key.toLowerCase();
-    if (k === 'a') { e.preventDefault(); selection.all(); return; }
+    if (k === 'a') { e.preventDefault(); c.selection.all(); return; }
     if ($transferRunning) return;
-    if (k === 'z' && !e.shiftKey) { e.preventDefault(); onundo(); }
-    else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); onredo(); }
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); c.onundo(); }
+    else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); c.onredo(); }
   }
 
   // Plain click = single; Ctrl/⌘ = toggle; Shift = range; the number badge toggles. Multi-select is edit mode only.
   let selAnchor = -1;
   function rowClick(e: MouseEvent, i: number) {
+    const c = content;
+    if (!c) return;
+    const { editing, selection } = c;
     if (editing && e.shiftKey && selAnchor >= 0) {
       selection.listPick.pending = true;
       selection.range(selAnchor, i);
@@ -178,21 +207,23 @@
       selection.listPick.pending = true;
       selection.toggle(i);
       selAnchor = i;
-    } else if (!editing && primary === i) {
+    } else if (!editing && c.primary === i) {
       selection.clear();
     } else {
       selection.single(i);
       selAnchor = i;
       // The waypoint's editor opens at its marker and brings it into view itself.
       if (editing) requestMapAccess();
-      else focusRow(i);
+      else c.focusRow(i);
     }
   }
   function badgeClick(e: MouseEvent, i: number) {
     e.stopPropagation();
-    if (editing) { selection.listPick.pending = true; selection.toggle(i); }
-    else if (primary === i) selection.clear();
-    else { selection.single(i); focusRow(i); }
+    const c = content;
+    if (!c) return;
+    if (c.editing) { c.selection.listPick.pending = true; c.selection.toggle(i); }
+    else if (c.primary === i) c.selection.clear();
+    else { c.selection.single(i); c.focusRow(i); }
     selAnchor = i;
   }
   const rowCtl: RowCtl = { click: rowClick, badge: badgeClick };
@@ -200,37 +231,42 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+<!-- First: the protocol panel attaches its content in its init, before the blocks below read it. -->
+{@render children()}
+
+{#if content}
+{@const c = content}
 {#snippet toolbar()}
   <div class="miss-toolbar">
-    <Button variant="mode" active={editing} icon="edit" onclick={ontoggleedit} title={$t('mission.toggleEdit')}>
-      {editing ? $t('mission.editing') : $t('mission.edit')}
+    <Button variant="mode" active={c.editing} icon="edit" onclick={c.ontoggleedit} title={$t('mission.toggleEdit')}>
+      {c.editing ? $t('mission.editing') : $t('mission.edit')}
     </Button>
-    {#if editing}
+    {#if c.editing}
       <Button variant="mode" active={showPatternPanel} icon="map" disabled={$transferRunning && !showPatternPanel}
         title={$transferRunning && !showPatternPanel ? lockText : undefined} onclick={togglePattern}>{$t('survey.pattern')}</Button>
     {:else}
       <Button variant="standard" icon="library" onclick={() => missionManagerOpen.set(true)} title={$t('mission.missionManager')}>
         {$t('mission.manager')}
       </Button>
-      {#if safehomeButton}
+      {#if c.safehomeButton}
         <Button variant="standard" icon="home" onclick={() => safeHomeManagerOpen.set(true)} title={$t('safehome.title')} />
       {/if}
     {/if}
     <div class="tb-spacer"></div>
-    {@render toolbarEnd?.()}
-    {#if editing && selectionSize > 0}
-      <Button variant="danger" icon="close" disabled={$transferRunning} onclick={onremoveselected}
+    {@render c.toolbarEnd?.()}
+    {#if c.editing && c.selectionSize > 0}
+      <Button variant="danger" icon="close" disabled={$transferRunning} onclick={c.onremoveselected}
         title={$transferRunning ? lockText : $t('mission.removeWp')} />
     {/if}
-    <Button variant="danger" icon="delete" disabled={clearDisabled || $transferRunning} onclick={onclear}
+    <Button variant="danger" icon="delete" disabled={(c.clearDisabled ?? false) || $transferRunning} onclick={c.onclear}
       title={$transferRunning ? lockText : $t('mission.clearMission')} />
   </div>
 {/snippet}
 
 {#snippet body()}
   <div class="miss-dropzone">
-    {@render notices?.()}
-    {@render tabs?.()}
+    {@render c.notices?.()}
+    {@render c.tabs?.()}
     {#if showPatternPanel}
       {#await import('./SurveyPatternPanel.svelte')}
         <div class="wp-empty">{$t('survey.loading')}</div>
@@ -239,8 +275,8 @@
       {:catch error}
         <div class="wp-empty">⚠ {$t('survey.error', { values: { error: error instanceof Error ? error.message : String(error) } })}</div>
       {/await}
-    {:else if empty}
-      <div class="wp-empty">{editing ? $t('mission.emptyEdit') : $t('mission.emptyView')}</div>
+    {:else if c.empty}
+      <div class="wp-empty">{c.editing ? $t('mission.emptyEdit') : $t('mission.emptyView')}</div>
     {:else}
       <table class="wp-table">
         <thead>
@@ -251,34 +287,34 @@
             <th class="col-param">{$t('mission.colParam')}</th>
           </tr>
         </thead>
-        <tbody>{@render rows(rowCtl)}</tbody>
+        <tbody>{@render c.rows(rowCtl)}</tbody>
       </table>
-      {#if editing}<div class="wp-empty wp-hint">{hint}</div>{/if}
+      {#if c.editing}<div class="wp-empty wp-hint">{c.hint}</div>{/if}
     {/if}
   </div>
 {/snippet}
 
 {#snippet footer()}
   <div class="miss-footer">
-    {#if detail}<WpDetailCard {detail} {editing} />{/if}
-    <MissionTransferSlot download={transfer.download} upload={transfer.upload} clear={transfer.clear}
-      showRows={!showPatternPanel} stats={showPatternPanel ? null : stats} status={statusMessage} {statusOk}>
-      {@render eepromRow?.()}
+    {#if c.detail}<WpDetailCard detail={c.detail} editing={c.editing} />{/if}
+    <MissionTransferSlot download={c.transfer.download} upload={c.transfer.upload} clear={c.transfer.clear}
+      showRows={!showPatternPanel} stats={showPatternPanel ? null : c.stats} status={statusMessage} {statusOk}>
+      {@render c.eepromRow?.()}
       <div class="ctrl-row">
-        <Button variant="data" icon="library" full disabled={libraryDisabled} onclick={onsavelibrary}>{$t('mission.saveToLibrary')}</Button>
+        <Button variant="data" icon="library" full disabled={c.libraryDisabled} onclick={c.onsavelibrary}>{$t('mission.saveToLibrary')}</Button>
       </div>
       <div class="ctrl-row">
         <Button variant="standard" icon="folder" full disabled={$transferRunning} title={$transferRunning ? lockText : undefined}
-          onclick={onopenfile}>{$t('mission.open')}</Button>
-        <Button variant="standard" icon="save" full disabled={saveFileDisabled} title={saveFileTitle} onclick={onsavefile}>{$t('mission.save')}</Button>
+          onclick={c.onopenfile}>{$t('mission.open')}</Button>
+        <Button variant="standard" icon="save" full disabled={c.saveFileDisabled ?? false} title={c.saveFileTitle ?? ''} onclick={c.onsavefile}>{$t('mission.save')}</Button>
       </div>
-      {@render lockNotes?.()}
+      {@render c.lockNotes?.()}
     </MissionTransferSlot>
-    {#if summary}<MissionSyncSummary label={summary.label} modified={summary.modified} flags={summary.flags} />{/if}
+    {#if c.summary}<MissionSyncSummary label={c.summary.label} modified={c.summary.modified} flags={c.summary.flags} />{/if}
   </div>
 {/snippet}
 
-{#if safehomeView && $safeHomeManagerOpen}
+{#if c.safehomeView && $safeHomeManagerOpen}
   <SafeHomeManager onBack={() => safeHomeManagerOpen.set(false)} />
 {:else if $missionManagerOpen}
   <MissionManager onBack={() => missionManagerOpen.set(false)} />
@@ -287,14 +323,15 @@
     <PanelShell variant="compact" title={$t('nav.mission')} {toolbar} {body} {footer}>
       {#snippet headerActions()}
         <!-- In the title row: the toolbar row is full while editing. -->
-        {#if editing && !showPatternPanel}
-          <Button variant="standard" icon="undo" disabled={!canUndo || $transferRunning} onclick={onundo} title={$t('mission.undo')} />
-          <Button variant="standard" icon="redo" disabled={!canRedo || $transferRunning} onclick={onredo} title={$t('mission.redo')} />
+        {#if c.editing && !showPatternPanel}
+          <Button variant="standard" icon="undo" disabled={!c.canUndo || $transferRunning} onclick={c.onundo} title={$t('mission.undo')} />
+          <Button variant="standard" icon="redo" disabled={!c.canRedo || $transferRunning} onclick={c.onredo} title={$t('mission.redo')} />
         {/if}
         <AutopilotSelect />
       {/snippet}
     </PanelShell>
   </div>
+{/if}
 {/if}
 
 <ConfirmDialog bind:this={confirmDialog} />

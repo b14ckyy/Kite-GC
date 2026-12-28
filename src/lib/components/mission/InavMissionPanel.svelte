@@ -23,7 +23,8 @@
   import { transferRunning } from '$lib/stores/missionTransfer';
   import { geozoneMissionResult } from '$lib/stores/geozone';
   import Button from '$lib/components/panel/Button.svelte';
-  import MissionPanelFrame, { type ListSelection, type TransferButtons } from './MissionPanelFrame.svelte';
+  import type { ListSelection, TransferButtons } from './MissionPanelFrame.svelte';
+  import MissionPanelContent from './MissionPanelContent.svelte';
   import WpRow, { type RowCtl } from './WpRow.svelte';
   import type { WpDetail } from './WpDetailCard.svelte';
   import { aglTerrainGaps, aglTerrainGapsActive } from '$lib/stores/missionTerrain';
@@ -73,7 +74,7 @@
 
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubTelem(); unsubMissionIdx(); unsubMissionCount(); unsubCanUndo(); unsubCanRedo(); });
 
-  let frame: ReturnType<typeof MissionPanelFrame>;
+  let frame: ReturnType<typeof MissionPanelContent>;
   const setStatus = (text: string, ok = false) => frame?.setStatus(text, ok);
 
   const selection: ListSelection = {
@@ -416,7 +417,7 @@
   {#if jumpLocked}<div class="terrain-lock">{jumpLockText}</div>{/if}
 {/snippet}
 
-<MissionPanelFrame bind:this={frame}
+<MissionPanelContent bind:this={frame}
   editing={currentEditing} ontoggleedit={() => editMode.update(v => !v)}
   canUndo={canUndoNow} canRedo={canRedoNow} onundo={() => undo()} onredo={() => redo()}
   {selection} primary={currentSelIdx} selectionSize={currentSel.size} onremoveselected={removeSelected}
