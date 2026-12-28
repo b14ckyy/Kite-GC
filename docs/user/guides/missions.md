@@ -94,8 +94,9 @@ absolute altitude from the terrain when the mission is uploaded or exported.
     - Kite asks for the terrain of an area once per session. If it was offline then, **restart Kite**
       once the connection is back; the lock then clears.
     - Switching a waypoint to another altitude mode converts its altitude with the terrain, so it
-      stays at the same height. Without terrain data the mode still changes but the **number is kept
-      as it is**: set the right value for the new mode yourself.
+      stays at the same height. Between REL and AMSL the mode still changes without terrain data
+      and the **number is kept as it is**: set the right value yourself. An **AGL** waypoint
+      without terrain data **keeps AGL**: its button says why and does not switch.
 
 !!! tip "Check your clearance"
     The **Terrain** tool plots the ground beneath a planned route, so you can check the clearance

@@ -735,6 +735,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **ArduPilot / PX4 mission editor: your units everywhere.** The waypoint list, the waypoint editor on
       the map, the batch editor and the tooltips showed and took metres and m/s only, whatever was set under
       Settings. They follow the unit settings now, like the INAV editor; the mission itself stays metric. [#489]
+    - **INAV: an AGL waypoint without terrain data could be switched to another reference.** 50 m above ground
+      became 50 m above home, and the upload lock was gone. Such a waypoint keeps AGL now until the terrain data is back. [#PRNUM]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
