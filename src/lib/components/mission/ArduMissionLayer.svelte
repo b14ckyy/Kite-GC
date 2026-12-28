@@ -16,7 +16,6 @@
   import { parseDegreesField } from '$lib/helpers/coordinateParse';
   import { wrapLng } from '$lib/utils/geo';
   import { requestMapAccess } from '$lib/stores/panelYield';
-  import { focusWaypointOnMap } from '$lib/stores/mapCamera';
   import { t } from 'svelte-i18n';
   import {
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode, arduVehicleClass,
@@ -27,7 +26,6 @@
     MAV_FRAME_GLOBAL_RELATIVE_ALT,
     type ArduWaypoint, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
-  import { batchEditOpen, openBatchEdit, closeBatchEdit } from '$lib/stores/batchEdit';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
   import { transferRunning } from '$lib/stores/missionTransfer';
   import {
@@ -45,10 +43,14 @@
   import {
     newPopupState, renderEditorPopup, closeEditorPopup, deferWhileStepping,
     numInputHtml, enumSelectHtml, paramRow, canonicalLabel, actionsHtml, modifierSection,
-    addModifierSelect, disablePopupPropagation, editorMarkerTarget,
+    addModifierSelect, disablePopupPropagation,
   } from '$lib/helpers/missionEditorPopup.svelte';
+  import {
+    paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, jumpConnector, nearestLeg, startConnector,
+    panToEditorTarget, launchMarker, batchPopupSync, type LayerSelection,
+  } from '$lib/helpers/missionLayerShared';
   import { iconForArduWp, arduTakeoffStandInSpec } from '$lib/helpers/missionIconsArdupilot';
-  import { MISSION_PATH_COLOR, divIconFromSpec, launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
+  import { MISSION_PATH_COLOR, divIconFromSpec } from '$lib/helpers/missionIconPrimitives';
   import { settings } from '$lib/stores/settings';
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
@@ -154,33 +156,15 @@
   // always) it is the "L" of INAV's layer (stores/startPoint.ts). A drag moves the point, not the mission.
   let currentFallback = $state<ArduTakeoffFallback>(get(arduTakeoffFallback));
   let currentStartMarker = $state<StartMarker | null>(null);
-  let launchMarker: L.Marker | undefined;
-  /** Movable only at the planned point: pinned at the vehicle, the drag would write a live position. */
-  function renderLaunchMarker() {
-    const lp = currentStartMarker;
-    if (!lp) {
-      if (launchMarker) { map.removeLayer(launchMarker); launchMarker = undefined; }
-      return;
-    }
-    if (launchMarker) launchMarker.setLatLng([lp.lat, lp.lon]);
-    else {
-      launchMarker = L.marker([lp.lat, lp.lon], { draggable: true, zIndexOffset: 500, icon: launchMarkerIcon() }).addTo(map);
-      launchMarker.bindTooltip($t('missionLayer.launchReference'), { direction: 'top', offset: [0, -20] });
-      launchMarker.on('dragend', () => {
-        const p = launchMarker?.getLatLng();
-        if (p) arduLaunchPoint.set({ lat: p.lat, lon: wrapLng(p.lng) });
-      });
-    }
-    if (lp.movable) launchMarker.dragging?.enable();
-    else launchMarker.dragging?.disable();
-  }
+  // svelte-ignore state_referenced_locally
+  const launch = launchMarker(map, () => $t('missionLayer.launchReference'), (p) => arduLaunchPoint.set({ lat: p.lat, lon: wrapLng(p.lng) }));
   const unsubFallback = arduTakeoffFallback.subscribe(f => { currentFallback = f; });
-  const unsubLaunch = startMarker.subscribe(m => { currentStartMarker = m; renderLaunchMarker(); });
+  const unsubLaunch = startMarker.subscribe(m => { currentStartMarker = m; launch.render(m); });
   let currentClimbOut = $state<ClimbOutInput | null>(null);
   const unsubClimbOut = arduClimbOut.subscribe(c => { currentClimbOut = c; });
 
   /** Speed is no per-WP field in ArduPilot (DO_CHANGE_SPEED), so the edit-mode label leads with altitude. */
-  function arduParamLabelHtml(wp: ArduWaypoint, vehicle: VehicleClass): string {
+  function arduParamLabelLines(wp: ArduWaypoint, vehicle: VehicleClass): string[] {
     const lines = [`${arduAltShort(wp.alt, units)} ${arduRefLabel(wp)}`];
     const params = cmdParams(wp.command, firmware, vehicle);
     if (params) {
@@ -195,14 +179,7 @@
       }
       if (parts.length) lines.push(parts.slice(0, 2).join(' · '));
     }
-    return `<div class="wp-param-label">${lines.join('<br>')}</div>`;
-  }
-
-  function createParamLabel(latLng: L.LatLng, html: string): L.Marker {
-    return L.marker(latLng, {
-      icon: L.divIcon({ className: 'wp-param-label-wrapper', html, iconSize: [1, 1], iconAnchor: [-12, 10] }),
-      interactive: false,
-    });
+    return lines;
   }
 
   // ── Catalog-driven editor HTML ──────────────────────────────────────
@@ -550,6 +527,10 @@
    *  it) but takes no edit: no drag / popup / path-insert / map-add / batch edit. */
   const editLocked = () => activeSurveyPattern.isActive || $transferRunning;
 
+  const selection: LayerSelection = {
+    toggle: arduToggleWpSelection, clear: arduClearWpSelection, single: arduSelectWpSingle, primary: () => currentSelIdx,
+  };
+
   function renderMission(wps: ArduWaypoint[], selIdx: number, editing: boolean, home: HomePosition, vehicle: VehicleClass, activeWp: number, anchor: ArduTakeoffAnchor | null) {
     const groups = groupArduMission(wps);
     const selGroup = groups.find(g => g.anchorIdx === selIdx || g.modifiers.some(m => m.idx === selIdx)) ?? null;
@@ -625,12 +606,7 @@
         markersByIdx.set(i, marker);
         if (anchored(i)) anchorBound.markers.push(marker);
 
-        // A plain tap in edit mode toggles the selection (touch-friendly, no modifier key; mirrors the INAV layer).
-        marker.on('click', () => {
-          if (editing) arduToggleWpSelection(i);
-          else if (currentSelIdx === i) arduClearWpSelection();
-          else { arduSelectWpSingle(i); const p = marker.getLatLng(); focusWaypointOnMap(p.lat, p.lng, 'marker'); }
-        });
+        onMarkerClick(marker, editing, i, selection);
         if (draggable) {
           // A drag of a multi-selected marker moves the whole selection in one undo step (Ctrl+A, then drag =
           // the whole mission).
@@ -692,16 +668,13 @@
 
         if (!editing) {
           // Hover (view mode): list every parameter — shared with the panel footer so they never drift.
-          const detail = arduWpDetailLines(wp, $t, firmware, vehicle, units).map((l) => `${l.label}: ${l.value}`).join('<br>');
-          marker.bindTooltip(
-            `<b>WP${displayNum} ${cmdName(wp.command)}</b>${detail ? '<br>' + detail : ''}`,
-            { direction: 'top', offset: L.point(0, -20) },
-          );
+          const detail = arduWpDetailLines(wp, $t, firmware, vehicle, units);
+          bindWpTooltip(marker, wpTooltipHtml(`WP${displayNum} ${cmdName(wp.command)}`, detail));
         }
 
         // Not on the selected WP: its editor popup shows the same values.
         if (editing && hasLoc && i !== selIdx) {
-          const label = createParamLabel(latLng, arduParamLabelHtml(wp, vehicle)).addTo(missionGroup);
+          const label = paramLabel(latLng, arduParamLabelLines(wp, vehicle)).addTo(missionGroup);
           if (anchored(i)) anchorBound.markers.push(label);
         }
       }
@@ -719,25 +692,11 @@
           const label = wp.command === CMD.DO_JUMP
             ? `Jump → WP${wp.param1} ×${repeat}`
             : `Jump → Tag ${wp.param1} ×${repeat}`;
-          const jumpLine = L.polyline([src, dst], { color: '#8e44ad', weight: 3, dashArray: '8 4', opacity: 0.8 })
-            .addTo(missionGroup)
-            .bindTooltip(label, { sticky: true });
+          const stack = jumpBadgesBySource.get(prevLocIdx) ?? 0;
+          const { line: jumpLine, badge } = jumpConnector(missionGroup, src, dst, label, repeat, stack);
           if (anchored(prevLocIdx) || anchored(targetLocIdx)) {
             anchorBound.lines.push({ line: jumpLine, ends: [anchored(prevLocIdx), anchored(targetLocIdx)] });
           }
-          // Repeat-count badge on the source waypoint marker — ArduPilot otherwise shows no count.
-          // Stacked upward when a waypoint has several jumps so the pills don't overlap.
-          const stack = jumpBadgesBySource.get(prevLocIdx) ?? 0;
-          const badge = L.marker(src, {
-            icon: L.divIcon({
-              className: 'mission-jump-badge',
-              html: `↺${repeat}`,
-              iconSize: [34, 18],
-              iconAnchor: [-4, 64 + stack * 20],
-            }),
-            interactive: false,
-            zIndexOffset: 1000,
-          }).addTo(missionGroup);
           if (anchored(prevLocIdx)) anchorBound.markers.push(badge);
           jumpBadgesBySource.set(prevLocIdx, stack + 1);
         }
@@ -747,13 +706,8 @@
     if (fpPositions.length > 1) {
       const insertOnPath = (e: L.LeafletMouseEvent) => {
         L.DomEvent.stopPropagation(e);
-        let bestInsertIdx = wps.length;
-        let bestDist = Infinity;
-        for (let s = 0; s < fpPositions.length - 1; s++) {
-          const mid = L.latLng((fpPositions[s].lat + fpPositions[s + 1].lat) / 2, (fpPositions[s].lng + fpPositions[s + 1].lng) / 2);
-          const d = e.latlng.distanceTo(mid);
-          if (d < bestDist) { bestDist = d; bestInsertIdx = fpWpIndices[s + 1] ?? wps.length; }
-        }
+        const leg = nearestLeg(fpPositions, e.latlng);
+        const bestInsertIdx = leg >= 0 ? (fpWpIndices[leg + 1] ?? wps.length) : wps.length;
         const updated = [...wps];
         updated.splice(bestInsertIdx, 0, newWaypointAt(e.latlng));
         arduReplaceWps(updated);
@@ -777,8 +731,7 @@
     markNoTerrain();
     // Planned start → first location (orange dashed, as on INAV).
     if (currentStartMarker && fpPositions.length > 0) {
-      L.polyline([[currentStartMarker.lat, currentStartMarker.lon], fpPositions[0]], { color: '#f39c12', weight: 2, opacity: 0.7, dashArray: '6 5' })
-        .addTo(missionGroup);
+      startConnector(missionGroup, [currentStartMarker.lat, currentStartMarker.lon], fpPositions[0]);
     }
 
     // Editor popup for the selected group, anchored on its primary waypoint; in view mode only after the
@@ -797,9 +750,7 @@
           // window under the panels — the WP ends up behind the mission panel. Off, like the INAV
           // layer, and centred in the visible area ourselves on popup creation only.
           popupOptions: { maxWidth: 310, minWidth: 230, autoPan: false },
-          onCreate: (_popup, ll) => {
-            map.panBy(map.latLngToContainerPoint(ll).subtract(editorMarkerTarget(map)), { animate: true });
-          },
+          onCreate: (_popup, ll) => panToEditorTarget(map, ll),
         },
       );
     } else {
@@ -822,35 +773,11 @@
     return undefined;
   }
 
-  // Multi-selection in edit mode: the batch editor sits at the item picked last. Closed by hand, it stays
-  // shut until the selection changes.
-  let batchSelKey = '';
-  let batchIdx = -1;
-  function placeBatchPopup() {
-    const r = batchEditOpen('ardu') && markerForIdx(batchIdx)?.getElement()?.getBoundingClientRect();
-    if (r) openBatchEdit('ardu', { left: r.left, right: r.right, top: r.top });
-  }
-  function syncBatchPopup() {
-    const listPick = arduWpListPick.pending;
-    arduWpListPick.pending = false;
-    const sel = [...currentSelSet];
-    // The 2D map stays mounted but hidden under the 3D view, which has no batch edit.
-    const hidden = getComputedStyle(map.getContainer()).visibility === 'hidden';
-    if (!currentEditing || hidden || missionHidden() || editLocked() || sel.length < 2) {
-      batchSelKey = '';
-      closeBatchEdit('ardu');
-      return;
-    }
-    const key = sel.join(',');
-    if (key === batchSelKey) { placeBatchPopup(); return; }
-    batchSelKey = key;
-    batchIdx = sel[sel.length - 1];
-    const marker = markerForIdx(batchIdx);
-    if (!marker) return;
-    if (listPick) map.panBy(map.latLngToContainerPoint(marker.getLatLng()).subtract(editorMarkerTarget(map)), { animate: true });
-    const r = marker.getElement()?.getBoundingClientRect();
-    if (r) openBatchEdit('ardu', { left: r.left, right: r.right, top: r.top });
-  }
+  // svelte-ignore state_referenced_locally
+  const batch = batchPopupSync(map, 'ardu', {
+    listPick: arduWpListPick, selection: () => currentSelSet, editing: () => currentEditing,
+    blocked: () => missionHidden() || editLocked(), markerFor: markerForIdx,
+  });
 
   function onMapClick(e: L.LeafletMouseEvent) {
     if (missionHidden()) return;
@@ -869,7 +796,7 @@
   // svelte-ignore state_referenced_locally
   map.on('click', onMapClick);
   // svelte-ignore state_referenced_locally
-  map.on('move zoomend', placeBatchPopup);
+  map.on('move zoomend', batch.place);
 
   $effect(() => {
     void activeSurveyPattern.isActive; void $transferRunning; // re-render when the edit lock flips
@@ -878,46 +805,17 @@
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void $arduTempEditWp; void $fcLoiterRadius;
     void currentSystem; void anchorKind; void currentFallback; void currentStartMarker; void currentClimbOut;
     void currentShowMission; void currentReplayActive; void units;
-    const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, currentAnchor); syncBatchPopup(); };
+    const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, currentAnchor); batch.sync(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
 
   onDestroy(() => {
     unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubNoTerrain(); unsubSystem(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubClimbOut(); unsubShowMission(); unsubReplayActive();
-    if (launchMarker) map.removeLayer(launchMarker);
+    launch.remove();
     map.off('click', onMapClick);
-    map.off('move zoomend', placeBatchPopup);
+    map.off('move zoomend', batch.place);
     closeEditorPopup(map, popupState);
     missionGroup.clearLayers();
     map.removeLayer(missionGroup);
   });
 </script>
-
-<style>
-  /* Permanent edit-mode reference labels (same look as the INAV layer; only one mission layer is
-     mounted at a time, so the duplicate :global rule never conflicts). */
-  :global(.wp-param-label-wrapper) { background: none !important; border: none !important; overflow: visible !important; width: auto !important; height: auto !important; }
-  :global(.wp-param-label) { background: rgba(30,30,30,0.88); color: #ccc; padding: 3px 8px; border-radius: 4px; font-size: 12px; line-height: 1.4; white-space: nowrap; border: 1px solid rgba(55,168,219,0.35); pointer-events: none; transform: scale(var(--ui-scale, 1)); transform-origin: top left; }
-
-  /* New popup-framework classes (the base wpe-* classes are global in InavMissionLayer). */
-  /* ArduPilot param labels (Acceptance / Pass Radius / …) are longer than INAV's — give them a wider,
-     no-wrap label column so they stay on one line and the value controls line up. Scoped to the Ardu
-     popup so INAV's narrower layout is untouched. */
-  :global(.wp-editor-popup-ardu .wpe-row label) { width: 78px; white-space: nowrap; }
-  :global(.wpe-applies) { color: #888; font-size: 10px; font-weight: 400; margin-left: 4px; }
-  :global(.wpe-canonical) { color: #7a7a7a; font-size: 10px; font-weight: 400; font-family: 'Consolas', monospace; }
-  :global(.wpe-canonical-line) { margin: 1px 0 4px; padding-left: 2px; }
-  :global(.wpe-info) { color: #37a8db; font-size: 10px; cursor: help; opacity: 0.8; }
-  :global(.wpe-adv-toggle) { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px dashed #555; margin-top: 4px; padding: 4px 0 2px; color: #37a8db; font-size: 11px; cursor: pointer; }
-  :global(.wpe-adv-toggle:hover) { color: #5cc0ec; }
-  :global(.wpe-adv-body) { margin-top: 2px; }
-  /* Jump repeat-count badge (↺N) pinned near the source waypoint — purple to match the jump line. */
-  :global(.mission-jump-badge) {
-    display: flex; align-items: center; justify-content: center;
-    background: #8e44ad; color: #fff;
-    font-size: 11px; font-weight: 700; line-height: 1;
-    border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 9px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-    white-space: nowrap;
-  }
-</style>
