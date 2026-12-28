@@ -356,8 +356,9 @@ INAV column, EEPROM save and multiple missions included; see
   **EEPROM Save** stay locked until it is corrected. Saving to a file or the library still works, so a
   jump can name a waypoint you place later.
 - **An AGL waypoint without terrain data**, see [Altitudes](#altitudes).
-- **ArduPilot / PX4:** a command that does not apply to the selected vehicle type is marked **⚠**. It
-  is not blocked, but **FC Upload** asks first (*Upload with unsupported commands?*, with their number).
+- **ArduPilot / PX4:** a command that does not apply to the selected vehicle type is marked **⚠**, and
+  a banner above the list gives their number. The upload is not blocked: whether the flight controller
+  refuses or skips such a command depends on its firmware.
 - **INAV in flight:** the flight controller takes no waypoints while its waypoint mode is active (before
   INAV 8.0: while it is armed). **FC Upload** and **Clear FC mission** are locked then, and **EEPROM Save**
   while armed.
