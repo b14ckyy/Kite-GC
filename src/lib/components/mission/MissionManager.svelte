@@ -183,11 +183,14 @@
     });
   });
 
-  /** Selects an entry and makes it visible: a filter on another system would hide it. */
+  /** An imported entry in view: a filter on another system widens to all, its group opens (also when it is
+   *  the entry selected already, which the effect above does not see). */
   function showEntry(id: number) {
     const m = missions.find((x) => x.id === id);
     if (!m) return;
     if (formatFilter !== 'all' && (m.format || 'inav') !== formatFilter) formatFilter = 'all';
+    const key = groupKey(m);
+    if (!expanded.has(key)) expanded = new Set(expanded).add(key);
     select(id);
   }
 
@@ -481,7 +484,7 @@
     void (async () => {
       await reload();
       const id = get(missionManagerSelectedId);
-      if (id != null && missions.some((m) => m.id === id)) showEntry(id);
+      if (id != null && missions.some((m) => m.id === id)) await loadDetails(id);
       else if (id != null) missionManagerSelectedId.set(null);
     })();
   });
