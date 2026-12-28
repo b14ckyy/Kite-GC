@@ -10,6 +10,7 @@
      (next phase). Profiles are shareable files in the HID-Profiles folder, not linked to any
      device/FC — the user manages the matching FC config themselves. -->
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { onMount, onDestroy } from 'svelte';
   import { escapeKey } from '$lib/actions/escapeKey';
   import { get } from 'svelte/store';
@@ -606,7 +607,7 @@
 
 {#if newOpen}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-  <div class="rc-modal-backdrop" use:escapeKey={() => (newOpen = false)}>
+  <div class="rc-modal-backdrop" use:modalLayer use:escapeKey={() => (newOpen = false)}>
     <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
     <div class="rc-modal" onclick={(e) => e.stopPropagation()}>
       <div class="rc-modal-title">{$t('rc.newTitle')}</div>

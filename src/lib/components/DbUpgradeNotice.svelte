@@ -6,10 +6,11 @@
 <!-- Shown while the flight database is upgraded. No button and no way to dismiss it: closing Kite during
      the backup or the migration is what it is there to prevent. -->
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   let { title, message }: { title: string; message: string } = $props();
 </script>
 
-<div class="upg-backdrop" role="alertdialog" aria-modal="true" aria-label={title}>
+<div class="upg-backdrop" use:modalLayer role="alertdialog" aria-modal="true" aria-label={title}>
   <div class="upg-box">
     <div class="upg-head">
       <span class="upg-spinner" aria-hidden="true"></span>
