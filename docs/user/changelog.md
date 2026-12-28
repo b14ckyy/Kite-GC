@@ -753,8 +753,6 @@ inside the box of the feature release they belong to, so the notes for one relea
       its waypoint mode is on (8.0 and newer) or while armed (older). **FC Upload** is locked then. [#501]
     - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number.** 800 m AMSL became 800 m
       above home. The altitude is converted with the terrain now, so the waypoint keeps its height. [#501]
-    - **INAV: "Clear & Switch" at a flight-stack switch did not clear for good.** The next waypoint you added brought
-      the cleared mission back. [#501]
     - **Mission shortcuts acted under an open dialog.** Ctrl+Z and Ctrl+Y changed the mission behind a
       question, and **Overwrite** then saved the wrong mission to the library. They do nothing while a dialog is open. [#501]
     - **INAV over MAVLink showed wrong flight modes.** A fixed wing's Angle read as Loiter, its mission as an
@@ -994,6 +992,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       waypoint before the one the aircraft was flying to. PX4 counts its mission items from 0. [#480]
     - **PX4: "Set WP" and "Restart Mission" did nothing.** PX4 does not take the command Kite sent for them.
       It gets the matching message now. [#480]
+    - **INAV: "Clear & Switch" at a flight-stack switch did not clear for good.** The next waypoint you
+      added brought the cleared mission back. [#501]
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
