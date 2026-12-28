@@ -4,6 +4,7 @@
 -->
 
 <script lang="ts">
+  import { modalLayer } from '$lib/actions/modalLayer';
   // Progress notice (Dev-Docs active/UI_UNIFICATION.md): title, counter, bar. No buttons: the caller removes
   // it when the work is done. Declare it outside a PanelShell: a blurred ancestor traps `fixed`.
   import { onMount } from 'svelte';
@@ -55,7 +56,7 @@
 {/snippet}
 
 {#if blocking}
-  <div class="kpn-backdrop" use:escapeKey={swallow}>{@render notice()}</div>
+  <div class="kpn-backdrop" use:modalLayer use:escapeKey={swallow}>{@render notice()}</div>
 {:else if inline}
   {@render notice()}
 {:else}
