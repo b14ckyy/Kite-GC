@@ -5,13 +5,14 @@
 // a canonical FlightModeState (`primary` + `modifiers`); nothing downstream knows the protocol.
 
 use ::mavlink::ardupilotmega::{MavModeFlag, MavType};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Canonical, protocol-agnostic flight mode: a dominant `primary` mode + active `modifiers`
 /// (INAV-style stacking; empty for single-mode protocols like ArduPilot).
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FlightModeState {
     pub primary: String,
+    #[serde(default)]
     pub modifiers: Vec<String>,
 }
 
@@ -29,24 +30,24 @@ pub const ARM_DISABLE_BLOCKED: u32 = 1 << 1; // CRSF "!ERR" / S.Port arming-disa
 
 // ── INAV (normalized FLIGHT_MODE bitmask from scheduler::telemetry) ──────────────────────────
 // Bit layout matches `box_id_to_flight_mode_bit` / `trackColors.ts` FLIGHT_MODE.
-const ANGLE: u32 = 1 << 0;
-const HORIZON: u32 = 1 << 1;
-const HEADING: u32 = 1 << 2;
-const NAV_ALTHOLD: u32 = 1 << 3;
-const NAV_RTH: u32 = 1 << 4;
-const NAV_POSHOLD: u32 = 1 << 5;
-const HEADFREE: u32 = 1 << 6;
-const NAV_LAUNCH: u32 = 1 << 7;
-const MANUAL: u32 = 1 << 8;
-const FAILSAFE: u32 = 1 << 9;
-const AUTO_TUNE: u32 = 1 << 10;
-const NAV_WP: u32 = 1 << 11;
-const NAV_COURSE_HOLD: u32 = 1 << 12;
-const FLAPERON: u32 = 1 << 13;
-const TURTLE: u32 = 1 << 15;
-const SOARING: u32 = 1 << 16;
-const ANGLEHOLD: u32 = 1 << 17;
-const NAV_FW_AUTOLAND: u32 = 1 << 18;
+pub(crate) const ANGLE: u32 = 1 << 0;
+pub(crate) const HORIZON: u32 = 1 << 1;
+pub(crate) const HEADING: u32 = 1 << 2;
+pub(crate) const NAV_ALTHOLD: u32 = 1 << 3;
+pub(crate) const NAV_RTH: u32 = 1 << 4;
+pub(crate) const NAV_POSHOLD: u32 = 1 << 5;
+pub(crate) const HEADFREE: u32 = 1 << 6;
+pub(crate) const NAV_LAUNCH: u32 = 1 << 7;
+pub(crate) const MANUAL: u32 = 1 << 8;
+pub(crate) const FAILSAFE: u32 = 1 << 9;
+pub(crate) const AUTO_TUNE: u32 = 1 << 10;
+pub(crate) const NAV_WP: u32 = 1 << 11;
+pub(crate) const NAV_COURSE_HOLD: u32 = 1 << 12;
+pub(crate) const FLAPERON: u32 = 1 << 13;
+pub(crate) const TURTLE: u32 = 1 << 15;
+pub(crate) const SOARING: u32 = 1 << 16;
+pub(crate) const ANGLEHOLD: u32 = 1 << 17;
+pub(crate) const NAV_FW_AUTOLAND: u32 = 1 << 18;
 
 /// Classify the normalized INAV flight-mode bitmask into the canonical model.
 /// Primary follows the same priority order as the old frontend `MODES` list (most specific first);

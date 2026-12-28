@@ -1,19 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-//! Telemetry forwarding / conversion ("Relay").
-//!
-//! Re-encodes the live inbound telemetry (MSP / MAVLink / passive) into a chosen wire protocol and emits
-//! it out a second link — for antenna trackers, monitoring apps or other GCS. See
-//! `docs/active/TELEMETRY_FORWARDING.md`.
-//!
-//! Tap: the `RelayHub` registers backend listeners for the same `telemetry-*` events the decoders emit,
-//! deserializes them into a latest-values cache, and fans each update out to N active relays. Zero
-//! changes to the producers. Live-only (no replay). Rate = pass-through (one output frame per source
-//! update; periodic frames come later for MAVLink).
+//! Telemetry relay: re-encodes the live inbound telemetry into another wire protocol for a second link
+//! (trackers, other GCS). Taps the unified `telemetry-*` events, so no producer knows of it; live only.
+//! Design: Dev-Docs `archive/TELEMETRY_FORWARDING.md`.
 
 pub mod cache;
 pub mod encoders;
+pub mod mode;
 pub mod output;
 pub mod relay;
 
@@ -25,11 +19,13 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Listener, State};
 
+use crate::flightmode::FlightModeState;
 use crate::scheduler::telemetry::{
     AirspeedData, AltitudeData, AnalogData, AttitudeData, GpsData, StatusData,
 };
 
 use cache::{TelemKind, TelemetryCache};
+use mode::SourceIdentity;
 use relay::{Relay, RelayConfig, RelayStatusInfo};
 
 /// Result of (re)configuring one relay, returned to the frontend so it can show device-missing/errors.
@@ -59,13 +55,11 @@ impl RelayHub {
         }
     }
 
-    /// Register the backend telemetry-event listeners + the stats thread (once).
     fn ensure_started(&self, app: &AppHandle) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
         }
 
-        // One listener per unified event → update cache → fan out to relays.
         macro_rules! tap {
             ($event:literal, $ty:ty, $field:ident, $kind:expr) => {{
                 let cache = self.cache.clone();
@@ -78,7 +72,7 @@ impl RelayHub {
                     }
                     if let Ok(d) = serde_json::from_str::<$ty>(ev.payload()) {
                         cache.lock().unwrap().$field = Some(d);
-                        dispatch(&cache, &relays, $kind);
+                        dispatch(&app_for_filter, &cache, &relays, $kind);
                     }
                 });
             }};
@@ -89,8 +83,16 @@ impl RelayHub {
         tap!("telemetry-analog", AnalogData, analog, TelemKind::Analog);
         tap!("telemetry-status", StatusData, status, TelemKind::Status);
         tap!("telemetry-airspeed", AirspeedData, airspeed, TelemKind::Airspeed);
+        tap!("telemetry-flightmode", FlightModeState, flight_mode, TelemKind::FlightMode);
 
-        // Stats thread: every 1 s push per-relay byte-rate + status to the frontend.
+        // Status and mode are read by the source's identity: the previous vehicle's must not meet the new one's.
+        let cache = self.cache.clone();
+        app.listen("active-vehicle-changed", move |_| {
+            let mut c = cache.lock().unwrap();
+            c.status = None;
+            c.flight_mode = None;
+        });
+
         let relays = self.relays.clone();
         let app = app.clone();
         std::thread::spawn(move || {
@@ -180,12 +182,10 @@ impl Default for RelayHub {
     }
 }
 
-/// Decide whether this update should trigger a relay emission, and if so, push a full frame set to each
-/// relay. Emission is **paced on the attitude update** (the always-present, highest-rate field) so the
-/// output rate follows the real data rate, not the input's framing/republish cadence — e.g. SmartPort
-/// re-emits all cached fields at 10 Hz. Attitude-less sources fall back to pacing on GPS.
-fn dispatch(cache: &Mutex<TelemetryCache>, relays: &Mutex<Vec<Relay>>, kind: TelemKind) {
-    let snapshot = cache.lock().unwrap().clone();
+/// Paced on the attitude update (the highest-rate field), so the output follows the real data rate, not the
+/// input's republish cadence (SmartPort re-emits every field at 10 Hz); attitude-less sources pace on GPS.
+fn dispatch(app: &AppHandle, cache: &Mutex<TelemetryCache>, relays: &Mutex<Vec<Relay>>, kind: TelemKind) {
+    let mut snapshot = cache.lock().unwrap().clone();
     let pace = match kind {
         TelemKind::Attitude => true,
         TelemKind::Gps => snapshot.attitude.is_none(),
@@ -198,8 +198,20 @@ fn dispatch(cache: &Mutex<TelemetryCache>, relays: &Mutex<Vec<Relay>>, kind: Tel
     if active.is_empty() {
         return;
     }
+    snapshot.source = source_identity(app);
     for relay in active.iter_mut() {
         relay.emit_set(&snapshot);
+    }
+}
+
+/// The link's FcInfo describes its primary vehicle only: an active secondary gets the unknown identity.
+fn source_identity(app: &AppHandle) -> SourceIdentity {
+    use tauri::Manager;
+    let st = app.state::<crate::state::AppState>();
+    let Ok(reg) = st.links.lock() else { return SourceIdentity::default() };
+    match reg.active_entry() {
+        Some(e) if reg.active() == Some(&e.primary) => SourceIdentity::from_fc_info(&e.fc_info),
+        _ => SourceIdentity::default(),
     }
 }
 

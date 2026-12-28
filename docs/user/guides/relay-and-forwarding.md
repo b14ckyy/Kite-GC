@@ -102,9 +102,13 @@ LTM-only tracker, or a passive **CRSF** link in → **MAVLink** out for a MAVLin
   barometer-altitude frame the altitude above home with the vertical speed (no separate vario frame). A
   receiver set up for the older layout, which put the altitude above home into the GPS frame, shows
   sea level there.
-- **Reliable fields**: position, attitude, GPS, battery and basic status. Flight-mode and vehicle-type
-  names in the MAVLink, CRSF and SmartPort outputs are best-effort. LTM over serial or TCP is the most
-  tested path.
+- **Reliable fields**: position, attitude, GPS, battery and basic status. LTM over serial or TCP is the
+  most tested path.
+- **Flight mode and vehicle type**: on a MAVLink connection the MAVLink output passes on what an ArduPilot
+  or PX4 vehicle reports about itself; an INAV vehicle and every passive link are presented the way INAV
+  does on its own MAVLink port. LTM, CRSF and SmartPort carry INAV's modes: from another flight stack the
+  nearest equivalent is sent (Auto as a waypoint mission, RTL as RTH, Loiter as position hold), a mode
+  without one as Acro.
 
 ## Where to go next
 

@@ -1,24 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-//! MAVLink encoder — re-encodes the unified telemetry into standard MAVLink v2 messages so any MAVLink
-//! GCS (Mission Planner, QGroundControl, …) can consume the relayed stream. Uses the same `rust-mavlink`
-//! crate + `serialize_v2` framing as the inbound MAVLink path.
-//!
-//! Per pacer tick we emit ATTITUDE / GPS_RAW_INT / GLOBAL_POSITION_INT / VFR_HUD / SYS_STATUS for the data
-//! present in the cache, plus a HEARTBEAT throttled to ~1 Hz. We have no real vehicle type / custom flight
-//! mode in the unified model, so HEARTBEAT advertises a generic type + armed flag (custom_mode = 0).
+//! MAVLink v2 encoder for the relay (same crate and `serialize_v2` framing as the inbound path): per pacer
+//! tick ATTITUDE / GPS_RAW_INT / GLOBAL_POSITION_INT / VFR_HUD / SYS_STATUS from the cache, plus a ~1 Hz
+//! HEARTBEAT whose identity and mode come from `telemetry_forward::mode`.
 
 use std::time::Instant;
 
 use ::mavlink::ardupilotmega::{
-    MavAutopilot, MavMessage, MavModeFlag, MavState, MavSysStatusSensor, MavType, GpsFixType,
-    ATTITUDE_DATA, GLOBAL_POSITION_INT_DATA, GPS_RAW_INT_DATA, HEARTBEAT_DATA, SYS_STATUS_DATA,
-    VFR_HUD_DATA,
+    MavMessage, MavModeFlag, MavState, MavSysStatusSensor, GpsFixType, ATTITUDE_DATA,
+    GLOBAL_POSITION_INT_DATA, GPS_RAW_INT_DATA, HEARTBEAT_DATA, SYS_STATUS_DATA, VFR_HUD_DATA,
 };
 use ::mavlink::MavHeader;
 
 use super::super::cache::TelemetryCache;
+use super::super::mode;
 use super::Encoder;
 use crate::mavlink_proto::codec::{serialize_v2, MavSequence};
 use crate::scheduler::telemetry::{FIX_2D, FIX_3D, FIX_DGPS};
@@ -58,11 +54,13 @@ impl Encoder for MavlinkEncoder {
         let due = self.last_heartbeat.is_none_or(|t| t.elapsed().as_millis() >= HEARTBEAT_INTERVAL_MS);
         if due {
             self.last_heartbeat = Some(Instant::now());
+            let hb = mode::heartbeat(cache);
+            let armed_bit = if armed { MavModeFlag::MAV_MODE_FLAG_SAFETY_ARMED } else { MavModeFlag::empty() };
             let msg = MavMessage::HEARTBEAT(HEARTBEAT_DATA {
-                custom_mode: 0,
-                mavtype: MavType::MAV_TYPE_GENERIC,
-                autopilot: MavAutopilot::MAV_AUTOPILOT_GENERIC,
-                base_mode: if armed { MavModeFlag::MAV_MODE_FLAG_SAFETY_ARMED } else { MavModeFlag::empty() },
+                custom_mode: hb.custom_mode,
+                mavtype: hb.mavtype,
+                autopilot: hb.autopilot,
+                base_mode: hb.base_mode | armed_bit,
                 system_status: if armed { MavState::MAV_STATE_ACTIVE } else { MavState::MAV_STATE_STANDBY },
                 mavlink_version: 3,
             });

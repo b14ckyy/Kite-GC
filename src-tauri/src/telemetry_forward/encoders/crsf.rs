@@ -81,7 +81,7 @@ impl Encoder for CrsfEncoder {
             frame(FT_BATTERY, &p, &mut out);
         }
         if let Some(s) = cache.status.as_ref() {
-            let text = crsf_mode_string(s.flight_mode_flags, s.arming_flags);
+            let text = crsf_mode_string(super::super::mode::inav_flags(cache), s.arming_flags);
             let mut p = text.as_bytes().to_vec();
             p.push(0); // null terminator
             frame(FT_FLIGHT_MODE, &p, &mut out);

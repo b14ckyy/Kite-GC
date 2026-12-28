@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-//! Latest-values telemetry cache for the relay layer.
-//!
-//! The relay tap (see `mod.rs`) deserializes the unified `telemetry-*` events into these structs and
-//! stores the most recent value of each. Encoders read the cache to build output frames — directly the
-//! ones that bundle multiple fields (LTM S-frame = battery + airspeed + status), and on a timer the ones
-//! that need periodic emission (MAVLink heartbeat, later).
+//! Latest-values cache the relay tap (`mod.rs`) fills from the unified `telemetry-*` events; encoders build
+//! each frame set from a snapshot of it.
 
+use super::mode::SourceIdentity;
+use crate::flightmode::FlightModeState;
 use crate::scheduler::telemetry::{
     AirspeedData, AltitudeData, AnalogData, AttitudeData, GpsData, StatusData,
 };
@@ -21,6 +19,7 @@ pub enum TelemKind {
     Analog,
     Status,
     Airspeed,
+    FlightMode,
 }
 
 /// Most recent value of each unified telemetry type. `None` until first seen.
@@ -32,4 +31,7 @@ pub struct TelemetryCache {
     pub analog: Option<AnalogData>,
     pub status: Option<StatusData>,
     pub airspeed: Option<AirspeedData>,
+    pub flight_mode: Option<FlightModeState>,
+    /// Set on each dispatch snapshot from the active link; the shared cache keeps the default.
+    pub source: SourceIdentity,
 }

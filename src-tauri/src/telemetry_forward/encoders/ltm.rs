@@ -91,7 +91,6 @@ fn g_frame(g: &crate::scheduler::telemetry::GpsData, rel_alt_m: f64) -> Vec<u8> 
 fn s_frame(cache: &TelemetryCache) -> Vec<u8> {
     let analog = cache.analog.as_ref();
     let status = cache.status.as_ref();
-    // Need at least status or analog to say anything meaningful.
     if analog.is_none() && status.is_none() {
         return Vec::new();
     }
@@ -102,11 +101,10 @@ fn s_frame(cache: &TelemetryCache) -> Vec<u8> {
     let airspeed = cache.airspeed.as_ref().map(|x| x.airspeed.round().clamp(0.0, 255.0) as u8).unwrap_or(0);
 
     let (mode, armed, failsafe) = match status {
-        Some(s) => (
-            ltm_mode_from_flags(s.flight_mode_flags),
-            s.arming_flags & ARMED_FLAG != 0,
-            s.flight_mode_flags & FM_FAILSAFE != 0,
-        ),
+        Some(s) => {
+            let flags = super::super::mode::inav_flags(cache);
+            (ltm_mode_from_flags(flags), s.arming_flags & ARMED_FLAG != 0, flags & FM_FAILSAFE != 0)
+        }
         None => (4u8 /* acro */, false, false),
     };
     let statemode = (mode << 2) | ((failsafe as u8) << 1) | (armed as u8);
