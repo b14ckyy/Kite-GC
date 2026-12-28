@@ -743,10 +743,10 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **INAV waypoint list: two labels.** A fly-by-home row showed the internal name "mission.home" instead of
       "Home", and a free heading read "Free" in every language. [#495]
     - **A click on a long leg could insert the waypoint into the short leg next to it.** The leg was picked by
-      its midpoint, so a click near the end of a long leg landed in its neighbour (survey patterns). [#PRNUM]
+      its midpoint, so a click near the end of a long leg landed in its neighbour (survey patterns). [#497]
     - **INAV: a fly-by-home waypoint with an AGL altitude could be flown at the wrong height.** Its altitude
       was taken above the ground at the position stored with it; INAV flies it over home. It goes as height
-      above home now. [#PRNUM]
+      above home now. [#497]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
@@ -1397,3 +1397,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#491]: https://github.com/b14ckyy/Kite-GC/pull/491
 [#493]: https://github.com/b14ckyy/Kite-GC/pull/493
 [#495]: https://github.com/b14ckyy/Kite-GC/pull/495
+[#497]: https://github.com/b14ckyy/Kite-GC/pull/497
