@@ -281,8 +281,7 @@ INAV column, EEPROM save and multiple missions included; see
 - **An AGL waypoint without terrain data** (INAV), see [Altitudes](#altitudes).
 - **INAV in flight:** INAV ignores a mission sent while its waypoint mode is active (INAV 8.0 and newer)
   or, on older versions, while armed, and still confirms it. **FC Upload** is locked then, its tooltip
-  says why; the upload offered at connect is refused with the same reason. This needs a direct MSP link:
-  over MSP/MAV Kite cannot see the waypoint mode, so do not upload in flight there.
+  says why; the upload offered at connect is refused with the same reason.
 - **ArduPilot / PX4:** a command that does not apply to the selected vehicle type is marked **⚠**. It
   is not blocked, but **FC Upload** asks first (*Upload with unsupported commands?*, with their number).
 

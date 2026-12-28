@@ -750,7 +750,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Mission Manager opens tidy.** Every location was unfolded and every flight stack's missions were
       listed. The locations open closed now, and the filter starts on the planner's flight stack. [#497]
     - **INAV: an upload in flight was reported as done although INAV ignored it.** INAV takes no mission while
-      its waypoint mode is on (8.0 and newer) or while armed (older). On an MSP link **FC Upload** is locked then. [#501]
+      its waypoint mode is on (8.0 and newer) or while armed (older). **FC Upload** is locked then. [#501]
     - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number.** 800 m AMSL became 800 m
       above home. The altitude is converted with the terrain now, so the waypoint keeps its height. [#501]
     - **INAV: "Clear & Switch" at a flight-stack switch did not clear for good.** The next waypoint you added brought
