@@ -739,7 +739,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       ground became 50 m above home, and the upload lock was gone. Such a waypoint keeps AGL now until the
       terrain data is back. [#493]
     - **ArduPilot / PX4: an ROI dragged together with its waypoint jumped back.** Moving several selected
-      markers at once left ROI points where they were. They move with the selection now. [#PRNUM]
+      markers at once left ROI points where they were. They move with the selection now. [#495]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
@@ -1389,3 +1389,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#489]: https://github.com/b14ckyy/Kite-GC/pull/489
 [#491]: https://github.com/b14ckyy/Kite-GC/pull/491
 [#493]: https://github.com/b14ckyy/Kite-GC/pull/493
+[#495]: https://github.com/b14ckyy/Kite-GC/pull/495
