@@ -761,7 +761,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       unknown mode. Over MSP/MAV the modes carry INAV's own names now; a multirotor's Angle and Horizon share
       one, "Angle / Horizon". [#503]
     - **INAV: a home set or reset in flight did not reach the map**, and the home marker could stay missing
-      after a connect in flight. While armed, Kite now reads the home from the aircraft every 10 s. [#PRNUM]
+      after a connect in flight. While armed, Kite now reads the home from the aircraft every 10 s. [#506]
     - **PX4: a mission read from the aircraft showed absolute altitudes as relative ones**, in the waypoint
       list, on the map, in the 3D view and in the terrain analysis. They read as AMSL now. [#504]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
@@ -1421,3 +1421,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#501]: https://github.com/b14ckyy/Kite-GC/pull/501
 [#503]: https://github.com/b14ckyy/Kite-GC/pull/503
 [#504]: https://github.com/b14ckyy/Kite-GC/pull/504
+[#506]: https://github.com/b14ckyy/Kite-GC/pull/506
