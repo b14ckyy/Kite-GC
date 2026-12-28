@@ -1813,6 +1813,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 </ul>
 <p><strong>Fixed</strong></p>
 <ul>
+<li><strong>Telemetry relay: the flight mode behind a relay was wrong or missing</strong> — the MAVLink output always reported a
+  generic vehicle in its first mode, and LTM / CRSF / SmartPort sent wrong modes for an ArduPilot or PX4 vehicle. <a href="https://github.com/b14ckyy/Kite-GC/pull/512">#512</a></li>
 <li><strong>A typed number could be stored outside its field's limits</strong> — 400 in a heading stored 400 while the
   field showed 359, and a fraction in a whole-number field was dropped without a word. Typed values keep to the limits now. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>ArduPilot / PX4: the selection box left ROI points out</strong> — an ROI, Set Home or Land Start marker inside
