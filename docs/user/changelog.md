@@ -749,8 +749,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       above home now. [#497]
     - **Mission Manager opens tidy.** Every location was unfolded and every flight stack's missions were
       listed. The locations open closed now, and the filter starts on the planner's flight stack. [#497]
-    - **INAV over MAVLink: a fixed wing showed the wrong flight modes**, Angle as Loiter and the mission as an
-      unknown mode, and so did rovers and boats. They read as INAV sends them now: Angle as FBW-A, the mission as Auto. [#PRNUM]
+    - **INAV over MAVLink: wrong flight modes**, a fixed wing's Angle as Loiter and the mission as an unknown mode. Over
+      MSP/MAV they read as INAV's own now (Angle, Mission, …); a multirotor's Angle and Horizon show as "Angle / Horizon". [#PRNUM]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
