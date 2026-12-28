@@ -1,30 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-/**
- * Shared mission WP-editor popup framework (INAV style), used by both InavMissionLayer and
- * ArduMissionLayer. Holds the popup *scaffolding* — lifecycle, HTML primitives, event wiring — while
- * each layer provides its own domain content (INAV WpAction rows / ArduPilot catalog rows).
- *
- * The lifecycle (`renderEditorPopup`) carries a **content-signature redraw guard**: it only rewrites
- * the popup DOM when the rendered HTML actually changes, so unrelated map redraws (telemetry / home
- * ticks) don't tear down and re-create an open `<select>` mid-interaction.
- *
- * Numeric fields are the app's `NumberStepper` component, MOUNTED into the popup (Svelte `mount()`)
- * rather than imitated in HTML — one stepper for the whole UI: same look, same ± / wheel behaviour,
- * and a design or behaviour change lands here without a second implementation. The HTML carries only
- * a placeholder for each (no value), so a value change never alters the content signature: the DOM
- * stays, the mounted stepper keeps focus, and the wheel can step on. Its value is pushed in place on
- * every render instead (a change from elsewhere — batch edit, terrain correction — still shows).
- * Until now each step rewrote the popup and the focused field died with it: one notch, then nothing
- * (Marc, 2026-09-14, Linux).
- *
- * Styling lives in the global `.wp-editor-popup` / `.wpe-*` classes (defined once in the mission
- * layers' `:global` styles).
- */
+// The map's waypoint editor popup: lifecycle, placement and docking. A component editor is mounted into it
+// (`renderEditorView`); the HTML-string path (`renderEditorPopup`) only rewrites the DOM when the HTML
+// changes and keeps stepper values out of it, so a focused field survives a re-render.
 
 import L from 'leaflet';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, untrack, type Component } from 'svelte';
 import NumberStepper from '$lib/components/NumberStepper.svelte';
 import { iconSvg } from '$lib/components/panel/Button.svelte';
 
@@ -48,26 +30,30 @@ export interface PopupState {
   attachTimer: ReturnType<typeof setTimeout> | undefined;
   /** Docked outside the map container, under the 3D view. */
   inSharedLayer: boolean;
+  /** The mounted editor component (`renderEditorView`). */
+  view: MountedView | undefined;
+}
+
+interface MountedView {
+  instance: Record<string, unknown>;
+  update(next: Record<string, unknown>): void;
 }
 
 export function newPopupState(): PopupState {
-  return { popup: undefined, anchorKey: -1, html: '', steppers: new Map(), renderTimer: undefined, latLng: undefined, onResize: undefined, attachTimer: undefined, inSharedLayer: false };
+  return { popup: undefined, anchorKey: -1, html: '', steppers: new Map(), renderTimer: undefined, latLng: undefined, onResize: undefined, attachTimer: undefined, inSharedLayer: false, view: undefined };
 }
 
 /** How long the layer waits after the last stepper change before it redraws its markers. */
 const STEPPING_RENDER_DELAY_MS = 500;
 
 /**
- * Hold a layer's full re-render while one of this popup's steppers has focus: every ± / wheel step
- * updates the mission store, and the layers redraw ALL markers on each store change — a fast wheel
- * made them flicker (Marc, 2026-09-14). Returns true when `render` was scheduled (trailing, restarted
- * on every call) instead of run; false means "not stepping — render now". A render from any other
- * cause while nothing is focused cancels a pending one and runs immediately, so drag, add and
- * selection stay instant.
+ * Holds a layer render while a stepper in the popup has focus: each ± / wheel step writes the store, and a
+ * full redraw per step makes the markers flicker. True = scheduled (trailing, restarted per call); false =
+ * render now, which also cancels a pending one.
  */
 export function deferWhileStepping(state: PopupState, render: () => void): boolean {
   const active = document.activeElement;
-  const stepping = !!active && [...state.steppers.values()].some((m) => m.input === active);
+  const stepping = !!active && active.classList.contains('ns-input') && !!state.popup?.getElement()?.contains(active);
   if (state.renderTimer !== undefined) { clearTimeout(state.renderTimer); state.renderTimer = undefined; }
   if (!stepping) return false;
   state.renderTimer = setTimeout(() => { state.renderTimer = undefined; render(); }, STEPPING_RENDER_DELAY_MS);
@@ -167,12 +153,7 @@ export function renderEditorPopup(
   const specs = pendingSteppers;
   pendingSteppers = [];
   state.latLng = latLng;
-  if (!state.onResize) {
-    // A resized window can change the answer between marker and dock.
-    state.onResize = () => { if (state.popup) queuePlacement(map, state); };
-    map.on('resize', state.onResize);
-    window.addEventListener('resize', state.onResize);
-  }
+  watchResize(map, state);
   const keep = !!state.popup && state.anchorKey === anchorKey;
   if (keep && state.popup) {
     state.popup.setLatLng(latLng); // cheap reposition — no DOM teardown
@@ -202,6 +183,76 @@ export function renderEditorPopup(
     queuePlacement(map, state);
   }
   state.anchorKey = anchorKey;
+}
+
+/** A resized window can change the answer between marker and dock. */
+function watchResize(map: L.Map, state: PopupState): void {
+  if (state.onResize) return;
+  state.onResize = () => { if (state.popup) queuePlacement(map, state); };
+  map.on('resize', state.onResize);
+  window.addEventListener('resize', state.onResize);
+}
+
+/** Props the mounted component reads through getters, one signal per key: an unchanged value notifies nothing. */
+function liveProps<P extends Record<string, unknown>>(initial: P): { props: P; update(next: P): void } {
+  const props = {} as P;
+  const setters: ((next: P) => void)[] = [];
+  for (const key of Object.keys(initial) as (keyof P)[]) {
+    let value = $state.raw(initial[key]);
+    Object.defineProperty(props, key, { enumerable: true, get: () => value });
+    setters.push((next) => { value = next[key]; });
+  }
+  return { props, update: (next) => { for (const set of setters) set(next); } };
+}
+
+/**
+ * Create or update the popup with a mounted editor component. The same `anchorKey` updates the props in
+ * place (the component keeps focus and typed text); another one mounts a fresh popup.
+ */
+export function renderEditorView<P extends Record<string, unknown>>(
+  map: L.Map,
+  state: PopupState,
+  anchorKey: number,
+  latLng: L.LatLng,
+  component: Component<P>,
+  props: P,
+  opts: RenderPopupOpts = {},
+): void {
+  state.latLng = latLng;
+  watchResize(map, state);
+  if (state.popup && state.view && state.anchorKey === anchorKey) {
+    state.popup.setLatLng(latLng);
+    state.view.update(props);
+    queuePlacement(map, state);
+  } else {
+    removePopup(map, state);
+    // Content node, not the popup's own: Leaflet's `update()` re-appends a node but replaces a string.
+    const host = document.createElement('div');
+    const live = liveProps(props);
+    // Untracked: the caller is a layer effect, which must not depend on the props it writes.
+    const instance = untrack(() => mount(component, { target: host, props: live.props }));
+    state.view = { instance, update: live.update as MountedView['update'] };
+    state.popup = L.popup({ ...DEFAULT_POPUP_OPTIONS, ...opts.popupOptions })
+      .setLatLng(latLng).setContent(host).addTo(map);
+    opts.onCreate?.(state.popup, latLng);
+    queuePlacement(map, state);
+  }
+  state.anchorKey = anchorKey;
+}
+
+/** Moves an open editor with its marker, without a render. */
+export function moveEditorPopup(state: PopupState, latLng: L.LatLng): void {
+  if (!state.popup) return;
+  state.popup.setLatLng(latLng);
+  state.latLng = latLng;
+}
+
+function removePopup(map: L.Map, state: PopupState): void {
+  unmountSteppers(state);
+  if (state.view) { unmount(state.view.instance); state.view = undefined; }
+  if (state.popup) map.removeLayer(state.popup);
+  state.popup = undefined;
+  state.inSharedLayer = false;
 }
 
 // ── Placement: at the marker, or docked ──────────────────────────────────────
@@ -274,8 +325,10 @@ function placeEditor(map: L.Map, state: PopupState): void {
     queuePlacement(map, state);
     return;
   }
-  // Moving the element takes the focus from a field the pilot is typing in.
-  if (el.contains(document.activeElement)) return;
+  // Moving the element takes the focus from a field the pilot is typing in. A component editor keeps a select's
+  // or button's focus after a change: there only an input holds the editor in place.
+  const active = document.activeElement;
+  if (el.contains(active) && (!state.view || active instanceof HTMLInputElement)) return;
   const mapRect = (shared ?? container).getBoundingClientRect();
   const covered = coveredEdges(mapRect);
   const free = mapRect.height - covered.top - covered.bottom;
@@ -334,72 +387,23 @@ function queueAttach(state: PopupState, attach: (popup: L.Popup) => void): void 
 export function closeEditorPopup(map: L.Map, state: PopupState): void {
   if (state.renderTimer !== undefined) { clearTimeout(state.renderTimer); state.renderTimer = undefined; }
   if (state.attachTimer !== undefined) { clearTimeout(state.attachTimer); state.attachTimer = undefined; }
-  unmountSteppers(state);
   pendingSteppers = [];
-  if (state.popup) map.removeLayer(state.popup);
+  removePopup(map, state);
   if (state.onResize) {
     map.off('resize', state.onResize);
     window.removeEventListener('resize', state.onResize);
     state.onResize = undefined;
   }
-  state.popup = undefined; state.anchorKey = -1; state.html = ''; state.latLng = undefined; state.inSharedLayer = false;
+  state.anchorKey = -1; state.html = ''; state.latLng = undefined;
 }
 
 // ── HTML primitives ──────────────────────────────────────────────────────────
 
 /** A `NumberStepper` field. `dataAttrs` is the full attribute string the caller binds to (it ends up
- *  on the stepper's input); the value is NOT part of the HTML — see the module docs. */
+ *  on the stepper's input); the value stays out of the HTML, so a step does not rewrite the DOM. */
 export function numInputHtml(dataAttrs: string, value: number, opts: StepperOpts = {}): string {
   pendingSteppers.push({ key: dataAttrs, value, ...opts });
   return `<span class="wpe-ns" data-ns="${escapeAttr(dataAttrs)}"></span>`;
-}
-
-/** Enum dropdown. `dataAttrs` is the full attribute string the caller binds to. */
-export function enumSelectHtml(dataAttrs: string, options: [number, string][], current: number): string {
-  const opts = options.map(([v, l]) => `<option value="${v}"${v === current ? ' selected' : ''}>${l}</option>`).join('');
-  return `<select ${dataAttrs} class="wpe-row-select">${opts}</select>`;
-}
-
-/** A label + control row; optional unit suffix and an (i) tooltip carrying the param description. */
-export function paramRow(label: string, controlHtml: string, opts: { unit?: string; tooltip?: string } = {}): string {
-  const info = opts.tooltip ? ` <span class="wpe-info" title="${escapeAttr(opts.tooltip)}">ⓘ</span>` : '';
-  const unit = opts.unit ? `<span class="wpe-unit">${opts.unit}</span>` : '';
-  return `<div class="wpe-row"><label>${label}${info}</label>${controlHtml}${unit}</div>`;
-}
-
-/** Friendly name + an optional canonical (MAV_CMD) secondary label, rendered smaller/grey. */
-export function canonicalLabel(friendly: string, canonical?: string): string {
-  return canonical ? `${friendly} <span class="wpe-canonical">${canonical}</span>` : friendly;
-}
-
-export function actionsHtml(opts: {
-  disableUp?: boolean; disableDown?: boolean; upTitle: string; downTitle: string; removeTitle: string;
-}): string {
-  return `<div class="wpe-actions">`
-    + `<button data-action="moveUp" ${opts.disableUp ? 'disabled' : ''} title="${opts.upTitle}">▲</button>`
-    + `<button data-action="moveDown" ${opts.disableDown ? 'disabled' : ''} title="${opts.downTitle}">▼</button>`
-    + `<button data-action="remove" class="wpe-remove" title="${opts.removeTitle}">${REMOVE_ICON_HTML}</button>`
-    + `</div>`;
-}
-
-/** A modifier sub-section (INAV-style): a header (with a remove button) + a body of param rows. */
-export function modifierSection(headerInner: string, bodyHtml: string, removeAttr: string, removeTitle: string): string {
-  return `<div class="wpe-mod-section"><div class="wpe-mod-header">${headerInner}`
-    + `<button ${removeAttr} class="wpe-mod-remove" title="${removeTitle}">${REMOVE_ICON_HTML}</button></div>${bodyHtml}</div>`;
-}
-
-/** The "+ Add modifier…" dropdown wrapper. `innerOptionsHtml` is the full <option>/<optgroup> markup. */
-export function addModifierSelect(innerOptionsHtml: string): string {
-  return `<div class="wpe-add-mod"><select data-field="addMod">${innerOptionsHtml}</select></div>`;
-}
-
-// ── Event primitives ─────────────────────────────────────────────────────────
-
-/** Stop popup form controls from bubbling clicks/drags to the map. */
-export function disablePopupPropagation(el: HTMLElement): void {
-  el.querySelectorAll('input, select, button').forEach((node) => {
-    L.DomEvent.disableClickPropagation(node as HTMLElement);
-  });
 }
 
 function escapeAttr(s: string): string {
