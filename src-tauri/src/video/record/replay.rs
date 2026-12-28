@@ -193,8 +193,9 @@ impl DecodeTimes {
 struct Open {
     part: usize,
     file: MkvFile,
-    /// Place on the replay's clock of the last picture handed over (its due time while playing, its
-    /// presentation time when paused); `None` right after a seek.
+    /// Place on the replay's clock of the last picture handed over: its due time in normal play, its
+    /// presentation time when paused or keyframes-only, the target when the file starts after it;
+    /// `None` right after a seek.
     shown_ms: Option<i64>,
     /// Read ahead of the clock.
     pending: Option<Timed>,
