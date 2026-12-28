@@ -926,6 +926,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       mission. "Set Home" is no longer offered for PX4: it cannot work there as a mission item. [#483]
     - **PX4 1.18: a mission with a pass radius or a take-off pitch was refused** — PX4 1.18 rejects an upload
       with a value in a field it does not use. Kite sends those fields empty to PX4 now. [#485]
+    - **ArduPilot: moving a waypoint separated it from its jump tag.** After ▲ / ▼ or a drag in the list, a
+      jump to that tag skipped it or went to another waypoint. A tag stays in front of its waypoint now. [#502]
 
     **Removed**
 
@@ -1408,4 +1410,5 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#493]: https://github.com/b14ckyy/Kite-GC/pull/493
 [#495]: https://github.com/b14ckyy/Kite-GC/pull/495
 [#497]: https://github.com/b14ckyy/Kite-GC/pull/497
+[#502]: https://github.com/b14ckyy/Kite-GC/pull/502
 [#501]: https://github.com/b14ckyy/Kite-GC/pull/501
