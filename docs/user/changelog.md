@@ -757,6 +757,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       the cleared mission back. [#501]
     - **Mission shortcuts acted under an open dialog.** Ctrl+Z and Ctrl+Y changed the mission behind a
       question, and **Overwrite** then saved the wrong mission to the library. They do nothing while a dialog is open. [#501]
+    - **PX4: a mission read from the aircraft showed absolute altitudes as relative ones**, in the waypoint
+      list, on the map, in the 3D view and in the terrain analysis. They read as AMSL now. [#PRNUM]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
