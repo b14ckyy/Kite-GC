@@ -228,6 +228,9 @@ export function renderEditorView<P extends Record<string, unknown>>(
     removePopup(map, state);
     // Content node, not the popup's own: Leaflet's `update()` re-appends a node but replaces a string.
     const host = document.createElement('div');
+    // A control removed by its own click is detached when the event reaches the map: Leaflet's walk up to the
+    // popup's click guard then finds nothing and takes it for a click on the map.
+    L.DomEvent.on(host, 'click', L.DomEvent.stopPropagation);
     const live = liveProps(props);
     // Untracked: the caller is a layer effect, which must not depend on the props it writes.
     const instance = untrack(() => mount(component, { target: host, props: live.props }));
