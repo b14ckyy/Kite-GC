@@ -361,6 +361,9 @@ async fn resolve_agl(mission: &Mission, terrain: &TerrainProvider) -> Result<Mis
             shown += 1;
         }
         if wp.alt_mode == ALT_MODE_AGL && wp.action.has_location() {
+            if agl_over_home(wp) {
+                continue;
+            }
             let ground = terrain.elevation(wp.lat_deg(), wp.lon_deg()).await;
             if !agl_to_amsl(wp, ground) {
                 return Err(format!(
@@ -383,6 +386,17 @@ fn agl_to_amsl(wp: &mut Waypoint, ground_m: Option<f32>) -> bool {
     true
 }
 
+/// A fly-by-home waypoint (flag 0x48, or lat / lon 0) is flown over home whatever it stores, at its
+/// altitude against the take-off altitude: above ground there is above home. Sent as REL, no terrain read.
+fn agl_over_home(wp: &mut Waypoint) -> bool {
+    if wp.flag != WP_FLAG_FBH && (wp.lat != 0 || wp.lon != 0) {
+        return false;
+    }
+    wp.p3 &= !(P3_ALT_TYPE as i16);
+    wp.alt_mode = ALT_MODE_REL;
+    true
+}
+
 /// Error marker of `mission_resolve_agl`, followed by the waypoint number as the planner shows it.
 const NO_TERRAIN_ERROR: &str = "no-terrain:";
 
@@ -402,8 +416,7 @@ pub async fn mission_resolve_agl(
         if wp.alt_mode != ALT_MODE_AGL || !wp.action.has_location() {
             continue;
         }
-        // The closing fly-by-home of a combined set carries no position any more.
-        if wp.lat == 0 && wp.lon == 0 {
+        if agl_over_home(wp) {
             continue;
         }
         let ground = terrain.elevation(wp.lat_deg(), wp.lon_deg()).await;
@@ -619,6 +632,24 @@ mod tests {
         assert!(agl_to_amsl(&mut w, Some(50.0)));
         assert_eq!((w.altitude, w.alt_mode), (8000, ALT_MODE_AMSL));
         assert_ne!(w.p3 & P3_ALT_TYPE as i16, 0);
+    }
+
+    #[test]
+    fn agl_fly_by_home_goes_as_rel_with_its_number() {
+        let mut flagged = Waypoint::new(3, WpAction::Waypoint, 471_000_000, 81_000_000, 3000);
+        flagged.alt_mode = ALT_MODE_AGL;
+        flagged.flag = WP_FLAG_FBH;
+        assert!(agl_over_home(&mut flagged));
+        assert_eq!((flagged.altitude, flagged.alt_mode, flagged.p3 & P3_ALT_TYPE as i16), (3000, ALT_MODE_REL, 0));
+
+        let mut at_zero = Waypoint::new(4, WpAction::Waypoint, 0, 0, 3000);
+        at_zero.alt_mode = ALT_MODE_AGL;
+        assert!(agl_over_home(&mut at_zero));
+
+        let mut placed = Waypoint::new(5, WpAction::Waypoint, 471_000_000, 81_000_000, 3000);
+        placed.alt_mode = ALT_MODE_AGL;
+        assert!(!agl_over_home(&mut placed));
+        assert_eq!(placed.alt_mode, ALT_MODE_AGL);
     }
 
     #[test]
