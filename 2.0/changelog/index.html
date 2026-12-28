@@ -2460,6 +2460,10 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>INAV: an AGL waypoint without terrain data could be switched to another reference.</strong> 50 m above
   ground became 50 m above home, and the upload lock was gone. Such a waypoint keeps AGL now until the
   terrain data is back. <a href="https://github.com/b14ckyy/Kite-GC/pull/493">#493</a></li>
+<li><strong>ArduPilot / PX4: an ROI dragged together with its waypoint jumped back.</strong> Moving several selected
+  markers at once left ROI points where they were. They move with the selection now. <a href="https://github.com/b14ckyy/Kite-GC/pull/495">#495</a></li>
+<li><strong>INAV waypoint list: two labels.</strong> A fly-by-home row showed the internal name "mission.home" instead of
+  "Home", and a free heading read "Free" in every language. <a href="https://github.com/b14ckyy/Kite-GC/pull/495">#495</a></li>
 <li><strong>iPhone and iPad: Kite opens on iOS 27.</strong> A build made with Xcode 27 closed right at launch
   on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
   declares them.</li>
