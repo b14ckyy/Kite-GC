@@ -4,7 +4,7 @@
 // Unified flight-mode model (docs/active/FLIGHT_MODE_UNIFIED.md): every protocol adapter classifies into
 // a canonical FlightModeState (`primary` + `modifiers`); nothing downstream knows the protocol.
 
-use ::mavlink::ardupilotmega::MavType;
+use ::mavlink::ardupilotmega::{MavModeFlag, MavType};
 use serde::Serialize;
 
 /// Canonical, protocol-agnostic flight mode: a dominant `primary` mode + active `modifiers`
@@ -101,7 +101,7 @@ pub fn classify_mavlink(custom_mode: u32, variant: &str, mav_type: MavType) -> F
     } else if names_ardupilot(variant) {
         classify_ardupilot(custom_mode, variant)
     } else {
-        classify_ardupilot(custom_mode, emulated_ardupilot_table(mav_type))
+        classify_ardupilot(custom_mode, if inav_plane_table(mav_type) { "ArduPlane" } else { "ArduCopter" })
     }
 }
 
@@ -114,11 +114,52 @@ fn names_ardupilot(variant: &str) -> bool {
 
 /// INAV fills `custom_mode` from the ArduPlane table on airplanes, rovers and boats (FIXED_WING_LEGACY),
 /// else from ArduCopter's. It never reports a VTOL type.
-fn emulated_ardupilot_table(mav_type: MavType) -> &'static str {
-    match mav_type {
-        MavType::MAV_TYPE_FIXED_WING | MavType::MAV_TYPE_GROUND_ROVER | MavType::MAV_TYPE_SURFACE_BOAT => "ArduPlane",
-        _ => "ArduCopter",
-    }
+fn inav_plane_table(mav_type: MavType) -> bool {
+    matches!(
+        mav_type,
+        MavType::MAV_TYPE_FIXED_WING | MavType::MAV_TYPE_GROUND_ROVER | MavType::MAV_TYPE_SURFACE_BOAT
+    )
+}
+
+/// A HEARTBEAT of a link known to be INAV (MSP tunnel up) back to the ids `classify_inav` yields. Numbers
+/// as INAV 10 sends them (`mavlink_modes.c`); `base_mode` splits shared numbers: AUTO = RTH (else failsafe),
+/// no STABILIZE = Manual / Acro. What stays ambiguous gets a combined id, never a guess.
+pub fn classify_inav_heartbeat(custom_mode: u32, base_mode: MavModeFlag, mav_type: MavType) -> FlightModeState {
+    let auto = base_mode.contains(MavModeFlag::MAV_MODE_FLAG_AUTO_ENABLED);
+    let stabilize = base_mode.contains(MavModeFlag::MAV_MODE_FLAG_STABILIZE_ENABLED);
+    let id = if inav_plane_table(mav_type) {
+        match custom_mode {
+            // COURSE HOLD falls to the Plane default (MANUAL); MSP names it "cruise".
+            0 if stabilize => "cruise",
+            0 => "manual",
+            2 => "horizon_anglehold",
+            4 => "acro",
+            5 => "angle",
+            6 => "althold",
+            // INAV's CRUISE = course hold + altitude hold, the same pair an MSP link reports.
+            7 => return FlightModeState { primary: "cruise".into(), modifiers: vec!["althold".into()] },
+            10 => "mission",
+            11 if auto => "rth",
+            11 | 26 => "failsafe",
+            12 | 15 => "poshold",
+            13 => "launch",
+            n => return FlightModeState::primary(&format!("inav_mode_{n}")),
+        }
+    } else {
+        match custom_mode {
+            0 if stabilize => "angle_horizon",
+            0 => "manual",
+            1 => "acro",
+            2 => "althold",
+            3 => "mission",
+            4 | 16 => "poshold",
+            6 if auto => "rth",
+            6 | 9 => "failsafe",
+            18 => "launch",
+            n => return FlightModeState::primary(&format!("inav_mode_{n}")),
+        }
+    };
+    FlightModeState::primary(id)
 }
 
 /// Classify a PX4 `custom_mode` (`px4_custom_mode`: main_mode bits 16-23, sub_mode bits 24-31; sub_mode
@@ -390,6 +431,85 @@ mod tests {
         assert_eq!(classify_mavlink(5, "Copter", WING).primary, "loiter");
         assert_eq!(classify_mavlink(4, "ArduRover", WING).primary, "rover_hold");
         assert_eq!(classify_mavlink(px4_mode(4, 4), "PX4", WING).primary, "mission");
+    }
+
+    // INAV 10 base_mode values: CUSTOM_MODE 1 + MANUAL_INPUT 64, then STABILIZE 16 / AUTO 4 / GUIDED 8.
+    const ARMED: u8 = 128;
+    const BM_MANUAL: u8 = 1 | 64; // MANUAL, ACRO
+    const BM_STAB: u8 = 1 | 64 | 16; // ANGLE, HORIZON, ALTHOLD, CRUISE, LAUNCH, POSHOLD without GCS
+    const BM_GUIDED: u8 = 1 | 64 | 8; // POSHOLD with a GCS
+    const BM_AUTO: u8 = 1 | 4; // MISSION, RTH
+    const BM_FAILSAFE: u8 = 1 | 16;
+
+    fn inav(mode: u32, base: u8, t: MavType) -> FlightModeState {
+        classify_inav_heartbeat(mode, MavModeFlag::from_bits_truncate(base), t)
+    }
+
+    fn inav_id(mode: u32, base: u8, t: MavType) -> String {
+        inav(mode, base, t).primary
+    }
+
+    #[test]
+    fn inav_heartbeat_fixed_wing_table() {
+        for t in [WING, MavType::MAV_TYPE_GROUND_ROVER, MavType::MAV_TYPE_SURFACE_BOAT] {
+            assert_eq!(inav_id(0, BM_MANUAL, t), "manual", "{t:?}");
+            assert_eq!(inav_id(0, BM_STAB, t), "cruise", "{t:?}");
+            assert_eq!(inav_id(2, BM_STAB, t), "horizon_anglehold", "{t:?}");
+            assert_eq!(inav_id(4, BM_MANUAL, t), "acro", "{t:?}");
+            assert_eq!(inav_id(5, BM_STAB, t), "angle", "{t:?}");
+            assert_eq!(inav_id(6, BM_STAB, t), "althold", "{t:?}");
+            let cruise = inav(7, BM_STAB, t);
+            assert_eq!((cruise.primary.as_str(), cruise.modifiers), ("cruise", vec!["althold".to_string()]));
+            // Measured live: mission on an armed INAV 10 fixed wing.
+            assert_eq!(inav_id(10, 133, t), "mission", "{t:?}");
+            assert_eq!(inav_id(11, ARMED | BM_AUTO, t), "rth", "{t:?}");
+            assert_eq!(inav_id(11, ARMED | BM_FAILSAFE, t), "failsafe", "{t:?}");
+            assert_eq!(inav_id(12, BM_STAB, t), "poshold", "{t:?}");
+            assert_eq!(inav_id(15, BM_GUIDED, t), "poshold", "{t:?}");
+            assert_eq!(inav_id(13, BM_STAB, t), "launch", "{t:?}");
+            assert_eq!(inav_id(26, ARMED | BM_FAILSAFE, t), "failsafe", "{t:?}");
+        }
+    }
+
+    #[test]
+    fn inav_heartbeat_multirotor_table() {
+        for t in [QUAD, MavType::MAV_TYPE_TRICOPTER, MavType::MAV_TYPE_HELICOPTER, MavType::MAV_TYPE_GENERIC] {
+            assert_eq!(inav_id(0, BM_MANUAL, t), "manual", "{t:?}");
+            assert_eq!(inav_id(0, BM_STAB, t), "angle_horizon", "{t:?}");
+            assert_eq!(inav_id(1, BM_MANUAL, t), "acro", "{t:?}");
+            assert_eq!(inav_id(2, BM_STAB, t), "althold", "{t:?}");
+            assert_eq!(inav_id(3, ARMED | BM_AUTO, t), "mission", "{t:?}");
+            assert_eq!(inav_id(4, BM_GUIDED, t), "poshold", "{t:?}");
+            assert_eq!(inav_id(16, BM_STAB, t), "poshold", "{t:?}");
+            assert_eq!(inav_id(6, ARMED | BM_AUTO, t), "rth", "{t:?}");
+            assert_eq!(inav_id(6, ARMED | BM_FAILSAFE, t), "failsafe", "{t:?}");
+            assert_eq!(inav_id(9, ARMED | BM_FAILSAFE, t), "failsafe", "{t:?}");
+            assert_eq!(inav_id(18, BM_STAB, t), "launch", "{t:?}");
+        }
+    }
+
+    /// A number INAV 10 never sends keeps an INAV-flavoured raw id, not an ArduPilot name.
+    #[test]
+    fn inav_heartbeat_unknown_numbers() {
+        assert_eq!(inav_id(23, BM_STAB, WING), "inav_mode_23");
+        assert_eq!(inav_id(22, BM_STAB, QUAD), "inav_mode_22");
+        assert_eq!(inav_id(5, BM_STAB, QUAD), "inav_mode_5");
+    }
+
+    /// INAV VTOL: the table follows each heartbeat's type.
+    #[test]
+    fn inav_heartbeat_table_follows_each_heartbeat() {
+        assert_eq!(inav_id(5, ARMED | BM_STAB, WING), "angle");
+        assert_eq!(inav_id(0, ARMED | BM_STAB, QUAD), "angle_horizon");
+        assert_eq!(inav_id(5, ARMED | BM_STAB, WING), "angle");
+    }
+
+    /// Without the INAV knowledge a Generic link keeps the ArduPilot names.
+    #[test]
+    fn generic_link_without_inav_knowledge_keeps_ardupilot_ids() {
+        assert_eq!(classify_mavlink(5, "Generic", WING).primary, "fbwa");
+        assert_eq!(classify_mavlink(10, "Generic", WING).primary, "ardu_auto");
+        assert_eq!(classify_mavlink(0, "Generic", QUAD).primary, "stabilize");
     }
 
     /// The table follows each heartbeat, not the type latched at connect (INAV VTOL profile switch).
