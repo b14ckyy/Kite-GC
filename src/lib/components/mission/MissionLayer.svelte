@@ -164,7 +164,7 @@
   :global(.wpe-adv-toggle) { display: block; width: 100%; text-align: left; background: none; border: none; border-top: 1px dashed #555; margin-top: 4px; padding: 4px 0 2px; color: #37a8db; font-size: 11px; cursor: pointer; }
   :global(.wpe-adv-toggle:hover) { color: #5cc0ec; }
   :global(.wpe-adv-body) { margin-top: 2px; }
-  /* Jump repeat-count badge (↺N) pinned near the source waypoint — purple to match the jump line. */
+  /* Purple: the colour of the jump line. */
   :global(.mission-jump-badge) {
     display: flex; align-items: center; justify-content: center;
     background: #8e44ad; color: #fff;

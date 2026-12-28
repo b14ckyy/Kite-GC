@@ -61,7 +61,7 @@
   const hasUa = (w: Waypoint) => hasSpeed(w) || w.action === WpAction.PosholdUnlim || w.action === WpAction.PosholdTime;
   const canFbh = $derived(!fbhChild && hasLocation(wp.action) && wp.action !== WpAction.SetPoi && !isFlyByHome(wp));
 
-  /** Altitude reference label REL/AMSL/AGL from a waypoint's alt_mode (falls back to p3 bit0). */
+  /** Without alt_mode, p3 bit 0 tells AMSL from REL. */
   function altLabel(w: Waypoint): string {
     const m = w.alt_mode ?? ((w.p3 & 1) ? 1 : 0);
     return m === 2 ? 'AGL' : m === 1 ? $t('missionLayer.amsl') : $t('missionLayer.rel');
@@ -106,8 +106,10 @@
   }
 
   async function cycleAlt(i: number, then: Waypoint) {
-    const step = await altModeStep(live(i, then));
-    if (step) missionUpdateWp(i, { ...live(i, then), ...step });
+    const before = live(i, then);
+    const step = await altModeStep(before);
+    // Changed while the elevations were read: the converted number is stale.
+    if (step && live(i, then) === before) missionUpdateWp(i, { ...before, ...step });
   }
 
   function changeAction(i: number, then: Waypoint, action: WpAction) {
@@ -133,7 +135,8 @@
     missionUpdateWp(i, { ...w, p3: w.p3 ^ (1 << bit) });
   }
 
-  /** A jump target is a displayed WP number; one that names no waypoint is refused and the field shows the old one. */
+  /** A jump target is a displayed WP number, past the last one allowed (the jump check flags it); a fractional
+   *  one is refused and the field shows the old one. */
   function commitModP1(m: Section, v: number): false | void {
     const w = live(m.idx, m.wp);
     if (w.action !== WpAction.Jump) { missionUpdateWp(m.idx, { ...w, p1: v }); return; }
@@ -191,7 +194,6 @@
   }
 
   function removeGroup() {
-    // The waypoint and its modifiers are one undo step.
     beginUndoGroup();
     for (let k = modifiers.length - 1; k >= 0; k--) missionRemoveWp(modifiers[k].idx);
     missionRemoveWp(idx);
@@ -206,7 +208,10 @@
   function moveToMission() {
     if (!moveTarget) return;
     moving = true;
-    void moveWaypointToMission(idx, Number(moveTarget));
+    // Emptied first: the button re-enables with the first item moved, a second click must find no target.
+    const to = Number(moveTarget);
+    moveTarget = '';
+    void moveWaypointToMission(idx, to);
   }
 </script>
 
