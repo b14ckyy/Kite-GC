@@ -21,8 +21,8 @@ pub struct HomeFix {
     pub alt: f64,
 }
 
-/// `MSP_WP #0` reply to INAV's home. Raw-parsed: its action byte is no nav action (not `decode_wp`);
-/// lat == lon == 0 or a short reply = no home.
+/// `MSP_WP #0` reply to INAV's home (deg·1e7, alt cm). INAV zeroes lat / lon without a home, so
+/// lat == lon == 0 or a short reply = none.
 pub fn parse_home(p: &[u8]) -> Option<HomeFix> {
     if p.len() < 14 {
         return None;

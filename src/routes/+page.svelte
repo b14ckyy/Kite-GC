@@ -706,8 +706,8 @@
     applyTrackRestore();
   });
 
-  // INAV pushes no home: not after an arm edge that was never seen, not when it is reset in flight. While
-  // armed on an MSP link (direct or over MAVLink) it is read again, faster as long as there is none.
+  // INAV pushes no home: an arm edge Kite never saw (reload, connect while armed) or a reset in flight would
+  // leave it stale. Armed on an MSP link, MSP_WP 0 is read every 3 s without an FC home, every 10 s with one.
   const INAV_HOME_MISSING_MS = 3000;
   const INAV_HOME_REFRESH_MS = 10000;
   let inavHomeBusy = false;
@@ -716,21 +716,25 @@
     if (inavHomeBusy || !linkHasMsp(get(connection))) return;
     const known = get(homePosition);
     const every = known.set && known.source === 'fc' ? INAV_HOME_REFRESH_MS : INAV_HOME_MISSING_MS;
-    if (Date.now() - inavHomeLastMs < every) return;
+    if (inavHomeLastMs && performance.now() - inavHomeLastMs < every) return;
     inavHomeBusy = true;
+    const vid = get(activeVehicleId);
     void invoke<{ lat: number; lon: number; alt: number } | null>('inav_home_query')
       .then((home) => {
-        if (!home || !linkHasMsp(get(connection))) return;
+        if (!home) return;
+        if (vid) setVehicleHome(vid, home.lat, home.lon, home.alt);
+        if (get(activeVehicleId) !== vid || !linkHasMsp(get(connection))) return;
         const h = get(homePosition);
         // Same dead band as the `home-position` listener: a store write rebuilds the mission overlays.
         const unchanged = h.set && h.source === 'fc'
           && Math.abs(h.lat - home.lat) < 5e-6 && Math.abs(h.lon - home.lon) < 5e-6 && Math.abs(h.alt - home.alt) < 1;
         if (unchanged) return;
+        // The planning reference follows a first home only: INAV moves its home onto a safehome for an RTH.
+        if (!(h.set && h.source === 'fc')) launchPoint.set({ lat: home.lat, lng: home.lon });
         homePosition.set({ lat: home.lat, lon: home.lon, alt: home.alt, set: true, source: 'fc' });
-        launchPoint.set({ lat: home.lat, lng: home.lon });
       })
       .catch(() => {})
-      .finally(() => { inavHomeBusy = false; inavHomeLastMs = Date.now(); });
+      .finally(() => { inavHomeBusy = false; inavHomeLastMs = performance.now(); });
   }
 
   // Mirror the manual launch reference into the Home store so the Home widget points at the

@@ -29,8 +29,8 @@ use crate::transport::ble::{self as ble_backend, BleDeviceInfo};
 /// How long `disconnect` lets a running MSP transaction finish before it stops the scheduler.
 const DISCONNECT_TXN_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Home position pushed to the frontend (event `home-position`). Same shape/name regardless of
-/// protocol so MAVLink (HOME_POSITION) can emit it identically later.
+/// Home for the frontend in deg / deg / m AMSL: the `home-position` event and the `inav_home_query` reply.
+/// Same shape as the MAVLink handler's.
 #[derive(serde::Serialize, Clone)]
 pub struct HomeEvent {
     lat: f64,
@@ -797,6 +797,11 @@ fn probe_msp_tunnel(
             format!("{} {}", fc_info.fc_variant, fc_info.fc_version),
         );
         return TunnelProbe::NoTunnel;
+    }
+    // INAV answers the MAVLink home request only with a home, and that one-shot can be lost.
+    if let Some(fix) = handshake.home {
+        crate::link_status::on_home(fix.lat, fix.lon);
+        let _ = app_handle.emit("home-position", HomeEvent { lat: fix.lat, lon: fix.lon, alt: fix.alt });
     }
     if let Some(f) = fc_info.features.as_mut() {
         f.msp_tunnel = true;
