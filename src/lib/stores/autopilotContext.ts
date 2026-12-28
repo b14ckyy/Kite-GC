@@ -5,7 +5,7 @@ import { writable, derived, get, type Readable } from 'svelte/store';
 import { connection } from './connection';
 import { settings } from './settings';
 import {
-  mission, missionResetMemory, resetMultiMission, getTotalWpCount,
+  mission, missionWipe, getTotalWpCount,
   selectedWpIndex, MAX_WAYPOINTS_TOTAL,
 } from './mission';
 import { arduMission, arduMissionClear, arduSelectedWpIndex } from './missionArdupilot';
@@ -98,9 +98,7 @@ function _applySwitch(system: AutopilotSystem): void {
 
 function _clearSourceMission(from: AutopilotSystem): void {
   if (from === 'inav') {
-    missionResetMemory();
-    resetMultiMission();
-    selectedWpIndex.set(-1);
+    void missionWipe().catch((e) => console.warn('[mission] backend clear at the system switch failed', e));
   } else {
     arduMissionClear();
     arduSelectedWpIndex.set(-1);
