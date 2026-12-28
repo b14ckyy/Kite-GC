@@ -51,6 +51,7 @@
   let initSpeedCms = NaN;
   let initHoldS = NaN;
   let busy = $state(false);
+  let aglLocked = $state(false);
   let loadedKey = '';
 
   /** Common raw value across a list, or NaN if they differ / empty. */
@@ -59,6 +60,7 @@
   }
 
   function load() {
+    aglLocked = false;
     initAltCm = commonRaw(altWps.map((x) => x.wp.altitude));
     altM = Number.isNaN(initAltCm) ? NaN : initAltCm / 100;
     relM = 0;
@@ -128,11 +130,26 @@
     ua[b] = ua[b] === 'keep' ? 'on' : ua[b] === 'on' ? 'off' : 'keep';
   }
 
-  // ── Alt-mode toggle: convert ALL selected to one mode (unifies if mixed) ──
+  // One undo step for the whole selection; nothing is written while one waypoint cannot leave AGL.
+  /** The selection in `target`. 'locked': an AGL waypoint has no ground; 'start': only the start's ground is missing. */
+  async function altModeEdits(target: number): Promise<{ i: number; wp: Waypoint }[] | 'locked' | 'start'> {
+    const edits: { i: number; wp: Waypoint }[] = [];
+    for (const { i, wp } of altWps) {
+      const from = wpMode(wp);
+      const conv = from === target ? wp.altitude : await convertAltCm(wp, from, target);
+      // Without a position (a closing fly-by-home) the ground is home's: AGL leaves with its number.
+      if (conv == null && from === ALT_MODE_AGL && (wp.lat !== 0 || wp.lon !== 0)) {
+        return (await hasTerrain(wp)) ? 'start' : 'locked';
+      }
+      // Between REL and AMSL the number is kept without a ground reference: the operator sets the value.
+      edits.push({ i, wp: { ...wp, alt_mode: target, altitude: conv ?? wp.altitude } });
+    }
+    return edits;
+  }
+
   async function cycleAltMode() {
     if (busy || altWps.length === 0) return;
     busy = true;
-    beginUndoGroup(); // batch alt-mode change = one undo step
     try {
       let target = ((altModeCommon ?? ALT_MODE_REL) + 1) % 3;
       // AGL only where every selected waypoint has terrain data; else the cycle goes on to REL.
@@ -141,15 +158,18 @@
           if (!(await hasTerrain(wp))) { target = ALT_MODE_REL; break; }
         }
       }
-      for (const { i, wp } of altWps) {
-        const from = wpMode(wp);
-        // Without a ground reference the number is kept: the operator sets the value.
-        const altitude = from === target ? wp.altitude : (await convertAltCm(wp, from, target)) ?? wp.altitude;
-        await missionUpdateWp(i, { ...wp, alt_mode: target, altitude });
+      let edits = await altModeEdits(target);
+      // Only the ground at the start is missing: AMSL needs the waypoints' ground alone.
+      if (edits === 'start' && target === ALT_MODE_REL && altWps.every((x) => wpMode(x.wp) === ALT_MODE_AGL)) edits = await altModeEdits(ALT_MODE_AMSL);
+      if (typeof edits === 'string') { aglLocked = true; return; }
+      beginUndoGroup();
+      try {
+        for (const e of edits) await missionUpdateWp(e.i, e.wp);
+      } finally {
+        endUndoGroup();
       }
       load();
     } finally {
-      endUndoGroup();
       busy = false;
     }
   }
@@ -239,7 +259,9 @@
           {altModeMixed ? '---' : MODE_LABEL[altModeCommon ?? 0]}
         </button>
       </div>
-      {#if altModeMixed}
+      {#if aglLocked}
+        <div class="bp-warn">{$t('missionLayer.aglLocked')}</div>
+      {:else if altModeMixed}
         <div class="bp-warn">{$t('batch.mixedAltWarn')}</div>
       {/if}
       <div class="bp-row">
