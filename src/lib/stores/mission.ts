@@ -16,7 +16,7 @@ import {
   WpAction, WP_FLAG_NORMAL, WP_FLAG_LAST, WP_FLAG_FBH, hasLocation, isModifier, toDeg, hashWaypoints,
   type Waypoint, type MissionInfo, type Mission,
 } from '$lib/helpers/inavMissionTypes';
-import { moveInavGroup } from '$lib/helpers/missionGeometry';
+import { moveInavGroup, translateInavWaypoints } from '$lib/helpers/missionGeometry';
 import { createWpSelection } from '$lib/helpers/missionSelection';
 import { createUndoHistory } from '$lib/helpers/missionUndo';
 import { createProvenance, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
@@ -78,6 +78,11 @@ export function clearWpSelection(): void {
 /** Every item of the open tab. */
 export function selectAllWps(): void {
   selection.set(get(mission).waypoints.map((_, i) => i));
+}
+
+/** Box select on the map. */
+export function setWpSelection(indices: Iterable<number>): void {
+  selection.set(indices);
 }
 
 /** Batch-remove all selected waypoints (descending so indices stay valid). */
@@ -591,6 +596,17 @@ export async function missionMoveGroup(fromIdx: number, toIdx: number, after: bo
   selectWpSingle(moved.newIdx);
   if (temp) tempEditWp.set(moved.newIdx); // a view-mode edit follows its waypoint
   return true;
+}
+
+/** A group drag of the open tab: one undo step, one write (`translateInavWaypoints`). The start point stays,
+ *  as on a single drag. */
+export async function missionTranslateWps(indices: ReadonlySet<number>, dLat1e7: number, dLon1e7: number): Promise<void> {
+  if (indices.size === 0 || (dLat1e7 === 0 && dLon1e7 === 0)) return;
+  const wps = get(mission).waypoints;
+  const moved = translateInavWaypoints(wps, indices, dLat1e7, dLon1e7);
+  if (moved.every((w, i) => w.lat === wps[i].lat && w.lon === wps[i].lon)) return;
+  pushUndo();
+  await missionSetWaypoints(moved);
 }
 
 /** A jump names its target by list position, which means nothing in another mission: it goes to WP 1. */

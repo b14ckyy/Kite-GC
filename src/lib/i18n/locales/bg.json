@@ -2275,6 +2275,7 @@
     "moveDown": "Премести се надолу",
     "removeWp": "Премахни WP",
     "jumpLineTooltip": "Скок → WP{target} {label}",
+    "jumpTagLineTooltip": "Скок → Tag {tag} {label}",
     "rthLineTooltip": "RTH",
     "lat": "Lat",
     "lon": "Lon"

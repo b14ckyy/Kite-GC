@@ -1752,7 +1752,6 @@
     "clearConfirmMsg": "Alle Wegpunkte dieser Mission entfernen? Kann mit Strg+Z rückgängig gemacht werden.",
     "clearConfirmYes": "Löschen",
     "selectAllHint": "Strg+A wählt alle Wegpunkte aus; einen ausgewählten Marker ziehen, um alle zu verschieben. Strg+Ziehen auf der Karte zieht einen Auswahlrahmen auf.",
-    "selectAllListHint": "Strg+A wählt alle Wegpunkte aus.",
     "transferLocked": "Gesperrt, solange eine Missionsübertragung läuft",
     "summaryCount": "{count} WPs",
     "summaryCountMax": "{count}/{max} WPs",
@@ -2428,6 +2427,7 @@
     "moveDown": "Nach unten",
     "removeWp": "WP entfernen",
     "jumpLineTooltip": "Sprung → WP{target} {label}",
+    "jumpTagLineTooltip": "Sprung → Tag {tag} {label}",
     "rthLineTooltip": "RTH",
     "lat": "Lat",
     "lon": "Lon"

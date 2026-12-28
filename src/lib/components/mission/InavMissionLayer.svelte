@@ -11,7 +11,7 @@
   import {
     mission, selectedWpIndex, selectedWpIndices,
     selectWpSingle, toggleWpSelection, clearWpSelection, editMode, showMission, replayActive, launchPoint,
-    missionAddWp, missionUpdateWp, missionInsertWp,
+    missionAddWp, missionUpdateWp, missionInsertWp, missionTranslateWps,
     getTotalWpCount, MAX_WAYPOINTS_TOTAL,
     type Waypoint, type Mission, type LaunchPoint, WpAction, hasLocation, isModifier, toDeg, fromDeg, altFromM,
     WP_ACTION_KEYS,
@@ -22,10 +22,10 @@
   import { iconForWp, fbhDivIcon } from '$lib/helpers/missionIcons';
   import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
   import {
-    paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, jumpConnector, nearestLeg, startConnector,
+    paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, markerDrag, jumpConnector, nearestLeg, startConnector,
     panToEditorTarget, launchMarker, batchPopupSync, type LayerSelection,
   } from '$lib/helpers/missionLayerShared';
-  import { isFlyByHome, jumpTargetDisplayNum, inavEditorOwner } from '$lib/helpers/missionGeometry';
+  import { isFlyByHome, hasOwnPosition, jumpTargetDisplayNum, inavEditorOwner } from '$lib/helpers/missionGeometry';
   import { transferRunning } from '$lib/stores/missionTransfer';
   import { activeWpNumber } from '$lib/stores/navStatus';
   import { wrapLng } from '$lib/utils/geo';
@@ -128,6 +128,8 @@
   // svelte-ignore state_referenced_locally
   const missionGroup = L.layerGroup().addTo(map);
   let wpMarkers: L.Marker[] = [];
+  /** By list index, for the live part of a group drag. */
+  const locatedMarkers = new Map<number, L.Marker>();
   let flightPath: L.Polyline | undefined;
   let modifierLines: L.Polyline[] = [];
   let paramLabels: L.Marker[] = [];
@@ -222,6 +224,7 @@
     missionGroup.clearLayers();
     wpMarkers = []; modifierLines = []; paramLabels = [];
     markersByWpNumber.clear();
+    locatedMarkers.clear();
 
     if (!keepPopup) closeEditorPopup(map, popupState);
     // In replay the mission follows the "Show Mission" toggle; in planning/live
@@ -280,11 +283,16 @@
         }).addTo(missionGroup);
         markersByWpNumber.set(wp.number, [...(markersByWpNumber.get(wp.number) ?? []), marker]);
 
+        // A marker at 0°/0° does not move with a group: the translation leaves it there.
+        if (hasOwnPosition(wp)) locatedMarkers.set(i, marker);
+
         onMarkerClick(marker, editing, i, selection);
         if (editing && !locked) {
-          marker.on('dragend', () => {
-            const pos = marker.getLatLng();
-            missionUpdateWp(i, { ...wp, lat: fromDeg(pos.lat), lon: fromDeg(wrapLng(pos.lng)) });
+          markerDrag(marker, i, {
+            selection: () => get(selectedWpIndices),
+            markerFor: (j) => locatedMarkers.get(j),
+            group: missionTranslateWps,
+            single: (pos) => missionUpdateWp(i, { ...wp, lat: fromDeg(pos.lat), lon: fromDeg(wrapLng(pos.lng)) }),
           });
         }
 
@@ -322,10 +330,8 @@
         if (!editing) {
           // Hover (view mode): list every parameter — shared with the panel footer so they never drift.
           const detail = inavWpDetailLines(wp, $t, iface(), m.waypoints);
-          const mods = getModifiersForWp(m.waypoints, i);
-          let tip = wpTooltipHtml(`WP${dn} ${$t(WP_ACTION_KEYS[wp.action])}`, detail);
-          for (const mod of mods) tip += `<br>${$t(WP_ACTION_KEYS[mod.wp.action])}`;
-          bindWpTooltip(marker, tip);
+          const modNames = modifiers.map((mod) => $t(WP_ACTION_KEYS[mod.wp.action]));
+          bindWpTooltip(marker, wpTooltipHtml(`WP${dn} ${$t(WP_ACTION_KEYS[wp.action])}`, detail, modNames));
         }
         wpMarkers.push(marker);
       }
@@ -377,14 +383,15 @@
         cur.pts.push(fpPositions[s]);
       }
 
-      const insertHandler = (e: L.LeafletMouseEvent) => {
+      const insertHandler = async (e: L.LeafletMouseEvent) => {
         L.DomEvent.stopPropagation(e);
         const clickLatLng = e.latlng;
         const leg = nearestLeg(fpPositions, clickLatLng, (s) => fpGreyed[s] || fpGreyed[s + 1] || fpBreakAfter.has(s));
         const bestInsertIdx = leg >= 0 ? fpIndices[leg + 1] : fpIndices.length;
         if (getTotalWpCount() < MAX_WAYPOINTS) {
-          if (currentSelSet.size > 1) clearWpSelection(); // its indices would name other waypoints after the insert
-          missionInsertWp(bestInsertIdx, WpAction.Waypoint, fromDeg(clickLatLng.lat), fromDeg(wrapLng(clickLatLng.lng)), altFromM(get(settings).defaultWpAltitudeM));
+          clearWpSelection(); // its indices would name other waypoints after the insert
+          await missionInsertWp(bestInsertIdx, WpAction.Waypoint, fromDeg(clickLatLng.lat), fromDeg(wrapLng(clickLatLng.lng)), altFromM(get(settings).defaultWpAltitudeM));
+          selectWpSingle(bestInsertIdx); // opens its editor
         }
       };
 

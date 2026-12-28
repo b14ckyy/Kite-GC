@@ -2275,6 +2275,7 @@
     "moveDown": "Posunúť dole",
     "removeWp": "Odstrániť WP",
     "jumpLineTooltip": "Skok → WP{target} {label}",
+    "jumpTagLineTooltip": "Skok → Tag {tag} {label}",
     "rthLineTooltip": "RTH",
     "lat": "Šír.",
     "lon": "Dĺž."

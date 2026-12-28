@@ -20,8 +20,9 @@ export function paramLabel(latLng: L.LatLng, lines: string[]): L.Marker {
   });
 }
 
-export function wpTooltipHtml(head: string, detail: WpDetailLine[]): string {
-  const lines = detail.map((l) => `${l.label}: ${l.value}`).join('<br>');
+/** `modifiers`: one line each, after the detail lines. */
+export function wpTooltipHtml(head: string, detail: WpDetailLine[], modifiers: string[] = []): string {
+  const lines = [...detail.map((l) => `${l.label}: ${l.value}`), ...modifiers].join('<br>');
   return `<b>${head}</b>${lines ? '<br>' + lines : ''}`;
 }
 
@@ -44,6 +45,46 @@ export function onMarkerClick(marker: L.Marker, editing: boolean, idx: number, s
     if (editing) sel.toggle(idx);
     else if (sel.primary() === idx) sel.clear();
     else { sel.single(idx); const p = marker.getLatLng(); focusWaypointOnMap(p.lat, p.lng, 'marker'); }
+  });
+}
+
+/** Dragging a member of a multi-selection (`selection()` at drag start, null: none) moves the other selected
+ *  markers live and ends in `group` with the delta in 1e7 degrees, one store write; any other drag in `single`. */
+export function markerDrag(marker: L.Marker, idx: number, o: {
+  selection: () => ReadonlySet<number> | null;
+  markerFor: (j: number) => L.Marker | undefined;
+  group: (indices: ReadonlySet<number>, dLat1e7: number, dLon1e7: number) => void;
+  single: (pos: L.LatLng) => void;
+}): void {
+  let sel: ReadonlySet<number> | null = null;
+  let selfStart: L.LatLng | null = null;
+  const others = new Map<number, L.LatLng>();
+  marker.on('dragstart', () => {
+    const s = o.selection();
+    sel = s && s.has(idx) && s.size > 1 ? new Set(s) : null;
+    selfStart = sel ? marker.getLatLng() : null;
+    others.clear();
+    for (const j of sel ?? []) {
+      const m = j === idx ? undefined : o.markerFor(j);
+      if (m) others.set(j, m.getLatLng());
+    }
+  });
+  marker.on('drag', () => {
+    if (!sel || !selfStart) return;
+    const p = marker.getLatLng();
+    const dLat = p.lat - selfStart.lat;
+    const dLng = p.lng - selfStart.lng;
+    for (const [j, s] of others) o.markerFor(j)?.setLatLng([s.lat + dLat, s.lng + dLng]);
+  });
+  marker.on('dragend', () => {
+    const pos = marker.getLatLng();
+    if (sel && selfStart) {
+      o.group(sel, Math.round((pos.lat - selfStart.lat) * 1e7), Math.round((pos.lng - selfStart.lng) * 1e7));
+    } else {
+      o.single(pos);
+    }
+    sel = null;
+    selfStart = null;
   });
 }
 

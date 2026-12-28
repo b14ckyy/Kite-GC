@@ -424,7 +424,7 @@
   focusRow={(i) => focusRowOnMap(i)}
   onclear={handleClear}
   empty={currentMission.waypoints.length === 0}
-  hint={$t('mission.selectAllListHint')}
+  hint={$t('mission.selectAllHint')}
   safehomeButton={showSafehomeBtn} safehomeView
   {detail} {transfer}
   libraryDisabled={$totalWpCount === 0} onsavelibrary={handleSaveToLibrary}

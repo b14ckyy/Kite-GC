@@ -35,7 +35,7 @@
   import { arduWpDetailLines, arduAltShort } from '$lib/helpers/missionWpDetails';
   import { newPopupState, renderEditorView, moveEditorPopup, closeEditorPopup, deferWhileStepping } from '$lib/helpers/missionEditorPopup.svelte';
   import {
-    paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, jumpConnector, nearestLeg, startConnector,
+    paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, markerDrag, jumpConnector, nearestLeg, startConnector,
     panToEditorTarget, launchMarker, batchPopupSync, type LayerSelection,
   } from '$lib/helpers/missionLayerShared';
   import { iconForArduWp, arduTakeoffStandInSpec } from '$lib/helpers/missionIconsArdupilot';
@@ -219,6 +219,7 @@
   function renderMission(wps: ArduWaypoint[], selIdx: number, editing: boolean, home: HomePosition, vehicle: VehicleClass, activeWp: number, anchor: ArduTakeoffAnchor | null) {
     const groups = groupArduMission(wps);
     const selGroup = groups.find(g => g.anchorIdx === selIdx || g.modifiers.some(m => m.idx === selIdx)) ?? null;
+    const modsByAnchor = new Map(groups.filter((g) => g.anchor).map((g) => [g.anchorIdx, g.modifiers]));
 
     missionGroup.clearLayers(); // markers/lines only — the editor popup is a separate map layer
     markersByIdx.clear();
@@ -293,48 +294,19 @@
 
         onMarkerClick(marker, editing, i, selection);
         if (draggable) {
-          // A drag of a multi-selected marker moves the whole selection in one undo step (Ctrl+A, then drag =
-          // the whole mission).
-          let groupStart: Map<number, L.LatLng> | null = null;
-          let selfStart: L.LatLng | null = null;
-          marker.on('dragstart', () => {
-            draggedMarker = marker;
-            const sel = get(arduSelectedWpIndices);
-            if (editing && sel.has(i) && sel.size > 1) {
-              selfStart = marker.getLatLng();
-              groupStart = new Map();
-              for (const j of sel) {
-                if (j === i) continue;
-                const m = markersByIdx.get(j);
-                if (m) groupStart.set(j, m.getLatLng());
-              }
-            } else {
-              groupStart = null;
-              selfStart = null;
-            }
-          });
-          marker.on('drag', () => {
-            if (!groupStart || !selfStart) return;
-            const p = marker.getLatLng();
-            const dLat = p.lat - selfStart.lat;
-            const dLng = p.lng - selfStart.lng;
-            for (const [j, s] of groupStart) markersByIdx.get(j)?.setLatLng([s.lat + dLat, s.lng + dLng]);
-          });
-          marker.on('dragend', () => {
-            draggedMarker = null;
-            const pos = marker.getLatLng();
-            if (groupStart && selfStart) {
-              const dLat = Math.round((pos.lat - selfStart.lat) * 1e7);
-              const dLon = Math.round((pos.lng - selfStart.lng) * 1e7);
-              arduTranslateWps(new Set(get(arduSelectedWpIndices)), dLat, dLon);
-              groupStart = null;
-              selfStart = null;
-              return;
-            }
-            // ArduPilot does not fly to it: the drag moves the start point, the mission stays as it is.
-            if (startPoint) { arduLaunchPoint.set({ lat: pos.lat, lon: wrapLng(pos.lng) }); return; }
-            const cur = get(arduMission)[i];
-            if (cur) arduUpdateWp(i, { ...cur, lat: Math.round(pos.lat * 1e7), lon: Math.round(wrapLng(pos.lng) * 1e7) });
+          // Registered before `markerDrag`: `draggedMarker` is clear when its store write runs.
+          marker.on('dragstart', () => { draggedMarker = marker; });
+          marker.on('dragend', () => { draggedMarker = null; });
+          markerDrag(marker, i, {
+            selection: () => (editing ? get(arduSelectedWpIndices) : null),
+            markerFor: (j) => markersByIdx.get(j),
+            group: arduTranslateWps,
+            single: (pos) => {
+              // ArduPilot does not fly to it: the drag moves the start point, the mission stays as it is.
+              if (startPoint) { arduLaunchPoint.set({ lat: pos.lat, lon: wrapLng(pos.lng) }); return; }
+              const cur = get(arduMission)[i];
+              if (cur) arduUpdateWp(i, { ...cur, lat: Math.round(pos.lat * 1e7), lon: Math.round(wrapLng(pos.lng) * 1e7) });
+            },
           });
         }
 
@@ -351,15 +323,17 @@
           if (anchored(i)) anchorBound.markers.push(ring);
         }
 
+        const modNames = (modsByAnchor.get(i) ?? []).map((m) => cmdName(m.wp.command));
         if (!editing) {
           // Hover (view mode): list every parameter — shared with the panel footer so they never drift.
           const detail = arduWpDetailLines(wp, $t, firmware, vehicle, units);
-          bindWpTooltip(marker, wpTooltipHtml(`WP${displayNum} ${cmdName(wp.command)}`, detail));
+          bindWpTooltip(marker, wpTooltipHtml(`WP${displayNum} ${cmdName(wp.command)}`, detail, modNames));
         }
 
         // Not on the selected WP: its editor popup shows the same values.
         if (editing && hasLoc && i !== selIdx) {
-          const label = paramLabel(latLng, arduParamLabelLines(wp, vehicle)).addTo(missionGroup);
+          const lines = [...arduParamLabelLines(wp, vehicle), ...modNames.map((n) => `⮐ ${n}`)];
+          const label = paramLabel(latLng, lines).addTo(missionGroup);
           if (anchored(i)) anchorBound.markers.push(label);
         }
       }
@@ -375,8 +349,8 @@
         if (src && dst) {
           const repeat = wp.param2 < 0 ? '∞' : wp.param2;
           const label = wp.command === CMD.DO_JUMP
-            ? `Jump → WP${wp.param1} ×${repeat}`
-            : `Jump → Tag ${wp.param1} ×${repeat}`;
+            ? $t('missionLayer.jumpLineTooltip', { values: { target: wp.param1, label: `×${repeat}` } })
+            : $t('missionLayer.jumpTagLineTooltip', { values: { tag: wp.param1, label: `×${repeat}` } });
           const stack = jumpBadgesBySource.get(prevLocIdx) ?? 0;
           const { line: jumpLine, badge } = jumpConnector(missionGroup, src, dst, label, repeat, stack);
           if (anchored(prevLocIdx) || anchored(targetLocIdx)) {

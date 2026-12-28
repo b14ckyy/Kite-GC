@@ -2275,6 +2275,7 @@
     "moveDown": "Descendre",
     "removeWp": "Retirer le WP",
     "jumpLineTooltip": "Saut → WP{target} {label}",
+    "jumpTagLineTooltip": "Saut → Tag {tag} {label}",
     "rthLineTooltip": "RTH",
     "lat": "Lat",
     "lon": "Lon"

@@ -2275,6 +2275,7 @@
     "moveDown": "下移",
     "removeWp": "移除航点",
     "jumpLineTooltip": "跳转 → WP{target} {label}",
+    "jumpTagLineTooltip": "跳转 → Tag {tag} {label}",
     "rthLineTooltip": "RTH",
     "lat": "纬度",
     "lon": "经度"

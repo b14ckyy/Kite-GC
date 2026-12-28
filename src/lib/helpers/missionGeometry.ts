@@ -6,6 +6,7 @@
 // Keeping these in one place avoids divergent copies between the renderers.
 
 import { WpAction, hasLocation, isModifier, WP_FLAG_FBH, type Waypoint } from '$lib/helpers/inavMissionTypes';
+import { wrapLng } from '$lib/utils/geo';
 
 /** Waypoint actions that INAV allows the Fly-by-Home flag on (since INAV 4.0). */
 export const FBH_ACTIONS: WpAction[] = [WpAction.Waypoint, WpAction.PosholdTime, WpAction.Land];
@@ -16,6 +17,19 @@ export const FBH_ACTIONS: WpAction[] = [WpAction.Waypoint, WpAction.PosholdTime,
  *  actions INAV supports FBH on. */
 export function isFlyByHome(wp: Waypoint): boolean {
   return FBH_ACTIONS.includes(wp.action) && (wp.flag === WP_FLAG_FBH || (wp.lat === 0 && wp.lon === 0));
+}
+
+/** A marker at its own coordinate: no modifier, no fly-by-home (drawn on its home leg), nothing at 0/0. */
+export function hasOwnPosition(wp: Waypoint): boolean {
+  return hasLocation(wp.action) && !isFlyByHome(wp) && !(wp.lat === 0 && wp.lon === 0);
+}
+
+/** Moves the waypoints among `only` that have an own position by a 1e7-degree delta; the rest are copied. */
+export function translateInavWaypoints(wps: readonly Waypoint[], only: ReadonlySet<number>, dLat1e7: number, dLon1e7: number): Waypoint[] {
+  return wps.map((w, i) => {
+    if (!only.has(i) || !hasOwnPosition(w)) return { ...w };
+    return { ...w, lat: w.lat + dLat1e7, lon: Math.round(wrapLng((w.lon + dLon1e7) / 1e7) * 1e7) };
+  });
 }
 
 /** Map waypoint index → displayed WP number (modifiers don't get a number). */
