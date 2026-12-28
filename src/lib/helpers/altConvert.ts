@@ -6,7 +6,7 @@
 
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { toDeg, ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL, type Waypoint } from '$lib/stores/mission';
+import { toDeg, fliesOverHome, ALT_MODE_REL, ALT_MODE_AMSL, ALT_MODE_AGL, type Waypoint } from '$lib/stores/mission';
 import { startReference } from '$lib/stores/startPoint';
 import type { ArduWaypoint } from './arduMissionTypes';
 import { arduAltMode, refAltMode, type ArduAltRef } from './arduAltRef';
@@ -24,6 +24,8 @@ async function terrainElev(lat: number, lon: number): Promise<number | null> {
 
 /** Whether the ground elevation under the waypoint is known — the condition for an AGL altitude. */
 export async function hasTerrain(wp: Waypoint): Promise<boolean> {
+  // Over home an AGL altitude is a height above home: no ground is read for it.
+  if (fliesOverHome(wp)) return true;
   return (await terrainElev(toDeg(wp.lat), toDeg(wp.lon))) != null;
 }
 
@@ -36,6 +38,11 @@ export async function nextAltMode(wp: Waypoint, cur: number): Promise<number> {
 }
 
 export async function convertAltCm(wp: Waypoint, fromMode: number, toMode: number): Promise<number | null> {
+  // Flown over home, AGL is REL (what the upload sends), not the ground at the stored position.
+  if (fliesOverHome(wp)) {
+    if (fromMode === ALT_MODE_AGL) fromMode = ALT_MODE_REL;
+    if (toMode === ALT_MODE_AGL) toMode = ALT_MODE_REL;
+  }
   if (fromMode === toMode) return wp.altitude;
   const m = await convertM(wp.altitude / 100, fromMode, toMode, { lat: toDeg(wp.lat), lon: toDeg(wp.lon) });
   return m == null ? null : Math.round(m * 100);
