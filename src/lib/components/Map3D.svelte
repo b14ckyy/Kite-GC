@@ -549,20 +549,33 @@
   let obstacle3dGen = 0;           // bumped per rebuild so an in-flight terrain sample can't apply a stale set
   let aeroRefGround: { lat: number; lon: number } | undefined; // cull centre of the last build
 
-  /** Centre of the aero range windows: the aircraft while the camera is locked to it (a turn around it must
-   *  not move the window), else the ground point the camera looks at. */
+  /** Centre of the aero range windows: the aircraft while the camera is locked to it, else the ground point
+   *  under the camera, which a turn in place does not move. */
   function aeroCullCentre(): { lat: number; lon: number } | null {
-    if (aeroCullLocked()) return { lat: pToLat, lon: pToLon };
-    const f = getCamFocus();
-    return f ? { lat: f.lat, lon: f.lon } : null;
+    return aeroCullLocked() ? { lat: pToLat, lon: pToLon } : getCamSubpoint();
   }
   const aeroCullLocked = () => pHas && (cameraMode === 'follow' || cameraMode === 'orbit' || cameraMode === 'fpv');
-  /** Airspace range: fixed around the aircraft; a camera that roams grows it with its distance to the
-   *  ground point it looks at, so an overview from high up shows more than the 10 km around that point. */
+  /** Ground distance from the point under a roaming camera to the point it looks at (0: locked, or sky). */
+  function aeroLookAheadM(focus?: { lat: number; lon: number } | null): number {
+    if (aeroCullLocked()) return 0;
+    const c = getCamSubpoint(), f = focus === undefined ? getCamFocus() : focus;
+    return c && f ? haversineDistance(c.lat, c.lon, f.lat, f.lon) : 0;
+  }
+  let aeroLookAheadBuilt = 0; // look-ahead of the last obstacle / airfield build
+  /** A range setting stretched by the look-ahead, at most doubled: past one range of look-ahead the circle
+   *  around the looked-at point is only partly inside the window. */
+  function aeroReachM(baseM: number): number {
+    aeroLookAheadBuilt = aeroLookAheadM();
+    return baseM + Math.min(aeroLookAheadBuilt, baseM);
+  }
+  /** Airspace range: fixed around the aircraft; for a roaming camera it grows with the camera distance and
+   *  reaches past the looked-at point, capped. A look at the sky keeps the last range. */
   function airspaceRangeM(): number {
     if (aeroCullLocked()) return AIRSPACE_3D_LATERAL_M;
     const f = getCamFocus();
-    return f ? Math.min(AIRSPACE_3D_FREE_MAX_M, Math.max(AIRSPACE_3D_LATERAL_M, f.range * AIRSPACE_3D_FREE_PER_RANGE)) : AIRSPACE_3D_LATERAL_M;
+    if (!f) return airspaceRangeBuilt || AIRSPACE_3D_LATERAL_M;
+    const around = Math.max(AIRSPACE_3D_LATERAL_M, f.range * AIRSPACE_3D_FREE_PER_RANGE);
+    return Math.min(AIRSPACE_3D_FREE_MAX_M, around + aeroLookAheadM(f));
   }
   let airspaceRangeBuilt = 0; // range of the last airspace build
   let obstacleMoveTimer: ReturnType<typeof setTimeout> | undefined; // debounce camera-move rebuilds
@@ -1477,7 +1490,7 @@
     viewer.camera.moveEnd.addEventListener(() => {
       if (active && cameraMode === 'orbit' && orbitAirspaceHeld) dropOrbitViewIfMoved(orbitViewAt(orbitCenter));
     });
-    // The aero range windows follow the camera: re-cull (debounced) once the ground focus moves.
+    // The aero range windows follow the camera: re-cull (debounced) once their centre moves.
     viewer.camera.moveEnd.addEventListener(() => {
       if (!active || !airspaceEnabled || (!obstacleD3 && !airspaceD3 && !airportD3 && !rcD3)) return;
       if (obstacleMoveTimer) clearTimeout(obstacleMoveTimer);
@@ -1492,8 +1505,13 @@
           if (obstacleD3) updateObstacles3D();
           if (airspaceD3) updateAirspaces3D();
           if (airportD3 || rcD3) updateAirports3D();
-        } else if (airspaceD3 && Math.abs(range - airspaceRangeBuilt) > airspaceRangeBuilt * 0.2) {
-          updateAirspaces3D(); // zoomed without moving the focus
+          return;
+        }
+        // Centre in place, reach changed (zoom, tilt).
+        if (airspaceD3 && Math.abs(range - airspaceRangeBuilt) > airspaceRangeBuilt * 0.2) updateAirspaces3D();
+        if (Math.abs(aeroLookAheadM() - aeroLookAheadBuilt) > 500) {
+          if (obstacleD3) updateObstacles3D();
+          if (airportD3 || rcD3) updateAirports3D();
         }
       }, 400);
     });
@@ -1514,7 +1532,7 @@
       }
 
       if (!isValidGpsCoordinate(telem.lat, telem.lon)) return;
-      uavLatLon = { lat: telem.lat, lon: telem.lon }; // reference for nearest-N obstacle culling
+      uavLatLon = { lat: telem.lat, lon: telem.lon }; // reference of the airspace approach wall
 
       // While a replay log is shown, ignore live telemetry for the map — the replay track/marker owns it
       // (prevents the live UAV lingering over replay).
@@ -2649,23 +2667,18 @@
     let obstacles = get(aeroData).obstacles;
     if (obstacles.length === 0) { clear(); return; }
 
-    // Horizontal sight-line limit: render only obstacles within the configured range of the camera's
-    // ground point (falls back to UAV / radar reference when the camera looks at the sky). Keeps the
-    // scene to nearby hazards and bounds the terrain-sampling cost.
-    const camGround = aeroCullCentre();
-    const ref = (camGround ? { lat: camGround.lat, lon: camGround.lon } : null) ?? radarReference ?? uavLatLon;
-    aeroRefGround = ref ?? undefined;
-    if (ref) {
-      const maxM = air.obstacleDistanceKm * 1000;
-      obstacles = obstacles
-        .map((p) => ({ p, d: haversineDistance(ref.lat, ref.lon, p.lat, p.lon) }))
-        .filter((x) => x.d <= maxM)
-        .sort((a, b) => a.d - b.d)
-        .slice(0, OBSTACLE_3D_MAX)
-        .map((x) => x.p);
-    } else if (obstacles.length > OBSTACLE_3D_MAX) {
-      obstacles = obstacles.slice(0, OBSTACLE_3D_MAX); // no reference yet → just cap
-    }
+    // Horizontal sight-line limit: only obstacles within reach of the cull centre. Keeps the scene to
+    // nearby hazards and bounds the terrain-sampling cost.
+    const ref = aeroCullCentre();
+    if (!ref) return;
+    aeroRefGround = ref;
+    const maxM = aeroReachM(air.obstacleDistanceKm * 1000);
+    obstacles = obstacles
+      .map((p) => ({ p, d: haversineDistance(ref.lat, ref.lon, p.lat, p.lon) }))
+      .filter((x) => x.d <= maxM)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, OBSTACLE_3D_MAX)
+      .map((x) => x.p);
     if (obstacles.length === 0) { clear(); return; }
 
     // Sample the real terrain height (above the ellipsoid) at every obstacle in one batched call.
@@ -2785,9 +2798,9 @@
     return lim.datum === "gnd" ? groundEll + lim.valueM : lim.valueM + geoidOffset;
   }
 
-  /** Rebuild the airspace volumes relevant to the reference (camera ground, else UAV/GCS): reference inside
-   *  or within AIRSPACE_3D_LATERAL_M of the boundary, the nearest AIRSPACE_3D_MAX. FIR/UIR and unclassified
-   *  "free" airspace are skipped (huge / clutter). The selected airspace is drawn regardless, like in 2D. */
+  /** Rebuild the airspace volumes around the cull centre: those it is inside or within airspaceRangeM() of the
+   *  boundary, the nearest AIRSPACE_3D_MAX. FIR / UIR and unclassified skipped; the selected one is drawn
+   *  regardless, like in 2D. */
   async function updateAirspaces3D() {
     if (!viewer) return;
     const gen = ++airspace3dGen;
@@ -2810,9 +2823,8 @@
     const selId = get(aeroSelected);
     const selected = selId != null ? all.find((a) => a.id === selId) : undefined;
 
-    const camGround = aeroCullCentre();
-    // Culling / which airspaces to show follows the camera ground focus...
-    const ref = (camGround ? { lat: camGround.lat, lon: camGround.lon } : null) ?? radarReference ?? uavLatLon;
+    // Culling / which airspaces to show follows the cull centre...
+    const ref = aeroCullCentre();
     // ...but the patterned "nearest wall" is relative to the UAV (or GCS), not the camera. No real reference →
     // no wall (never fall back to the camera — misleading walls); a fake position fed through a connected FC
     // arrives as telemetry and counts.
@@ -3225,13 +3237,12 @@
     const air = get(settings).airspace;
     if (!active || !air.enabled || (!air.layers.airports.d3 && !air.layers.rc.d3)) { clear(); return; }
 
-    const camGround = aeroCullCentre();
-    const ref = (camGround ? { lat: camGround.lat, lon: camGround.lon } : null) ?? radarReference ?? uavLatLon;
+    const ref = aeroCullCentre();
     if (ref) aeroRefGround = ref;
     const data = get(aeroData);
     let airports = [...(air.layers.airports.d3 ? data.airports : []), ...(air.layers.rc.d3 ? data.rcAirfields : [])];
     if (ref) {
-      const maxM = air.airfieldDistanceKm * 1000;
+      const maxM = aeroReachM(air.airfieldDistanceKm * 1000);
       airports = airports.filter((p) => haversineDistance(ref.lat, ref.lon, p.lat, p.lon) <= maxM);
     }
     if (airports.length === 0) { clear(); return; }
