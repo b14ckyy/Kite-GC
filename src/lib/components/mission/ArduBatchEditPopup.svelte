@@ -19,7 +19,7 @@
     CMD, cmdHasLocation, cmdIsTakeoff, cmdStandaloneCoordinate, cmdDefaultCoordParams, modifierCommandsByCategory,
   } from '$lib/helpers/arduCommandCatalog';
   import { ARDU_REF_LABEL, arduAltRef, takeoffAltFloor, takeoffMinM, withArduRef, type ArduAltRef } from '$lib/helpers/arduAltRef';
-  import { nextArduRefChecked } from '$lib/helpers/arduAglResolve';
+  import { arduHasGround, nextArduRefChecked } from '$lib/helpers/arduAglResolve';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
   import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduClimbOut } from '$lib/stores/startPoint';
@@ -81,7 +81,7 @@
   }
 
   // Converts every selected location WP to one reference, one undo step; a mixed selection goes to REL first.
-  // Without a ground reference the number is kept, except out of AGL: that switch is refused.
+  // Without a ground reference the number is kept; an AGL item without ground keeps AGL, TRN included.
   async function cycleFrame() {
     if (busy || locWps.length === 0) return;
     busy = true;
@@ -90,15 +90,25 @@
       const ctx = arduPosContext(get(autopilotSystem), wps, get(arduTakeoffAnchor), get(arduTakeoffFallback), get(arduClimbOut));
       const sel = locWps;
       // A take-off in the selection keeps the cycle to REL / AMSL; AGL only where every item has terrain data.
-      const target: ArduAltRef = frameMixed
+      for (const { i, wp } of sel) {
+        if (arduAltRef(wp) === 'agl' && !(await arduHasGround(wps, i, ctx))) { aglLocked = true; return; }
+      }
+      let target: ArduAltRef = frameMixed
         ? 'rel'
         : await nextArduRefChecked(wps, sel.map((x) => x.i), frameCommon ?? 'rel', firmware, ctx);
-      const edits: { i: number; wp: ArduWaypoint }[] = [];
-      for (const { i, wp } of sel) {
-        const conv = await convertArduAltM(wps, i, target, ctx);
-        if (conv == null && arduAltRef(wp) === 'agl') { aglLocked = true; return; }
-        edits.push({ i, wp: withArduRef(wp, target, takeoffAltFloor(wp, conv ?? wp.alt, units)) });
-      }
+      const plan = async (to: ArduAltRef) => {
+        const out: { i: number; wp: ArduWaypoint }[] = [];
+        for (const { i, wp } of sel) {
+          const conv = await convertArduAltM(wps, i, to, ctx);
+          if (conv == null && arduAltRef(wp) === 'agl') return null;
+          out.push({ i, wp: withArduRef(wp, to, takeoffAltFloor(wp, conv ?? wp.alt, units)) });
+        }
+        return out;
+      };
+      let edits = await plan(target);
+      // Only the start's ground is missing: AMSL needs the items' ground alone.
+      if (!edits && target === 'rel' && sel.every((x) => arduAltRef(x.wp) === 'agl')) { target = 'amsl'; edits = await plan(target); }
+      if (!edits) { aglLocked = true; return; }
       // An item changed while the elevations were read: the converted numbers are stale.
       const now = get(arduMission);
       if (sel.every(({ i, wp }) => now[i] === wp)) {

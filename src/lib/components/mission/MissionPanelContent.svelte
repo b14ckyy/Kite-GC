@@ -21,6 +21,7 @@
 
   export function setStatus(text: string, ok = false) {
     if (host.shows(content)) host.setStatus(text, ok);
+    else if (text) console.warn('[mission] status of a panel no longer shown:', text);
   }
   export function confirm(opts: DialogOptions): Promise<string | null> {
     return host.shows(content) ? host.saveUi.confirm(opts) : Promise.resolve(null);

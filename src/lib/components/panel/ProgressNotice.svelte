@@ -4,9 +4,9 @@
 -->
 
 <script lang="ts">
-  import { modalLayer } from '$lib/actions/modalLayer';
   // Progress notice (Dev-Docs active/UI_UNIFICATION.md): title, counter, bar. No buttons: the caller removes
   // it when the work is done. Declare it outside a PanelShell: a blurred ancestor traps `fixed`.
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { onMount } from 'svelte';
   import { escapeKey } from '$lib/actions/escapeKey';
   import ProgressBar from './ProgressBar.svelte';

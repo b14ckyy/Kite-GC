@@ -386,9 +386,14 @@
       if (cmdIsTakeoff(newCmd) && (ref === 'agl' || ref === 'trn')) {
         const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
         const relAlt = await convertArduAltM(wps, idx, 'rel', ctx);
-        // An AGL altitude without ground data keeps its reference, so the item cannot become a take-off.
-        if (relAlt == null && ref === 'agl') { (e.target as HTMLSelectElement).value = String(cur.command); return; }
-        next = withArduRef(next, 'rel', relAlt ?? cur.alt);
+        if (relAlt == null && ref === 'agl') {
+          // Without ground at the item it keeps AGL and cannot become a take-off; with it, AMSL needs no start ground.
+          const amsl = await convertArduAltM(wps, idx, 'amsl', ctx);
+          if (amsl == null) { (e.target as HTMLSelectElement).value = String(cur.command); return; }
+          next = withArduRef(next, 'amsl', amsl);
+        } else {
+          next = withArduRef(next, 'rel', relAlt ?? cur.alt);
+        }
         if (wp() !== cur) return;
       }
       arduUpdateWp(idx, { ...next, alt: takeoffAltFloor(next, next.alt, units) });
@@ -399,12 +404,14 @@
       arduUpdateWp(idx, { ...cur, alt: takeoffAltFloor(cur, fromDisplayKind(Number((e.target as HTMLInputElement).value), 'altitude', units), units) });
     });
 
-    // Keeps the height. Without a ground reference the number stays, except out of AGL: that switch is refused.
+    // Keeps the height. Without a ground reference the number stays; an AGL item without ground keeps AGL (TRN
+    // included: from there the number would leave unconverted), one whose start lacks it goes to AMSL.
     const refToggle = el.querySelector('button[data-field="frameToggle"]') as HTMLButtonElement | null;
     refToggle?.addEventListener('click', async () => {
       const wps = get(arduMission);
       const cur = wps[idx]; if (!cur) return;
       const ctx = arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
+      if (arduAltRef(cur) === 'agl' && !(await arduHasGround(wps, idx, ctx))) return;
       let ref = await nextArduRefChecked(wps, [idx], arduAltRef(cur), firmware, ctx);
       let conv = await convertArduAltM(wps, idx, ref, ctx);
       if (conv == null && arduAltRef(cur) === 'agl') {
