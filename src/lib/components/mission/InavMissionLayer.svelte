@@ -176,14 +176,30 @@
     markJumpErrors();
   });
 
-  /** The toggle says why AGL is missing from its cycle, and shows an AGL altitude that cannot be converted. */
+  /** The toggle says why AGL is missing from its cycle, or why an AGL altitude without ground stays AGL. */
   function flagAltToggle(btn: HTMLButtonElement | null, w: Waypoint) {
     if (!btn) return;
     void hasTerrain(w).then((ok) => {
       if (ok) return;
-      btn.title = $t('missionLayer.aglNoTerrain');
-      if ((w.alt_mode ?? 0) === ALT_MODE_AGL) btn.classList.add('wpe-toggle-warn');
+      // Without a position (a closing fly-by-home) the ground is home's: AGL leaves as REL with its number.
+      const agl = (w.alt_mode ?? 0) === ALT_MODE_AGL && (w.lat !== 0 || w.lon !== 0);
+      btn.title = $t(agl ? 'missionLayer.aglLocked' : 'missionLayer.aglNoTerrain');
+      if (agl) btn.classList.add('wpe-toggle-warn');
     });
+  }
+
+  /** The cycle step of one waypoint; null: an AGL altitude without ground data keeps its reference. */
+  async function altModeStep(w: Waypoint): Promise<{ alt_mode: number; altitude: number } | null> {
+    const cur = w.alt_mode ?? ((w.p3 & 1) ? 1 : 0);
+    const next = await nextAltMode(w, cur);
+    const conv = await convertAltCm(w, cur, next);
+    if (conv == null && cur === ALT_MODE_AGL && (w.lat !== 0 || w.lon !== 0)) {
+      // The ground at the start is missing, not the waypoint's: AMSL needs only the latter.
+      const amsl = await convertAltCm(w, cur, ALT_MODE_AMSL);
+      return amsl == null ? null : { alt_mode: ALT_MODE_AMSL, altitude: amsl };
+    }
+    // Between REL and AMSL the number is kept without a ground reference: the operator sets the value.
+    return { alt_mode: next, altitude: conv ?? w.altitude };
   }
 
   // svelte-ignore state_referenced_locally
@@ -479,13 +495,8 @@
 
     const altToggle = el.querySelector('button[data-field="altToggle"]') as HTMLButtonElement | null;
     altToggle?.addEventListener('click', async () => {
-      // REL → AMSL → AGL (only with terrain) → REL, keeping the physical height.
-      const w = live(idx, wp);
-      const cur = w.alt_mode ?? ((w.p3 & 1) ? 1 : 0);
-      const next = await nextAltMode(w, cur);
-      // Without a ground reference the number is kept: the conversion is a convenience, the operator sets the value.
-      const newAlt = (await convertAltCm(w, cur, next)) ?? w.altitude;
-      missionUpdateWp(idx, { ...live(idx, wp), alt_mode: next, altitude: newAlt });
+      const step = await altModeStep(live(idx, wp));
+      if (step) missionUpdateWp(idx, { ...live(idx, wp), ...step });
     });
     flagAltToggle(altToggle, wp);
 
@@ -537,7 +548,6 @@
       rmBtn?.addEventListener('click', () => { missionRemoveWp(mi); });
     }
 
-    // FBH child section wiring (sub-type / altitude / params / remove).
     if (fbhChild) {
       const fi = fbhChild.idx;
       const fwp = fbhChild.wp;
@@ -556,11 +566,8 @@
       });
       const fAltToggle = el.querySelector('button[data-field="fbh-altToggle"]') as HTMLButtonElement | null;
       fAltToggle?.addEventListener('click', async () => {
-        const w = live(fi, fwp);
-        const cur = w.alt_mode ?? ((w.p3 & 1) ? 1 : 0);
-        const next = await nextAltMode(w, cur);
-        const newAlt = (await convertAltCm(w, cur, next)) ?? w.altitude;
-        missionUpdateWp(fi, { ...live(fi, fwp), alt_mode: next, altitude: newAlt });
+        const step = await altModeStep(live(fi, fwp));
+        if (step) missionUpdateWp(fi, { ...live(fi, fwp), ...step });
       });
       flagAltToggle(fAltToggle, fwp);
       const fP1Input = el.querySelector('input[data-field="fbh-p1"]') as HTMLInputElement | null;

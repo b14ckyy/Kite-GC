@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Convert a waypoint's altitude (cm) between REL / AMSL / AGL using terrain + the launch point as the
-// home reference. null when a needed ground reference is missing; the callers keep the number.
+// home reference. null when a needed ground reference is missing.
 
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
