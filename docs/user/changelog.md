@@ -25,16 +25,16 @@ inside the box of the feature release they belong to, so the notes for one relea
       as its home reference while you plan offline, as on INAV; a `.waypoints` file carries it as its home line. [#462] [#467]
     - **AGL altitudes on ArduPilot and PX4** — a waypoint can be planned above ground on every flight stack now.
       Kite turns it into an absolute altitude from its terrain data at upload, as on INAV; ArduPilot keeps its own
-      terrain frame ("TRN") as a fourth choice. See [Altitudes](guides/missions.md#altitudes). [#PRNUM]
+      terrain frame ("TRN") as a fourth choice. See [Altitudes](guides/missions.md#altitudes). [#500]
     - **Clear FC mission** — a small red button next to **FC Upload** removes the mission the flight controller
-      holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. [#PRNUM]
+      holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. [#500]
 
     **Improved**
 
     - **INAV: move several waypoints at once** — Ctrl+drag on the 2D map draws a selection box, and dragging one
-      selected marker moves the whole selection, as on ArduPilot / PX4. A click on a leg opens the new waypoint's editor. [#PRNUM]
+      selected marker moves the whole selection, as on ArduPilot / PX4. A click on a leg opens the new waypoint's editor. [#500]
     - **The waypoint editor on the map stays put** — changing a waypoint's coordinates moves the map under the
-      editor instead of the editor across the screen, and marking a field's text with the mouse no longer closes it. [#PRNUM]
+      editor instead of the editor across the screen, and marking a field's text with the mouse no longer closes it. [#500]
     - **A scrollbar no longer moves a panel's content** — scroll fields in panels and dialogs keep the
       bar's width free on both sides, so the content stays centred when the bar appears. [#433]
     - **Progress bars where Kite waits** — connecting shows its steps below the Connect button,
@@ -68,19 +68,19 @@ inside the box of the feature release they belong to, so the notes for one relea
     **Fixed**
 
     - **INAV: an upload in flight could report success although nothing was stored** — INAV ignores waypoints
-      while its waypoint mode is active (before 8.0: while armed). **FC Upload** is locked then and says why. [#PRNUM]
+      while its waypoint mode is active (before 8.0: while armed). **FC Upload** is locked then and says why. [#500]
     - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number** — 800 m AMSL became
-      800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. [#PRNUM]
+      800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. [#500]
     - **A typed number could be stored outside its field's limits** — 400 in a heading stored 400 while the
-      field showed 359, and a fraction in a whole-number field was dropped without a word. Typed values keep to the limits now. [#PRNUM]
+      field showed 359, and a fraction in a whole-number field was dropped without a word. Typed values keep to the limits now. [#500]
     - **ArduPilot / PX4: the selection box left ROI points out** — an ROI, Set Home or Land Start marker inside
-      the box was not selected. The box takes every marker it covers. [#PRNUM]
+      the box was not selected. The box takes every marker it covers. [#500]
     - **PX4: altitude references after a download** — PX4 answers with other frame numbers than it was sent; an
-      absolute waypoint could read "REL" and the first click on the reference switch did nothing. [#PRNUM]
+      absolute waypoint could read "REL" and the first click on the reference switch did nothing. [#500]
     - **ArduPilot / PX4: altitudes below the start** — waypoints can carry a negative altitude now (take-off items
-      keep a minimum), for a launch from a hill. [#PRNUM]
+      keep a minimum), for a launch from a hill. [#500]
     - **Batch edit: Apply without a change took an undo step** — and emptied the redo history. It does nothing
-      now; after removing a waypoint the multi-selection follows the list (ArduPilot / PX4). [#PRNUM]
+      now; after removing a waypoint the multi-selection follows the list (ArduPilot / PX4). [#500]
     - **Mission transfers could overlap** — a second upload or download could start while one was running,
       and the two got in each other's way. The transfer buttons now stay locked until it ends. [#459]
     - **ArduPilot / PX4: a refused upload no longer drops the FC badge** — when Kite refuses a mission before
@@ -1526,3 +1526,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#493]: https://github.com/b14ckyy/Kite-GC/pull/493
 [#495]: https://github.com/b14ckyy/Kite-GC/pull/495
 [#497]: https://github.com/b14ckyy/Kite-GC/pull/497
+[#500]: https://github.com/b14ckyy/Kite-GC/pull/500
