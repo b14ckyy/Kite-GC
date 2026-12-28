@@ -6,7 +6,6 @@
 <!-- Asks what happens to the planner's mission when the autopilot system changes. Mounted at page level:
      a connect to another system has to ask with every panel closed. -->
 <script lang="ts">
-  import { modalLayer } from '$lib/actions/modalLayer';
   import { get } from 'svelte/store';
   import { t } from 'svelte-i18n';
   import {
@@ -14,6 +13,7 @@
   } from '$lib/stores/autopilotContext';
   import { connection } from '$lib/stores/connection';
   import { disconnectFC } from '$lib/controllers/connectionController';
+  import { modalLayer } from '$lib/actions/modalLayer';
 
   function systemLabel(system: AutopilotSystem): string {
     if (system === 'ardupilot') return 'ArduPilot';

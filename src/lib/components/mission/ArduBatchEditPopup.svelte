@@ -23,7 +23,7 @@
   import type { ArduAction } from '$lib/stores/surveyPattern.svelte';
   import { settings } from '$lib/stores/settings';
   import { isBaseUnit } from '$lib/utils/units';
-  import { convertArduAltM } from '$lib/helpers/altConvert';
+  import { convertArduAltM, isTerrainFrame } from '$lib/helpers/altConvert';
   import UnitStepper from '$lib/components/UnitStepper.svelte';
   import SurveyArduAction from '$lib/components/mission/SurveyArduAction.svelte';
 
@@ -118,8 +118,8 @@
     return { x: Math.max(0, Math.min(x, window.innerWidth - popW)), y: Math.max(0, Math.min(a.top, window.innerHeight - popH)) };
   });
 
-  // Unifies every selected location WP to one frame at the same height, one undo step; a mixed selection goes to
-  // REL first. An item without a needed ground elevation keeps its number.
+  // One undo step; an item without a needed ground elevation keeps its number under the new frame, and a
+  // terrain item without ground keeps the whole selection where it is.
   async function cycleFrame() {
     if (busy || locWps.length === 0) return;
     busy = true;
@@ -132,6 +132,7 @@
       const edits: { i: number; wp: ArduWaypoint }[] = [];
       for (const { i, wp } of sel) {
         const alt = await convertArduAltM(wps, i, target);
+        if (alt == null && isTerrainFrame(wp.frame)) return;
         edits.push({ i, wp: { ...wp, frame: target, alt: alt ?? wp.alt } });
       }
       // An item changed while the elevations were read: the converted numbers are stale.

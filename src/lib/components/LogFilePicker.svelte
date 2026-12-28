@@ -18,10 +18,10 @@
 </script>
 
 <script lang="ts">
-  import { modalLayer } from '$lib/actions/modalLayer';
   // Picker behind the mobile "Share log file" button: the Android log folder is app-private, so the share
   // sheet is the only way out, and the needed file is often yesterday's. One finger-sized row per
   // day-file, newest first; the list scrolls inside a 60vh cap so it fits a 5.5" landscape phone.
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
 
   let {

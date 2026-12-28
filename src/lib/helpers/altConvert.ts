@@ -65,6 +65,9 @@ function arduHomeRef(wps: readonly ArduWaypoint[]): { pos: LatLon | null; known:
   return { pos: w ? { lat: w.lat / 1e7, lon: w.lon / 1e7 } : null, known: false };
 }
 
+/** The firmware's terrain frame, either number. */
+export const isTerrainFrame = (frame: number): boolean => frame === 10 || frame === 11;
+
 /** Item `i`'s altitude (m, cm-rounded) in frame `toFrame`, at the same height. A take-off without coordinates
  *  climbs at home. null when a needed ground elevation is missing. */
 export async function convertArduAltM(wps: readonly ArduWaypoint[], i: number, toFrame: number): Promise<number | null> {
@@ -88,12 +91,10 @@ async function convertM(valM: number, fromMode: number, toMode: number, at: LatL
   if ((needWpGround && wpGround == null) || (needLaunch && launchGround == null)) {
     return null;
   }
-  // to absolute MSL
   let absM: number;
   if (fromMode === ALT_MODE_REL) absM = (launchGround as number) + valM;
   else if (fromMode === ALT_MODE_AGL) absM = (wpGround as number) + valM;
   else absM = valM;
-  // to target mode
   let outM: number;
   if (toMode === ALT_MODE_REL) outM = absM - (launchGround as number);
   else if (toMode === ALT_MODE_AGL) outM = absM - (wpGround as number);

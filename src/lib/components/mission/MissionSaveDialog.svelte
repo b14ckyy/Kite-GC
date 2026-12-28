@@ -9,9 +9,9 @@
 </script>
 
 <script lang="ts">
-  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
   import { escapeKey } from '$lib/actions/escapeKey';
+  import { modalLayer } from '$lib/actions/modalLayer';
 
   let open = $state(false);
   let name = $state('');

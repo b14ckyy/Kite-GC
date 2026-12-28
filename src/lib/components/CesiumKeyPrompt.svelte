@@ -4,9 +4,9 @@
 -->
 
 <script lang="ts">
-  import { modalLayer } from '$lib/actions/modalLayer';
   // Asks for a Cesium Ion token: on entering the 3D view without one, and when Cesium ion refused the
   // stored one (`rejected`). Without a working token the 3D view runs on the ellipsoid.
+  import { modalLayer } from '$lib/actions/modalLayer';
   import { t } from 'svelte-i18n';
 
   let {

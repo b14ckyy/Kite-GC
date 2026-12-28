@@ -26,9 +26,9 @@
 </script>
 
 <script lang="ts">
-  import { modalLayer } from '$lib/actions/modalLayer';
   import { t as tLocal } from 'svelte-i18n';
   import { escapeKey } from '$lib/actions/escapeKey';
+  import { modalLayer } from '$lib/actions/modalLayer';
 
   let open = $state(false);
   let title = $state('');
