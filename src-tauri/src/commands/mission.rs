@@ -375,9 +375,9 @@ pub fn mission_get_active_index(state: State<'_, AppState>) -> Result<u8, String
     })
 }
 
-/// Resolve AGL waypoints to AMSL for the FC and the `.mission` file, which only know REL / AMSL:
-/// `AMSL = terrain elevation + AGL`. Fails where terrain data is missing — sent unresolved, the
-/// waypoint's AGL number would be flown as an altitude relative to home.
+/// Resolve AGL for the FC and the `.mission` file, which only know REL / AMSL: `AMSL = terrain + AGL`; a
+/// fly-by-home goes as REL (`agl_over_home`). Fails where terrain data is missing — sent unresolved, the
+/// AGL number would be flown as a height above home.
 async fn resolve_agl(mission: &Mission, terrain: &TerrainProvider) -> Result<Mission, String> {
     let mut out = mission.clone();
     // The number the planner shows: Jump, RTH and Set Heading are not counted.
@@ -661,6 +661,7 @@ mod tests {
         let mut flagged = Waypoint::new(3, WpAction::Waypoint, 471_000_000, 81_000_000, 3000);
         flagged.alt_mode = ALT_MODE_AGL;
         flagged.flag = WP_FLAG_FBH;
+        flagged.p3 = 1;
         assert!(agl_over_home(&mut flagged));
         assert_eq!((flagged.altitude, flagged.alt_mode, flagged.p3 & P3_ALT_TYPE as i16), (3000, ALT_MODE_REL, 0));
 

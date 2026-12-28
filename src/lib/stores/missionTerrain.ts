@@ -8,9 +8,8 @@
 import { derived, get, writable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  mission, activeMissionIndex, missionCount, allMissionWaypoints, isModifier, hasLocation, toDeg, ALT_MODE_AGL,
+  mission, activeMissionIndex, missionCount, allMissionWaypoints, isModifier, hasLocation, toDeg, ALT_MODE_AGL, fliesOverHome,
 } from './mission';
-import { isFlyByHome } from '$lib/helpers/missionGeometry';
 
 export interface AglTerrainGap {
   /** 1-based mission slot. */
@@ -38,7 +37,7 @@ async function check(): Promise<void> {
     wps.forEach((w, k) => {
       if (!isModifier(w.action)) shown++;
       // A fly-by-home is flown over home: its AGL goes as REL, no terrain needed.
-      if ((w.alt_mode ?? 0) === ALT_MODE_AGL && hasLocation(w.action) && !isFlyByHome(w)) {
+      if ((w.alt_mode ?? 0) === ALT_MODE_AGL && hasLocation(w.action) && !fliesOverHome(w)) {
         asks.push({ mission: m + 1, wpNumber: k + 1, shown, lat: toDeg(w.lat), lon: toDeg(w.lon) });
       }
     });
