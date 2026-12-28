@@ -27,7 +27,7 @@
   import { arduVehicleClass, parseArduMissionFile, type ArduMissionFile, type ArduWaypoint } from '$lib/stores/missionArdupilot';
   import type { VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { requestMapAccess } from '$lib/stores/panelYield';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import {
     autopilotSystem, autopilotLocked, switchAutopilotSystem, type AutopilotSystem,
   } from '$lib/stores/autopilotContext';
@@ -58,7 +58,8 @@
 
   let missions = $state<LibraryMission[]>([]);
   let linkedFlights = $state<FlightSummary[]>([]);
-  let collapsed = $state<Set<string>>(new Set());
+  // Location groups open on request: a long library opens as a list of places.
+  let expanded = $state<Set<string>>(new Set());
   let statusMessage = $state('');
   // Auto-clear the transient status line after 10s — persistent state is shown elsewhere.
   $effect(() => {
@@ -75,7 +76,12 @@
   const variant = $derived<PanelVariant>(selected != null ? 'advanced' : 'compact');
 
   // ── Format filter (shown only when the library holds ≥2 mission formats) ──────────
-  let formatFilter = $state<string>('all');
+  // Starts on the editor's system and follows a system switch; a manual choice holds until the next one.
+  let formatFilter = $state<string>(get(autopilotSystem));
+  $effect(() => {
+    const sys = $autopilotSystem;
+    untrack(() => { formatFilter = sys; });
+  });
 
   /** Distinct formats present in the library, ordered INAV → ArduPilot → PX4 → other. */
   let presentFormats = $derived.by(() => {
@@ -86,9 +92,10 @@
     return [...set].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   });
 
-  // Drop a stale filter (its last mission was deleted) back to "all".
+  // A filter no entry answers (none of that system, or its last one deleted) falls back to "all"; not before
+  // the list is read.
   $effect(() => {
-    if (formatFilter !== 'all' && !presentFormats.includes(formatFilter)) formatFilter = 'all';
+    if (missions.length > 0 && formatFilter !== 'all' && !presentFormats.includes(formatFilter)) formatFilter = 'all';
   });
 
   let filteredMissions = $derived(
@@ -119,7 +126,7 @@
   let groups = $derived.by(() => {
     const map = new Map<string, LibraryMission[]>();
     for (const m of filteredMissions) {
-      const key = m.location_name?.trim() ? m.location_name.trim() : UNKNOWN;
+      const key = groupKey(m);
       const arr = map.get(key);
       if (arr) arr.push(m);
       else map.set(key, [m]);
@@ -156,10 +163,19 @@
   }
 
   function toggleGroup(key: string) {
-    const n = new Set(collapsed);
+    const n = new Set(expanded);
     if (n.has(key)) n.delete(key); else n.add(key);
-    collapsed = n;
+    expanded = n;
   }
+
+  const groupKey = (m: LibraryMission) => (m.location_name?.trim() ? m.location_name.trim() : UNKNOWN);
+  // The selected entry's place is open: a kept selection, an import and a save would otherwise sit hidden.
+  $effect(() => {
+    const m = selected;
+    if (!m) return;
+    const key = groupKey(m);
+    untrack(() => { if (!expanded.has(key)) expanded = new Set(expanded).add(key); });
+  });
 
   async function saveMeta() {
     const id = get(missionManagerSelectedId);
@@ -481,11 +497,11 @@
       {#each groups as [key, items] (key)}
         <div class="tree-node">
           <button class="tree-toggle" onclick={() => toggleGroup(key)}>
-            <span class="tree-caret">{collapsed.has(key) ? '▸' : '▾'}</span>
+            <span class="tree-caret">{expanded.has(key) ? '▾' : '▸'}</span>
             <span class="tree-label">{key === UNKNOWN ? $t('missionMgr.unknownLocation') : key}</span>
             <span class="tree-count">{items.length}</span>
           </button>
-          {#if !collapsed.has(key)}
+          {#if expanded.has(key)}
             <div class="tree-items">
               {#each items as m (m.id)}
                 <div class="lib-item" class:selected={m.id === $missionManagerSelectedId}>
