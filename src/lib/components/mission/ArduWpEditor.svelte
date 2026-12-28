@@ -238,15 +238,22 @@
 </script>
 
 {#snippet header()}
-  <span class="wpe-num">WP{idx + 1}</span>
-  <select class="wpe-cmd-select" value={wp.command} onchange={changeCommand}>
-    {#if !inCatalog}<option value={wp.command}>{cmdName(wp.command)}</option>{/if}
-    {#each locGroups as g}
-      <optgroup label={g.category}>
-        {#each g.cmds as c}<option value={c.id}>{c.friendlyName}</option>{/each}
-      </optgroup>
-    {/each}
-  </select>
+  <span class="wpe-num">{$t('missionLayer.wpHeader', { values: { number: idx + 1 } })}</span>
+  <span class="wpe-type-name">{cmdName(wp.command)}</span>
+  <span class="wpe-canonical wpe-end">{cmdRawName(wp.command)}</span>
+{/snippet}
+
+{#snippet typeRow()}
+  <WpEditorRow label={$t('missionLayer.type')}>
+    <select class="wpe-row-select" value={wp.command} onchange={changeCommand}>
+      {#if !inCatalog}<option value={wp.command}>{cmdName(wp.command)}</option>{/if}
+      {#each locGroups as g}
+        <optgroup label={g.category}>
+          {#each g.cmds as c}<option value={c.id}>{c.friendlyName}</option>{/each}
+        </optgroup>
+      {/each}
+    </select>
+  </WpEditorRow>
 {/snippet}
 
 {#snippet paramRow(f: Field, targetIdx: number)}
@@ -315,7 +322,7 @@
   onMoveDown={() => moveGroup(1)}
   onRemove={removeGroup}
 >
-  <div class="wpe-canonical-line"><span class="wpe-canonical">{cmdRawName(wp.command)}</span></div>
+  {@render typeRow()}
   {#if def?.specifiesCoordinate}
     <WpEditorRow label={$t('missionLayer.alt')}>
       <!-- Negative is a waypoint below home (a launch from a hill); a take-off keeps a height above 0 (PX4 rejects it, Plane ends it at once). -->
