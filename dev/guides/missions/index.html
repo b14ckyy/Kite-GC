@@ -2473,6 +2473,8 @@ would fly it as a height above home. Kite does not let that happen:</p>
   without terrain data <strong>keeps AGL</strong>: its button says why and does not switch.</li>
 </ul>
 </div>
+<p>A <strong>fly-by-home</strong> waypoint is flown over home, so its AGL altitude is a height above home: Kite sends it
+as REL with the same number and needs no terrain data for it.</p>
 <div class="admonition tip">
 <p class="admonition-title">Check your clearance</p>
 <p>The <strong>Terrain</strong> tool plots the ground beneath a planned route, so you can check the clearance
@@ -2811,9 +2813,10 @@ controller without a mission leaves the planner empty and says so in a line belo
 unchanged plan adds no copy. The <strong>Manager</strong> button on the mission toolbar (shown while edit mode is
 off) opens the <strong>Mission Manager</strong>:</p>
 <ul>
-<li>Missions are grouped by <strong>location</strong> (named from their coordinates) and can be <strong>searched</strong>. With
-  missions of more than one flight stack in the library, a format filter next to <strong>Import</strong> shows one
-  stack at a time.</li>
+<li>Missions are grouped by <strong>location</strong> (named from their coordinates). The
+  groups open closed; click a place to see its missions. With missions of more than one flight stack in
+  the library, a format filter next to <strong>Import</strong> shows one stack at a time. It starts on the flight
+  stack the planner is set to; pick another or <strong>All</strong> to see the rest.</li>
 <li><strong>Click a mission</strong> for its details: a preview, <strong>Name</strong> and <strong>Notes</strong> (edit them and press <strong>Save
   name &amp; notes</strong>), the waypoint count, distance, altitudes, location, and the flights linked to it. A
   click on a flight opens it in the Logbook.</li>
