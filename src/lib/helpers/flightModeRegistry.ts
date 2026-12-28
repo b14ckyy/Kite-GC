@@ -55,6 +55,10 @@ export const MODE_REGISTRY: Record<string, ModeDef> = {
   turtle:       { label: 'Turtle',       category: 'other' },
   manual:       { label: 'Manual',       category: 'manual' },
   acro:         { label: 'Acro',         category: 'acro' },
+  // INAV over MAVLink, where the heartbeat shares one number. Multirotor: also course hold / cruise, rarely flown.
+  angle_horizon:     { label: 'Angle / Horizon', category: 'stabilized' },
+  // Fixed wing: also AngleHold, the rare member.
+  horizon_anglehold: { label: 'Horizon',         category: 'stabilized' },
 
   // ── INAV modifiers (chips) ──
   althold:      { label: 'AltHold',  category: 'althold',  short: 'ALT' },

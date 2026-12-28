@@ -757,6 +757,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       the cleared mission back. [#501]
     - **Mission shortcuts acted under an open dialog.** Ctrl+Z and Ctrl+Y changed the mission behind a
       question, and **Overwrite** then saved the wrong mission to the library. They do nothing while a dialog is open. [#501]
+    - **INAV over MAVLink showed wrong flight modes.** A fixed wing's Angle read as Loiter, its mission as an
+      unknown mode. Over MSP/MAV the modes carry INAV's own names now; a multirotor's Angle and Horizon share
+      one, "Angle / Horizon". [#503]
     - **PX4: a mission read from the aircraft showed absolute altitudes as relative ones**, in the waypoint
       list, on the map, in the 3D view and in the terrain analysis. They read as AMSL now. [#504]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
@@ -928,6 +931,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       mission. "Set Home" is no longer offered for PX4: it cannot work there as a mission item. [#483]
     - **PX4 1.18: a mission with a pass radius or a take-off pitch was refused** — PX4 1.18 rejects an upload
       with a value in a field it does not use. Kite sends those fields empty to PX4 now. [#485]
+    - **ArduPilot: moving a waypoint separated it from its jump tag.** After ▲ / ▼ or a drag in the list, a
+      jump to that tag skipped it or went to another waypoint. A tag stays in front of its waypoint now. [#502]
 
     **Removed**
 
@@ -1410,5 +1415,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#493]: https://github.com/b14ckyy/Kite-GC/pull/493
 [#495]: https://github.com/b14ckyy/Kite-GC/pull/495
 [#497]: https://github.com/b14ckyy/Kite-GC/pull/497
+[#502]: https://github.com/b14ckyy/Kite-GC/pull/502
 [#501]: https://github.com/b14ckyy/Kite-GC/pull/501
+[#503]: https://github.com/b14ckyy/Kite-GC/pull/503
 [#504]: https://github.com/b14ckyy/Kite-GC/pull/504

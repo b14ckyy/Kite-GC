@@ -614,11 +614,10 @@ fn connect_mavlink(
         match probe_msp_tunnel(&handle, fc_sysid, fc_info.mav_type, &link_desc, version_rtt, &state, &emitter) {
             TunnelProbe::Up(sched, inav_info) => {
                 handle.msp = Some(sched);
-                // INAV confirmed → the handler switches to INAV's MAVLink conventions (MISSION_CURRENT).
+                // INAV confirmed → the handler switches to INAV's MAVLink conventions (MISSION_CURRENT, HEARTBEAT modes).
                 handle.inav_tunnel.store(true, std::sync::atomic::Ordering::Relaxed);
-                // Two identities on purpose: `handle.fc_variant` keeps the HEARTBEAT variant (INAV emulates ArduPilot
-                // modes in `custom_mode`, so the handler decodes with those tables); `fc_info` is the INAV identity
-                // with `features.msp_tunnel`, on which the frontend keys its INAV surface.
+                // Two identities on purpose: `handle.fc_variant` keeps the HEARTBEAT variant for the MAVLink side;
+                // `fc_info` is the INAV identity with `features.msp_tunnel`, on which the frontend keys its INAV surface.
                 fc_info = inav_info;
                 // The recorder was created with the heartbeat identity before the probe — upgrade it so
                 // the flights of this link are stored as the INAV craft (name, version, FC id).
