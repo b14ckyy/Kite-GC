@@ -136,8 +136,7 @@
     missionUpdateWp(i, { ...w, p3: w.p3 ^ (1 << bit) });
   }
 
-  /** A jump target is a displayed WP number, past the last one allowed (the jump check flags it); a fractional
-   *  one is refused and the field shows the old one. */
+  /** A jump target is a displayed WP number; one past the last waypoint is allowed (the jump check flags it). */
   function commitModP1(m: Section, v: number): false | void {
     const w = live(m.idx, m.wp);
     if (w.action !== WpAction.Jump) { missionUpdateWp(m.idx, { ...w, p1: v }); return; }

@@ -300,7 +300,8 @@
           marker.on('dragstart', () => { draggedMarker = marker; });
           marker.on('dragend', () => { draggedMarker = null; });
           markerDrag(marker, i, {
-            selection: () => (editing ? get(arduSelectedWpIndices) : null),
+            // A marker at 0°/0° is no part of a group move (the translation skips it): dragged, it moves alone.
+            selection: () => (editing && !(latLng.lat === 0 && latLng.lng === 0) ? get(arduSelectedWpIndices) : null),
             markerFor: (j) => markersByIdx.get(j),
             group: arduTranslateWps,
             single: (pos) => {

@@ -268,8 +268,8 @@ export const ARDU_CATALOG: ArduCmdDef[] = [
     appliesTo: 'prev',
     params: {
       1: { label: 'Speed Type', default: 0, decimals: 0, enumStrings: ['Airspeed', 'Groundspeed', 'Climb', 'Descent'], enumValues: [0, 1, 2, 3], tooltip: 'Which speed the value applies to.' },
-      2: { label: 'Speed', units: 'm/s', kind: 'speed', default: -1, decimals: 1, min: -1, tooltip: 'Target speed (-1 = no change).' },
-      3: { label: 'Throttle', units: '%', default: -1, decimals: 0, min: -1, max: 100, tooltip: 'Throttle to hold (-1 = no change).' },
+      2: { label: 'Speed', units: 'm/s', kind: 'speed', default: -1, decimals: 1, min: -2, tooltip: 'Target speed (-1 = no change, -2 = back to the default).' },
+      3: { label: 'Throttle', units: '%', default: -1, decimals: 0, min: -2, max: 100, tooltip: 'Throttle to hold (-1 = no change, -2 = back to the default).' },
     },
   },
   {

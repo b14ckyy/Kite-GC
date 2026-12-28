@@ -106,8 +106,8 @@ export function jumpConnector(
   return { line, badge };
 }
 
-/** Index of the leg (points[s] → points[s + 1]) nearest to `at`, measured to the segment (a midpoint would hand
- *  a click near the end of a long leg to its short neighbour); -1 when `skip` leaves none. The first of equals wins. */
+/** Index of the leg (points[s] → points[s + 1]) nearest to `at`, measured to the segment; -1 when `skip` leaves
+ *  none. The first of equals wins. */
 export function nearestLeg(points: L.LatLng[], at: L.LatLng, skip: (s: number) => boolean = () => false): number {
   let best = -1;
   let bestDist = Infinity;
