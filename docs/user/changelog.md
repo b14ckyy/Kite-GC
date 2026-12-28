@@ -760,8 +760,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **INAV over MAVLink showed wrong flight modes.** A fixed wing's Angle read as Loiter, its mission as an
       unknown mode. Over MSP/MAV the modes carry INAV's own names now; a multirotor's Angle and Horizon share
       one, "Angle / Horizon". [#503]
-    - **INAV over MSP/MAV: the home marker could stay missing in flight.** Armed without a home from the
-      aircraft, Kite now reads it again until it has one. [#PRNUM]
+    - **INAV: the home marker could stay missing in flight.** Armed without a home from the aircraft, Kite
+      now reads it again until it has one. [#PRNUM]
     - **PX4: a mission read from the aircraft showed absolute altitudes as relative ones**, in the waypoint
       list, on the map, in the 3D view and in the terrain analysis. They read as AMSL now. [#504]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
