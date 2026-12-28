@@ -432,7 +432,7 @@
         {
           // Leaflet's autoPan only fits the popup into the map container, which spans the full window under
           // the panels: centred in the visible area ourselves, on creation only.
-          popupOptions: { maxWidth: 310, minWidth: 230, autoPan: false },
+          popupOptions: { maxWidth: 330, minWidth: 230, autoPan: false },
           onCreate: (_popup, ll) => panToEditorTarget(map, ll),
         },
       );

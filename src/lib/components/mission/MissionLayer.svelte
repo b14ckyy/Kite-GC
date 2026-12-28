@@ -86,7 +86,7 @@
   :global(.wpe-num) { flex-shrink: 0; }
   :global(.wpe-type-name) { color: #888; font-weight: normal; font-size: 12px; margin-left: 4px; }
   :global(.wpe-row) { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
-  :global(.wpe-row label) { width: 52px; color: #888; font-size: 12px; flex-shrink: 0; }
+  :global(.wpe-row label) { width: 64px; color: #888; font-size: 12px; flex-shrink: 0; white-space: nowrap; }
   :global(.wpe-row .wpe-end), :global(.wpe-header .wpe-end) { margin-left: auto; display: flex; }
   :global(.wpe-row input:not(.ns-input)) { background: #2a2a2a; color: #ccc; border: 1px solid #555; border-radius: 0; padding: 3px 4px; font-size: 13px; width: 52px; text-align: center; appearance: textfield; -moz-appearance: textfield; }
   :global(.wpe-row input:not(.ns-input)::-webkit-inner-spin-button), :global(.wpe-row input:not(.ns-input)::-webkit-outer-spin-button) { -webkit-appearance: none; margin: 0; }
@@ -153,8 +153,8 @@
   :global(.wp-param-label-wrapper) { background: none !important; border: none !important; overflow: visible !important; width: auto !important; height: auto !important; }
   :global(.wp-param-label) { background: rgba(30,30,30,0.88); color: #ccc; padding: 3px 8px; border-radius: 4px; font-size: 12px; line-height: 1.4; white-space: nowrap; border: 1px solid rgba(55,168,219,0.35); pointer-events: none; transform: scale(var(--ui-scale, 1)); transform-origin: top left; }
   /* After the control look: `.wpe-adv-toggle:hover` takes its colour over `.wp-editor-popup .wpe-adv-toggle`
-     by order alone. ArduPilot param labels are longer: a wider no-wrap label column on that popup only. */
-  :global(.wp-editor-popup-ardu .wpe-row label) { width: 78px; white-space: nowrap; }
+     by order alone. ArduPilot's catalog labels run to 16 characters plus the info mark: a wider label column there. */
+  :global(.wp-editor-popup-ardu .wpe-row label) { width: 112px; }
   :global(.wpe-applies) { color: #888; font-size: 10px; font-weight: 400; margin-left: 4px; }
   :global(.wpe-canonical) { color: #7a7a7a; font-size: 10px; font-weight: 400; font-family: 'Consolas', monospace; }
   :global(.wpe-info) { color: #37a8db; font-size: 10px; cursor: help; opacity: 0.8; }
