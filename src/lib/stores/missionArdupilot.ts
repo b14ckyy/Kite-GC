@@ -30,7 +30,7 @@ export const MAV_FRAME_GLOBAL_RELATIVE_ALT   = 3;   // relative to home
 export const MAV_FRAME_GLOBAL_TERRAIN_ALT    = 10;  // terrain-relative
 export const MAV_FRAME_MISSION               = 2;   // no position — pure action items (DO_* / CONDITION_*)
 
-// A download keeps the frame the FC sent: PX4 answers with the INT twins 5 / 6 / 11.
+// A download keeps the frame the FC sent: PX4 answers with the INT twins 5 / 6; files may carry 11.
 export type MavFrame = 0 | 2 | 3 | 5 | 6 | 10 | 11;
 
 export type ArduFrameRef = 'rel' | 'amsl' | 'trn';
