@@ -461,6 +461,8 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
       scene.primitives.add(b.root);
       scene.groundPrimitives.add(b.groundRoot);
       scene.requestRender();
+      // The offset may have been replaced while this build ran, and checkGeoid only walks what is built.
+      if (geoid !== null && Math.abs(geoid - host.geoidOffset()) > GEOID_TOLERANCE_M) checkGeoid();
     } catch (e) {
       // Stays marked as started: the same content is asked for again only after a switch-off or a change.
       console.warn(`[map-layers] 3D build of ${info.id} failed:`, e);
@@ -505,7 +507,9 @@ export function createCustomLayers3d(viewer: Cesium.Viewer, host: CustomLayers3d
     if (!scene.terrainProvider) return;
     queueMicrotask(() => {
       if (destroyed) return;
-      for (const [id, b] of built) if (b.usesGround) drop(id, b);
+      // MSL shapes too, unless the ellipsoid came: a world terrain's offset becomes known later and replaces none.
+      const flat = scene.terrainProvider instanceof Cesium.EllipsoidTerrainProvider;
+      for (const [id, b] of built) if (b.usesGround || (b.geoid !== null && !flat)) drop(id, b);
       started.clear(); // builds in flight sampled an earlier terrain or none
       sync();
     });
