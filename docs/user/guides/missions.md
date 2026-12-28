@@ -430,9 +430,10 @@ controller without a mission leaves the planner empty and says so in a line belo
 unchanged plan adds no copy. The **Manager** button on the mission toolbar (shown while edit mode is
 off) opens the **Mission Manager**:
 
-- Missions are grouped by **location** (named from their coordinates) and can be **searched**. With
-  missions of more than one flight stack in the library, a format filter next to **Import** shows one
-  stack at a time.
+- Missions are grouped by **location** (named from their coordinates) and can be **searched**. The
+  groups open closed; click a place to see its missions. With missions of more than one flight stack in
+  the library, a format filter next to **Import** shows one stack at a time. It starts on the flight
+  stack the planner is set to; pick another or **All** to see the rest.
 - **Click a mission** for its details: a preview, **Name** and **Notes** (edit them and press **Save
   name & notes**), the waypoint count, distance, altitudes, location, and the flights linked to it. A
   click on a flight opens it in the Logbook.
