@@ -37,7 +37,9 @@
   import type { InterfaceSettings } from '$lib/stores/settings';
   import { convertAltitude, convertSpeed } from '$lib/utils/units';
   import { inavWpDetailLines } from '$lib/helpers/missionWpDetails';
-  import { newPopupState, renderEditorView, closeEditorPopup, deferWhileStepping } from '$lib/helpers/missionEditorPopup.svelte';
+  import {
+    newPopupState, renderEditorView, closeEditorPopup, deferWhileStepping, pressedInEditor, holdEditorOnScreen,
+  } from '$lib/helpers/missionEditorPopup.svelte';
   import { t } from 'svelte-i18n';
 
   const IFACE_FALLBACK: InterfaceSettings = {
@@ -136,7 +138,7 @@
   const popupState = newPopupState();
   // Read by the editor at its event time.
   const startRefNow = () => currentStartRef;
-  const panToCoord = (lat: number, lon: number) => map.panTo(L.latLng(lat, lon));
+  const holdEditor = () => holdEditorOnScreen(popupState);
 
   function buildDisplayNumbers(waypoints: Waypoint[]): Map<number, number> {
     const nums = new Map<number, number>();
@@ -316,7 +318,7 @@
             map, popupState, popupOwner, latLng, InavWpEditor,
             {
               wp, idx: i, displayNum: dn, modifiers, fbhChild, waypoints: m.waypoints, units: iface(),
-              atLimit: getTotalWpCount() >= MAX_WAYPOINTS, moveTargets, startRef: startRefNow, onCoordMoved: panToCoord,
+              atLimit: getTotalWpCount() >= MAX_WAYPOINTS, moveTargets, startRef: startRefNow, onAnchorEdit: holdEditor,
             },
             {
               // Leaflet's autoPan only fits the popup into the map container, which spans the full window under
@@ -506,6 +508,7 @@
   });
 
   function onMapClick(e: L.LeafletMouseEvent) {
+    if (pressedInEditor(popupState)) return;
     if (!currentEditing) {
       // Outside edit mode a tap on empty map deselects the current waypoint.
       if (currentSelIdx >= 0 || currentSelSet.size > 0) clearWpSelection();

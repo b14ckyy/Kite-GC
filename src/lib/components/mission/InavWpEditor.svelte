@@ -43,9 +43,10 @@
     /** Other missions of the set the waypoint can move to; empty hides the row. */
     moveTargets: number[];
     startRef: () => LaunchPoint | null;
-    onCoordMoved: (lat: number, lon: number) => void;
+    /** Before an edit that can move the waypoint: the map, not the editor, moves. */
+    onAnchorEdit: () => void;
   };
-  let { wp, idx, displayNum, modifiers, fbhChild, waypoints, units, atLimit, moveTargets, startRef, onCoordMoved }: Props = $props();
+  let { wp, idx, displayNum, modifiers, fbhChild, waypoints, units, atLimit, moveTargets, startRef, onAnchorEdit }: Props = $props();
 
   const GEO_TYPES: WpAction[] = [WpAction.Waypoint, WpAction.PosholdUnlim, WpAction.PosholdTime, WpAction.SetPoi, WpAction.Land];
   const FBH_TYPES: WpAction[] = [WpAction.Waypoint, WpAction.PosholdTime, WpAction.Land];
@@ -151,8 +152,8 @@
     const newLat = parseDegreesField(latEl?.value ?? '', 90);
     const newLon = parseDegreesField(lonEl?.value ?? '', 180);
     if (isNaN(newLat) || isNaN(newLon)) return;
+    onAnchorEdit();
     missionUpdateWp(idx, { ...live(idx, wp), lat: fromDeg(newLat), lon: fromDeg(newLon) });
-    onCoordMoved(newLat, newLon);
   }
 
   function addModifier(value: string) {

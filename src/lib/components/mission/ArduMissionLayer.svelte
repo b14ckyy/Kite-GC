@@ -33,7 +33,9 @@
   import { fcLoiterRadius } from '$lib/controllers/vehicleControl';
   import { showMission, replayActive } from '$lib/stores/missionView';
   import { arduWpDetailLines, arduAltShort } from '$lib/helpers/missionWpDetails';
-  import { newPopupState, renderEditorView, moveEditorPopup, closeEditorPopup, deferWhileStepping } from '$lib/helpers/missionEditorPopup.svelte';
+  import {
+    newPopupState, renderEditorView, moveEditorPopup, closeEditorPopup, deferWhileStepping, pressedInEditor, holdEditorOnScreen,
+  } from '$lib/helpers/missionEditorPopup.svelte';
   import {
     paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, markerDrag, jumpConnector, nearestLeg, startConnector,
     panToEditorTarget, launchMarker, batchPopupSync, type LayerSelection,
@@ -150,7 +152,7 @@
 
   // For the editor: read at its event time, with the anchor as it is then.
   const editorPosCtx = (wps: ArduWaypoint[]) => arduPosContext(currentSystem, wps, currentAnchor, currentFallback, currentClimbOut);
-  const panToCoord = (lat: number, lon: number) => map.panTo(L.latLng(lat, lon));
+  const holdEditor = () => holdEditorOnScreen(popupState);
 
   /** Speed is no per-WP field in ArduPilot (DO_CHANGE_SPEED), so the edit-mode label leads with altitude. */
   function arduParamLabelLines(wp: ArduWaypoint, vehicle: VehicleClass): string[] {
@@ -402,7 +404,7 @@
       anchorBound.popup = anchored(g.anchorIdx);
       renderEditorView(
         map, popupState, g.anchorIdx, anchorLatLng, ArduWpEditor,
-        { group: g, groups, vehicle, firmware, system: currentSystem, units, expandedAdv, posCtx: editorPosCtx, onCoordMoved: panToCoord },
+        { group: g, groups, vehicle, firmware, system: currentSystem, units, expandedAdv, posCtx: editorPosCtx, onAnchorEdit: holdEditor },
         {
           // Leaflet's autoPan only fits the popup into the map container, which spans the full window under
           // the panels: centred in the visible area ourselves, on creation only.
@@ -437,7 +439,7 @@
   });
 
   function onMapClick(e: L.LeafletMouseEvent) {
-    if (missionHidden()) return;
+    if (missionHidden() || pressedInEditor(popupState)) return;
     if (!currentEditing) {
       // Outside edit mode a tap on empty map deselects the current waypoint.
       if (currentSelIdx >= 0 || currentSelSet.size > 0) arduClearWpSelection();

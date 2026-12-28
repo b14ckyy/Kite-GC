@@ -29,7 +29,7 @@
   import { convertArduAltM } from '$lib/helpers/altConvert';
   import { arduAltRef, arduRefLabel, takeoffAltFloor, withArduRef } from '$lib/helpers/arduAltRef';
   import { arduHasGround, nextArduRefChecked } from '$lib/helpers/arduAglResolve';
-  import type { ArduPosContext } from '$lib/helpers/arduTakeoffAnchor';
+  import { locatedAtZero, type ArduPosContext } from '$lib/helpers/arduTakeoffAnchor';
 
   type Props = {
     /** A group with an anchor; a new `anchorIdx` is a new mount. */
@@ -42,9 +42,10 @@
     /** Open "Advanced" sections ('primary' / 'mod-<idx>'), kept by the layer across editors. */
     expandedAdv: SvelteSet<string>;
     posCtx: (wps: ArduWaypoint[]) => ArduPosContext;
-    onCoordMoved: (lat: number, lon: number) => void;
+    /** Before an edit that can move the anchor: the map, not the editor, moves. */
+    onAnchorEdit: () => void;
   };
-  let { group, groups, vehicle, firmware, system, units, expandedAdv, posCtx, onCoordMoved }: Props = $props();
+  let { group, groups, vehicle, firmware, system, units, expandedAdv, posCtx, onAnchorEdit }: Props = $props();
 
   type Field = { pidx: ParamIndex; spec: ParamSpec; value: number };
   type ArduMod = ArduGroup['modifiers'][number];
@@ -165,6 +166,10 @@
       // The select keeps the pick across a render: back to the stored command.
       if (live() !== cur) { sel.value = String(live()?.command ?? cur.command); return; }
     }
+    // An ArduPilot take-off stands at the start point, not at its coordinates. A waypoint left at 0/0 would take
+    // the map there.
+    const toTakeoff = cmdIsTakeoff(newCmd);
+    if (system === 'ardupilot' && toTakeoff !== cmdIsTakeoff(cur.command) && (toTakeoff || !locatedAtZero(next))) onAnchorEdit();
     arduUpdateWp(idx, { ...next, alt: takeoffAltFloor(next, next.alt, units) });
   }
 
@@ -200,8 +205,8 @@
     const newLon = parseDegreesField(lonEl?.value ?? '', 180);
     if (isNaN(newLat) || isNaN(newLon)) return;
     const cur = live(); if (!cur) return;
+    onAnchorEdit();
     arduUpdateWp(idx, { ...cur, lat: Math.round(newLat * 1e7), lon: Math.round(newLon * 1e7) });
-    onCoordMoved(newLat, newLon);
   }
 
   function addModifier(value: string) {

@@ -21,6 +21,11 @@ export interface PopupState {
   inSharedLayer: boolean;
   /** The mounted editor component (`renderEditorView`). */
   view: MountedView | undefined;
+  /** The last pointer press landed in the editor (`pressedInEditor`). */
+  pressedInside: boolean;
+  onPress: ((e: PointerEvent) => void) | undefined;
+  /** Until then the next move of the anchor keeps the editor on screen (`holdEditorOnScreen`). */
+  holdUntil: number;
 }
 
 interface MountedView {
@@ -29,7 +34,10 @@ interface MountedView {
 }
 
 export function newPopupState(): PopupState {
-  return { popup: undefined, anchorKey: -1, renderTimer: undefined, latLng: undefined, onResize: undefined, inSharedLayer: false, view: undefined };
+  return {
+    popup: undefined, anchorKey: -1, renderTimer: undefined, latLng: undefined, onResize: undefined, inSharedLayer: false, view: undefined,
+    pressedInside: false, onPress: undefined, holdUntil: 0,
+  };
 }
 
 /** How long the layer waits after the last stepper change before it redraws its markers. */
@@ -68,6 +76,31 @@ function watchResize(map: L.Map, state: PopupState): void {
   window.addEventListener('resize', state.onResize);
 }
 
+/** On the window in the capture phase: no handler under it can stop the press first. A press elsewhere ends a
+ *  pending hold, so a marker drag after an edit that moved nothing still takes the editor along. */
+function watchPress(state: PopupState): void {
+  if (state.onPress) return;
+  state.onPress = (e) => {
+    state.pressedInside = e.target instanceof Node && !!state.popup?.getElement()?.contains(e.target);
+    if (!state.pressedInside) state.holdUntil = 0;
+  };
+  window.addEventListener('pointerdown', state.onPress, true);
+}
+
+/** For the layer's map click: a press in the editor released outside it clicks their nearest common ancestor
+ *  (map pane, or the container when docked), and Leaflet fires a map click for that. */
+export function pressedInEditor(state: PopupState): boolean {
+  return state.pressedInside;
+}
+
+/** The store write that answers an edit in the editor may arrive later (INAV goes through the backend). */
+const HOLD_ON_SCREEN_MS = 1000;
+
+/** Called by the editor before an edit that can move its anchor: the map moves under the editor instead. */
+export function holdEditorOnScreen(state: PopupState): void {
+  state.holdUntil = performance.now() + HOLD_ON_SCREEN_MS;
+}
+
 /** Props the mounted component reads through getters, one signal per key: an unchanged value notifies nothing. */
 function liveProps<P extends Record<string, unknown>>(initial: P): { props: P; update(next: P): void } {
   const props = {} as P;
@@ -95,8 +128,20 @@ export function renderEditorView<P extends Record<string, unknown>>(
 ): void {
   state.latLng = latLng;
   watchResize(map, state);
+  watchPress(state);
   if (state.popup && state.view && state.anchorKey === anchorKey) {
-    state.popup.setLatLng(latLng);
+    const prev = state.popup.getLatLng();
+    if (prev && !prev.equals(latLng) && state.holdUntil > performance.now()) {
+      state.holdUntil = 0;
+      // Stopped first: a running pan animation would overwrite the pane offset. Set and panned in one task,
+      // so no frame shows the editor at the new anchor.
+      map.stop();
+      const delta = map.latLngToContainerPoint(latLng).subtract(map.latLngToContainerPoint(prev));
+      state.popup.setLatLng(latLng);
+      map.panBy(delta, { animate: false });
+    } else {
+      state.popup.setLatLng(latLng);
+    }
     state.view.update(props);
     queuePlacement(map, state);
   } else {
@@ -131,6 +176,7 @@ function removePopup(map: L.Map, state: PopupState): void {
   if (state.popup) map.removeLayer(state.popup);
   state.popup = undefined;
   state.inSharedLayer = false;
+  state.holdUntil = 0;
 }
 
 // ── Placement: at the marker, or docked ──────────────────────────────────────
@@ -258,5 +304,7 @@ export function closeEditorPopup(map: L.Map, state: PopupState): void {
     window.removeEventListener('resize', state.onResize);
     state.onResize = undefined;
   }
+  if (state.onPress) { window.removeEventListener('pointerdown', state.onPress, true); state.onPress = undefined; }
+  state.pressedInside = false;
   state.anchorKey = -1; state.latLng = undefined;
 }
