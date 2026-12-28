@@ -738,6 +738,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **INAV: an AGL waypoint without terrain data could be switched to another reference.** 50 m above
       ground became 50 m above home, and the upload lock was gone. Such a waypoint keeps AGL now until the
       terrain data is back. [#493]
+    - **ArduPilot / PX4: an ROI dragged together with its waypoint jumped back.** Moving several selected
+      markers at once left ROI points where they were. They move with the selection now. [#PRNUM]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
