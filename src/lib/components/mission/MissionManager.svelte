@@ -174,13 +174,27 @@
   }
 
   const groupKey = (m: LibraryMission) => (m.location_name?.trim() ? m.location_name.trim() : UNKNOWN);
-  // The selected entry's place is open: a kept selection, an import and a save would otherwise sit hidden.
+  // The selected entry's place opens when the selection or its place changes, not at every reload: a group
+  // closed by hand stays closed.
+  const selectedPlace = $derived(selected ? `${selected.id}\u0000${groupKey(selected)}` : '');
   $effect(() => {
-    const m = selected;
-    if (!m) return;
-    const key = groupKey(m);
-    untrack(() => { if (!expanded.has(key)) expanded = new Set(expanded).add(key); });
+    if (!selectedPlace) return;
+    untrack(() => {
+      const key = selected ? groupKey(selected) : null;
+      if (key != null && !expanded.has(key)) expanded = new Set(expanded).add(key);
+    });
   });
+
+  /** An imported entry in view: a filter on another system widens to all, its group opens (also when it is
+   *  the entry selected already, which the effect above does not see). */
+  function showEntry(id: number) {
+    const m = missions.find((x) => x.id === id);
+    if (!m) return;
+    if (formatFilter !== 'all' && (m.format || 'inav') !== formatFilter) formatFilter = 'all';
+    const key = groupKey(m);
+    if (!expanded.has(key)) expanded = new Set(expanded).add(key);
+    select(id);
+  }
 
   async function saveMeta() {
     const id = get(missionManagerSelectedId);
@@ -396,16 +410,18 @@
     });
     if (ans == null) return;
     if (ans === 'db') {
-      if (existingId != null) {
+      let id = existingId;
+      if (id != null) {
         await adoptEntry();
       } else {
         const input = await buildMissionInput(loadedWps, { name: suggestedName });
-        const id = await missionDbSave(input, dbPath());
+        id = await missionDbSave(input, dbPath());
         loadedMissionId.set(id);
         markDb();
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
       await reload();
+      showEntry(id);
       setStatus($t('missionMgr.imported'), true);
     } else {
       await adoptEntry();
@@ -428,12 +444,14 @@
     });
     if (ans == null) return;
     if (ans === 'db') {
-      if (existingId == null) {
+      let id = existingId;
+      if (id == null) {
         const input = await buildArduMissionInput(wps, { name: suggestedName, format: system, vehicleClass });
-        const id = await missionDbSave(input, dbPath());
+        id = await missionDbSave(input, dbPath());
         void missionDbGeocode(id, lang(), dbPath()).catch(() => {});
       }
       await reload();
+      showEntry(id);
       setStatus($t('missionMgr.imported'), true);
     } else {
       // ArduPilot and PX4 share the editor: with a vehicle of the other one connected the plan still loads.
@@ -468,9 +486,8 @@
       if (kind === 'kmission') {
         const res = await importMissionFile(path, dbPath(), (o) => confirmDialog.show(o), (key) => $t(key));
         if (!res) return;
-        if (formatFilter !== 'all') formatFilter = 'all'; // the entry may belong to a hidden system
         await reload();
-        select(res.id);
+        showEntry(res.id);
         setStatus($t(res.added ? 'missionMgr.imported' : 'mission.saveLibAlready'), res.added);
       } else if (kind === 'plan') {
         // The plan names its firmware: a PX4 plan must not be forced onto the ArduPilot tab (locked while a

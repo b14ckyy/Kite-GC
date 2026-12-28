@@ -325,7 +325,7 @@ when an upload fails or the connection ends: what the flight controller holds is
 unchanged plan adds no copy. The **Manager** button on the mission toolbar (shown while edit mode is
 off) opens the **Mission Manager**:
 
-- Missions are grouped by **location** (named from their coordinates) and can be **searched**. The
+- Missions are grouped by **location** (named from their coordinates). The
   groups open closed; click a place to see its missions. With missions of more than one flight stack in
   the library, a format filter next to **Import** shows one stack at a time. It starts on the flight
   stack the planner is set to; pick another or **All** to see the rest.

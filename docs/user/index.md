@@ -88,7 +88,7 @@ Everything you'd expect from a ground station:
   with lifetime statistics and records, auto-linked to your flights; export/import as `.kvehicle`.
 - **Battery Manager** — track each pack by serial: cycles, lifetime usage and health, with
   `.kbatt` export/import.
-- **Mission Manager** — a searchable mission library shared across autopilots.
+- **Mission Manager** — a mission library shared across autopilots.
 - **Safety suite** — geofences (ArduPilot/PX4), geozones (INAV), safe-home & fixed-wing autoland,
   airspace overlays (airports, controlled airspace, obstacles), and **foreign-vehicle radar** with
   ADS-B proximity & conflict alerts.
