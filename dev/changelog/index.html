@@ -1767,9 +1767,18 @@ inside the box of the feature release they belong to, so the notes for one relea
   temporary layer, and several flights or files side by side in it. See <a href="../guides/airspace/#a-flight-track-as-a-layer">A flight track as a layer</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/442">#442</a></li>
 <li><strong>A start point for ArduPilot missions</strong> — a mission without a take-off gets a movable launch marker
   as its home reference while you plan offline, as on INAV; a <code>.waypoints</code> file carries it as its home line. <a href="https://github.com/b14ckyy/Kite-GC/pull/467">#462</a></li>
+<li><strong>AGL altitudes on ArduPilot and PX4</strong> — a waypoint can be planned above ground on every flight stack now.
+  Kite turns it into an absolute altitude from its terrain data at upload, as on INAV; ArduPilot keeps its own
+  terrain frame ("TRN") as a fourth choice. See <a href="../guides/missions/#altitudes">Altitudes</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>Clear FC mission</strong> — a small red button next to <strong>FC Upload</strong> removes the mission the flight controller
+  holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 </ul>
 <p><strong>Improved</strong></p>
 <ul>
+<li><strong>INAV: move several waypoints at once</strong> — Ctrl+drag on the 2D map draws a selection box, and dragging one
+  selected marker moves the whole selection, as on ArduPilot / PX4. A click on a leg opens the new waypoint's editor. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>The waypoint editor on the map stays put</strong> — changing a waypoint's coordinates moves the map under the
+  editor instead of the editor across the screen, and marking a field's text with the mouse no longer closes it. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>A scrollbar no longer moves a panel's content</strong> — scroll fields in panels and dialogs keep the
   bar's width free on both sides, so the content stays centred when the bar appears. <a href="https://github.com/b14ckyy/Kite-GC/pull/433">#433</a></li>
 <li><strong>Progress bars where Kite waits</strong> — connecting shows its steps below the Connect button,
@@ -1802,6 +1811,20 @@ inside the box of the feature release they belong to, so the notes for one relea
 </ul>
 <p><strong>Fixed</strong></p>
 <ul>
+<li><strong>INAV: an upload in flight could report success although nothing was stored</strong> — INAV ignores waypoints
+  while its waypoint mode is active (before 8.0: while armed). <strong>FC Upload</strong> is locked then and says why. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>ArduPilot / PX4: switching a waypoint's altitude reference kept the number</strong> — 800 m AMSL became
+  800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>A typed number could be stored outside its field's limits</strong> — 400 in a heading stored 400 while the
+  field showed 359, and a fraction in a whole-number field was dropped without a word. Typed values keep to the limits now. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>ArduPilot / PX4: the selection box left ROI points out</strong> — an ROI, Set Home or Land Start marker inside
+  the box was not selected. The box takes every marker it covers. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>PX4: altitude references after a download</strong> — PX4 answers with other frame numbers than it was sent; an
+  absolute waypoint could read "REL" and the first click on the reference switch did nothing. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>ArduPilot / PX4: altitudes below the start</strong> — waypoints can carry a negative altitude now (take-off items
+  keep a minimum), for a launch from a hill. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>Batch edit: Apply without a change took an undo step</strong> — and emptied the redo history. It does nothing
+  now; after removing a waypoint the multi-selection follows the list (ArduPilot / PX4). <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>Mission transfers could overlap</strong> — a second upload or download could start while one was running,
   and the two got in each other's way. The transfer buttons now stay locked until it ends. <a href="https://github.com/b14ckyy/Kite-GC/pull/459">#459</a></li>
 <li><strong>ArduPilot / PX4: a refused upload no longer drops the FC badge</strong> — when Kite refuses a mission before
