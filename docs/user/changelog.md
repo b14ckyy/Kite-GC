@@ -67,16 +67,10 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Fixed**
 
-    - **INAV: an upload in flight could report success although nothing was stored** — INAV ignores waypoints
-      while its waypoint mode is active (before 8.0: while armed). **FC Upload** is locked then and says why. [#500]
-    - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number** — 800 m AMSL became
-      800 m above home. The altitude is converted now, as on INAV, in the editor and in the batch editor. [#500]
     - **A typed number could be stored outside its field's limits** — 400 in a heading stored 400 while the
       field showed 359, and a fraction in a whole-number field was dropped without a word. Typed values keep to the limits now. [#500]
     - **ArduPilot / PX4: the selection box left ROI points out** — an ROI, Set Home or Land Start marker inside
       the box was not selected. The box takes every marker it covers. [#500]
-    - **PX4: altitude references after a download** — PX4 answers with other frame numbers than it was sent; an
-      absolute waypoint could read "REL" and the first click on the reference switch did nothing. [#500]
     - **ArduPilot / PX4: altitudes below the start** — waypoints can carry a negative altitude now (take-off items
       keep a minimum), for a launch from a hill. [#500]
     - **Batch edit: Apply without a change took an undo step** — and emptied the redo history. It does nothing
@@ -87,14 +81,12 @@ inside the box of the feature release they belong to, so the notes for one relea
       sending anything, the flight controller still holds what it held, and the badge now says so. [#488]
     - **ArduPilot mission editor: undo covers the waypoint popup** — moving a waypoint up or down and adding a
       modifier are undo steps now, and removing a waypoint with its modifiers is one step. [#488]
-    - **ArduPilot mission editor: a jump tag stays with its waypoint** — moving a waypoint in the popup or in
-      the list left its jump tag behind, or took a tag at the end of the mission along. [#488]
     - **ArduPilot mission editor: items stayed selected** — after loading another mission, or after moving or
       removing a waypoint in its popup, items you never picked could be drawn selected. [#488]
     - **ArduPilot missions: File and DB badges** — a mission shown from a replay, loaded with "Map only" or
       saved to a file now shows where it is stored, and a replay sets the vehicle type saved with it. [#488]
-    - **"Clear & Switch" left the mission behind** — after changing the autopilot system with Clear, an INAV
-      mission came back with the next waypoint you added, an ArduPilot mission with Ctrl+Z. [#488]
+    - **"Clear & Switch" left the mission behind** — after changing the autopilot system with Clear, an
+      ArduPilot mission came back with Ctrl+Z. [#488]
     - **Undo after loading a library mission (INAV)** — Ctrl+Z after "Load to map" brought back the mission
       that was replaced. Loading a mission starts a fresh undo history now. [#488]
     - **Mission Manager: importing an INAV file** — the file went onto the map before Kite asked, and with
@@ -874,6 +866,19 @@ inside the box of the feature release they belong to, so the notes for one relea
       above home now. [#497]
     - **Mission Manager opens tidy.** Every location was unfolded and every flight stack's missions were
       listed. The locations open closed now, and the filter starts on the planner's flight stack. [#497]
+    - **INAV: an upload in flight was reported as done although INAV ignored it.** INAV takes no mission while
+      its waypoint mode is on (8.0 and newer) or while armed (older). **FC Upload** is locked then. [#501]
+    - **ArduPilot / PX4: switching a waypoint's altitude reference kept the number.** 800 m AMSL became 800 m
+      above home. The altitude is converted with the terrain now, so the waypoint keeps its height. [#501]
+    - **Mission shortcuts acted under an open dialog.** Ctrl+Z and Ctrl+Y changed the mission behind a
+      question, and **Overwrite** then saved the wrong mission to the library. They do nothing while a dialog is open. [#501]
+    - **INAV over MAVLink showed wrong flight modes.** A fixed wing's Angle read as Loiter, its mission as an
+      unknown mode. Over MSP/MAV the modes carry INAV's own names now; a multirotor's Angle and Horizon share
+      one, "Angle / Horizon". [#503]
+    - **INAV: a home set or reset in flight did not reach the map**, and the home marker could stay missing
+      after a connect in flight. While armed, Kite now reads the home from the aircraft every 10 s. [#506]
+    - **PX4: a mission read from the aircraft showed absolute altitudes as relative ones**, in the waypoint
+      list, on the map, in the 3D view and in the terrain analysis. They read as AMSL now. [#504]
     - **iPhone and iPad: Kite opens on iOS 27.** A build made with Xcode 27 closed right at launch
       on iOS 27 and iPadOS 27, because Apple now requires every app to declare its scenes. Kite now
       declares them.
@@ -1043,6 +1048,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       mission. "Set Home" is no longer offered for PX4: it cannot work there as a mission item. [#483]
     - **PX4 1.18: a mission with a pass radius or a take-off pitch was refused** — PX4 1.18 rejects an upload
       with a value in a field it does not use. Kite sends those fields empty to PX4 now. [#485]
+    - **ArduPilot: moving a waypoint separated it from its jump tag.** After ▲ / ▼ or a drag in the list, a
+      jump to that tag skipped it or went to another waypoint. A tag stays in front of its waypoint now. [#502]
 
     **Removed**
 
@@ -1102,6 +1109,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       waypoint before the one the aircraft was flying to. PX4 counts its mission items from 0. [#480]
     - **PX4: "Set WP" and "Restart Mission" did nothing.** PX4 does not take the command Kite sent for them.
       It gets the matching message now. [#480]
+    - **INAV: "Clear & Switch" at a flight-stack switch did not clear for good.** The next waypoint you
+      added brought the cleared mission back. [#501]
     - **3D map: a double-clicked object could not be left again, and the view could crash.** A double
       click on an aircraft, a traffic contact or a marker makes the 3D camera follow it. The camera
       button did not end that, so the follow, orbit and FPV views fought it: FPV showed a black
@@ -1527,3 +1536,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#495]: https://github.com/b14ckyy/Kite-GC/pull/495
 [#497]: https://github.com/b14ckyy/Kite-GC/pull/497
 [#500]: https://github.com/b14ckyy/Kite-GC/pull/500
+[#502]: https://github.com/b14ckyy/Kite-GC/pull/502
+[#501]: https://github.com/b14ckyy/Kite-GC/pull/501
+[#503]: https://github.com/b14ckyy/Kite-GC/pull/503
+[#504]: https://github.com/b14ckyy/Kite-GC/pull/504
+[#506]: https://github.com/b14ckyy/Kite-GC/pull/506

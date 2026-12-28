@@ -8,7 +8,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { open } from "$lib/helpers/fileDialog";
-  import { connection, availablePorts, bleDevices, defaultNetPort, netHostOrLocal, hasMsp, isArduPilotLink } from "$lib/stores/connection";
+  import { connection, availablePorts, bleDevices, defaultNetPort, netHostOrLocal, hasMsp, linkHasMsp, isArduPilotLink } from "$lib/stores/connection";
   import type { FcInfo, PortInfo, BleDeviceInfo, TransportType, ProtocolType } from "$lib/stores/connection";
   import { settings } from "$lib/stores/settings";
   import { tickSnapshot } from "$lib/helpers/telemetryTick.svelte";
@@ -108,7 +108,7 @@
   import * as phoneCtrl from '$lib/controllers/phoneWidgetController';
   import { PHONE_GRID_PAD } from '$lib/config/phoneGrid';
   import type { PhoneWidgetsConfig } from '$lib/controllers/phoneWidgetController';
-  import { isValidGpsCoordinate, isArmed } from '$lib/helpers/telemetry';
+  import { isValidGpsCoordinate, isArmed, inavUploadLockKey } from '$lib/helpers/telemetry';
   import { anyCase } from '$lib/helpers/fileFilters';
   import { liveTrack, appendLivePoint, clearLiveTrack, backfillLivePoints, restoreLivePoints, type LiveTrackPoint } from '$lib/stores/liveTrack';
   import { liveTrueMsl, liveTrueMslOfGps, liveHeightNewFlight } from '$lib/stores/liveHeight';
@@ -700,8 +700,41 @@
       if (t.statusSeen) armStartMs = 0;
     }
     prevArmed = armed;
+    if (armed && t.statusSeen) refreshInavHome();
     applyTrackRestore();
   });
+
+  // INAV pushes no home: an arm edge Kite never saw (reload, connect while armed) or a reset in flight would
+  // leave it stale. Armed on an MSP link, MSP_WP 0 is read every 3 s without an FC home, every 10 s with one.
+  const INAV_HOME_MISSING_MS = 3000;
+  const INAV_HOME_REFRESH_MS = 10000;
+  let inavHomeBusy = false;
+  let inavHomeLastMs = 0;
+  function refreshInavHome(): void {
+    if (inavHomeBusy || !linkHasMsp(get(connection))) return;
+    const known = get(homePosition);
+    const every = known.set && known.source === 'fc' ? INAV_HOME_REFRESH_MS : INAV_HOME_MISSING_MS;
+    if (inavHomeLastMs && performance.now() - inavHomeLastMs < every) return;
+    inavHomeBusy = true;
+    const vid = get(activeVehicleId);
+    void invoke<{ lat: number; lon: number; alt: number } | null>('inav_home_query')
+      .then((home) => {
+        if (!home) return;
+        if (vid) setVehicleHome(vid, home.lat, home.lon, home.alt);
+        if (get(activeVehicleId) !== vid || !linkHasMsp(get(connection))) return;
+        const h = get(homePosition);
+        // Same dead band as the `home-position` listener: a store write rebuilds the mission overlays.
+        const unchanged = h.set && h.source === 'fc'
+          && Math.abs(h.lat - home.lat) < 5e-6 && Math.abs(h.lon - home.lon) < 5e-6 && Math.abs(h.alt - home.alt) < 1;
+        if (unchanged) return;
+        // INAV moves its home onto a safehome for an RTH; the mission's start reference follows this store.
+        const cat = modeCategory(get(telemetry).flightMode.primary);
+        if (h.set && h.source === 'fc' && (cat === 'rth' || cat === 'failsafe')) return;
+        homePosition.set({ lat: home.lat, lon: home.lon, alt: home.alt, set: true, source: 'fc' });
+      })
+      .catch(() => {})
+      .finally(() => { inavHomeBusy = false; inavHomeLastMs = performance.now(); });
+  }
 
   // On disarm: show the End-Flight summary. When DB recording is on, the
   // flight-recording-ended listener shows the full (editable) dialog instead.
@@ -3807,9 +3840,12 @@
       ? $t('mission.connMsgFcHas', { values: { count: fcWpCount } })
       : $t('mission.connMsgUploadOnly');
     const ans = await showDialog({ title: $t('mission.connTitle'), message: msg, buttons });
+    // A reconnect in flight: INAV would ack the upload and keep its mission.
+    const flightLock = ans === 'upload' ? inavUploadLockKey(get(telemetry), get(connection).fcInfo?.features?.version.major, get(connection).mspTunnel) : null;
 
     try {
       if (ans === 'download') await downloadToMap('inav');
+      else if (flightLock) await showInfo($t('mission.connTitle'), $t(flightLock));
       else if (ans === 'upload' && allJumpErrors().length > 0) await showInfo($t('mission.connTitle'), $t('mission.jumpLock'));
       else if (ans === 'upload') await missionUpload();
     } catch (e) {

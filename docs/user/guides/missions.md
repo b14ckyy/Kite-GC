@@ -364,7 +364,7 @@ INAV column, EEPROM save and multiple missions included; see
   refuses or skips such a command depends on its firmware.
 - **INAV in flight:** the flight controller takes no waypoints while its waypoint mode is active (before
   INAV 8.0: while it is armed). **FC Upload** and **Clear FC mission** are locked then, and **EEPROM Save**
-  while armed.
+  while armed. The upload offered at connect is refused with the same reason.
 - **Not connected:** the transfer buttons are greyed; their tooltip names the reason.
 
 **Clear FC mission** asks first, then removes the mission the aircraft holds. The mission in the planner

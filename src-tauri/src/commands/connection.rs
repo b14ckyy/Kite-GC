@@ -29,13 +29,27 @@ use crate::transport::ble::{self as ble_backend, BleDeviceInfo};
 /// How long `disconnect` lets a running MSP transaction finish before it stops the scheduler.
 const DISCONNECT_TXN_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Home position pushed to the frontend (event `home-position`). Same shape/name regardless of
-/// protocol so MAVLink (HOME_POSITION) can emit it identically later.
+/// Home for the frontend in deg / deg / m AMSL: the `home-position` event and the `inav_home_query` reply.
+/// Same shape as the MAVLink handler's.
 #[derive(serde::Serialize, Clone)]
-struct HomeEvent {
+pub struct HomeEvent {
     lat: f64,
     lon: f64,
     alt: f64,
+}
+
+/// INAV's home read again (`MSP_WP 0`), `None` while the FC has none: INAV pushes it on no link.
+#[tauri::command]
+pub async fn inav_home_query(app: AppHandle) -> Result<Option<HomeEvent>, String> {
+    crate::state::with_msp_blocking(&app, |_, msp| {
+        let reply = msp.msp_request(crate::msp::MSP_WP, &[0])?;
+        let home = crate::msp::handshake::parse_home(&reply);
+        if let Some(fix) = home {
+            crate::link_status::on_home(fix.lat, fix.lon);
+        }
+        Ok(home.map(|fix| HomeEvent { lat: fix.lat, lon: fix.lon, alt: fix.alt }))
+    })
+    .await
 }
 
 /// What `connect` hands back: the registry ids of the new link / its primary vehicle plus the
@@ -631,11 +645,10 @@ fn connect_mavlink(
         match probe_msp_tunnel(&handle, fc_sysid, fc_info.mav_type, &link_desc, version_rtt, &state, &emitter) {
             TunnelProbe::Up(sched, inav_info) => {
                 handle.msp = Some(sched);
-                // INAV confirmed → the handler switches to INAV's MAVLink conventions (MISSION_CURRENT).
+                // INAV confirmed → the handler switches to INAV's MAVLink conventions (MISSION_CURRENT, HEARTBEAT modes).
                 handle.inav_tunnel.store(true, std::sync::atomic::Ordering::Relaxed);
-                // Two identities on purpose: `handle.fc_variant` keeps the HEARTBEAT variant (INAV emulates ArduPilot
-                // modes in `custom_mode`, so the handler decodes with those tables); `fc_info` is the INAV identity
-                // with `features.msp_tunnel`, on which the frontend keys its INAV surface.
+                // Two identities on purpose: `handle.fc_variant` keeps the HEARTBEAT variant for the MAVLink side;
+                // `fc_info` is the INAV identity with `features.msp_tunnel`, on which the frontend keys its INAV surface.
                 fc_info = inav_info;
                 // The recorder was created with the heartbeat identity before the probe — upgrade it so
                 // the flights of this link are stored as the INAV craft (name, version, FC id).
@@ -805,6 +818,11 @@ fn probe_msp_tunnel(
             format!("{} {}", fc_info.fc_variant, fc_info.fc_version),
         );
         return TunnelProbe::NoTunnel;
+    }
+    // INAV answers the MAVLink home request only with a home, and that one-shot can be lost.
+    if let Some(fix) = handshake.home {
+        crate::link_status::on_home(fix.lat, fix.lon);
+        let _ = app_handle.emit("home-position", HomeEvent { lat: fix.lat, lon: fix.lon, alt: fix.alt });
     }
     if let Some(f) = fc_info.features.as_mut() {
         f.msp_tunnel = true;

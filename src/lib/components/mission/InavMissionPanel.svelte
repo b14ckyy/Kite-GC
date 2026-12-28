@@ -43,6 +43,7 @@
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { connection, hasMsp } from '$lib/stores/connection';
   import { telemetry, type TelemetryData } from '$lib/stores/telemetry';
+  import { inavUploadLockKey } from '$lib/helpers/telemetry';
   import { get } from 'svelte/store';
   import { settings } from '$lib/stores/settings';
   import type { InterfaceSettings } from '$lib/stores/settings';
@@ -128,14 +129,8 @@
     return currentTelem.lastUpdate > 0 && (currentTelem.armingFlags & (1 << ARMING_FLAG_ARMED)) !== 0;
   }
 
-  const FLIGHT_MODE_NAV_WP = 1 << 11;
-
-  // INAV ignores MSP_SET_WP in these states and still acks it: 8.0+ while the waypoint mode is on, older while armed.
-  const flightLockText = $derived.by(() => {
-    if (!isArmed()) return '';
-    if (($connection.fcInfo?.features?.version.major ?? 8) < 8) return $t('mission.uploadArmedLocked');
-    return (currentTelem.flightModeFlags & FLIGHT_MODE_NAV_WP) !== 0 ? $t('mission.uploadWpModeLocked') : '';
-  });
+  const flightLockKey = $derived(inavUploadLockKey(currentTelem, $connection.fcInfo?.features?.version.major, $connection.mspTunnel));
+  const flightLockText = $derived(flightLockKey ? $t(flightLockKey) : '');
 
   async function handleDownload() {
     const noMsp = noMspReason();
@@ -150,7 +145,7 @@
 
   async function handleUpload() {
     const noMsp = noMspReason();
-    if (noMsp) { setStatus(noMsp); return; }
+    if (noMsp || flightLockText) { setStatus(noMsp ?? flightLockText); return; }
     setStatus('');
     try {
       await missionUpload(false);
