@@ -11270,7 +11270,6 @@
         "px4/null": [
           "1 Hold",
           "2 Acceptance",
-          "3 Pass Radius",
           "4 Yaw"
         ]
       },
@@ -11326,7 +11325,6 @@
           "1 Min Pitch"
         ],
         "px4/null": [
-          "1 Min Pitch",
           "4 Yaw"
         ]
       }
@@ -37746,7 +37744,6 @@
           "mission.lat | -35.363200",
           "mission.lon | 149.165300",
           "mission.alt | 20m REL",
-          "Min Pitch | 0 deg",
           "Yaw | 0 deg"
         ],
         [
@@ -37760,7 +37757,6 @@
           "mission.alt | 30m REL",
           "Hold | 2 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 90 deg"
         ],
         [
@@ -37793,7 +37789,6 @@
           "mission.alt | 40m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -39215,7 +39210,6 @@
           "mission.lat | -35.362900",
           "mission.lon | 149.165200",
           "mission.alt | 60m REL",
-          "Min Pitch | 15 deg",
           "Yaw | 0 deg"
         ],
         [
@@ -39224,7 +39218,6 @@
           "mission.alt | 100m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -39233,7 +39226,6 @@
           "mission.alt | 120m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -39255,7 +39247,6 @@
           "mission.alt | 80m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [],
@@ -39265,7 +39256,6 @@
           "mission.alt | 40m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -40417,7 +40407,6 @@
           "mission.alt | 80m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -40434,7 +40423,6 @@
           "mission.alt | 120m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -40451,8 +40439,7 @@
         [
           "mission.lat | -35.363400",
           "mission.lon | 149.165400",
-          "mission.alt | 0m REL",
-          "Approach | Auto"
+          "mission.alt | 0m REL"
         ]
       ]
     },
@@ -43849,7 +43836,6 @@
           "mission.alt | 650m AMSL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -43858,7 +43844,6 @@
           "mission.alt | 80m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -43875,7 +43860,6 @@
           "mission.alt | 40m TRN",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         []
@@ -44827,7 +44811,6 @@
           "mission.lat | 0.000000",
           "mission.lon | 0.000000",
           "mission.alt | 20m REL",
-          "Min Pitch | 0 deg",
           "Yaw | 0 deg"
         ],
         [
@@ -44836,7 +44819,6 @@
           "mission.alt | 50m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -44845,7 +44827,6 @@
           "mission.alt | 50m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -44859,7 +44840,6 @@
           "mission.alt | 60m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -45885,7 +45865,6 @@
           "mission.lat | -35.363100",
           "mission.lon | 149.165300",
           "mission.alt | 25m REL",
-          "Min Pitch | 0 deg",
           "Yaw | 0 deg"
         ],
         [
@@ -45894,7 +45873,6 @@
           "mission.alt | 50m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -45908,7 +45886,6 @@
           "mission.alt | 56m REL",
           "Hold | 3 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -45917,7 +45894,6 @@
           "mission.alt | 45m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -47188,7 +47164,6 @@
           "mission.alt | 80m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -47197,7 +47172,6 @@
           "mission.alt | 90m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -47210,7 +47184,6 @@
           "mission.alt | 90m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -47219,7 +47192,6 @@
           "mission.alt | 90m REL",
           "Hold | 0 s",
           "Acceptance | 0 m",
-          "Pass Radius | 0 m",
           "Yaw | 0 deg"
         ],
         [
@@ -47242,8 +47214,7 @@
         [
           "mission.lat | -35.363300",
           "mission.lon | 149.165300",
-          "mission.alt | 0m REL",
-          "Approach | Auto"
+          "mission.alt | 0m REL"
         ]
       ]
     },

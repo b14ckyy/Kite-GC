@@ -20,6 +20,8 @@
  */
 
 import { convertKind, displayKind, fromDisplayKind, isBaseUnit, type KindUnits, type UnitKind } from '$lib/utils/units';
+// Circular with arduStoredForm: both sides call the other only inside functions, never at module load.
+import { px4DropsParam } from './arduStoredForm';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -514,19 +516,23 @@ export function cmdStandaloneCoordinate(id: number): boolean {
 export function cmdIsLoiter(id: number): boolean { return BY_ID.get(id)?.isLoiter === true; }
 export function cmdIsTakeoff(id: number): boolean { return BY_ID.get(id)?.isTakeoff === true; }
 
-/** The params the editor offers. PX4: all of them. ArduPilot: those its firmware keeps for the class
- *  (class unknown: those any class keeps), in the stored range (helpers/arduStoredForm.ts). */
+/** The params the editor offers. PX4: those its upload does not zero (`px4DropsParam`). ArduPilot: those
+ *  its firmware keeps for the class (class unknown: those any class keeps), in the stored range (arduStoredForm.ts). */
 export function cmdParams(
   id: number,
   firmware: Firmware,
   vehicle: VehicleClass | null,
 ): Partial<Record<ParamIndex, ParamSpec>> | undefined {
   const params = BY_ID.get(id)?.params;
-  if (!params || firmware === 'px4') return params;
+  if (!params) return params;
   const out: Partial<Record<ParamIndex, ParamSpec>> = {};
   for (const idx of [1, 2, 3, 4, 5, 6, 7] as ParamIndex[]) {
     const spec = params[idx];
     if (!spec) continue;
+    if (firmware === 'px4') {
+      if (!px4DropsParam(id, idx)) out[idx] = spec;
+      continue;
+    }
     const cls = spec.apClasses;
     if (cls && (vehicle ? !cls.includes(vehicle) : cls.length === 0)) continue;
     out[idx] = spec.ap ? { ...spec, ...spec.ap } : spec;
