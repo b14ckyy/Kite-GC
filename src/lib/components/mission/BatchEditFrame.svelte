@@ -11,6 +11,7 @@
   import { t } from 'svelte-i18n';
   import { batchEdit, closeBatchEdit, type BatchOwner } from '$lib/stores/batchEdit';
   import { autopilotSystem } from '$lib/stores/autopilotContext';
+  import Button from '$lib/components/panel/Button.svelte';
 
   let { owner, selKey, count, busy, onload, onapply, children }: {
     owner: BatchOwner;
@@ -76,7 +77,7 @@
   <div class="batch-popup ctl-flight" bind:this={popupEl} bind:offsetWidth={popW} bind:offsetHeight={popH} style="left:{pos.x}px; top:{pos.y}px;">
     <div class="bp-header">
       <span class="bp-title">{$t('mission.batchEdit')} · {count}</span>
-      <button class="bp-x" onclick={close} title={$t('video.close')}>✕</button>
+      <Button size="inline" icon="close" title={$t('video.close')} onclick={close} />
     </div>
 
     {@render children()}
@@ -122,19 +123,6 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     font-size: 11px;
-  }
-  .bp-x {
-    width: 18px;
-    height: 18px;
-    border: none;
-    background: transparent;
-    color: #aaa;
-    cursor: pointer;
-    border-radius: 3px;
-  }
-  .bp-x:hover {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
   }
   .bp-actions {
     display: flex;
