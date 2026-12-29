@@ -14,7 +14,6 @@ use super::track_export::{flight_description, flight_name, haversine_m, xml_esca
 use super::track_height::HeightRef;
 use super::types::{Flight, TelemetryRecord};
 
-// ── What the frontend hands over ────────────────────────────────────
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ModeStyle {
@@ -110,7 +109,6 @@ pub struct KmlExtras {
     pub mission: Option<KmlMission>,
 }
 
-// ── Kept points ─────────────────────────────────────────────────────
 
 pub(super) const MIN_INTERVAL_MS: i64 = 250;
 pub(super) const MIN_STEP_M: f64 = 2.0;
@@ -186,7 +184,7 @@ pub(super) fn fill_ground(kept: &[Fix], ground: &[Option<f64>]) -> Option<Vec<f6
         .collect()
 }
 
-// ── Colours (formulas of `src/lib/helpers/trackColors.ts`: keep both in step) ──
+// Formulas of src/lib/helpers/trackColors.ts: keep both in step.
 
 const STEPS: usize = 20;
 const OVER_LIMIT_RGB: [u8; 3] = [0xff, 0x00, 0xff];
@@ -245,7 +243,6 @@ fn kml_color(rgb: [u8; 3]) -> String {
     format!("ff{:02x}{:02x}{:02x}", rgb[2], rgb[1], rgb[0])
 }
 
-// ── Layers ──────────────────────────────────────────────────────────
 
 /// One colour layer = one folder. A new layer is a constructor in `colour_layers`; the writer stays as it is.
 trait TrackLayer {
@@ -322,7 +319,6 @@ fn flight_mode_layer<'a>(cx: &'a LayerInput<'a>) -> Layer<'a> {
     Some(Box::new(FlightModes { modes: &cx.extras.modes, ids, index }))
 }
 
-/// A value on a 20-step scale from `lo` to `hi`.
 /// Heat = blue (low) to red (high); reversed for speed, where slow is the end to watch.
 #[derive(Clone, Copy)]
 enum Palette {
@@ -331,6 +327,7 @@ enum Palette {
     Signal,
 }
 
+/// A value on a 20-step scale from `lo` to `hi`.
 struct Gradient {
     name: &'static str,
     value: fn(&KmlPoint) -> Option<f64>,
@@ -452,7 +449,8 @@ fn speed_layer<'a>(cx: &'a LayerInput<'a>) -> Layer<'a> {
         or_else: lo,
         lo,
         hi,
-        palette: Palette::HeatReversed,
+        // One speed throughout takes the replay's fallback colour, the blue end.
+        palette: if hi > lo { Palette::HeatReversed } else { Palette::Heat },
         over_limit: false,
         lost_zero: false,
         unit: cx.extras.units.speed.clone(),
@@ -491,7 +489,6 @@ fn signal_layer<'a>(cx: &'a LayerInput<'a>) -> Layer<'a> {
     }))
 }
 
-// ── Writer ──────────────────────────────────────────────────────────
 
 const CREDIT: &str =
     "<!-- Layer structure after flightlog2kml by Jonathan Hudson, https://codeberg.org/stronnag/flightlog2kml -->";
@@ -534,6 +531,10 @@ fn piece_description(p: &KmlPoint, href: HeightRef, signal: (&str, &str), extras
         ("Flight mode", mode_label(&extras.modes, mode_id(p.r)).to_string()),
         (alt_label, show(p.h, &u.altitude, 1)),
     ];
+    // The value the Altitude layer is coloured by.
+    if let (Some(rel), true) = (p.r.baro_alt_m, href != HeightRef::Launch) {
+        rows.push(("Altitude above launch", show(rel, &u.altitude, 1)));
+    }
     if let Some(a) = p.agl {
         rows.push(("AGL", show(a, &u.altitude, 1)));
     }
@@ -607,6 +608,7 @@ pub(super) fn build_kml(
     flight: &Flight,
     track: &[&TelemetryRecord],
     points: &[KmlPoint],
+    line: &[KmlPoint],
     mode: &str,
     href: HeightRef,
     extras: &KmlExtras,
@@ -642,9 +644,9 @@ pub(super) fn build_kml(
     }
 
     // KML 2.2 element order: name, visibility, description, styleUrl, geometry.
-    if points.len() >= 2 {
+    if line.len() >= 2 {
         // No style at all: what a file does not colour, the viewer (and Kite's track palette) does.
-        let coords: Vec<String> = points.iter().map(coord).collect();
+        let coords: Vec<String> = line.iter().map(coord).collect();
         let _ = writeln!(
             out,
             "<Folder><name>Track</name><visibility>1</visibility><Placemark><name>Flight Track</name><LineString><altitudeMode>{mode}</altitudeMode><coordinates>{}</coordinates></LineString></Placemark></Folder>",

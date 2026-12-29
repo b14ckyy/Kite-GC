@@ -214,8 +214,10 @@ fn layered_kml(
         .enumerate()
         .map(|(i, f)| KmlPoint { r: f.r, h: f.h, agl: terrain.as_ref().map(|t| f.h - t[i]) })
         .collect();
+    // The plain line keeps the export's own simplification (0.5 m), finer than the pieces on a long flight.
+    let line: Vec<KmlPoint> = simplified_track(valid).iter().map(|f| KmlPoint { r: f.r, h: f.h, agl: None }).collect();
     let records: Vec<&TelemetryRecord> = valid.iter().map(|f| f.r).collect();
-    track_kml::build_kml(flight, &records, &points, kml_mode(href), href, extras)
+    track_kml::build_kml(flight, &records, &points, &line, kml_mode(href), href, extras)
 }
 
 /// The KML text the file export writes, for the map layers.

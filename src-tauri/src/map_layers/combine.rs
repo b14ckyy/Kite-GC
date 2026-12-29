@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use super::model::{Folder, Geometry, ImportReport, LayerDoc, PlanFlag, Shape};
 use super::{LayerError, Limits};
 
-/// Line colours of flight tracks by their position in the layer (RGBA); index 0 is the file export's.
+/// Line colours of flight tracks by their position in the layer (RGBA).
 pub const TRACK_PALETTE: [[u8; 4]; 6] = [
     [255, 128, 0, 255],
     [0, 200, 255, 255],

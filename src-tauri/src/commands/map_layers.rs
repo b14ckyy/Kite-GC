@@ -57,7 +57,7 @@ pub async fn map_layers_open_temp(src: String, add: Option<bool>, layers: Layers
 #[derive(serde::Serialize)]
 pub struct FlightLayer {
     pub layer: LayerInfo,
-    /// `[west, south, east, north]` of this track alone, for the maps to frame.
+    /// `[west, south, east, north]` of this flight's layer alone (track and mission), for the maps to frame.
     pub bounds: Option<[f64; 4]>,
 }
 
@@ -78,8 +78,8 @@ pub async fn map_layers_flight_temp(
     blocking(&layers, move |l| {
         let kml = crate::flightlog::track_export::track_kml(&flight, &track, alt_relative, launch_ground, &extras, &ground)?;
         let doc = crate::map_layers::parse("track.kml", kml.as_bytes()).map_err(|e| e.to_string())?;
-        // One valid fix makes no line piece, and the KML has no shape then.
-        if doc.shapes.is_empty() {
+        // The Track folder needs two fixes; a linked mission alone is no track.
+        if !doc.folders.iter().any(|f| f.name == "Track") {
             return Err("No valid GPS data in this flight.".to_string());
         }
         let bounds = doc.bounds;

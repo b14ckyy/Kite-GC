@@ -50,7 +50,7 @@ const altText = (m: number, units: Units) => `${(m * units.altitude.factor).toFi
 
 const INAV_REF: Record<number, string> = { [ALT_MODE_AMSL]: 'AMSL', [ALT_MODE_AGL]: 'AGL' };
 
-/** Sea-level heights from the 3D map's resolution; REL and AGL need the terrain at the start point. */
+/** Sea-level heights from the 3D map's resolution; REL needs the terrain at the start point, AGL the one under the waypoint. */
 async function inavMission(m: LibraryMission, start: { lat: number; lng: number } | null, units: Units): Promise<TrackKmlMission> {
   const wps: Waypoint[] = JSON.parse(m.waypoints_json);
   const { alts, launchGround } = await resolveMissionAltitudes(wps, start);
