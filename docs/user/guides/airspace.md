@@ -189,6 +189,8 @@ compare two flights or a flight with a planned corridor:
   `Corridor + 2`.
 - With the first addition, the groups of the file that was there alone become one group for that
   file, and all groups start switched on. The layer's own 2D / 3D switch stays as it is.
+- Folders a file hides are left out of a combined layer. An added flight therefore brings its plain
+  track and its mission, not its colour layers.
 - The [limits](#limits-and-platform-notes) hold for the layer as a whole. A source that would take it
   over them is refused with a message, and the layer stays as it was. This includes icons: a source
   whose icons would take the layer over their limits is refused too, not shown without them.
@@ -204,10 +206,12 @@ While the Airspace Manager is switched on, the **Track** button of a flight in t
 | **Map Layer** | The track becomes the temporary layer. The button reads **Replace Map Layer** while the layer has content, which it then replaces. |
 | **Add to Map Layer** | The track is added to what the temporary layer holds. Offered only while it has content. |
 
-The layer is the line the KML export writes, at the
-[heights of the track export](logbook.md#exporting). Flight tracks get one of six colours by their
-position in the layer, so that two tracks differ; a file that was opened keeps its own colours. The
-map on screen moves to frame the new track, and the 3D map leaves a follow camera for it.
+The layer is the file the [KML export](logbook.md#exporting) writes, at its heights: the plain
+**Track** (on), the colour layers **Flight mode**, **Altitude**, **AGL**, **Speed** and **Signal** as
+groups (off) and the linked **Mission** (on). A line the file gives no colour of its own gets one of
+six colours by its position in the layer, so that the tracks of two flights differ; lines and points
+with a colour in the file keep it. The map on screen moves to frame the new track, and the 3D map
+leaves a follow camera for it.
 
 On the 3D map the track of a running replay is drawn 1 m above these heights, like the aircraft, so
 that the model does not sink into the ground. The layer of a flight with sea-level heights therefore
@@ -222,7 +226,8 @@ button; the temporary one is marked *temporary*. Unfolded, a layer shows:
 - **Its groups**: the folders at the top of the file, each with the number of shapes in it and its
   own 2D / 3D switch. A file that keeps everything in a single folder is opened up to the level where
   it branches into several folders. A group shows while its own switch and the layer's switch are on;
-  shapes outside every group follow the layer switch alone.
+  shapes outside every group follow the layer switch alone. A folder the file marks as hidden starts
+  switched off.
 - **What it holds**: the number of points, lines and areas.
 - **Left out**: what the file contains that Kite does not show, by kind and count (see
   [What a layer shows](#what-a-layer-shows)).
