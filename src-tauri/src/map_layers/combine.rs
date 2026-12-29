@@ -4,9 +4,9 @@
 // Several sources in one document: each sits under a top-level folder of its own, so the group rule
 // (`Parsed::new`) gives one group per source.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
-use super::model::{Folder, Geometry, ImportReport, LayerDoc};
+use super::model::{Folder, Geometry, ImportReport, LayerDoc, PlanFlag, Shape};
 use super::{LayerError, Limits};
 
 /// Line colours of flight tracks by their position in the layer (RGBA); index 0 is the file export's.
@@ -19,15 +19,46 @@ pub const TRACK_PALETTE: [[u8; 4]; 6] = [
     [170, 90, 255, 255],
 ];
 
+/// Lines the file gives no colour of their own get the palette colour; a coloured line keeps its own. The
+/// painted style is a copy: a point sharing the uncoloured style stays as it was.
 pub fn paint_lines(doc: &mut LayerDoc, index: u32) {
     let color = TRACK_PALETTE[index as usize % TRACK_PALETTE.len()];
-    for s in &doc.shapes {
-        if matches!(s.geom, Geometry::Line { .. }) {
-            if let Some(st) = doc.styles.get_mut(s.style as usize) {
-                st.line = Some(color);
-            }
+    let mut painted: HashMap<u32, u32> = HashMap::new();
+    for i in 0..doc.shapes.len() {
+        let old = doc.shapes[i].style;
+        let uncoloured = doc.styles.get(old as usize).is_some_and(|st| st.line.is_none());
+        if !matches!(doc.shapes[i].geom, Geometry::Line { .. }) || !uncoloured {
+            continue;
         }
+        let new = match painted.get(&old) {
+            Some(&n) => n,
+            None => {
+                let mut st = doc.styles[old as usize].clone();
+                st.line = Some(color);
+                doc.styles.push(st);
+                let n = (doc.styles.len() - 1) as u32;
+                painted.insert(old, n);
+                n
+            }
+        };
+        doc.shapes[i].style = new;
     }
+}
+
+/// Per folder: it or a folder above it is hidden by the file. Parents come before their children.
+pub fn hidden_folders(doc: &LayerDoc) -> Vec<bool> {
+    let mut hidden: Vec<bool> = Vec::with_capacity(doc.folders.len());
+    for f in &doc.folders {
+        let above = f.parent.and_then(|p| hidden.get(p as usize).copied()).unwrap_or(false);
+        hidden.push(above || !f.visible);
+    }
+    hidden
+}
+
+/// The shapes a combination keeps: a source's own groups get no switch there, so what its file hides stays out.
+fn kept_shapes(doc: &LayerDoc) -> Vec<&Shape> {
+    let hidden = hidden_folders(doc);
+    doc.shapes.iter().filter(|s| !hidden.get(s.folder as usize).copied().unwrap_or(false)).collect()
 }
 
 /// `base_wrapped`: `base` is already a combination (one top-level folder per source). Fails over the
@@ -40,9 +71,11 @@ pub fn combine(
     limits: &Limits,
 ) -> Result<LayerDoc, LayerError> {
     let base_folders = base.folders.len() + usize::from(!base_wrapped);
+    let base_shapes: Vec<&Shape> = if base_wrapped { base.shapes.iter().collect() } else { kept_shapes(base) };
+    let added_shapes = kept_shapes(added);
     check(base_folders + added.folders.len(), limits.folders, "folders")?;
-    check(base.shapes.len() + added.shapes.len(), limits.shapes, "shapes")?;
-    check(vertices(base) + vertices(added), limits.vertices, "vertices")?;
+    check(base_shapes.len() + added_shapes.len(), limits.shapes, "shapes")?;
+    check(vertices(&base_shapes) + vertices(&added_shapes), limits.vertices, "vertices")?;
     check(base.styles.len() + added.styles.len(), limits.styles, "style definitions")?;
     check(base.icons.len() + added.icons.len(), limits.icons, "icons")?;
     let icon_bytes = base.icons.iter().chain(&added.icons).map(|i| i.data.len()).sum();
@@ -53,7 +86,7 @@ pub fn combine(
         folders: Vec::with_capacity(base_folders + added.folders.len()),
         styles: Vec::with_capacity(base.styles.len() + added.styles.len()),
         icons: Vec::with_capacity(base.icons.len() + added.icons.len()),
-        shapes: Vec::with_capacity(base.shapes.len() + added.shapes.len()),
+        shapes: Vec::with_capacity(base_shapes.len() + added_shapes.len()),
         bounds: None,
         report: ImportReport::default(),
     };
@@ -65,10 +98,10 @@ pub fn combine(
         out.bounds = base.bounds;
         out.report = base.report.clone();
     } else {
-        out.folders.push(Folder { name: String::new(), parent: None, depth: 0 });
-        append(&mut out, base);
+        out.folders.push(Folder { name: String::new(), parent: None, depth: 0, visible: true });
+        append(&mut out, base, &base_shapes);
     }
-    append(&mut out, added);
+    append(&mut out, added, &added_shapes);
     out.folders[0].name = name;
     let mut ignored: BTreeMap<String, u32> = BTreeMap::new();
     for (k, n) in base.report.ignored.iter().chain(&added.report.ignored) {
@@ -81,16 +114,16 @@ pub fn combine(
     Ok(out)
 }
 
-/// Adds `doc` under a new top-level folder named after it.
-fn append(out: &mut LayerDoc, doc: &LayerDoc) {
+/// Adds `doc` under a new top-level folder named after it, with `shapes` of it.
+fn append(out: &mut LayerDoc, doc: &LayerDoc, shapes: &[&Shape]) {
     let folder_off = out.folders.len() as u32;
     let style_off = out.styles.len() as u32;
     let icon_off = out.icons.len() as u32;
     for (i, f) in doc.folders.iter().enumerate() {
         out.folders.push(if i == 0 {
-            Folder { name: doc.name.clone(), parent: Some(0), depth: 1 }
+            Folder { name: doc.name.clone(), parent: Some(0), depth: 1, visible: true }
         } else {
-            Folder { name: f.name.clone(), parent: f.parent.map(|p| p + folder_off), depth: f.depth + 1 }
+            Folder { name: f.name.clone(), parent: f.parent.map(|p| p + folder_off), depth: f.depth + 1, visible: f.visible }
         });
     }
     out.styles.extend(doc.styles.iter().map(|s| {
@@ -99,7 +132,7 @@ fn append(out: &mut LayerDoc, doc: &LayerDoc) {
         s
     }));
     out.icons.extend(doc.icons.iter().cloned());
-    out.shapes.extend(doc.shapes.iter().map(|s| {
+    out.shapes.extend(shapes.iter().map(|&s| {
         let mut s = s.clone();
         s.folder += folder_off;
         s.style += style_off;
@@ -110,17 +143,18 @@ fn append(out: &mut LayerDoc, doc: &LayerDoc) {
         (a, b) => a.or(b),
     };
     let (r, d) = (&mut out.report, &doc.report);
-    r.points = r.points.saturating_add(d.points);
-    r.lines = r.lines.saturating_add(d.lines);
-    r.areas = r.areas.saturating_add(d.areas);
-    r.no_area = r.no_area.saturating_add(d.no_area);
-    r.duplicates = r.duplicates.saturating_add(d.duplicates);
+    let count = |f: fn(&Shape) -> bool| shapes.iter().filter(|s| f(s)).count() as u32;
+    r.points = r.points.saturating_add(count(|s| matches!(s.geom, Geometry::Point { .. })));
+    r.lines = r.lines.saturating_add(count(|s| matches!(s.geom, Geometry::Line { .. })));
+    r.areas = r.areas.saturating_add(count(|s| matches!(s.geom, Geometry::Area { .. })));
+    r.no_area = r.no_area.saturating_add(count(|s| s.plan == PlanFlag::NoArea));
+    r.duplicates = r.duplicates.saturating_add(count(|s| s.plan == PlanFlag::Duplicate));
     r.dropped_vertices = r.dropped_vertices.saturating_add(d.dropped_vertices);
     r.dropped_geometries = r.dropped_geometries.saturating_add(d.dropped_geometries);
 }
 
-fn vertices(doc: &LayerDoc) -> usize {
-    doc.shapes
+fn vertices(shapes: &[&Shape]) -> usize {
+    shapes
         .iter()
         .map(|s| match &s.geom {
             Geometry::Point { .. } => 1,
@@ -238,11 +272,35 @@ mod tests {
     }
 
     #[test]
-    fn lines_get_the_palette_colour_of_their_position() {
-        let src = kml("T", "<Style id=\"s\"><LineStyle><color>ff0080ff</color></LineStyle></Style><Placemark><styleUrl>#s</styleUrl><LineString><coordinates>8,50 9,51</coordinates></LineString></Placemark>");
+    fn only_lines_without_a_colour_get_the_palette_colour_of_their_position() {
+        let src = kml(
+            "T",
+            "<Style id=\"s\"><LineStyle><color>ff00ff00</color></LineStyle></Style>\
+             <Placemark><styleUrl>#s</styleUrl><LineString><coordinates>8,50 9,51</coordinates></LineString></Placemark>\
+             <Placemark><LineString><coordinates>8,50 9,51</coordinates></LineString></Placemark>\
+             <Placemark><Point><coordinates>8,50</coordinates></Point></Placemark>",
+        );
         let mut d = parse("t.kml", src.as_bytes()).unwrap();
-        assert_eq!(d.styles[0].line, Some(TRACK_PALETTE[0]));
         paint_lines(&mut d, 7);
-        assert_eq!(d.styles[0].line, Some(TRACK_PALETTE[1]));
+        let line = |i: usize| d.styles[d.shapes[i].style as usize].line;
+        assert_eq!((line(0), line(1), line(2)), (Some([0, 255, 0, 255]), Some(TRACK_PALETTE[1]), None));
+    }
+
+    #[test]
+    fn what_a_source_hides_stays_out_of_the_combination() {
+        let pt = |n: &str| format!("<Placemark><name>{n}</name><Point><coordinates>8,50</coordinates></Point></Placemark>");
+        let body = format!(
+            "<Folder><name>On</name>{}</Folder><Folder><name>Off</name><visibility>0</visibility>{}<Folder><name>Inner</name>{}</Folder></Folder>",
+            pt("a"),
+            pt("b"),
+            pt("c")
+        );
+        let a = parse("a.kml", kml("A", &body).as_bytes()).unwrap();
+        assert_eq!(hidden_folders(&a), [false, false, true, true]);
+        let c = combine(&a, false, &a, "A + 1".into(), &Limits::DEFAULT).unwrap();
+        assert_eq!(c.shapes.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["a", "a"]);
+        assert_eq!((c.report.points, c.folders.len()), (2, 1 + 2 * 4));
+        // The kept shapes count for the limits.
+        assert!(combine(&a, false, &a, "n".into(), &Limits { shapes: 2, ..Limits::DEFAULT }).is_ok());
     }
 }

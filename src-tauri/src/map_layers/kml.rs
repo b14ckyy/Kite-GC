@@ -73,6 +73,7 @@ enum Tag {
     Coord,
     AltitudeMode,
     Extrude,
+    Visibility,
     Name,
     Description,
     StyleUrl,
@@ -106,6 +107,7 @@ impl Tag {
                 | Tag::Coord
                 | Tag::AltitudeMode
                 | Tag::Extrude
+                | Tag::Visibility
                 | Tag::Name
                 | Tag::Description
                 | Tag::StyleUrl
@@ -211,6 +213,8 @@ fn classify(parent: Option<Tag>, local: &[u8]) -> Action {
             b"Folder" => Push(Tag::Folder),
             b"Placemark" => Push(Tag::Placemark),
             b"name" => Push(Tag::Name),
+            // Document and Placemark visibility stay unread.
+            b"visibility" if parent == Tag::Folder => Push(Tag::Visibility),
             b"Style" => Push(Tag::Style),
             b"StyleMap" => Push(Tag::StyleMap),
             l if is_silent(l) => Skip,
@@ -446,7 +450,7 @@ impl<'p, 'a> Parser<'p, 'a> {
             raw_depth: 0,
             text: String::new(),
             seen_root: false,
-            folders: vec![Folder { name: String::new(), parent: None, depth: 0 }],
+            folders: vec![Folder { name: String::new(), parent: None, depth: 0, visible: true }],
             folder_stack: Vec::new(),
             root_claimed: false,
             placemark: None,
@@ -614,7 +618,7 @@ impl<'p, 'a> Parser<'p, 'a> {
         }
         let parent = self.folder_stack.last().copied().unwrap_or(0);
         let depth = self.folders.get(parent as usize).map_or(0, |f| f.depth.saturating_add(1));
-        self.folders.push(Folder { name: String::new(), parent: Some(parent), depth });
+        self.folders.push(Folder { name: String::new(), parent: Some(parent), depth, visible: true });
         Ok((self.folders.len() - 1) as u32)
     }
 
@@ -662,6 +666,12 @@ impl<'p, 'a> Parser<'p, 'a> {
             Tag::Extrude => {
                 if let Some(g) = self.geom.as_mut() {
                     g.extrude = parse_bool(&self.text).or(g.extrude);
+                }
+            }
+            Tag::Visibility => {
+                let idx = self.folder_stack.last().copied().unwrap_or(0) as usize;
+                if let (Some(f), Some(v)) = (self.folders.get_mut(idx), parse_bool(&self.text)) {
+                    f.visible = v;
                 }
             }
             Tag::Name => match parent {

@@ -28,6 +28,8 @@ pub struct Folder {
     pub name: String,
     pub parent: Option<u32>,
     pub depth: u32,
+    /// The Folder's own `<visibility>`; a Document is always visible.
+    pub visible: bool,
 }
 
 #[derive(Serialize, Debug, Clone)]

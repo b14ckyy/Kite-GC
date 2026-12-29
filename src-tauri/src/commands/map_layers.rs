@@ -67,15 +67,18 @@ pub async fn map_layers_flight_temp(
     flight_id: i64,
     db_path: Option<String>,
     add: bool,
+    kml: Option<crate::flightlog::track_kml::KmlExtras>,
     layers: Layers<'_>,
     terrain: State<'_, crate::terrain::TerrainProvider>,
 ) -> Result<FlightLayer, String> {
-    let (flight, track, alt_relative, launch_ground) =
-        crate::commands::flightlog::load_export_track(flight_id, db_path, &terrain).await?;
+    use crate::commands::flightlog::{kml_ground, load_export_track};
+    let (flight, track, alt_relative, launch_ground) = load_export_track(flight_id, db_path, &terrain).await?;
+    let ground = kml_ground(&track, alt_relative, launch_ground, &terrain).await;
+    let extras = kml.unwrap_or_default();
     blocking(&layers, move |l| {
-        let kml = crate::flightlog::track_export::track_kml(&flight, &track, alt_relative, launch_ground)?;
+        let kml = crate::flightlog::track_export::track_kml(&flight, &track, alt_relative, launch_ground, &extras, &ground)?;
         let doc = crate::map_layers::parse("track.kml", kml.as_bytes()).map_err(|e| e.to_string())?;
-        // One valid fix makes a line of one vertex, which the parser drops without an error.
+        // One valid fix makes no line piece, and the KML has no shape then.
         if doc.shapes.is_empty() {
             return Err("No valid GPS data in this flight.".to_string());
         }

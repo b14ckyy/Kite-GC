@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { DialogOptions } from '$lib/components/ConfirmDialog.svelte';
 import { requestMapFocus } from '$lib/stores/mapFocus';
+import type { TrackKmlExtras } from '$lib/stores/flightlogTypes';
 
 export type Rgba = [number, number, number, number];
 /** `[lon, lat, alt_m]`. */
@@ -224,9 +225,9 @@ export async function openTempLayer(src: string, add = false): Promise<LayerInfo
 
 /** A logbook flight's track as the temporary layer, or added to it; the maps frame the track. Throws the
  *  backend's message. */
-export async function flightToTempLayer(flightId: number, dbPath: string, add: boolean): Promise<LayerInfo> {
+export async function flightToTempLayer(flightId: number, dbPath: string, add: boolean, kml?: TrackKmlExtras): Promise<LayerInfo> {
   const res = await invoke<{ layer: LayerInfo; bounds: [number, number, number, number] | null }>(
-    'map_layers_flight_temp', { flightId, dbPath: dbPath || undefined, add },
+    'map_layers_flight_temp', { flightId, dbPath: dbPath || undefined, add, kml },
   );
   void refreshMapLayers();
   if (res.bounds) {

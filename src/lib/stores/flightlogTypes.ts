@@ -488,3 +488,28 @@ export interface KflightImportResult {
   /** The new flights' ids in this database. */
   imported_ids: number[];
 }
+
+/** A value in the interface unit is `factor` times the metric one. */
+export interface KmlUnitScale {
+  factor: number;
+  label: string;
+}
+
+/** The frontend's part of the KML track layers (mirrors Rust `flightlog::track_kml::KmlExtras`). */
+export interface TrackKmlExtras {
+  /** Canonical mode id → label and `#rrggbb`; `''` is a record without a mode. */
+  modes: Record<string, { label: string; color: string }>;
+  warnAltitudeM: number;
+  units: { altitude: KmlUnitScale; speed: KmlUnitScale; distance: KmlUnitScale; distanceLong: KmlUnitScale };
+  mission: TrackKmlMission | null;
+}
+
+export interface TrackKmlMission {
+  name: string;
+  /** `ground`: no sea-level heights, drawn on the terrain. */
+  heights: 'msl' | 'ground';
+  color: string;
+  points: { lat: number; lon: number; height: number; label: string; rows: [string, string][] }[];
+  /** One line per mission of a set. */
+  paths: { lat: number; lon: number; height: number }[][];
+}

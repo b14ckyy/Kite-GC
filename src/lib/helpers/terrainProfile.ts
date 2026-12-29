@@ -17,6 +17,9 @@ import {
   ALT_MODE_AGL,
   type Waypoint,
 } from '$lib/stores/mission';
+import type { ArduWaypoint } from '$lib/helpers/arduMissionTypes';
+import { arduAltRef } from '$lib/helpers/arduAltRef';
+import { arduMarkerPos, type ArduPosContext } from '$lib/helpers/arduTakeoffAnchor';
 
 /** Raw sample returned by the `terrain_profile` backend command. */
 interface RawSample {
@@ -192,6 +195,40 @@ export async function resolveMissionAltitudes(
     out.set(i, { altMsl, ground });
   }
   return { alts: out, launchGround };
+}
+
+export interface ArduWpAlt { altMsl: number; ground: number | null; lat: number; lon: number; }
+
+/** Resolve each ArduPilot waypoint to MSL using its altitude frame (AMSL = value, REL = home-MSL +
+ *  value, TERRAIN = terrain + value) and sample the terrain ground beneath it for the drop-line. */
+export async function resolveArduMissionAltitudes(wps: ArduWaypoint[], homeRefMsl: number | null, ctx: ArduPosContext): Promise<Map<number, ArduWpAlt>> {
+  const out = new Map<number, ArduWpAlt>();
+
+  // Collect every locatable waypoint, then sample all terrain grounds in one batched IPC call instead
+  // of one round-trip per waypoint (the dominant 3D-overlay cost).
+  const located: { i: number; lat: number; lon: number }[] = [];
+  for (let i = 0; i < wps.length; i++) {
+    const ll = arduMarkerPos(wps, i, ctx);
+    if (!ll) continue;
+    located.push({ i, lat: ll.lat, lon: ll.lon });
+  }
+
+  const grounds = located.length > 0
+    ? await invoke<(number | null)[]>('terrain_elevations', { points: located.map((p) => [p.lat, p.lon]) })
+    : [];
+
+  for (let k = 0; k < located.length; k++) {
+    const { i, lat, lon } = located[k];
+    const ground = grounds[k] ?? null;
+    const wp = wps[i];
+    let altMsl: number;
+    const ref = arduAltRef(wp);
+    if (ref === 'amsl') altMsl = wp.alt;
+    else if (ref === 'rel') altMsl = (homeRefMsl ?? 0) + wp.alt;
+    else altMsl = (ground ?? homeRefMsl ?? 0) + wp.alt;
+    out.set(i, { altMsl, ground, lat, lon });
+  }
+  return out;
 }
 
 /**

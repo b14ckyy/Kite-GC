@@ -130,8 +130,8 @@ impl Store {
         self.dir.join(&entry.file)
     }
 
-    /// Stores `bytes` unchanged as `<id>.kml|.kmz` (by content) and lists it with every switch on.
-    pub fn add(&mut self, bytes: &[u8], source_name: &str, name: &str, groups: usize) -> Result<Entry, String> {
+    /// Stores `bytes` unchanged as `<id>.kml|.kmz` (by content) and lists it switched on, its groups as given.
+    pub fn add(&mut self, bytes: &[u8], source_name: &str, name: &str, groups: &[Switch]) -> Result<Entry, String> {
         fs::create_dir_all(&self.dir).map_err(|e| format!("cannot create the layer folder: {e}"))?;
         let mut seed = source_name.as_bytes().to_vec();
         seed.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
@@ -146,7 +146,7 @@ impl Store {
             name: name.to_string(),
             source_name: source_name.to_string(),
             on: Switch::ON,
-            groups: vec![Switch::ON; groups],
+            groups: groups.to_vec(),
         };
         self.entries.push(entry.clone());
         if let Err(e) = self.save() {
@@ -290,8 +290,8 @@ pub(crate) mod tests {
         let dir = tmp.0.join("layers");
         let mut store = Store::open(dir.clone()).expect("open");
         assert!(store.entries().is_empty());
-        let a = store.add(KML, "a.kml", "A", 2).expect("add kml");
-        let b = store.add(b"PK\x03\x04rest", "b.kmz", "B", 0).expect("add kmz");
+        let a = store.add(KML, "a.kml", "A", &[Switch::ON; 2]).expect("add kml");
+        let b = store.add(b"PK\x03\x04rest", "b.kmz", "B", &[]).expect("add kmz");
         assert_eq!(a.id.len(), 16);
         assert!(a.id.bytes().all(|c| c.is_ascii_hexdigit()));
         assert_ne!(a.id, b.id);
@@ -345,8 +345,8 @@ pub(crate) mod tests {
     fn stray_files_adopted_and_dangling_or_foreign_entries_dropped() {
         let tmp = TempDir::new("reconcile");
         let mut store = Store::open(tmp.0.clone()).unwrap();
-        let kept = store.add(KML, "kept.kml", "K", 0).unwrap();
-        let gone = store.add(KML, "gone.kml", "G", 0).unwrap();
+        let kept = store.add(KML, "kept.kml", "K", &[]).unwrap();
+        let gone = store.add(KML, "gone.kml", "G", &[]).unwrap();
         store.set_switch(&kept.id, None, Switch { d2: false, d3: false }).unwrap();
         fs::remove_file(tmp.0.join(&gone.file)).unwrap();
         fs::write(tmp.0.join("stray.kml"), KML).unwrap();
