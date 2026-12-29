@@ -72,11 +72,13 @@
     segmentTrackByAltitude,
     segmentTrackBySpeed,
     segmentTrackBySignal,
+    segmentTrackByAgl,
     trackPointColorizer,
     getNavStateColor,
     type TrackColorMode,
     type TrackSegment,
   } from "$lib/helpers/trackColors";
+  import type { TrackAgl } from "$lib/helpers/trackAgl";
   import { modeColor, guidedTargetOf } from "$lib/helpers/flightModeRegistry";
   import { requestFrame, cancelFrame } from "$lib/helpers/frameLimiter";
   import { isMobile } from "$lib/platform";
@@ -166,6 +168,7 @@
     playbackHeightsRev = 0,
     replayStartEpochMs = null,
     trackColorMode = 'flightmode' as TrackColorMode,
+    playbackAgl = null,
     platformType = PLATFORM_GENERIC as PlatformType,
     modelOverride = 'auto' as UavModelOverride,
     fcVariant = 'INAV',
@@ -197,6 +200,8 @@
     /** Absolute flight-start epoch (ms); playbackPoint.timestamp_ms is relative to this. */
     replayStartEpochMs?: number | null;
     trackColorMode?: TrackColorMode;
+    /** AGL of `playbackTrack`, null while it is loading or without terrain. */
+    playbackAgl?: TrackAgl | null;
     platformType?: PlatformType;
     modelOverride?: UavModelOverride;
     fcVariant?: string;
@@ -4500,7 +4505,7 @@
     void playbackHeightsRev;
     if (playbackTrack !== drawnTrack) frameAfterDraw = true;
     drawnTrack = playbackTrack;
-    updatePlaybackTrack3D(playbackTrack, trackColorMode, playbackAltRelative);
+    updatePlaybackTrack3D(playbackTrack, trackColorMode, playbackAltRelative, trackColorMode === 'agl' ? playbackAgl : null);
   });
 
   /** Terrain MSL (m) at a coordinate, or null when the sample is unavailable (offline / no coverage). */
@@ -4513,7 +4518,7 @@
     }
   }
 
-    async function updatePlaybackTrack3D(track: TelemetryRecord[], colorMode: TrackColorMode, altRelative: boolean) {
+    async function updatePlaybackTrack3D(track: TelemetryRecord[], colorMode: TrackColorMode, altRelative: boolean, agl: TrackAgl | null) {
     if (!viewer) return;
     const gen = ++playbackDrawGen;
 
@@ -4618,6 +4623,8 @@
         colorMode === 'speed'    ? segmentTrackBySpeed(validTrack as TelemetryRecord[]) :
                                    segmentTrackBySignal(validTrack as TelemetryRecord[]);
       segments = result.segments;
+    } else if (colorMode === 'agl' && agl) {
+      segments = segmentTrackByAgl(validTrack, agl).segments;
     }
 
     let firstPosition: Cesium.Cartesian3 | undefined;
@@ -4653,7 +4660,7 @@
     decoValidTrack = validTrack as TelemetryRecord[];
     decoColorMode = colorMode;
     decoPointColor = trackPointColorizer(
-      decoValidTrack, colorMode, get(settings).warnAltitudeM ?? 120,
+      decoValidTrack, colorMode, get(settings).warnAltitudeM ?? 120, agl,
     );
     decoThrottleUntil = 0; // clearDeco above reset the cursor
     decoLastFlown = 0;

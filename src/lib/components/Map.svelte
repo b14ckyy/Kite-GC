@@ -82,10 +82,12 @@
     segmentTrackByAltitude,
     segmentTrackBySpeed,
     segmentTrackBySignal,
+    segmentTrackByAgl,
     getNavStateColor,
     type TrackColorMode,
     type TrackSegment,
   } from "$lib/helpers/trackColors";
+  import type { TrackAgl } from "$lib/helpers/trackAgl";
   import { modeColor, guidedTargetOf } from "$lib/helpers/flightModeRegistry";
   import { PLATFORM_GENERIC, type PlatformType, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { resolveModelKind, modelUri } from "$lib/helpers/uavModels";
@@ -116,6 +118,7 @@
     playbackPoint = null,
     nightMode2D = 'off',
     trackColorMode = 'flightmode' as TrackColorMode,
+    playbackAgl = null,
     platformType = PLATFORM_GENERIC as PlatformType,
     modelOverride = 'auto' as UavModelOverride,
     uiScale = 1,
@@ -136,6 +139,8 @@
     /** 2D imagery night dimming: off / auto (sun below horizon) / on. */
     nightMode2D?: 'off' | 'auto' | 'on';
     trackColorMode?: TrackColorMode;
+    /** AGL of `playbackTrack`, null while it is loading or without terrain. */
+    playbackAgl?: TrackAgl | null;
     platformType?: PlatformType;
     modelOverride?: UavModelOverride;
     uiScale?: number;
@@ -2308,10 +2313,9 @@
     preArmPositions = [];
   }
 
-  function updatePlaybackTrack(track: TelemetryRecord[], colorMode: TrackColorMode) {
+  function updatePlaybackTrack(track: TelemetryRecord[], colorMode: TrackColorMode, agl: TrackAgl | null) {
     if (!map) return;
 
-    // Remove old layer group
     if (playbackLayerGroup) {
       map.removeLayer(playbackLayerGroup);
       playbackLayerGroup = undefined;
@@ -2346,8 +2350,14 @@
           L.polyline(seg.points, { color: seg.color, weight: 3, opacity: 0.9 }).addTo(playbackLayerGroup);
         }
       }
+    } else if (colorMode === 'agl' && agl) {
+      for (const seg of segmentTrackByAgl(validTrack, agl).segments) {
+        if (seg.points.length >= 2) {
+          L.polyline(seg.points, { color: seg.color, weight: 3, opacity: 0.9 }).addTo(playbackLayerGroup);
+        }
+      }
     } else {
-      // 'none' or other modes — single orange line
+      // 'none', or AGL before its terrain is in: single orange line
       const positions = validTrack.map((p) => L.latLng(p.lat!, p.lon!));
       L.polyline(positions, { color: "#f5a623", weight: 3, opacity: 0.9, dashArray: "6 5" }).addTo(playbackLayerGroup);
     }
@@ -3251,7 +3261,7 @@
 
   $effect(() => {
     if (!map) return;
-    updatePlaybackTrack(playbackTrack, trackColorMode);
+    updatePlaybackTrack(playbackTrack, trackColorMode, trackColorMode === 'agl' ? playbackAgl : null);
   });
 
   // Replay marker + follow: updatePlaybackMarker feeds the smoother, which moves
