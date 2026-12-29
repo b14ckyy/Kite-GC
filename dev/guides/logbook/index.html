@@ -2266,8 +2266,8 @@ duration; pick one to open its details.</p>
 <h2 id="replaying-a-flight">Replaying a flight<a class="headerlink" href="#replaying-a-flight" title="Permanent link">¶</a></h2>
 <p>While no aircraft is connected, select a flight and press play: Kite replays the recorded telemetry through the
 <strong>same instruments and map</strong> as a live flight. The player gives you <strong>play / pause</strong>, a <strong>timeline</strong>
-scrubber and <strong>playback speed</strong>, and the flown <strong>track</strong> can be coloured by flight mode, altitude, speed
-or signal. If the flight has a linked mission, it's drawn alongside the track. 3D replay works too — see
+scrubber and <strong>playback speed</strong>, and the flown <strong>track</strong> can be coloured by flight mode, altitude, height
+above ground (AGL), speed or signal. If the flight has a linked mission, it's drawn alongside the track. 3D replay works too — see
 the <strong><a href="../map-3d/">3D map</a></strong>.</p>
 <table>
 <thead>
@@ -2287,7 +2287,7 @@ the <strong><a href="../map-3d/">3D map</a></strong>.</p>
 </tr>
 <tr>
 <td><strong>Track colouring</strong></td>
-<td>the selector below the timeline; the legend beside it shows the flight modes flown, or the range of altitude or speed in your units, or of the signal value</td>
+<td>the selector below the timeline; the legend beside it shows the flight modes flown, or the range of altitude or speed in your units, or of the signal value. <strong>AGL</strong> colours the track by its height above the terrain below it, from 0 to the altitude warning limit of the settings and magenta above the limit (with the limit at 0: up to the highest point of the flight). It compares the height the <a href="../map-3d/">3D map</a> draws the track at with a 30 m terrain model, so expect an error of 10 m or more; a stretch without terrain data stays plain orange</td>
 </tr>
 <tr>
 <td><strong>3D model</strong></td>
