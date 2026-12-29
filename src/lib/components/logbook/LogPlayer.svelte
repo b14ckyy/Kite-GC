@@ -125,7 +125,7 @@
     return null;
   });
 
-  // The gradient itself is computed in metres and m/s; only the legend's end label is converted.
+  // The gradient is computed in metres and m/s; only the legend labels are converted.
   const legendMax = $derived(
     !gradientMeta ? null
     : trackColorMode === 'altitude' ? convertAltitude(gradientMeta.max, altitudeUnit)
@@ -419,8 +419,12 @@
       {:else if gradientMeta && trackColorMode === 'signal'}
         <div class="track-legend">
           <span class="gradient-label">{gradientMeta.fieldLabel}</span>
-          <span class="lost-dot" style:background={SIGNAL_LOST_COLOR}></span>
-          <span class="gradient-label">0</span>
+          {#if gradientMeta.max > 0}
+            <span class="legend-item">
+              <span class="legend-dot" style:background={SIGNAL_LOST_COLOR}></span>
+              <span class="gradient-label">0</span>
+            </span>
+          {/if}
           <span class="gradient-label">{Math.round(gradientMeta.min)}</span>
           <span class="gradient-bar signal-bar"></span>
           <span class="gradient-label">{Math.round(gradientMeta.max)}</span>
@@ -810,15 +814,8 @@
     background: linear-gradient(to right, hsl(240,80%,50%), hsl(120,80%,50%), hsl(60,80%,50%), hsl(0,80%,50%));
   }
 
-  .lost-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex: none;
-  }
-
   .speed-bar {
-    background: linear-gradient(to right, hsl(240,80%,50%), hsl(120,80%,50%), hsl(60,80%,50%), hsl(0,80%,50%));
+    background: linear-gradient(to right, hsl(0,80%,50%), hsl(60,80%,50%), hsl(120,80%,50%), hsl(240,80%,50%));
   }
 
   .signal-bar {

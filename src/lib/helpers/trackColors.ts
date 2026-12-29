@@ -144,7 +144,7 @@ export function segmentTrackByFlightMode(track: TelemetryRecord[]): TrackSegment
   return segments;
 }
 
-/** Segment a track by a numeric value using gradient coloring; `lostColor` paints the value 0 (signal only). */
+/** A null value takes the `min` colour; with `lostColor` set, a raw 0 leaves the scale and takes that colour. */
 export function segmentTrackByGradient(
   track: TelemetryRecord[],
   getValue: (r: TelemetryRecord) => number | null,
@@ -244,10 +244,8 @@ export function segmentTrackByAltitude(
 /** A lost link (signal value 0): off the red→green scale. */
 export const SIGNAL_LOST_COLOR = '#ff00ff';
 
-/**
- * The scale of a value over a track: its inner 95 %, so that a few outliers (the start, a spike) do not
- * squeeze the flight into one colour. Values outside take the end colours. `skipZero` leaves 0 out.
- */
+/** Inner 95 % of the track's values, so a few outliers (the start, a spike) do not squeeze the flight into
+ *  one colour; values outside take the end colours. Nearly constant values fall back to the full range. */
 function innerRange(
   track: TelemetryRecord[],
   getValue: (r: TelemetryRecord) => number | null,
@@ -261,21 +259,26 @@ function innerRange(
   if (vals.length === 0) return [0, 0];
   vals.sort((a, b) => a - b);
   const at = (q: number) => vals[Math.min(vals.length - 1, Math.max(0, Math.round(q * (vals.length - 1))))];
-  return [at(0.025), at(0.975)];
+  const lo = at(0.025);
+  const hi = at(0.975);
+  return lo < hi ? [lo, hi] : [vals[0], vals[vals.length - 1]];
 }
 
-/** LQ when the track has any above 0, else RSSI. */
 function signalField(track: TelemetryRecord[]): { hasLQ: boolean; getValue: (r: TelemetryRecord) => number | null } {
   const hasLQ = track.some((r) => r.link_quality != null && r.link_quality > 0);
   return { hasLQ, getValue: hasLQ ? (r) => r.link_quality : (r) => r.rssi };
 }
 
-/** Segment by ground speed gradient (blue=slow → red=fast) over the inner 95 % of the flight's speeds. */
+/** Speed mirrored inside its scale: slow takes the red end, as the speed that is dangerous or wasteful. */
+function slowIsRed(lo: number, hi: number): (r: TelemetryRecord) => number {
+  return (r) => lo + hi - (r.speed_ms ?? lo);
+}
+
+/** Segment by ground speed gradient (red=slow → blue=fast) over the inner 95 % of the flight's speeds. */
 export function segmentTrackBySpeed(track: TelemetryRecord[]): GradientResult {
-  const getValue = (r: TelemetryRecord) => r.speed_ms;
-  const [lo, hi] = innerRange(track, getValue);
+  const [lo, hi] = innerRange(track, (r) => r.speed_ms);
   return {
-    segments: segmentTrackByGradient(track, getValue, lo, hi),
+    segments: segmentTrackByGradient(track, slowIsRed(lo, hi), lo, hi),
     min: lo,
     max: hi,
     fieldLabel: 'Speed',
@@ -283,12 +286,8 @@ export function segmentTrackBySpeed(track: TelemetryRecord[]): GradientResult {
   };
 }
 
-/**
- * Build a per-point color function for a given color mode, calibrated against
- * the whole track (so gradient ranges match the segmented line). Used by the 3D
- * map's progressive curtain/shadow, which colors points incrementally rather
- * than re-segmenting on every frame.
- */
+/** Per-point colour calibrated on the whole track, so it matches the segmented line; for the 3D map's
+ *  progressive curtain/shadow, which colours points one by one. */
 export function trackPointColorizer(
   track: TelemetryRecord[],
   colorMode: TrackColorMode,
@@ -297,11 +296,8 @@ export function trackPointColorizer(
   if (colorMode === 'flightmode') {
     return (r) => modeColor(r.mode_primary ?? '');
   }
-  // The gradient modes QUANTIZE to the same GRADIENT_STEPS buckets the 2D segmenter uses. Continuous
-  // per-point colours were the 3D replay's downfall: the consumer chunks the flown-track deco into
-  // colour RUNS, and a colour that changes on almost every point (241 possible hues) finalizes a
-  // ground-clamped primitive every 1–3 points — thousands of them over a long log, and Cesium never
-  // re-batches entities. Bucketed values produce the long runs the chunking was designed around.
+  // Gradient modes must stay quantised to GRADIENT_STEPS buckets: the 3D deco is chunked into colour runs,
+  // and a colour per point finalizes a ground-clamped primitive every few points (Cesium never re-batches).
   if (colorMode === 'altitude') {
     const getV = (r: TelemetryRecord) => r.baro_alt_m ?? r.alt_m;
     const [, trackMax] = fieldRange(track, getV);
@@ -309,16 +305,18 @@ export function trackPointColorizer(
     return (r) => getGradientColor(quantize(getV(r) ?? 0, 0, max, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
   }
   if (colorMode === 'speed') {
-    const getV = (r: TelemetryRecord) => r.speed_ms;
-    const [lo, hi] = innerRange(track, getV);
-    return (r) => getGradientColor(quantize(getV(r) ?? lo, lo, hi, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
+    const [lo, hi] = innerRange(track, (r) => r.speed_ms);
+    if (hi <= lo) return () => getGradientColor(0, 0, 0);
+    const getV = slowIsRed(lo, hi);
+    return (r) => getGradientColor(quantize(getV(r), lo, hi, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
   }
   if (colorMode === 'signal') {
     const { getValue: getV } = signalField(track);
     const [lo, hi] = innerRange(track, getV, true);
     return (r) => {
       const v = getV(r);
-      if (v === 0) return SIGNAL_LOST_COLOR;
+      if (v === 0 && hi > 0) return SIGNAL_LOST_COLOR;
+      if (hi <= lo) return getSignalGradientColor(0, 0, 0);
       return getSignalGradientColor(quantize(v ?? lo, lo, hi, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
     };
   }
@@ -327,13 +325,13 @@ export function trackPointColorizer(
 
 /**
  * Segment by signal quality (red=low → green=high) over the inner 95 % of the flight's values; a lost link
- * (0) gets its own colour. LQ where the track has it, else the raw RSSI.
+ * (0) gets its own colour unless the track never has a signal. LQ where the track has it, else the raw RSSI.
  */
 export function segmentTrackBySignal(track: TelemetryRecord[]): GradientResult {
   const { hasLQ, getValue } = signalField(track);
   const [lo, hi] = innerRange(track, getValue, true);
   return {
-    segments: segmentTrackByGradient(track, getValue, lo, hi, true, SIGNAL_LOST_COLOR),
+    segments: segmentTrackByGradient(track, getValue, lo, hi, true, hi > 0 ? SIGNAL_LOST_COLOR : null),
     min: lo,
     max: hi,
     fieldLabel: hasLQ ? 'LQ' : 'RSSI',
