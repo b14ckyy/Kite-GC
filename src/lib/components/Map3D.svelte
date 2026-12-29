@@ -4528,7 +4528,6 @@
     decoLoading = true;
     decoValidTrack = [];
 
-    // Remove old line segments, progressive deco, and the flyTo anchor
     for (const e of playbackTrackParts) viewer.entities.remove(e);
     playbackTrackParts = [];
     clearDeco();
@@ -4647,7 +4646,7 @@
       }
       if (next !== validTrack.length) console.warn(`[Map3D] track segments cover ${next} of ${validTrack.length} records`);
     } else {
-      // Fallback: single-color line (e.g. 'none' mode)
+      // 'none', or AGL without terrain (yet): one plain line
       const positions = segmentToPositions3D(validTrack);
       if (positions.length < 2) { decoLoading = false; return; }
       firstPosition = positions[0];
@@ -4664,11 +4663,11 @@
     );
     decoThrottleUntil = 0; // clearDeco above reset the cursor
     decoLastFlown = 0;
-    decoLoading = false; // load complete — allow deco growth again
+    decoLoading = false;
     updateFlownDeco();
     scheduleMissionRender(); // geoidOffset may have changed → re-place the mission
 
-    // Create a dummy entity at the first position as a recenter fallback anchor.
+    // Invisible anchor for the recenter fallback.
     if (firstPosition && bounds.length >= 2) {
       playbackTrackEntity = viewer.entities.add({
         position: firstPosition,

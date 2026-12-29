@@ -2357,7 +2357,7 @@
         }
       }
     } else {
-      // 'none', or AGL before its terrain is in: single orange line
+      // 'none', or AGL without terrain (yet): single orange line
       const positions = validTrack.map((p) => L.latLng(p.lat!, p.lon!));
       L.polyline(positions, { color: "#f5a623", weight: 3, opacity: 0.9, dashArray: "6 5" }).addTo(playbackLayerGroup);
     }

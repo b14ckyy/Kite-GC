@@ -34,6 +34,12 @@ function publish(): void {
 export function updateReplayAgl(track: TelemetryRecord[] | null, warnAltitudeM: number): void {
   if (!track || track.length === 0) {
     wanted = null;
+    // An empty track is the replay closed: the cached one must not outlive it.
+    if (track) {
+      lookupTrack = null;
+      terrain = null;
+      gen++;
+    }
     replayAgl.set(null);
     return;
   }
@@ -56,7 +62,11 @@ export function updateReplayAgl(track: TelemetryRecord[] | null, warnAltitudeM: 
     })
     .then((ground) => {
       if (my !== gen) return;
-      terrain = { stations, ground: ground.length === stations.length ? ground : stations.map(() => null) };
+      if (ground.length !== stations.length) {
+        console.warn(`[replayAgl] ${ground.length} terrain heights for ${stations.length} stations`);
+        ground = stations.map(() => null);
+      }
+      terrain = { stations, ground };
       publish();
     });
 }

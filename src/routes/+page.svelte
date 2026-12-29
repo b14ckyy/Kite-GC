@@ -3607,9 +3607,8 @@
   );
   // Only with the player: a connect ends the replay, and its track must not return without the control to unload it.
   const mapTrack = $derived(playbackActive && !isPrimaryConnected ? selectedTrackWithPosition : []);
-  // Terrain is looked up only while AGL is the colour mode.
   $effect(() => {
-    const track = trackColorMode === 'agl' ? mapTrack : null;
+    const track = trackColorMode === 'agl' || mapTrack.length === 0 ? mapTrack : null;
     const warn = warnAltitudeM;
     void trackHeightsRev;
     untrack(() => updateReplayAgl(track, warn));

@@ -88,6 +88,8 @@ export const GRADIENT_STEPS = 20;
 /** AGL above the warning limit: off the blue→red scale, so "over" never reads as "at" the limit. */
 export const AGL_OVER_LIMIT_COLOR = '#ff00ff';
 
+const PLAIN_TRACK_COLOR = '#f5a623';
+
 export function getGradientColor(value: number, min: number, max: number): string {
   if (max <= min) return 'hsl(240, 80%, 55%)'; // blue fallback
   const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
@@ -243,10 +245,11 @@ export function segmentTrackByAltitude(
   };
 }
 
-/** Bucketed AGL colour; the bucket above the last gradient step is the over-limit colour. */
+/** Bucketed AGL colour: above the last gradient step the over-limit colour, without a value the plain one. */
 function aglColor(value: number | undefined, agl: TrackAgl): { step: number; color: string } {
-  if (agl.limitOn && value != null && value > agl.scaleMax) return { step: GRADIENT_STEPS, color: AGL_OVER_LIMIT_COLOR };
-  const step = quantize(value ?? 0, 0, agl.scaleMax, GRADIENT_STEPS);
+  if (value == null) return { step: -2, color: PLAIN_TRACK_COLOR };
+  if (agl.limitOn && value > agl.scaleMax) return { step: GRADIENT_STEPS, color: AGL_OVER_LIMIT_COLOR };
+  const step = quantize(value, 0, agl.scaleMax, GRADIENT_STEPS);
   return { step, color: getGradientColor(step + 0.5, 0, GRADIENT_STEPS) };
 }
 
@@ -323,7 +326,7 @@ export function trackPointColorizer(
     const [lo, hi] = fieldRange(track, getV);
     return (r) => getSignalGradientColor(quantize(getV(r) ?? lo, lo, hi, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
   }
-  return () => '#f5a623';
+  return () => PLAIN_TRACK_COLOR;
 }
 
 /**

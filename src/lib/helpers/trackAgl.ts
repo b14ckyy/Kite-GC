@@ -8,7 +8,7 @@ import { haversineDistance } from '$lib/utils/geo';
 import { isValidGpsCoordinate } from './telemetry';
 import { GRADIENT_STEPS } from './trackColors';
 
-/** Copernicus GLO-30 grid spacing: a closer lookup returns the same cell again. */
+/** Copernicus GLO-30 post spacing: a closer lookup only interpolates between the same posts. */
 export const AGL_STATION_SPACING_M = 30;
 
 export interface AglPoint {
@@ -21,7 +21,7 @@ export interface AglPoint {
 
 export interface TrackAgl {
   /** Keyed by the record objects of the computed track (a copy of a record finds nothing); held from one
-   *  colour station to the next. */
+   *  colour station to the next. No entry where the terrain under the record is unknown. */
   values: Map<AglPoint, number>;
   /** Top of the colour scale: the warning limit, or the track's highest AGL with the limit off. */
   scaleMax: number;
@@ -51,8 +51,9 @@ export function terrainStations(track: readonly AglPoint[]): number[] {
 
 /**
  * AGL per record from the terrain at `stations` (`ground` index-aligned with it, null = no data). Terrain
- * between stations is linear over the flown distance. A record without `height_msl` flies at the terrain
- * under the first fix plus its launch-relative altitude. Null when no station has terrain.
+ * between two stations with data is linear over the flown distance; past a station without data there is
+ * none. A record without `height_msl` flies at the terrain under the first fix plus its launch-relative
+ * altitude. Null when no record gets a value.
  */
 export function computeTrackAgl(
   track: readonly AglPoint[],
@@ -60,17 +61,6 @@ export function computeTrackAgl(
   ground: readonly (number | null)[],
   warnAltitudeM: number,
 ): TrackAgl | null {
-  const knownIdx: number[] = [];
-  const knownGround: number[] = [];
-  stations.forEach((idx, k) => {
-    const g = ground[k];
-    if (g != null && Number.isFinite(g)) {
-      knownIdx.push(idx);
-      knownGround.push(g);
-    }
-  });
-  if (knownIdx.length === 0) return null;
-
   const valid: number[] = [];
   const dist: number[] = [];
   let prev = -1;
@@ -83,45 +73,50 @@ export function computeTrackAgl(
     prev = i;
   }
 
-  // Flown distance of each station with terrain; both lists run in track order.
-  const knownDist: number[] = [];
-  for (let v = 0, k = 0; v < valid.length && k < knownIdx.length; v++) {
-    if (valid[v] === knownIdx[k]) {
-      knownDist.push(dist[v]);
-      k++;
-    }
+  // Every record belongs to the station at or before it: missing terrain is never bridged further than that.
+  const known = (k: number) => {
+    const g = ground[k];
+    return g != null && Number.isFinite(g) ? g : null;
+  };
+  const stationDist: number[] = [];
+  for (let v = 0, s = 0; v < valid.length && s < stations.length; v++) {
+    if (valid[v] === stations[s]) stationDist[s++] = dist[v];
   }
-
-  const terrain: number[] = [];
-  let j = 0;
-  const last = knownDist.length - 1;
-  for (const d of dist) {
-    if (d <= knownDist[0]) {
-      terrain.push(knownGround[0]);
-      continue;
+  const terrain: (number | null)[] = [];
+  let k = -1;
+  valid.forEach((i, v) => {
+    while (k + 1 < stations.length && stations[k + 1] <= i) k++;
+    const g0 = k < 0 ? null : known(k);
+    if (g0 == null) {
+      terrain.push(null);
+      return;
     }
-    while (j < last && knownDist[j + 1] <= d) j++;
-    if (j >= last) {
-      terrain.push(knownGround[last]);
-      continue;
+    const g1 = k + 1 < stations.length ? known(k + 1) : null;
+    if (g1 == null) {
+      terrain.push(g0);
+      return;
     }
-    const span = knownDist[j + 1] - knownDist[j];
-    const t = span > 0 ? (d - knownDist[j]) / span : 0;
-    terrain.push(knownGround[j] + t * (knownGround[j + 1] - knownGround[j]));
-  }
-
-  const startGround = terrain[0];
-  const height = valid.map((i) => {
-    const p = track[i];
-    return p.height_msl ?? startGround + (p.nav_alt_m ?? p.baro_alt_m ?? 0);
+    const span = stationDist[k + 1] - stationDist[k];
+    terrain.push(span > 0 ? g0 + ((dist[v] - stationDist[k]) / span) * (g1 - g0) : g0);
   });
-  const raw = height.map((h, v) => h - terrain[v]);
+
+  const startGround = terrain[0] ?? null;
+  const height = valid.map((i): number | null => {
+    const p = track[i];
+    if (p.height_msl != null) return p.height_msl;
+    return startGround == null ? null : startGround + (p.nav_alt_m ?? p.baro_alt_m ?? 0);
+  });
+  const raw = height.map((h, v) => {
+    const g = terrain[v];
+    return h == null || g == null ? null : h - g;
+  });
+  if (!raw.some((a) => a != null)) return null;
 
   const limitOn = warnAltitudeM > 0;
   let scaleMax = warnAltitudeM;
   if (!limitOn) {
     scaleMax = 0;
-    for (const a of raw) if (a > scaleMax) scaleMax = a;
+    for (const a of raw) if (a != null && a > scaleMax) scaleMax = a;
   }
   const step = scaleMax / GRADIENT_STEPS;
 
@@ -135,15 +130,16 @@ export function computeTrackAgl(
   }
 
   const values = new Map<AglPoint, number>();
-  let held = 0;
+  let held: number | null = null;
   let refHeight = 0;
   valid.forEach((i, v) => {
+    const h = height[v];
     // A climb or descent on the spot never covers the station spacing: one colour step of height counts too.
-    if (v === 0 || colourAt.has(i) || (step > 0 && Math.abs(height[v] - refHeight) >= step)) {
+    if (v === 0 || colourAt.has(i) || (h != null && step > 0 && Math.abs(h - refHeight) >= step)) {
       held = raw[v];
-      refHeight = height[v];
+      refHeight = h ?? refHeight;
     }
-    values.set(track[i], held);
+    if (held != null) values.set(track[i], held);
   });
 
   return { values, scaleMax, limitOn };
