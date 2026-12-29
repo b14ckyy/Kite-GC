@@ -130,8 +130,9 @@ async function linkedMission(flight: Flight, dbPath: string, units: Units): Prom
     }
     if (m.format === 'ardupilot' || m.format === 'px4') return await arduMission(m, start, units);
     return null;
-  } catch {
+  } catch (e) {
     // A mission that cannot be read or placed leaves the export as it is, without the folder.
+    void invoke('log_frontend', { level: 'warn', area: 'ui', message: `KML export: linked mission left out: ${e}` }).catch(() => {});
     return null;
   }
 }

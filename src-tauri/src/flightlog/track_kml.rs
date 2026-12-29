@@ -373,7 +373,9 @@ impl TrackLayer for Gradient {
         }
         let w = (self.hi - self.lo) / STEPS as f64;
         let a = self.lo + key as f64 * w;
-        format!("{} – {}", show(a, &self.unit, 0), show(a + w, &self.unit, 0))
+        // A narrow scale would read "53 – 53" in whole units.
+        let digits = usize::from(w * self.unit.factor < 1.0);
+        format!("{} – {}", show(a, &self.unit, digits), show(a + w, &self.unit, digits))
     }
 }
 
