@@ -362,6 +362,21 @@ mod tests {
     }
 
     #[test]
+    fn folder_visibility_is_read_and_document_or_placemark_visibility_is_not() {
+        let doc = parse_ok(&format!(
+            r#"<kml xmlns="http://www.opengis.net/kml/2.2"><Document><visibility>0</visibility><name>D</name>
+               <Folder><name>Off</name><visibility>0</visibility><Folder><name>Inner</name></Folder></Folder>
+               <Folder><visibility>false</visibility><name>Off too</name></Folder><Folder><name>On</name><visibility>1</visibility></Folder>
+               <Folder><name>Unreadable</name><visibility>maybe</visibility><Placemark><visibility>0</visibility>{}</Placemark></Folder></Document></kml>"#,
+            "<Point><coordinates>8,50</coordinates></Point>"
+        ));
+        let vis: Vec<(&str, bool)> = doc.folders.iter().map(|f| (f.name.as_str(), f.visible)).collect();
+        assert_eq!(vis, [("D", true), ("Off", false), ("Inner", true), ("Off too", false), ("On", true), ("Unreadable", true)]);
+        assert_eq!(doc.shapes.len(), 1);
+        assert!(doc.report.ignored.is_empty(), "{:?}", doc.report.ignored);
+    }
+
+    #[test]
     fn double_escaped_and_undeclared_entities_in_names() {
         let doc = parse_ok(&kml22(
             "<Folder><name>Luftr&amp;auml;ume</name></Folder><Folder><name>Luftr&auml;ume &amp; mehr</name></Folder>",

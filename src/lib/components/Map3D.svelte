@@ -107,7 +107,7 @@
   import type { StartMarker, StartReference } from "$lib/helpers/startPoint";
   import { activeTurnSettings } from "$lib/stores/turnPreview";
   import { arduTurnPreview, inavTurnPreview, turnPreviewApproximate, type TurnCorner, type TurnSettings } from "$lib/helpers/turnPreviewModels";
-  import { arduPosContext, arduItemPos, arduMarkerPos, arduMissionPoints, firstTakeoffPos, anchorChanged, isClimbOutTakeoff, locatedAtZero, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback, type ClimbOutInput } from "$lib/helpers/arduTakeoffAnchor";
+  import { arduPosContext, arduItemPos, arduMissionPoints, firstTakeoffPos, anchorChanged, isClimbOutTakeoff, locatedAtZero, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback, type ClimbOutInput } from "$lib/helpers/arduTakeoffAnchor";
   import { MISSION_PATH_COLOR } from "$lib/helpers/missionIconPrimitives";
   import { autopilotSystem, type AutopilotSystem } from "$lib/stores/autopilotContext";
   import { frameMissionSignal, frameFleetSignal, onWaypointFocus, type WaypointFocus } from "$lib/stores/mapCamera";
@@ -115,7 +115,7 @@
   import {
     buildDisplayNumbers, isFlightPathWp, findMissionEndIndex, findPreviousGeoWp,
   } from "$lib/helpers/missionGeometry";
-  import { resolveMissionAltitudes, type WpMsl } from "$lib/helpers/terrainProfile";
+  import { resolveMissionAltitudes, resolveArduMissionAltitudes, type ArduWpAlt, type WpMsl } from "$lib/helpers/terrainProfile";
   import { sunAltitudeDeg, cesiumLikeBrightness } from "$lib/utils/sun";
   import { ensureUserLocation, resolveUserLocation, userGeoLocation } from "$lib/helpers/userLocation";
   import FpvHud from "$lib/components/FpvHud.svelte";
@@ -5277,40 +5277,6 @@
     return n > 0 ? { lat: sLat / n, lon: sLon / n } : null;
   }
 
-  interface ArduWpAlt { altMsl: number; ground: number | null; lat: number; lon: number; }
-
-  /** Resolve each ArduPilot waypoint to MSL using its altitude frame (AMSL = value, REL = home-MSL +
-   *  value, TERRAIN = terrain + value) and sample the terrain ground beneath it for the drop-line. */
-  async function resolveArduAltitudes3d(wps: ArduWaypoint[], homeRefMsl: number | null, ctx: ArduPosContext): Promise<Map<number, ArduWpAlt>> {
-    const out = new Map<number, ArduWpAlt>();
-
-    // Collect every locatable waypoint, then sample all terrain grounds in one batched IPC call instead
-    // of one round-trip per waypoint (the dominant 3D-overlay cost).
-    const located: { i: number; lat: number; lon: number }[] = [];
-    for (let i = 0; i < wps.length; i++) {
-      const ll = arduMarkerPos(wps, i, ctx);
-      if (!ll) continue;
-      located.push({ i, lat: ll.lat, lon: ll.lon });
-    }
-
-    const grounds = located.length > 0
-      ? await invoke<(number | null)[]>('terrain_elevations', { points: located.map((p) => [p.lat, p.lon]) })
-      : [];
-
-    for (let k = 0; k < located.length; k++) {
-      const { i, lat, lon } = located[k];
-      const ground = grounds[k] ?? null;
-      const wp = wps[i];
-      let altMsl: number;
-      const ref = arduAltRef(wp);
-      if (ref === 'amsl') altMsl = wp.alt;
-      else if (ref === 'rel') altMsl = (homeRefMsl ?? 0) + wp.alt;
-      else altMsl = (ground ?? homeRefMsl ?? 0) + wp.alt;
-      out.set(i, { altMsl, ground, lat, lon });
-    }
-    return out;
-  }
-
   /** Every input of the ArduPilot altitude resolution; a change re-samples the terrain. */
   function arduAltInputSig(wps: ArduWaypoint[], anchor: ArduTakeoffAnchor | null, fb: ArduTakeoffFallback | null, ref: StartReference | null): string {
     const h = curHome3d;
@@ -5364,7 +5330,7 @@
           if (token !== missionRenderToken) return null;
         }
       }
-      alts = await resolveArduAltitudes3d(wps, homeRefMsl, ctx);
+      alts = await resolveArduMissionAltitudes(wps, homeRefMsl, ctx);
       if (token !== missionRenderToken) return null;
       arduAltCache = { sig: altSig, alts, homeRefMsl };
     }

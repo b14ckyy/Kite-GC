@@ -19,6 +19,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       in 2D and 3D, from the flight controller's own turn settings. See [Turn preview](guides/missions.md#turn-preview-for-fixed-wing). [#514]
     - **Replay: AGL as a track colour** — the flown track coloured by its height above the terrain, from 0 to the
       altitude warning limit, magenta above it. See [Replay](guides/logbook.md#replaying-a-flight). [#515]
+    - **KMZ / KML track export with telemetry layers** — next to the plain track the file carries the path coloured by
+      flight mode, altitude, AGL, speed and signal, with the values behind every piece, and the linked mission.
+      See [Exporting](guides/logbook.md#exporting). [#519]
     - **Custom map layers** — KML and KMZ files as overlays on the 2D and the 3D map, in the file's
       colours, with a 2D / 3D switch per folder. See [Custom map layers](guides/airspace.md#custom-map-layers). [#418]
     - **Drop zones** — while a file is dragged over the window, Kite shows what a drop does where and
@@ -1557,3 +1560,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#513]: https://github.com/b14ckyy/Kite-GC/pull/513
 [#514]: https://github.com/b14ckyy/Kite-GC/pull/514
 [#515]: https://github.com/b14ckyy/Kite-GC/pull/515
+[#519]: https://github.com/b14ckyy/Kite-GC/pull/519

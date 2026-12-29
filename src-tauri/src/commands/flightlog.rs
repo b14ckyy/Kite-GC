@@ -1420,19 +1420,26 @@ pub async fn flightlog_import_raw(
     .map_err(|e| format!("Raw import task failed: {}", e))?
 }
 
-/// Format from the file extension (KMZ / KML / GPX / CSV).
+/// Format from the file extension (KMZ / KML / GPX / CSV). `kml`: the frontend's part of the KML layers, sent
+/// for KML and KMZ; without it the KML has no AGL layer, neutral mode colours and metric units.
 #[tauri::command]
 pub async fn flightlog_export_track(
     flight_id: i64,
     output_path: String,
     db_path: Option<String>,
+    kml: Option<crate::flightlog::track_kml::KmlExtras>,
     terrain: tauri::State<'_, crate::terrain::TerrainProvider>,
 ) -> Result<(), String> {
     use crate::flightlog::track_export;
     let (flight, track, alt_relative, launch_ground) = load_export_track(flight_id, db_path, &terrain).await?;
+    let ground = match kml {
+        Some(_) => kml_ground(&track, alt_relative, launch_ground, &terrain).await,
+        None => Vec::new(),
+    };
+    let kml = kml.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
         crate::user_file::with_write_path(&output_path, |p| {
-            track_export::export_track(&flight, &track, alt_relative, launch_ground, p)
+            track_export::export_track(&flight, &track, alt_relative, launch_ground, &kml, &ground, p)
         })
     })
     .await
@@ -1461,6 +1468,17 @@ pub(crate) async fn load_export_track(
     .map_err(|e| format!("Track load task failed: {}", e))??;
     let launch_ground = launch_ground(&flight, &track, terrain).await;
     Ok((flight, track, alt_relative, launch_ground))
+}
+
+/// Terrain under the KML pieces for the AGL layer, index-aligned with them (None where there is no data).
+pub(crate) async fn kml_ground(
+    track: &[TelemetryRecord],
+    alt_relative: bool,
+    launch_ground: Option<f64>,
+    terrain: &crate::terrain::TerrainProvider,
+) -> Vec<Option<f64>> {
+    let points = crate::flightlog::track_export::kml_ground_points(track, alt_relative, launch_ground);
+    terrain.elevations(&points).await.into_iter().map(|e| e.map(f64::from)).collect()
 }
 
 /// Terrain height at the launch point, which the track heights stand on or start from (None offline, uncached).

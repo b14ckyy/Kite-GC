@@ -37,6 +37,7 @@ import {
   type TelemetryRecord,
   type KflightImportResult,
 } from '$lib/stores/flightlog';
+import type { TrackKmlExtras } from '$lib/stores/flightlogTypes';
 import { isValidGpsCoordinate, hasKnownLocation } from '$lib/helpers/telemetry';
 
 /** Result of selecting / loading a flight with all its metadata. */
@@ -274,13 +275,14 @@ export async function compactDb(dbPath: string): Promise<CompactStats> {
   return compactDatabaseStore(dbPath);
 }
 
-/** Export a flight track as KMZ/KML/GPX/CSV (format from file extension). */
+/** Export a flight track as KMZ/KML/GPX/CSV (format from file extension); `kml` for KML / KMZ only. */
 export async function exportTrack(
   flightId: number,
   outputPath: string,
   dbPath: string,
+  kml?: TrackKmlExtras,
 ): Promise<void> {
-  return exportTrackFile(flightId, outputPath, dbPath);
+  return exportTrackFile(flightId, outputPath, dbPath, kml);
 }
 
 /** Link two flights together (live ↔ blackbox). */

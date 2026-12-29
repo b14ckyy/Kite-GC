@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use serde::ser::{SerializeStruct, Serializer};
 use serde::Serialize;
 
-use super::combine::{combine, paint_lines};
+use super::combine::{combine, hidden_folders, paint_lines};
 use super::model::{AltRef, Geometry, ImportReport, LayerDoc, PlanFlag, Shape, ShapeStyle};
 use super::store::{set_switch_at, switch_at, Store, Switch};
 use super::Limits;
@@ -80,6 +80,18 @@ impl Parsed {
 
     pub fn group_count(&self) -> usize {
         self.groups.len()
+    }
+
+    /// The switches a group starts with: off where the file hides its folder or one above it.
+    fn group_defaults(&self) -> Vec<Switch> {
+        let hidden = hidden_folders(&self.doc);
+        self.groups
+            .iter()
+            .map(|&f| {
+                let on = !hidden.get(f as usize).copied().unwrap_or(false);
+                Switch { d2: on, d3: on }
+            })
+            .collect()
     }
 
     fn group_of_shape(&self, s: &Shape) -> Option<u32> {
@@ -406,7 +418,7 @@ impl MapLayers {
         let info = {
             let mut inner = self.lock();
             let store = self.store(&mut inner)?;
-            let e = store.add(&bytes, &source_name, &parsed.doc.name, parsed.group_count())?;
+            let e = store.add(&bytes, &source_name, &parsed.doc.name, &parsed.group_defaults())?;
             let doc: Cached = Ok(parsed);
             let r = LayerRef {
                 id: &e.id,
@@ -489,7 +501,7 @@ impl MapLayers {
         self.put_temp(doc, source_name, add, false)
     }
 
-    /// As `open_temp` for a flight track; its lines get the palette colour of its position in the layer.
+    /// As `open_temp` for a flight track; its uncoloured lines get the palette colour of its position in the layer.
     pub fn open_temp_track(&self, doc: LayerDoc, add: bool) -> Result<LayerInfo, String> {
         let source_name = doc.name.clone();
         self.put_temp(doc, source_name, add, true)
@@ -498,6 +510,8 @@ impl MapLayers {
     /// `add` into an empty slot replaces. The combination is built outside the lock and committed only if
     /// the slot did not change meanwhile; over a limit the slot stays as it was.
     fn put_temp(&self, mut doc: LayerDoc, source_name: String, add: bool, paint: bool) -> Result<LayerInfo, String> {
+        // Painted per attempt on a copy: a retry may find the source at another position.
+        let unpainted = if paint && add { Some(doc.clone()) } else { None };
         loop {
             let base = if add {
                 self.lock().temp.as_ref().map(|t| (t.doc.clone(), t.rev, t.sources, t.first_name.clone()))
@@ -505,11 +519,15 @@ impl MapLayers {
                 None
             };
             let Some((base, base_rev, sources, first_name)) = base else {
+                if let Some(orig) = &unpainted {
+                    doc = orig.clone();
+                }
                 if paint {
                     paint_lines(&mut doc, 0);
                 }
                 let first_name = doc.name.clone();
                 let parsed = Arc::new(Parsed::new(doc));
+                let groups = parsed.group_defaults();
                 let info = {
                     let mut inner = self.lock();
                     inner.temp_rev = inner.temp_rev.wrapping_add(1);
@@ -517,7 +535,7 @@ impl MapLayers {
                         doc: parsed,
                         source_name,
                         on: Switch::ON,
-                        groups: Vec::new(),
+                        groups,
                         rev: inner.temp_rev,
                         sources: 1,
                         first_name,
@@ -529,7 +547,8 @@ impl MapLayers {
                 self.changed(TEMP_ID);
                 return Ok(info);
             };
-            if paint {
+            if let Some(orig) = &unpainted {
+                doc = orig.clone();
                 paint_lines(&mut doc, sources);
             }
             let name = format!("{first_name} + {sources}");
@@ -569,8 +588,9 @@ impl MapLayers {
     pub fn set_agent(&self, doc: Option<LayerDoc>) {
         {
             let mut inner = self.lock();
-            inner.agent.doc = doc.map(|d| Arc::new(Parsed::new(d)));
-            inner.agent.groups.clear();
+            let parsed = doc.map(|d| Arc::new(Parsed::new(d)));
+            inner.agent.groups = parsed.as_ref().map_or_else(Vec::new, |p| p.group_defaults());
+            inner.agent.doc = parsed;
             inner.agent.rev = inner.agent.rev.wrapping_add(1);
         }
         self.changed(AGENT_ID);
@@ -982,8 +1002,7 @@ mod tests {
     fn flight_tracks_get_palette_colours_by_position() {
         use super::super::combine::TRACK_PALETTE;
         let track = |name: &str| {
-            let body = "<Style id=\"flightPath\"><LineStyle><color>ff0080ff</color><width>3</width></LineStyle></Style>\
-                        <Placemark><name>Flight Track</name><styleUrl>#flightPath</styleUrl><LineString><altitudeMode>relativeToGround</altitudeMode>\
+            let body = "<Placemark><name>Flight Track</name><LineString><altitudeMode>relativeToGround</altitudeMode>\
                         <coordinates>8,50,0 8.01,50.01,30</coordinates></LineString></Placemark>";
             super::super::parse("track.kml", kml(name, body).as_bytes()).unwrap()
         };
@@ -1007,5 +1026,83 @@ mod tests {
         assert_eq!(line_colours(&layers)[3], c(3));
         layers.open_temp_track(track("Four"), false).unwrap();
         assert_eq!(line_colours(&layers), [c(0)]);
+    }
+
+    #[test]
+    fn two_exported_flights_combine_to_two_track_lines() {
+        use super::super::combine::TRACK_PALETTE;
+        use crate::flightlog::types::{Flight, TelemetryRecord};
+        let flight: Flight = serde_json::from_value(serde_json::json!({
+            "id": 0, "start_time": "2026-01-01T00:00:00Z", "source": "live", "craft_name": "Wing",
+            "fc_variant": "INAV", "fc_version": "8.0.0", "board_id": "", "platform_type": 1, "protocol": "MSP",
+        }))
+        .unwrap();
+        let track: Vec<TelemetryRecord> = (0..60)
+            .map(|i| {
+                serde_json::from_value(serde_json::json!({
+                    "id": i, "flight_id": 0, "timestamp_ms": i * 1000, "lat": 50.0 + i as f64 * 1e-4, "lon": 8.0,
+                    "alt_m": 300.0, "baro_alt_m": i as f64, "speed_ms": 10.0, "link_quality": 90, "mode_primary": "angle",
+                }))
+                .unwrap()
+            })
+            .collect();
+        let exported = || {
+            let extras = crate::flightlog::track_kml::KmlExtras::default();
+            let kml = crate::flightlog::track_export::track_kml(&flight, &track, false, None, &extras, &[]).unwrap();
+            super::super::parse("track.kml", kml.as_bytes()).unwrap()
+        };
+        let tmp = TempDir::new("combine-exported");
+        let layers = MapLayers::new(tmp.0.join("layers"));
+        let info = layers.open_temp_track(exported(), false).unwrap();
+        let on: Vec<(&str, bool)> = info.groups.iter().map(|g| (g.name.as_str(), g.d2 && g.d3)).collect();
+        assert_eq!(on, [("Track", true), ("Flight mode", false), ("Altitude", false), ("Speed", false), ("Signal", false)]);
+
+        let info = layers.open_temp_track(exported(), true).unwrap();
+        assert_eq!((info.lines, info.points), (2, 0));
+        let s = shapes_json(&layers, TEMP_ID, "3d");
+        let got: Vec<(String, serde_json::Value)> = s["shapes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|sh| (sh["name"].as_str().unwrap().to_string(), s["styles"][sh["style"].as_u64().unwrap() as usize]["line"].clone()))
+            .collect();
+        let want = [0, 1].map(|i| ("Flight Track".to_string(), serde_json::json!(TRACK_PALETTE[i])));
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn hidden_folders_start_switched_off_and_stay_out_of_a_combination() {
+        let line = |c: &str| {
+            format!("<Style id=\"s{c}\"><LineStyle><color>{c}</color></LineStyle></Style><Placemark><styleUrl>#s{c}</styleUrl><LineString><coordinates>8,50 8.01,50.01</coordinates></LineString></Placemark>")
+        };
+        let body = format!(
+            "{}{}{}",
+            folder("Flight mode", &line("ff29aa59")),
+            folder("Altitude", &format!("<visibility>0</visibility>{}", line("ff0000ff"))),
+            folder("Mission", &pt("wp"))
+        );
+        let track = |name: &str| super::super::parse("track.kml", kml(name, &body).as_bytes()).unwrap();
+        let switches = |info: &LayerInfo| -> Vec<(String, bool, bool)> { info.groups.iter().map(|g| (g.name.clone(), g.d2, g.d3)).collect() };
+        let s = |n: &str, on: bool| (n.to_string(), on, on);
+
+        let tmp = TempDir::new("hidden-groups");
+        let layers = MapLayers::new(tmp.0.join("layers"));
+        let info = layers.open_temp_track(track("One"), false).unwrap();
+        assert_eq!(switches(&info), [s("Flight mode", true), s("Altitude", false), s("Mission", true)]);
+        let shapes = shapes_json(&layers, TEMP_ID, "3d");
+        let colours: Vec<serde_json::Value> =
+            shapes["shapes"].as_array().unwrap().iter().take(2).map(|sh| shapes["styles"][sh["style"].as_u64().unwrap() as usize]["line"].clone()).collect();
+        assert_eq!(colours, [serde_json::json!([0x59, 0xaa, 0x29, 0xff]), serde_json::json!([0xff, 0, 0, 0xff])]);
+
+        // A combination has one switch per source: the hidden folder of each is left out.
+        let info = layers.open_temp_track(track("Two"), true).unwrap();
+        assert_eq!(switches(&info), [s("One", true), s("Two", true)]);
+        assert_eq!((info.lines, info.points), (2, 2));
+
+        // A stored layer starts the same way.
+        let info = layers.import(&source(&tmp, "t.kml", kml("T", &body).as_bytes())).unwrap();
+        assert_eq!(switches(&info), [s("Flight mode", true), s("Altitude", false), s("Mission", true)]);
+        let fresh = MapLayers::new(tmp.0.join("layers"));
+        assert_eq!(switches(&fresh.list().unwrap()[0]), [s("Flight mode", true), s("Altitude", false), s("Mission", true)]);
     }
 }

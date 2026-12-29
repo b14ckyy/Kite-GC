@@ -33,7 +33,7 @@ export {
 
 // ── Tauri command wrappers ───────────────────────────────────────────
 
-import type { FlightSummary, Flight, TelemetryRecord, BatteryRecord, GpsRecord, BlackboxImportStatus, KflightImportResult, LibraryMission, LibraryMissionInput, BatteryPack, BatteryPackInput, BatteryAggregate, BatteryFile, Vehicle, VehicleInput, VehicleAggregate, VehicleFile, VehicleResolution, MissionFile } from './flightlogTypes';
+import type { FlightSummary, Flight, TelemetryRecord, BatteryRecord, GpsRecord, BlackboxImportStatus, KflightImportResult, LibraryMission, LibraryMissionInput, BatteryPack, BatteryPackInput, BatteryAggregate, BatteryFile, Vehicle, VehicleInput, VehicleAggregate, VehicleFile, VehicleResolution, MissionFile, TrackKmlExtras } from './flightlogTypes';
 import type { BatteryInstance, GpsReceiver } from './telemetry';
 
 /** Save a mission to the library (dedup by content hash). Returns the mission id. */
@@ -950,15 +950,18 @@ export async function compactDatabase(dbPath: string): Promise<CompactStats> {
   return invoke<CompactStats>('flightlog_compact_db', { dbPath: dbPath || undefined });
 }
 
+/** `kml`: only for a KML / KMZ file. */
 export async function exportTrackFile(
   flightId: number,
   outputPath: string,
   dbPath: string,
+  kml?: TrackKmlExtras,
 ): Promise<void> {
   return invoke<void>('flightlog_export_track', {
     flightId,
     outputPath,
     dbPath: dbPath || undefined,
+    kml,
   });
 }
 

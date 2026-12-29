@@ -54,6 +54,7 @@
   import { FileDropController } from "$lib/controllers/fileDrop.svelte";
   import FileDropOverlay from "$lib/components/FileDropOverlay.svelte";
   import { importLayer, openTempLayer, flightToTempLayer, askTempLayerMode, hasTempLayer } from "$lib/stores/mapLayers";
+  import { buildTrackKmlExtras } from "$lib/controllers/trackKmlExport";
   import { exportFile, sharesExports, flightFileStem, clearExportCache, setExportErrorReporter } from "$lib/helpers/exportFile";
   import type { LibraryMission } from "$lib/stores/flightlogTypes";
   import DbUpgradeNotice from "$lib/components/DbUpgradeNotice.svelte";
@@ -2727,6 +2728,8 @@
 
   async function exportTrack() {
     if (!selectedFlightId || !selectedFlight) return;
+    const flight = selectedFlight;
+    const kmlExtras = () => buildTrackKmlExtras(flight, activeDbPath, warnAltitudeM, interfaceSettings);
     // A temporary layer can only be switched or cleared in the Airspace Manager.
     if (airspaceSettings.enabled) {
       const flightId = selectedFlightId;
@@ -2745,7 +2748,7 @@
       if (where == null) return;
       if (where !== 'file') {
         try {
-          await flightToTempLayer(flightId, activeDbPath, where === 'add');
+          await flightToTempLayer(flightId, activeDbPath, where === 'add', await kmlExtras());
         } catch (e) {
           errorMsg = $t('mapLayers.trackFailed', { values: { error: String(e) } });
           return;
@@ -2771,7 +2774,8 @@
       const outputPath = await exportFile({
         name: `${flightFileStem(selectedFlight)}.${filters[0].extensions[0]}`,
         filters,
-        write: (path) => logbookCtrl.exportTrack(flightId, path, activeDbPath),
+        write: async (path) =>
+          logbookCtrl.exportTrack(flightId, path, activeDbPath, /\.km[lz]$/i.test(path) ? await kmlExtras() : undefined),
       });
       if (!outputPath || sharesExports) return;
       await showInfo($t('logbook.exportTrackTitle'), $t('logbook.exportTrackSuccess'));

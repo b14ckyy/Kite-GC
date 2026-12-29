@@ -249,6 +249,24 @@ A flight can leave the logbook in three forms:
 While the [Airspace Manager](airspace.md) is switched on, **Track** first asks where the track goes:
 into a file, or onto the map as a [temporary layer](airspace.md#a-flight-track-as-a-layer).
 
+A **KMZ / KML** track holds more than the path, each part as a folder you can switch in Google Earth
+or another viewer:
+
+| Folder | What it is |
+|---|---|
+| **Track** | the flown path as one plain line, shown when the file opens |
+| **Flight mode**, **Altitude**, **AGL**, **Speed**, **Signal** | the path in the colours of Kite's [track colouring](#replaying-a-flight), hidden when the file opens. Each is made of short pieces; click one for the values at that point (time, mode, altitude, speed, signal, battery, position) in your units. The folder's description is the colour legend |
+| **Mission** | the mission linked to the flight: its waypoints and its path |
+
+The pieces follow the telemetry at four points a second at most and skip a standstill; a long flight
+uses longer pieces, so that a layer stays at about 5,000 of them. A layer without data is left out:
+**Signal** when the flight recorded none (or only 0), **AGL** when the terrain data of the track is not
+there. A mission lies at its planned heights, or as a whole on the ground when one of them cannot be
+worked out.
+
+The folder layout follows [flightlog2kml](https://codeberg.org/stronnag/flightlog2kml) by Jonathan
+Hudson.
+
 A **Track** as KMZ, KML or GPX states heights above mean sea level. Their shape is the flight
 controller's altitude estimate; the GPS altitude sets the level, averaged over a minute either side, so
 neither whole-metre GPS steps nor a GPS height that wanders for some seconds show in the track. A
