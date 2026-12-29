@@ -1419,6 +1419,7 @@
     "importBlackbox": "Import Blackbox",
     "importingBlackbox": "Importing Blackbox...",
     "empty": "No recorded flights yet.",
+    "unknownAircraft": "Unknown aircraft",
     "unnamedCraft": "Unnamed craft",
     "craft": "Craft",
     "type": "Type",

@@ -22,6 +22,7 @@
     type FlightSummary,
     type FlightTree,
     type LogbookSortMode,
+    vehicleDbList,
   } from '$lib/stores/flightlog';
   import PanelShell, { type PanelVariant } from '$lib/components/panel/PanelShell.svelte';
   import Button from '$lib/components/panel/Button.svelte';
@@ -32,7 +33,7 @@
   import BatteryManager from './BatteryManager.svelte';
   import { batteryManagerOpen } from '$lib/stores/batteryManager';
   import VehicleManager from './VehicleManager.svelte';
-  import { vehicleManagerOpen } from '$lib/stores/vehicleManager';
+  import { vehicleManagerOpen, vehicleLibraryChanged } from '$lib/stores/vehicleManager';
   import { isMobile } from '$lib/platform';
 
   let {
@@ -213,6 +214,37 @@
     selectedFlight != null && !hasMultiSelection && blackboxFileInfo != null
   );
 
+  // null until the first read, so the tree waits instead of listing every flight as unknown; not read while
+  // the Vehicle Manager is open (closing it reads again). Never without flights: at start that would open
+  // the database on the main thread ahead of the schema upgrade.
+  let vehicleNames = $state<Map<number, string> | null>(null);
+  let vehicleNamesPath: string | null = null;
+  $effect(() => {
+    void $vehicleLibraryChanged;
+    if (flightSummaries.length === 0 || $vehicleManagerOpen) return;
+    const path = dbPath;
+    if (path !== vehicleNamesPath) vehicleNames = null;
+    vehicleNamesPath = path;
+    void vehicleDbList(path)
+      .then((list) => { if (path === dbPath) vehicleNames = new Map(list.map((v) => [v.id, v.name])); })
+      .catch((e) => {
+        console.warn('[logbook] vehicle names failed', e);
+        if (path === dbPath && vehicleNames === null) vehicleNames = new Map();
+      });
+  });
+
+  // Closing the Vehicle Manager or a library change elsewhere (end-of-flight dialog, UAV Info) can relink flights.
+  let vehicleManagerWasOpen = false;
+  let seenLibraryChange = get(vehicleLibraryChanged);
+  $effect(() => {
+    const open = $vehicleManagerOpen;
+    const n = $vehicleLibraryChanged;
+    const reload = (vehicleManagerWasOpen && !open) || n !== seenLibraryChange;
+    vehicleManagerWasOpen = open;
+    seenLibraryChange = n;
+    if (reload) untrack(() => onLoadLogbook());
+  });
+
   const filteredSummaries = $derived.by<FlightSummary[]>(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return flightSummaries;
@@ -222,14 +254,21 @@
     return flightSummaries.filter((f) => {
       if (f.id === idQuery) return true;
       const craft = (f.craft_name || '').toLowerCase();
+      const vehicle = (f.vehicle_id != null ? vehicleNames?.get(f.vehicle_id) ?? '' : '').toLowerCase();
       const location = (f.location_name || '').toLowerCase();
       const date = (f.start_time || '').toLowerCase();
       const notes = (f.notes || '').toLowerCase();
-      return craft.includes(q) || location.includes(q) || date.includes(q) || notes.includes(q);
+      return craft.includes(q) || vehicle.includes(q) || location.includes(q) || date.includes(q) || notes.includes(q);
     });
   });
 
-  const flightTree = $derived<FlightTree>(buildFlightTree(filteredSummaries, logbookSortMode));
+  const flightTree = $derived<FlightTree>(
+    buildFlightTree(vehicleNames ? filteredSummaries : [], logbookSortMode, {
+      vehicleNames: vehicleNames ?? new Map(),
+      unknownAircraft: $t('logbook.unknownAircraft'),
+      unknownLocation: $t('logbook.unknownLocation'),
+    }),
+  );
 
   // Shell variant for the flight view (the battery library is its own panel — BatteryManager).
   const fullView = $derived(selectedFlight != null && !selecting);
@@ -447,7 +486,6 @@
   {/if}
 {/snippet}
 
-<!-- Main field: progress + empty states + flight tree. -->
 {#snippet mainBody()}
   {#if dbIncompatible}
     <!-- The flight DB is from a NEWER Kite (downgrade guard, `db-newer:` marker) — nothing is
@@ -499,7 +537,7 @@
               {/if}
               <button class="logbook-tree-toggle logbook-tree-toggle-top" onclick={() => toggleTop(top.key)}>
                 <span class="logbook-tree-caret">{isTopOpen(top.key) ? '▾' : '▸'}</span>
-                <span class="logbook-tree-label">{top.key}</span>
+                <span class="logbook-tree-label">{top.label}</span>
                 <span class="logbook-tree-stats">{formatDurationSec(top.sum_duration_sec)}{#if top.sum_distance_m > 0} · {fmtGroupDist(top.sum_distance_m)}{/if}</span>
                 <span class="logbook-tree-count">{top.flight_count}</span>
               </button>
@@ -518,7 +556,7 @@
                       {/if}
                       <button class="logbook-tree-toggle logbook-tree-toggle-second" onclick={() => toggleSecond(top.key, second.key)}>
                         <span class="logbook-tree-caret">{isSecondOpen(top.key, second.key) ? '▾' : '▸'}</span>
-                        <span class="logbook-tree-label">{second.key}</span>
+                        <span class="logbook-tree-label">{second.label}</span>
                         <span class="logbook-tree-stats">{formatDurationSec(second.sum_duration_sec)}{#if second.sum_distance_m > 0} · {fmtGroupDist(second.sum_distance_m)}{/if}</span>
                         <span class="logbook-tree-count">{second.flights.length}</span>
                       </button>
@@ -609,6 +647,7 @@
         blackboxFile={hasMultiSelection ? null : blackboxFileInfo}
         {onDeleteBlackbox}
         {dbPath}
+        onVehicleChanged={onLoadLogbook}
         readOnly={fileMode != null}
         onImportOpenedFlight={() => onImportOpenedFlight(selectedFlight.id)}
       />
