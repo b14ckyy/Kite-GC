@@ -83,7 +83,7 @@ the **[3D map](map-3d.md)**.
 |---|---|
 | **Seek buttons** | `|<` back to the start; jumps of ±10 s, ±1 min and ±5 min around play / pause |
 | **Speed** | cycles through 0.25× / 0.5× / 1× / 2× / 4× / 10× |
-| **Track colouring** | the selector below the timeline; the legend beside it shows the flight modes flown, or the range of altitude or speed in your units, or of the signal value |
+| **Track colouring** | the selector below the timeline; the legend beside it shows the flight modes flown, or the range of altitude or speed in your units, or of the signal value. Speed and signal are scaled to the range the flight was flown in (the inner 95 % of its values; what lies outside takes the end colours): speed from red (slow) to blue (fast), signal from red (weak) to green (strong), a lost link (0) in magenta |
 | **3D model** | the aircraft model on the map: **Auto (type)** follows the flight's platform type, or choose **Quad**, **Tricopter**, **Plane**, **VTOL** or **Generic** |
 | **MISSION** | shows or hides the mission; only there when a mission is on the map |
 | **REC / BBX** | the source of a [linked pair](#linked-flights-live-recording-and-onboard-log): **REC** the live recording, **BBX** the imported onboard log. A single flight has only its own source |
