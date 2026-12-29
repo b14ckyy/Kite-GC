@@ -15,6 +15,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Added**
 
+    - **Turn preview for fixed wing** — with a plane connected, the mission map shows roughly how it turns at each corner,
+      in 2D and 3D, from the flight controller's own turn settings. See [Turn preview](guides/missions.md#turn-preview-for-fixed-wing). [#PRNUM]
     - **Custom map layers** — KML and KMZ files as overlays on the 2D and the 3D map, in the file's
       colours, with a 2D / 3D switch per folder. See [Custom map layers](guides/airspace.md#custom-map-layers). [#418]
     - **Drop zones** — while a file is dragged over the window, Kite shows what a drop does where and

@@ -126,6 +126,7 @@ The **Map** tab.
 |---|---|---|
 | **Default WP Altitude** | The altitude new waypoints get when you place them. | 50 m |
 | **Default PH Time** | The default loiter time for a new position-hold (PosHold) waypoint. | 30 s |
+| **Fixed-wing turn preview** | Draw the turns a connected fixed-wing aircraft flies at the corners of the mission, on the 2D and the 3D map. Kite reads a few settings from the flight controller for it, once per connection. See **[Turn preview for fixed wing](../guides/missions.md#turn-preview-for-fixed-wing)**. | On |
 
 See **[Missions](../guides/missions.md)**.
 

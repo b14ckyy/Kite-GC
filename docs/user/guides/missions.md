@@ -332,6 +332,32 @@ While the generator is open, the existing mission stays visible but cannot be ed
 appended as a **single undo step**: one **Ctrl+Z** removes it. On INAV the 120-waypoint limit is
 checked, with the option to truncate.
 
+## Turn preview for fixed wing
+
+With a fixed-wing aircraft connected, the map draws a thin white line at each corner of the mission: the
+turn the aircraft will fly there, instead of the sharp corner of the planned legs. It is on the 2D and the
+3D map and needs nothing set up: Kite reads the few settings the turn depends on from the flight
+controller, once per connection, when a mission with at least two waypoints is on the map.
+
+The preview is a planning aid for the scale of a mission, not a prediction. It assumes still air and one
+planning speed per leg, and leaves the aircraft's roll behaviour out. In wind, and on an aircraft that is
+not tuned well, the flown track differs.
+
+| Flight stack | What the line shows | Planning speed |
+|---|---|---|
+| **INAV 10** and newer | the turn of the configured waypoint turn mode (`nav_fw_wp_turn_mode`): cut inside the corner, fly over, fly over and return to the leg (with waypoint tracking on), or fly into the next leg. The radius follows from the speed and `nav_fw_bank_angle` | the waypoint's own speed where it has one, else `fw_reference_airspeed` |
+| **INAV 7 to 9** | the turn of `nav_fw_wp_turn_smoothing`: off = fly over, ON = around the waypoint on the loiter radius, ON-CUT = an early turn towards the next waypoint | `fw_reference_airspeed` |
+| **ArduPlane** | a cut that starts where ArduPlane switches to the next waypoint (`WP_RADIUS` or the L1 distance, whichever is shorter, less for course changes under 90°; a waypoint's own acceptance radius replaces it). Where that distance is under 5 m the waypoint is flown over | the last speed change before the leg, else `AIRSPEED_CRUISE` |
+| **PX4** (fixed wing) | a cut that starts at PX4's switch distance (from `NPFG_PERIOD`, `NPFG_DAMPING` and the speed) | the last speed change before the leg, else `FW_AIRSPD_TRIM` |
+
+On ArduPlane and PX4 the line is dashed: these flight stacks do not plan a turn, they switch to the next
+leg and steer onto it, so only the point where the turn begins is known and the arc is an approximation.
+
+No turn is drawn at a course change of 30° or less (INAV), at hold, loiter, take-off and landing items, at
+the last waypoint, on a multirotor or an ArduPilot QuadPlane, and without a connected flight controller. A changed setting
+on the flight controller shows after the next connect. **Fixed-wing turn preview** in *Settings → Map →
+Mission Control* switches the line off.
+
 ## Sending it to the aircraft
 
 | Action | INAV | ArduPilot / PX4 |
