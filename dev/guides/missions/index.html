@@ -802,6 +802,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#turn-preview-for-fixed-wing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turn preview for fixed wing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sending-it-to-the-aircraft" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2108,6 +2119,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#turn-preview-for-fixed-wing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turn preview for fixed wing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sending-it-to-the-aircraft" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2702,6 +2724,58 @@ turns and any gap.</p>
 <p>While the generator is open, the existing mission stays visible but cannot be edited. The pattern is
 appended as a <strong>single undo step</strong>: one <strong>Ctrl+Z</strong> removes it. On INAV the 120-waypoint limit is
 checked, with the option to truncate.</p>
+<h2 id="turn-preview-for-fixed-wing">Turn preview for fixed wing<a class="headerlink" href="#turn-preview-for-fixed-wing" title="Permanent link">¶</a></h2>
+<p>With a fixed-wing aircraft connected, the map draws a thin white line at each corner of the mission: the
+turn the aircraft will fly there, instead of the sharp corner of the planned legs. It is on the 2D and the
+3D map and needs nothing set up: Kite reads the few settings the turn depends on from the flight
+controller, once per connection, when a mission with at least two waypoints is on the map.</p>
+<p>The preview is a planning aid for the scale of a mission, not a prediction. It assumes still air and one
+planning speed per leg, and leaves the aircraft's roll behaviour out. In wind, and on an aircraft that is
+not tuned well, the flown track differs.</p>
+<table>
+<thead>
+<tr>
+<th>Flight stack</th>
+<th>What the line shows</th>
+<th>Planning speed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>INAV 10</strong> and newer</td>
+<td>the turn of the configured waypoint turn mode (<code>nav_fw_wp_turn_mode</code>): cut inside the corner, fly over, fly over and return to the leg (with waypoint tracking on), or fly into the next leg. The radius follows from the speed and <code>nav_fw_bank_angle</code></td>
+<td>the waypoint's own speed where it has one, else <code>fw_reference_airspeed</code></td>
+</tr>
+<tr>
+<td><strong>INAV 7 to 9</strong></td>
+<td>the turn of <code>nav_fw_wp_turn_smoothing</code>: off = fly over, ON = around the waypoint on the loiter radius, ON-CUT = an early turn towards the next waypoint. With waypoint tracking on (<code>nav_fw_wp_tracking_accuracy</code>) the turn ends on the leg where there is room for it, without it the line points at the next waypoint</td>
+<td><code>fw_reference_airspeed</code></td>
+</tr>
+<tr>
+<td><strong>ArduPlane</strong></td>
+<td>the turn from where ArduPlane switches to the next waypoint (<code>WP_RADIUS</code> or the L1 distance, whichever is shorter, less for course changes under 90°; a waypoint's own acceptance radius replaces it), flown with the L1 steering (<code>NAVL1_PERIOD</code>, <code>NAVL1_DAMPING</code>) up to the roll limit (<code>ROLL_LIMIT_DEG</code>), until it is back on the leg</td>
+<td>the last speed change before the leg, else <code>AIRSPEED_CRUISE</code></td>
+</tr>
+<tr>
+<td><strong>PX4</strong> (fixed wing)</td>
+<td>the turn from PX4's switch distance (from <code>NPFG_PERIOD</code>, <code>NPFG_DAMPING</code> and the speed), steered onto the next leg up to the roll limit (<code>FW_R_LIM</code>)</td>
+<td>the last speed change before the leg, else <code>FW_AIRSPD_TRIM</code></td>
+</tr>
+</tbody>
+</table>
+<p>On ArduPlane and PX4 the line is dashed: these flight stacks do not plan a turn. They switch to the next
+leg and steer onto it, so the line is the result of their steering rule at the planning speed (on PX4 a
+simplified form of it): at higher
+speed and sharp corners it swings out beyond the next leg before it comes back. How quickly the aircraft
+rolls is not part of it.</p>
+<p>A preview line shows only where the flight leaves the planned legs: it ends where the aircraft is back on
+the leg, at the next waypoint where it heads straight for that, or abeam the next waypoint where ArduPlane
+or PX4 have not reached the leg by then. The terrain analysis keeps to the planned legs: the terrain data
+is too coarse for the difference.</p>
+<p>No turn is drawn at a course change of 30° or less (INAV), at hold, loiter, take-off and landing items, at
+the last waypoint, on a multirotor or an ArduPilot QuadPlane, and without a connected flight controller. A changed setting
+on the flight controller shows after the next connect. <strong>Fixed-wing turn preview</strong> in <em>Settings → Map →
+Mission Control</em> switches the line off.</p>
 <h2 id="sending-it-to-the-aircraft">Sending it to the aircraft<a class="headerlink" href="#sending-it-to-the-aircraft" title="Permanent link">¶</a></h2>
 <table>
 <thead>
