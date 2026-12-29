@@ -50,6 +50,9 @@ package manager for. There is no AppImage from Kite 2.0 on.
     video stream can leave a CPU core permanently busy until Kite is closed. WebKitGTK 2.52 (Debian 13,
     Ubuntu 24.04) does not do this. The only real fix is a newer distribution.
 
+    **Deepin 25** falls just short as well (glibc 2.38) and stays there. It ships WebKitGTK 2.52, so a
+    Kite you build yourself runs there without the video problem.
+
 ### macOS
 
 One **universal** build for Apple Silicon and Intel, **signed and notarized**: it opens like any other
