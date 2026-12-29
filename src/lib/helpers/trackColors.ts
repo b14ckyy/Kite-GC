@@ -264,9 +264,22 @@ function innerRange(
   return lo < hi ? [lo, hi] : [vals[0], vals[vals.length - 1]];
 }
 
-function signalField(track: TelemetryRecord[]): { hasLQ: boolean; getValue: (r: TelemetryRecord) => number | null } {
+/** A track without any signal value above 0: no link was recorded, which is not a lost one. */
+export const NO_SIGNAL_COLOR = '#8a8a8a';
+
+/** The signal scale is never narrower than this (LQ in %, raw RSSI of 1023): on a link pinned at its best
+ *  the usual jitter must not take the colour of a real drop. */
+const SIGNAL_MIN_SPAN = { lq: 20, rssi: 200 };
+
+/** LQ when the track has any above 0, else RSSI; `hi` 0 = the track has no signal at all. */
+function signalScale(track: TelemetryRecord[]): {
+  hasLQ: boolean; getValue: (r: TelemetryRecord) => number | null; lo: number; hi: number;
+} {
   const hasLQ = track.some((r) => r.link_quality != null && r.link_quality > 0);
-  return { hasLQ, getValue: hasLQ ? (r) => r.link_quality : (r) => r.rssi };
+  const getValue: (r: TelemetryRecord) => number | null = hasLQ ? (r) => r.link_quality : (r) => r.rssi;
+  const [lo, hi] = innerRange(track, getValue, true);
+  const span = hasLQ ? SIGNAL_MIN_SPAN.lq : SIGNAL_MIN_SPAN.rssi;
+  return { hasLQ, getValue, lo: Math.max(0, Math.min(lo, hi - span)), hi };
 }
 
 /** Speed mirrored inside its scale: slow takes the red end, as the speed that is dangerous or wasteful. */
@@ -311,12 +324,11 @@ export function trackPointColorizer(
     return (r) => getGradientColor(quantize(getV(r), lo, hi, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
   }
   if (colorMode === 'signal') {
-    const { getValue: getV } = signalField(track);
-    const [lo, hi] = innerRange(track, getV, true);
+    const { getValue: getV, lo, hi } = signalScale(track);
+    if (hi <= 0) return () => NO_SIGNAL_COLOR;
     return (r) => {
       const v = getV(r);
-      if (v === 0 && hi > 0) return SIGNAL_LOST_COLOR;
-      if (hi <= lo) return getSignalGradientColor(0, 0, 0);
+      if (v === 0) return SIGNAL_LOST_COLOR;
       return getSignalGradientColor(quantize(v ?? lo, lo, hi, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
     };
   }
@@ -325,13 +337,15 @@ export function trackPointColorizer(
 
 /**
  * Segment by signal quality (red=low → green=high) over the inner 95 % of the flight's values; a lost link
- * (0) gets its own colour unless the track never has a signal. LQ where the track has it, else the raw RSSI.
+ * (0) gets its own colour, a track that never has a signal a neutral one. LQ where the track has it, else the
+ * raw RSSI.
  */
 export function segmentTrackBySignal(track: TelemetryRecord[]): GradientResult {
-  const { hasLQ, getValue } = signalField(track);
-  const [lo, hi] = innerRange(track, getValue, true);
+  const { hasLQ, getValue, lo, hi } = signalScale(track);
   return {
-    segments: segmentTrackByGradient(track, getValue, lo, hi, true, hi > 0 ? SIGNAL_LOST_COLOR : null),
+    segments: hi > 0
+      ? segmentTrackByGradient(track, getValue, lo, hi, true, SIGNAL_LOST_COLOR)
+      : segmentTrackByGradient(track, () => 0, 0, 0, true, NO_SIGNAL_COLOR),
     min: lo,
     max: hi,
     fieldLabel: hasLQ ? 'LQ' : 'RSSI',
