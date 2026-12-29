@@ -111,6 +111,7 @@ async function load(system: AutopilotSystem): Promise<void> {
       : await mavSettings(system, get(activeVehicleId), g);
   } catch (e) {
     console.warn('[turn-preview] settings read failed', e);
+    logWarn(`turn preview: reading the ${system} turn settings failed: ${e}`);
     s = null;
     thrown = true;
   }
@@ -123,8 +124,14 @@ async function load(system: AutopilotSystem): Promise<void> {
     turnSettings.set(s);
   } else {
     // A missing or out-of-range setting answers the same next time: no retry for it.
+    if (!thrown) logWarn(`turn preview: the ${system} turn settings are incomplete or out of range, no preview`);
     failures = thrown ? failures + 1 : MAX_ATTEMPTS;
   }
+}
+
+/** Into the log file: a tester's "no turn preview on my plane" is otherwise visible in the dev console only. */
+function logWarn(message: string): void {
+  void invoke('log_frontend', { level: 'warn', area: 'ui', message }).catch(() => {});
 }
 
 function evaluate(): void {
