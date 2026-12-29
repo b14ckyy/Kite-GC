@@ -51,8 +51,8 @@ export function terrainStations(track: readonly AglPoint[]): number[] {
 
 /**
  * AGL per record from the terrain at `stations` (`ground` index-aligned with it, null = no data). Terrain
- * between two stations with data is linear over the flown distance; past a station without data there is
- * none. A record without `height_msl` flies at the terrain under the first fix plus its launch-relative
+ * between two stations with data is linear over the flown distance; a single station without data is
+ * bridged, past a longer run there is none. A record without `height_msl` flies at the terrain under the first fix plus its launch-relative
  * altitude. Null when no record gets a value.
  */
 export function computeTrackAgl(
@@ -73,15 +73,26 @@ export function computeTrackAgl(
     prev = i;
   }
 
-  // Every record belongs to the station at or before it: missing terrain is never bridged further than that.
-  const known = (k: number) => {
-    const g = ground[k];
-    return g != null && Number.isFinite(g) ? g : null;
-  };
   const stationDist: number[] = [];
   for (let v = 0, s = 0; v < valid.length && s < stations.length; v++) {
     if (valid[v] === stations[s]) stationDist[s++] = dist[v];
   }
+  // One station without data between stations with data is a sample on a tile edge, not a hole: bridged.
+  // Longer runs stay unknown, and every record belongs to the station at or before it.
+  const filled = stations.map((_, s) => {
+    const at = (j: number) => {
+      const g = ground[j];
+      return g != null && Number.isFinite(g) ? g : null;
+    };
+    const g = at(s);
+    if (g != null) return g;
+    const a = s > 0 ? at(s - 1) : null;
+    const c = s + 1 < stations.length ? at(s + 1) : null;
+    if (a == null || c == null) return s === 0 || s === stations.length - 1 ? (a ?? c) : null;
+    const span = stationDist[s + 1] - stationDist[s - 1];
+    return span > 0 ? a + ((stationDist[s] - stationDist[s - 1]) / span) * (c - a) : a;
+  });
+  const known = (s: number) => filled[s];
   const terrain: (number | null)[] = [];
   let k = -1;
   valid.forEach((i, v) => {
