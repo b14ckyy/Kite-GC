@@ -7,7 +7,7 @@
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import type { Flight, TelemetryRecord } from '$lib/stores/flightlog';
-  import { getUsedFlightModes, segmentTrackByAltitude, segmentTrackBySpeed, segmentTrackBySignal, type TrackColorMode, type FlightModeInfo, type GradientResult } from '$lib/helpers/trackColors';
+  import { getUsedFlightModes, segmentTrackByAltitude, segmentTrackBySpeed, segmentTrackBySignal, SIGNAL_LOST_COLOR, type TrackColorMode, type FlightModeInfo, type GradientResult } from '$lib/helpers/trackColors';
   import type { UavModelOverride } from '$lib/helpers/uavIcons';
   import type { AltitudeUnit, SpeedUnit } from '$lib/stores/settings';
   import { convertAltitude, convertSpeed } from '$lib/utils/units';
@@ -131,6 +131,9 @@
     : trackColorMode === 'altitude' ? convertAltitude(gradientMeta.max, altitudeUnit)
     : trackColorMode === 'speed' ? convertSpeed(gradientMeta.max, speedUnit)
     : null
+  );
+  const legendMin = $derived(
+    gradientMeta && trackColorMode === 'speed' ? Math.round(convertSpeed(gradientMeta.min, speedUnit).value) : 0
   );
 
   function handleColorModeChange(event: Event) {
@@ -409,13 +412,16 @@
         </div>
       {:else if legendMax}
         <div class="track-legend">
-          <span class="gradient-label">0 {legendMax.unit}</span>
+          <span class="gradient-label">{legendMin} {legendMax.unit}</span>
           <span class="gradient-bar {trackColorMode === 'altitude' ? 'altitude-bar' : 'speed-bar'}"></span>
           <span class="gradient-label">{Math.round(legendMax.value)} {legendMax.unit}</span>
         </div>
       {:else if gradientMeta && trackColorMode === 'signal'}
         <div class="track-legend">
           <span class="gradient-label">{gradientMeta.fieldLabel}</span>
+          <span class="lost-dot" style:background={SIGNAL_LOST_COLOR}></span>
+          <span class="gradient-label">0</span>
+          <span class="gradient-label">{Math.round(gradientMeta.min)}</span>
           <span class="gradient-bar signal-bar"></span>
           <span class="gradient-label">{Math.round(gradientMeta.max)}</span>
         </div>
@@ -802,6 +808,13 @@
 
   .altitude-bar {
     background: linear-gradient(to right, hsl(240,80%,50%), hsl(120,80%,50%), hsl(60,80%,50%), hsl(0,80%,50%));
+  }
+
+  .lost-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
   }
 
   .speed-bar {
