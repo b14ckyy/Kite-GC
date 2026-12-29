@@ -52,11 +52,6 @@ function dateKey(ts: string, offsetMin?: number | null): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
-function primaryOrUnknown(v: string | null | undefined, unknown = 'Unknown'): string {
-  const s = (v ?? '').trim();
-  return s.length > 0 ? s : unknown;
-}
-
 function getModeDimensions(
   mode: LogbookSortMode,
 ): [LogbookSortDimension, LogbookSortDimension, LogbookSortDimension] {
@@ -66,25 +61,51 @@ function getModeDimensions(
   return ['aircraft', 'date', 'location'];
 }
 
-function getDimensionValue(f: FlightSummary, dim: LogbookSortDimension): string {
-  if (dim === 'aircraft') return primaryOrUnknown(f.craft_name, 'Unnamed craft');
-  if (dim === 'location') return primaryOrUnknown(f.location_name, 'Unknown location');
-  return dateKey(f.start_time, f.utc_offset_min);
+interface FlightTreeLabels {
+  vehicleNames: Map<number, string>;
+  unknownAircraft: string;
+  unknownLocation: string;
 }
 
-function compareDimensionValues(a: string, b: string, dim: LogbookSortDimension): number {
-  if (dim === 'date') return b.localeCompare(a);
-  return a.localeCompare(b, undefined, { sensitivity: 'base' });
+interface DimensionValue {
+  key: string;
+  label: string;
+}
+
+const UNKNOWN_KEY = '';
+
+/** Aircraft is the vehicle a flight is linked to, never its recorded craft name: an ArduPilot / PX4 log
+ *  carries a file name there, and two aircraft can share one. Unlinked flights form one group. */
+function getDimensionValue(f: FlightSummary, dim: LogbookSortDimension, labels: FlightTreeLabels): DimensionValue {
+  if (dim === 'aircraft') {
+    const name = f.vehicle_id != null ? labels.vehicleNames.get(f.vehicle_id) : undefined;
+    return name !== undefined
+      ? { key: `v:${f.vehicle_id}`, label: name }
+      : { key: UNKNOWN_KEY, label: labels.unknownAircraft };
+  }
+  if (dim === 'location') {
+    const place = (f.location_name ?? '').trim();
+    return place ? { key: place, label: place } : { key: UNKNOWN_KEY, label: labels.unknownLocation };
+  }
+  const day = dateKey(f.start_time, f.utc_offset_min);
+  return { key: day, label: day };
+}
+
+function compareDimensionValues(a: DimensionValue, b: DimensionValue, dim: LogbookSortDimension): number {
+  if (dim === 'date') return b.key.localeCompare(a.key);
+  if (dim === 'aircraft' && (a.key === UNKNOWN_KEY) !== (b.key === UNKNOWN_KEY)) return a.key === UNKNOWN_KEY ? 1 : -1;
+  return a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }) || a.key.localeCompare(b.key);
 }
 
 function compareByThirdThenTime(
   a: FlightSummary,
   b: FlightSummary,
   third: LogbookSortDimension,
+  labels: FlightTreeLabels,
 ): number {
   const thirdCmp = compareDimensionValues(
-    getDimensionValue(a, third),
-    getDimensionValue(b, third),
+    getDimensionValue(a, third, labels),
+    getDimensionValue(b, third, labels),
     third,
   );
   if (thirdCmp !== 0) return thirdCmp;
@@ -117,42 +138,42 @@ export function countsForPair(flight: { id: number; protocol: string }, partner:
   return log !== partnerLog ? log : flight.id < partner.id;
 }
 
-export function buildFlightTree(flights: FlightSummary[], mode: LogbookSortMode): FlightTree {
+export function buildFlightTree(flights: FlightSummary[], mode: LogbookSortMode, labels: FlightTreeLabels): FlightTree {
   const dimensions = getModeDimensions(mode);
   const [topDim, secondDim, thirdDim] = dimensions;
-  const topMap = new Map<string, Map<string, FlightSummary[]>>();
+  const topMap = new Map<string, { value: DimensionValue; second: Map<string, { value: DimensionValue; flights: FlightSummary[] }> }>();
 
   // Hide linked partner flights: the later-created flight (higher id) is the secondary one.
-  // If linked_flight_id < id, this flight was imported after its partner → hide it.
   const visibleFlights = flights.filter(
     (f) => !(f.linked_flight_id && f.linked_flight_id < f.id),
   );
 
   for (const flight of visibleFlights) {
-    const topKey = getDimensionValue(flight, topDim);
-    const secondKey = getDimensionValue(flight, secondDim);
-    let secondMap = topMap.get(topKey);
-    if (!secondMap) {
-      secondMap = new Map<string, FlightSummary[]>();
-      topMap.set(topKey, secondMap);
+    const top = getDimensionValue(flight, topDim, labels);
+    const second = getDimensionValue(flight, secondDim, labels);
+    let topEntry = topMap.get(top.key);
+    if (!topEntry) {
+      topEntry = { value: top, second: new Map() };
+      topMap.set(top.key, topEntry);
     }
-    const list = secondMap.get(secondKey);
-    if (list) {
-      list.push(flight);
+    const secondEntry = topEntry.second.get(second.key);
+    if (secondEntry) {
+      secondEntry.flights.push(flight);
     } else {
-      secondMap.set(secondKey, [flight]);
+      topEntry.second.set(second.key, { value: second, flights: [flight] });
     }
   }
 
-  const groups: FlightTreeTopLevel[] = [...topMap.entries()]
-    .sort(([a], [b]) => compareDimensionValues(a, b, topDim))
-    .map(([topKey, secondMap]) => {
-      const children: FlightTreeSecondLevel[] = [...secondMap.entries()]
-        .sort(([a], [b]) => compareDimensionValues(a, b, secondDim))
-        .map(([secondKey, list]) => {
-          const flights = [...list].sort((a, b) => compareByThirdThenTime(a, b, thirdDim));
+  const groups: FlightTreeTopLevel[] = [...topMap.values()]
+    .sort((a, b) => compareDimensionValues(a.value, b.value, topDim))
+    .map((topEntry) => {
+      const children: FlightTreeSecondLevel[] = [...topEntry.second.values()]
+        .sort((a, b) => compareDimensionValues(a.value, b.value, secondDim))
+        .map((secondEntry) => {
+          const flights = [...secondEntry.flights].sort((a, b) => compareByThirdThenTime(a, b, thirdDim, labels));
           return {
-            key: secondKey,
+            key: secondEntry.value.key,
+            label: secondEntry.value.label,
             flights,
             sum_duration_sec: flights.reduce((s, f) => s + (f.duration_sec ?? 0), 0),
             sum_distance_m: flights.reduce((s, f) => s + (f.total_distance_m ?? 0), 0),
@@ -160,7 +181,8 @@ export function buildFlightTree(flights: FlightSummary[], mode: LogbookSortMode)
         });
 
       return {
-        key: topKey,
+        key: topEntry.value.key,
+        label: topEntry.value.label,
         children,
         flight_count: children.reduce((sum, child) => sum + child.flights.length, 0),
         sum_duration_sec: children.reduce((sum, child) => sum + child.sum_duration_sec, 0),
