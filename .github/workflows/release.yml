@@ -12,6 +12,22 @@ name: Release build
 
 on:
   workflow_dispatch:
+  # The nightly repository (b14ckyy/Kite-GC-nightly) builds `development` through this file. In a called
+  # workflow `github.repository` is the caller, hence the repository input.
+  workflow_call:
+    inputs:
+      repository:
+        description: Repository to build (empty = the calling repository)
+        type: string
+        default: ''
+      ref:
+        description: Branch, tag or commit to build (empty = the triggering ref)
+        type: string
+        default: ''
+      portable_only:
+        description: Build only the jobs that produce a portable download (Windows, Linux)
+        type: boolean
+        default: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -22,6 +38,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v5
         with:
           node-version: '20'
@@ -38,7 +57,7 @@ jobs:
       - name: Name the artifact
         id: build
         shell: bash
-        run: echo "id=$(node -p "require('./package.json').version")-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+        run: echo "id=$(node -p "require('./package.json').version")-$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v5
         with:
@@ -51,9 +70,13 @@ jobs:
   # signed copy and macOS drops its permissions) — make-update-manifest.sh refuses it.
   macos:
     name: Build (macOS universal · unsigned)
+    if: ${{ !inputs.portable_only }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v5
         with:
           node-version: '20'
@@ -73,7 +96,7 @@ jobs:
         run: bash scripts/collect-release.sh
       - name: Name the artifact
         id: build
-        run: echo "id=$(node -p "require('./package.json').version")-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+        run: echo "id=$(node -p "require('./package.json').version")-$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v5
         with:
@@ -92,6 +115,9 @@ jobs:
           - { arch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          ref: ${{ inputs.ref }}
       # apt has no timeout of its own and the runners' mirror sometimes hangs mid-fetch: bounded, so
       # a dead mirror fails in minutes and the job can be re-run.
       - name: Install system dependencies
@@ -125,7 +151,7 @@ jobs:
         run: bash scripts/collect-release.sh
       - name: Name the artifact
         id: build
-        run: echo "id=$(node -p "require('./package.json').version")-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+        run: echo "id=$(node -p "require('./package.json').version")-$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v5
         with:
@@ -137,6 +163,7 @@ jobs:
   # never installs over a copy signed with another key — a test build, not a release.
   android:
     name: Build (Android arm64 + armv7)
+    if: ${{ !inputs.portable_only }}
     runs-on: ubuntu-latest
     env:
       # A step's own `env:` is not visible to its `if:`, hence at job level.
@@ -145,6 +172,9 @@ jobs:
       NDK_VERSION: '27.2.12479018'
     steps:
       - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -211,7 +241,7 @@ jobs:
         run: for f in release/*_installer.apk; do mv "$f" "${f%_installer.apk}_debug.apk"; done
       - name: Name the artifact
         id: build
-        run: echo "id=$(node -p "require('./package.json').version")-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+        run: echo "id=$(node -p "require('./package.json').version")-$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v5
         with:
