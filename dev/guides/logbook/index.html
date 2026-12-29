@@ -2511,6 +2511,37 @@ where there is one.</p>
 </table>
 <p>While the <a href="../airspace/">Airspace Manager</a> is switched on, <strong>Track</strong> first asks where the track goes:
 into a file, or onto the map as a <a href="../airspace/#a-flight-track-as-a-layer">temporary layer</a>.</p>
+<p>A <strong>KMZ / KML</strong> track holds more than the path, each part as a folder you can switch in Google Earth
+or another viewer:</p>
+<table>
+<thead>
+<tr>
+<th>Folder</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Track</strong></td>
+<td>the flown path as one plain line, shown when the file opens</td>
+</tr>
+<tr>
+<td><strong>Flight mode</strong>, <strong>Altitude</strong>, <strong>AGL</strong>, <strong>Speed</strong>, <strong>Signal</strong></td>
+<td>the path in the colours of Kite's <a href="#replaying-a-flight">track colouring</a>, hidden when the file opens. Each is made of short pieces; click one for the values at that point (time, mode, altitude, speed, signal, battery, position) in your units. The folder's description is the colour legend</td>
+</tr>
+<tr>
+<td><strong>Mission</strong></td>
+<td>the mission linked to the flight: its waypoints and its path</td>
+</tr>
+</tbody>
+</table>
+<p>The pieces follow the telemetry at four points a second at most and skip a standstill; a long flight
+uses longer pieces, so that a layer stays at about 5,000 of them. A layer without data is left out:
+<strong>Signal</strong> when the flight recorded none (or only 0), <strong>AGL</strong> when the terrain data of the track is not
+there. A mission lies at its planned heights, or as a whole on the ground when one of them cannot be
+worked out.</p>
+<p>The folder layout follows <a href="https://codeberg.org/stronnag/flightlog2kml">flightlog2kml</a> by Jonathan
+Hudson.</p>
 <p>A <strong>Track</strong> as KMZ, KML or GPX states heights above mean sea level. Their shape is the flight
 controller's altitude estimate; the GPS altitude sets the level, averaged over a minute either side, so
 neither whole-metre GPS steps nor a GPS height that wanders for some seconds show in the track. A
