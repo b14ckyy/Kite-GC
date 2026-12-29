@@ -2282,6 +2282,10 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Logbook: the flight tree follows the vehicle library</strong> — a flight sits under the vehicle it is
   linked to, not under its recorded craft name, and moves when you link it to another one; flights
   linked to no vehicle are collected under "Unknown aircraft". <a href="https://github.com/b14ckyy/Kite-GC/pull/513">#513</a></li>
+<li><strong>Replay: the speed and signal track colours use the range the flight was flown in</strong> — the scale
+  covers the inner 95 % of the values instead of running from 0 or from a single spike, so a cruise
+  flight is no longer one colour. Slow is now the red end of the speed scale, and a lost link
+  (signal 0) is drawn in magenta. <a href="https://github.com/b14ckyy/Kite-GC/pull/517">#517</a></li>
 <li><strong>Replay: the player hangs below the terrain strip.</strong> With the Terrain Analysis in its
   <strong>Map</strong> strip the replay player lay underneath it; it now hangs from the strip's
   lower edge, so the player stays usable while the profile is on screen. <a href="https://github.com/b14ckyy/Kite-GC/pull/346">#346</a></li>
