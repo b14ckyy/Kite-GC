@@ -421,7 +421,9 @@ export type LogbookSortMode =
 export type LogbookSortDimension = 'aircraft' | 'location' | 'date';
 
 export interface FlightTreeSecondLevel {
+  /** Stable identity of the group (a vehicle id, a place, a date); `label` is what the tree shows. */
   key: string;
+  label: string;
   flights: FlightSummary[];
   /** Σ of the group's flight durations (seconds) and distances (metres) — for the header stats. */
   sum_duration_sec: number;
@@ -430,6 +432,7 @@ export interface FlightTreeSecondLevel {
 
 export interface FlightTreeTopLevel {
   key: string;
+  label: string;
   children: FlightTreeSecondLevel[];
   flight_count: number;
   /** Σ over all child flights — for the header stats. */

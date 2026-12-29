@@ -51,6 +51,7 @@
     blackboxFile = null,
     onDeleteBlackbox,
     dbPath,
+    onVehicleChanged = undefined,
     readOnly = false,
     onImportOpenedFlight = undefined,
   }: {
@@ -76,6 +77,8 @@
     /** Flight DB directory every lookup/link runs against (main DB, or the scratch dir of a log
      *  opened without import — Dev-Docs active/OPEN_LOG_WITHOUT_IMPORT.md). */
     dbPath: string;
+    /** The flight was linked to another vehicle, or to none: lists grouped by vehicle are stale. */
+    onVehicleChanged?: () => void;
     /** Opened-file mode: everything displays, nothing edits/links/deletes. */
     readOnly?: boolean;
     /** Opened-file mode: imports just this flight (shown instead of Save Notes). */
@@ -377,7 +380,6 @@
     craftNameEditing = false;
   }
 
-  // Link the flight to another vehicle, or to none.
   async function changeVehicle(e: Event) {
     const raw = (e.currentTarget as HTMLSelectElement).value;
     const next = raw === '' ? null : Number(raw);
@@ -385,9 +387,13 @@
     if (next === linkedVehicleId) return;
     vehicleBusy = true;
     const id = flight.id;
+    // A live recording and its imported log are one flight: both records move, or the pair counts for two vehicles.
+    const partner = flight.linked_flight_id;
     try {
       await flightSetVehicle(id, next, dbPath);
+      if (partner != null) await flightSetVehicle(partner, next, dbPath);
       if (flight.id === id) linkedVehicleId = next;
+      onVehicleChanged?.();
     } catch (err) {
       console.warn('[flight-detail] vehicle link failed', err);
     } finally {
