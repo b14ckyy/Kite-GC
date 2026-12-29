@@ -55,9 +55,8 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[], ctx: ArduPosCont
   return computeRouteMetadata(wps.length, arduRoutePath(wps, ctx).map((p) => ({ lat: p.lat, lon: p.lon, altM: p.altM, outOfBox: !p.inFit })));
 }
 
-/** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a
- *  `NAV_LOITER_UNLIM` makes it a lower bound. Points by `arduRoutePos`. */
-export function computeArduMissionStats(wps: ArduWaypoint[], ctx: ArduPosContext): MissionStats {
+/** One command per item, points by `arduRoutePos`. */
+export function arduRouteCommands(wps: ArduWaypoint[], ctx: ArduPosContext): { cmds: RouteCommand[]; hasUnlimitedHold: boolean } {
   // JUMP_TAG id → its item index, so a DO_JUMP_TAG can resolve to a redirect target.
   const tagIndex = new Map<number, number>();
   wps.forEach((w, i) => { if (w.command === CMD.JUMP_TAG) tagIndex.set(Math.round(w.param1), i); });
@@ -83,6 +82,13 @@ export function computeArduMissionStats(wps: ArduWaypoint[], ctx: ArduPosContext
     const p = arduRoutePos(wps, i, ctx);
     return { point: p ? { lat: p.lat, lon: p.lon, altM: w.alt, legSpeedMs: curSpeedMs } : null, jump: null };
   });
+  return { cmds, hasUnlimitedHold };
+}
+
+/** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a
+ *  `NAV_LOITER_UNLIM` makes it a lower bound. */
+export function computeArduMissionStats(wps: ArduWaypoint[], ctx: ArduPosContext): MissionStats {
+  const { cmds, hasUnlimitedHold } = arduRouteCommands(wps, ctx);
   const sim = simulateRoute(cmds);
 
   const s = computeRouteStats(sim.points);

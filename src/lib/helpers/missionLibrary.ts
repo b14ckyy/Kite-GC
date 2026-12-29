@@ -163,9 +163,9 @@ export interface MissionStats {
   hasInfiniteJump: boolean;
 }
 
-/** Up to and including the first Land / RTH, jumps followed (`simulateRoute`: an infinite one counts one pass).
- *  A POI is not flown. Time only when every leg has an explicit speed (`p1`, cm/s). */
-export function computeMissionStats(wps: Waypoint[]): MissionStats {
+/** The part up to and including the first Land / RTH, one command per waypoint of `active`. A POI and a point
+ *  at 0/0 are not flown. */
+export function inavRouteCommands(wps: Waypoint[]): { active: Waypoint[]; cmds: RouteCommand[] } {
   const endIdx = wps.findIndex((w) => w.action === WpAction.Land || w.action === WpAction.Rth);
   const active = endIdx >= 0 ? wps.slice(0, endIdx + 1) : wps;
 
@@ -187,6 +187,13 @@ export function computeMissionStats(wps: Waypoint[]): MissionStats {
     }
     return { point: null, jump: null };
   });
+  return { active, cmds };
+}
+
+/** Over `inavRouteCommands`, jumps followed (`simulateRoute`: an infinite one counts one pass). Time only when
+ *  every leg has an explicit speed (`p1`, cm/s). */
+export function computeMissionStats(wps: Waypoint[]): MissionStats {
+  const { active, cmds } = inavRouteCommands(wps);
   const sim = simulateRoute(cmds);
 
   let holdS = 0;

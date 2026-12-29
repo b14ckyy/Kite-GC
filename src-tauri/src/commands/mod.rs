@@ -25,6 +25,7 @@ pub mod safehome;
 pub mod system;
 pub mod terrain;
 pub mod tiles;
+pub mod turn_preview;
 pub mod update_check;
 pub mod updater;
 pub mod vehicles;

@@ -98,6 +98,7 @@ use commands::rc::{
     rc_stream_set_override, rc_stream_set_manual,
 };
 use commands::safehome::{safehome_read_all, safehome_write_all};
+use commands::turn_preview::inav_turn_settings;
 use commands::geozone::{geozone_read_all, geozone_write_all};
 use commands::fence::{fence_read_all, fence_write_all};
 use commands::rally::{rally_read_all, rally_write_all};
@@ -911,6 +912,7 @@ pub fn run() {
             rc_stream_set_manual,
             safehome_read_all,
             safehome_write_all,
+            inav_turn_settings,
             geozone_read_all,
             geozone_write_all,
             fence_read_all,

@@ -38,14 +38,16 @@
   } from '$lib/helpers/missionEditorPopup.svelte';
   import {
     paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, markerDrag, jumpConnector, nearestLeg, startConnector,
-    panToEditorTarget, launchMarker, batchPopupSync, type LayerSelection,
+    panToEditorTarget, launchMarker, batchPopupSync, turnPreviewLines, type LayerSelection,
   } from '$lib/helpers/missionLayerShared';
+  import { activeTurnSettings, turnPreviewDebug } from '$lib/stores/turnPreview';
+  import { arduTurnPreview, turnPreviewApproximate, type TurnSettings } from '$lib/helpers/turnPreviewModels';
   import { iconForArduWp, arduTakeoffStandInSpec } from '$lib/helpers/missionIconsArdupilot';
   import { MISSION_PATH_COLOR, divIconFromSpec } from '$lib/helpers/missionIconPrimitives';
   import { settings } from '$lib/stores/settings';
   import { homePosition, type HomePosition } from '$lib/stores/home';
   import { activeWpNumber } from '$lib/stores/navStatus';
-  import { arduTakeoffAnchor, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
+  import { arduTakeoffAnchor, arduTakeoffAnchorCoarse, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { startMarker, arduClimbOut } from '$lib/stores/startPoint';
   import type { StartMarker } from '$lib/helpers/startPoint';
   import { arduRefLabel } from '$lib/helpers/arduAltRef';
@@ -82,6 +84,15 @@
   const unsubSystem   = autopilotSystem.subscribe(s => { currentSystem = s; });
   const unsubShowMission  = showMission.subscribe(v => { currentShowMission = v; });
   const unsubReplayActive = replayActive.subscribe(v => { currentReplayActive = v; });
+  let currentTurns = $state.raw<TurnSettings | null>(get(activeTurnSettings));
+  const unsubTurns = activeTurnSettings.subscribe(v => { currentTurns = v; });
+  // The turn at the first waypoint hangs on the take-off: redrawn when the anchor moves beyond 5 m, which the
+  // in-place move does not do. Subscribed only while there are turns (the store follows every position update).
+  let turnAnchor = $state.raw<ArduTakeoffAnchor | null>(null);
+  $effect(() => {
+    if (!currentTurns) return;
+    return arduTakeoffAnchorCoarse.subscribe((a) => { turnAnchor = a; });
+  });
   /** In a replay the mission follows the player's "Mission" toggle; outside one it is always shown. */
   const missionHidden = () => currentReplayActive && !currentShowMission;
 
@@ -226,7 +237,11 @@
     missionGroup.clearLayers(); // markers/lines only — the editor popup is a separate map layer
     markersByIdx.clear();
     anchorBound.markers = []; anchorBound.lines = []; anchorBound.fpSlots = []; anchorBound.popup = false;
-    if (wps.length === 0 || missionHidden()) { closeEditorPopup(map, popupState); return; }
+    if (wps.length === 0 || missionHidden()) {
+      closeEditorPopup(map, popupState);
+      if (import.meta.env.DEV) turnPreviewDebug.set([]);
+      return;
+    }
     const ctx = arduPosContext(currentSystem, wps, anchor, currentFallback, currentClimbOut);
     const tk = ctx.takeoffs;
     const atAnchor = new Set<number>();
@@ -389,6 +404,10 @@
         if (ends[0] || ends[1]) anchorBound.lines.push({ line: leg, ends });
       }
     }
+    const start = currentStartMarker && { lat: currentStartMarker.lat, lon: currentStartMarker.lon };
+    const corners = currentTurns ? arduTurnPreview(wps, ctx, start, currentTurns) : [];
+    if (currentTurns) turnPreviewLines(missionGroup, corners, turnPreviewApproximate(currentTurns));
+    if (import.meta.env.DEV) turnPreviewDebug.set(corners);
     anchorBound.fp = fpPositions;
     markNoTerrain();
     // Planned start → first location (orange dashed, as on INAV).
@@ -464,13 +483,14 @@
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void $arduTempEditWp; void $fcLoiterRadius;
     void currentSystem; void anchorKind; void currentFallback; void currentStartMarker; void currentClimbOut;
-    void currentShowMission; void currentReplayActive; void units;
+    void currentShowMission; void currentReplayActive; void units; void currentTurns;
+    if (currentTurns) void turnAnchor;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, currentAnchor); batch.sync(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubNoTerrain(); unsubSystem(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubClimbOut(); unsubShowMission(); unsubReplayActive();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubNoTerrain(); unsubSystem(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubClimbOut(); unsubShowMission(); unsubReplayActive(); unsubTurns();
     launch.remove();
     map.off('click', onMapClick);
     map.off('move zoomend', batch.place);

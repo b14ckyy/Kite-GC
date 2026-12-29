@@ -382,6 +382,8 @@ export interface AppSettings {
   windEnabled: boolean;
   /** Show the heading / course-over-ground / predicted-turn direction lines at the aircraft on the 2D map. */
   directionLines: boolean;
+  /** Draw the fixed-wing turn preview at the mission corners (2D and 3D map, settings read from the connected FC). */
+  turnPreview: boolean;
   /** Show INAV safehome markers + radius rings (+ autoland approaches) on the map. Default on; toggled
    *  in the Safe Home Manager (≥7.1). See docs/active/AUTOLAND_SAFEHOME.md. */
   showSafehomes: boolean;
@@ -507,6 +509,7 @@ const defaults: AppSettings = {
   airspeedEnabled: true,
   windEnabled: false,
   directionLines: true,
+  turnPreview: true,
   showSafehomes: true,
   terrainRadarScaleM: 120,
   terrainRadarPredictive: false,

@@ -36,11 +36,47 @@
   import { normalizeTileSize } from "$lib/config/mapProviders";
   import { customLayerZoom } from "$lib/helpers/tileTemplate";
   import { aeroDebug, aeroDebug3d, aeroDebugFetch, aeroDebugUav, type AeroCentre } from "$lib/stores/airspace";
+  import { activeTurnSettings, turnPreviewDebug, turnPreviewEnabled, turnPreviewSystem, turnSettings } from "$lib/stores/turnPreview";
+  import { planningSpeedMs, turnPreviewApproximate, type TurnSettings } from "$lib/helpers/turnPreviewModels";
 
   let { onclose }: { onclose: () => void } = $props();
 
-  type Tab = 'msp' | 'mavlink' | 'modes' | 'tunnel' | 'alerts' | 'telemetry' | 'rc' | 'trainer' | 'performance' | 'video' | 'fleet' | 'customMaps' | 'airspace';
+  type Tab = 'msp' | 'mavlink' | 'modes' | 'tunnel' | 'alerts' | 'telemetry' | 'rc' | 'trainer' | 'performance' | 'video' | 'fleet' | 'customMaps' | 'airspace' | 'turns';
   let tab = $state<Tab>('msp');
+
+  const TURN_MODELS: Record<TurnSettings['system'], string> = {
+    inav10: 'INAV 10 coordinated turns', inav: 'INAV 7-9 turn smoothing', arduplane: 'ArduPlane L1', px4: 'PX4 NPFG',
+  };
+  const TURN_MODES = ['DIRECT', 'COORD_FLYBY', 'COORD_FLYOVER', 'COORD_FLYINTO'];
+  const TURN_SMOOTHING = ['OFF', 'ON', 'ON-CUT'];
+  /** The settings as read, by their firmware names. */
+  function turnSettingRows(s: TurnSettings): [string, string][] {
+    switch (s.system) {
+      case 'inav10': return [
+        ['nav_fw_bank_angle', `${s.bankDeg}°`], ['fw_reference_airspeed', `${Math.round(s.refSpeedMs * 100)} cm/s`],
+        ['nav_fw_wp_turn_mode', TURN_MODES[s.turnMode] ?? String(s.turnMode)],
+        ['nav_fw_wp_tracking_accuracy', s.turnMode === 2 ? `${s.trackingM} m` : 'not read'],
+      ];
+      case 'inav': return [
+        ['nav_fw_bank_angle', `${s.bankDeg}°`], ['fw_reference_airspeed', `${Math.round(s.refSpeedMs * 100)} cm/s`],
+        ['nav_fw_wp_turn_smoothing', TURN_SMOOTHING[s.smoothing] ?? String(s.smoothing)],
+        ['nav_fw_loiter_radius', s.smoothing !== 0 ? `${Math.round(s.loiterM * 100)} cm` : 'not read'],
+      ];
+      case 'arduplane': return [
+        ['WP_RADIUS', `${s.wpRadiusM} m`], ['NAVL1_PERIOD', `${s.l1Period} s`], ['NAVL1_DAMPING', String(s.l1Damping)],
+        ['AIRSPEED_CRUISE / TRIM_ARSPD_CM', `${s.cruiseMs.toFixed(1)} m/s`],
+      ];
+      case 'px4': return [
+        ['NPFG_PERIOD', `${s.npfgPeriod} s`], ['NPFG_DAMPING', String(s.npfgDamping)], ['FW_AIRSPD_TRIM', `${s.trimMs.toFixed(1)} m/s`],
+      ];
+    }
+  }
+
+  /** Only where the model plans with the mission's speed (not INAV 7-9). */
+  function turnSpeedSource(s: TurnSettings, missionSpeedMs: number | null): string {
+    if (missionSpeedMs == null || s.system === 'inav') return '';
+    return s.system === 'inav10' ? ' (WP)' : ' (DO_CHANGE_SPEED)';
+  }
 
   function aeroCentreText(c: AeroCentre | null | undefined): string {
     return c ? `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}` : 'none';
@@ -630,6 +666,7 @@
     <button class="tab" class:active={tab === 'fleet'} onclick={() => tab = 'fleet'}>{$t('debug.tabFleet')}</button>
     <button class="tab" class:active={tab === 'customMaps'} onclick={() => tab = 'customMaps'}>{$t('debug.tabCustomMaps')}</button>
     {#if import.meta.env.DEV}<button class="tab" class:active={tab === 'airspace'} onclick={() => tab = 'airspace'}>Airspace</button>{/if}
+    {#if import.meta.env.DEV}<button class="tab" class:active={tab === 'turns'} onclick={() => tab = 'turns'}>Turn preview</button>{/if}
   </div>
 
   <div class="inject-row" class:on={inj.active}>
@@ -1503,6 +1540,67 @@
         </table>
       {:else}
         <div class="perf-hint">The airspace overlay is off.</div>
+      {/if}
+    </div>
+  {:else if tab === 'turns'}
+    <!-- Corners published by the 2D mission layers under import.meta.env.DEV (stores/turnPreview turnPreviewDebug). -->
+    <div class="perf-tab">
+      <div class="perf-section">State</div>
+      <div class="stat-group">
+        <span class="stat-label">Setting</span>
+        <span class="stat-value">{$turnPreviewEnabled ? 'on' : 'off'}</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Applies to</span>
+        <span class="stat-value">{$turnPreviewSystem ?? 'nothing (no fixed wing / other system)'}</span>
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Model</span>
+        <span class="stat-value">{$turnSettings ? TURN_MODELS[$turnSettings.system] : 'not read'}</span>
+        {#if $turnSettings}
+          <span class="stat-sep">|</span>
+          <span class="stat-value">{turnPreviewApproximate($turnSettings) ? 'approximate' : 'planned arcs'}</span>
+        {/if}
+        <span class="stat-sep">|</span>
+        <span class="stat-label">Drawn</span>
+        <span class="stat-value">{$activeTurnSettings ? 'yes' : 'no'}</span>
+      </div>
+      {#if $turnSettings}
+        {@const s = $turnSettings}
+        <div class="perf-section">Settings as read</div>
+        <div class="stat-group">
+          {#each turnSettingRows(s) as [name, value], i (name)}
+            {#if i > 0}<span class="stat-sep">|</span>{/if}
+            <span class="stat-label">{name}</span>
+            <span class="stat-value">{value}</span>
+          {/each}
+        </div>
+        <div class="perf-section">Corners ({$turnPreviewDebug.length})</div>
+        <table class="debug-table">
+          <thead>
+            <tr>
+              <th class="col-num">WP</th>
+              <th class="col-num">Δ</th>
+              <th class="col-num">V</th>
+              <th class="col-name">Kind</th>
+              <th class="col-num">Radius</th>
+              <th class="col-num">Tangent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each $turnPreviewDebug as c}
+              <tr>
+                <td class="col-num">{c.at.label}</td>
+                <td class="col-num">{c.deltaDeg.toFixed(0)}°</td>
+                <td class="col-num">{planningSpeedMs(s, c.at.speedMs).toFixed(1)} m/s{turnSpeedSource(s, c.at.speedMs)}</td>
+                <td class="col-name">{c.kind}</td>
+                <td class="col-num">{c.radiusM.toFixed(0)} m</td>
+                <td class="col-num">{c.tangentM != null ? `${c.tangentM.toFixed(0)} m` : '—'}</td>
+              </tr>
+            {:else}
+              <tr><td class="empty-cell" colspan="6">No corner drawn.</td></tr>
+            {/each}
+          </tbody>
+        </table>
+        <div class="perf-hint">V: the planning speed (mission speed where set, else the reference; floor 5 m/s). Plain corners (INAV: 30° or less) are not listed.</div>
       {/if}
     </div>
   {:else if tab === 'fleet'}

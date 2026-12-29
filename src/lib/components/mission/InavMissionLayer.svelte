@@ -23,8 +23,10 @@
   import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
   import {
     paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, markerDrag, jumpConnector, nearestLeg, startConnector,
-    panToEditorTarget, launchMarker, batchPopupSync, type LayerSelection,
+    panToEditorTarget, launchMarker, batchPopupSync, turnPreviewLines, type LayerSelection,
   } from '$lib/helpers/missionLayerShared';
+  import { activeTurnSettings, turnPreviewDebug } from '$lib/stores/turnPreview';
+  import { inavTurnPreview, turnPreviewApproximate, type TurnSettings } from '$lib/helpers/turnPreviewModels';
   import { isFlyByHome, hasOwnPosition, jumpTargetDisplayNum, inavEditorOwner } from '$lib/helpers/missionGeometry';
   import { transferRunning } from '$lib/stores/missionTransfer';
   import { activeWpNumber } from '$lib/stores/navStatus';
@@ -74,6 +76,7 @@
   let currentEditing = $state<boolean>(get(editMode));
   let currentShowMission = $state<boolean>(get(showMission));
   let currentReplayActive = $state<boolean>(get(replayActive));
+  let currentTurns = $state.raw<TurnSettings | null>(get(activeTurnSettings));
 
   // ── Start point: the "L" (stores/startPoint.ts) and the reference the connector, RTH and FBH legs end at ──
   // Declared before the store subscriptions below, which fire immediately on subscribe.
@@ -87,6 +90,7 @@
   const unsubEditMode = editMode.subscribe(e => { currentEditing = e; });
   const unsubShowMission = showMission.subscribe(v => { currentShowMission = v; });
   const unsubReplayActive = replayActive.subscribe(v => { currentReplayActive = v; });
+  const unsubTurns = activeTurnSettings.subscribe(v => { currentTurns = v; });
 
   const unsubLaunch = startReference.subscribe(r => { currentStartRef = r && { lat: r.lat, lng: r.lon }; });
   const unsubStartMarker = startMarker.subscribe(launch.render);
@@ -231,8 +235,10 @@
     if (!keepPopup) closeEditorPopup(map, popupState);
     // In replay the mission follows the "Show Mission" toggle; in planning/live
     // a loaded mission is always shown.
-    if (currentReplayActive && !currentShowMission) return;
-    if (m.waypoints.length === 0) return;
+    if ((currentReplayActive && !currentShowMission) || m.waypoints.length === 0) {
+      if (import.meta.env.DEV) turnPreviewDebug.set([]);
+      return;
+    }
 
     // Launch → first waypoint connector (orange dashed, matching pattern turn legs).
     // Skipped when the first flight-path WP is Fly-by-Home — that first leg routes via
@@ -408,6 +414,11 @@
       }
     }
 
+    const home = currentStartRef && { lat: currentStartRef.lat, lon: currentStartRef.lng };
+    const corners = currentTurns ? inavTurnPreview(m.waypoints, home, currentTurns) : [];
+    if (currentTurns) turnPreviewLines(missionGroup, corners, turnPreviewApproximate(currentTurns));
+    if (import.meta.env.DEV) turnPreviewDebug.set(corners);
+
     // ── Fly-by-Home: ring around home + dashed inbound/outbound legs + house marker ──
     if (fbhEntries.length > 0 && currentStartRef) {
       const home = L.latLng(currentStartRef.lat, currentStartRef.lng);
@@ -543,6 +554,7 @@
 
   $effect(() => {
     void currentStartRef; void currentSelSet; void currentShowMission; void currentReplayActive; void activeSurveyPattern.isActive; void $transferRunning;
+    void currentTurns;
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentMission; void currentSelIdx; void currentEditing; void $tempEditWp; void $missionCount;
     const render = () => { renderMission(currentMission, currentSelIdx, currentEditing); markNoTerrain(); markJumpErrors(); batch.sync(); };
@@ -550,7 +562,7 @@
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubShowMission(); unsubReplayActive(); unsubLaunch(); unsubStartMarker(); unsubActiveWp(); unsubNoTerrain(); unsubJumpErrors();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubShowMission(); unsubReplayActive(); unsubLaunch(); unsubStartMarker(); unsubActiveWp(); unsubNoTerrain(); unsubJumpErrors(); unsubTurns();
     launch.remove();
     map.off('click', onMapClick);
     map.off('zoomend', onMapZoomRerender);

@@ -4895,6 +4895,7 @@
             {airspeedEnabled}
             {windEnabled}
             directionLines={$settings.directionLines}
+            turnPreview={$settings.turnPreview}
             {mavlinkFullTelemetry}
             {flightLoggingEnabled}
             {flightRecordingEnabled}

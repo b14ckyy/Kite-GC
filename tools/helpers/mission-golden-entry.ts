@@ -38,7 +38,12 @@ import {
   buildDisplayNumbers, findMissionEndIndex, findPreviousGeoWp, getModifiersForWp, isFlightPathWp, isFlyByHome,
   jumpTargetDisplayNum, jumpTargetFromDisplayNum,
 } from '$lib/helpers/missionGeometry';
-import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionRoute';
+import { computeRouteStats, simulateRoute, traceRoute, type RouteCommand } from '$lib/helpers/missionRoute';
+import { cornerPath, courseChangeDeg, previewCorners, type CornerPath, type CornerSpec, type GeoPoint } from '$lib/helpers/turnPreview';
+import {
+  arduTurnPreview, cornerSpec, inavTurnPreview, turnPreviewApproximate, turnSettingsSystem, type TurnSettings,
+} from '$lib/helpers/turnPreviewModels';
+import { destinationPoint, haversineDistance } from '$lib/utils/geo';
 import { px4RequirementUnmet } from '$lib/helpers/px4MissionRequirement';
 import { storeSequences } from './mission-golden-stores';
 import { setTerrain } from './mission-golden-tauri';
@@ -770,6 +775,151 @@ function routeStats(): Section {
   return out;
 }
 
+// ── Turn preview ─────────────────────────────────────────────────────────────
+
+function turnPreviewCases(): Section {
+  const WP: GeoPoint = { lat: 47.0, lon: 8.0 };
+  const at = (brg: number, m: number): GeoPoint => destinationPoint(WP.lat, WP.lon, brg, m);
+  const r7 = (v: number) => Number(v.toFixed(7));
+  const r2 = (v: number) => Number(v.toFixed(2));
+  const summary = (c: CornerPath | null, wp: GeoPoint = WP) => c && {
+    kind: c.kind,
+    wp: [r7(c.wp.lat), r7(c.wp.lon)],
+    points: c.points.length,
+    first: [r7(c.points[0].lat), r7(c.points[0].lon)],
+    last: [r7(c.points[c.points.length - 1].lat), r7(c.points[c.points.length - 1].lon)],
+    maxDistM: r2(Math.max(...c.points.map((p) => haversineDistance(wp.lat, wp.lon, p.lat, p.lon)))),
+    radiusM: r2(c.radiusM),
+  };
+  // Inbound heading north into WP; the next waypoint `deltaDeg` to the left (negative) or right.
+  const corner = (deltaDeg: number, spec: CornerSpec, inM = 1000, outM = 1000) =>
+    summary(cornerPath(at(180, inM), WP, at((360 + deltaDeg) % 360, outM), spec));
+
+  const specs: Record<string, CornerSpec> = {
+    'fillet r80': { kind: 'fillet', radiusM: 80 },
+    'fillet t60': { kind: 'fillet', tangentM: 60 },
+    'flyOver r80': { kind: 'flyOver', radiusM: 80 },
+    'flyOverS r80': { kind: 'flyOverS', radiusM: 80 },
+    'flyInto r80': { kind: 'flyInto', radiusM: 80 },
+    'flyAround l75 r80': { kind: 'flyAround', loiterM: 75, radiusM: 80 },
+    'flyOver r80 lead 100': { kind: 'flyOver', radiusM: 80, leadM: 100 },
+  };
+  const geometry: Section = {};
+  for (const [name, spec] of Object.entries(specs)) {
+    for (const d of [20, 45, 90, 135, 170]) {
+      geometry[`${name} ${d} left`] = corner(-d, spec);
+      geometry[`${name} ${d} right`] = corner(d, spec);
+    }
+  }
+
+  const shortLegs: Section = {
+    'fillet r80 90, outbound 50 m': corner(90, specs['fillet r80'], 1000, 50),
+    'fillet r80 90, outbound 100 m': corner(90, specs['fillet r80'], 1000, 100),
+    'fillet t60 90, outbound 50 m': corner(90, specs['fillet t60'], 1000, 50),
+    'flyOver r80 lead 2000 90, inbound 1000 m': corner(90, { kind: 'flyOver', radiusM: 80, leadM: 2000 }),
+    'flyOver r80 90, outbound 100 m': corner(90, specs['flyOver r80'], 1000, 100),
+    'flyOverS r80 90, outbound 300 m': corner(90, specs['flyOverS r80'], 1000, 300),
+    'flyInto r80 90, inbound 150 m': corner(90, specs['flyInto r80'], 150, 1000),
+    'flyAround l75 r80 135, inbound 100 m': corner(135, specs['flyAround l75 r80'], 100, 1000),
+    'courseChangeDeg 135': courseChangeDeg(at(180, 1000), WP, at(135, 1000)),
+    'courseChangeDeg zero leg': courseChangeDeg(WP, WP, at(90, 1000)),
+  };
+
+  const SETTINGS: Record<string, TurnSettings> = {
+    'inav10 flyby': { system: 'inav10', bankDeg: 35, refSpeedMs: 15, turnMode: 1, trackingM: 0 },
+    'inav10 flyover': { system: 'inav10', bankDeg: 35, refSpeedMs: 15, turnMode: 2, trackingM: 0 },
+    'inav10 flyover tracking': { system: 'inav10', bankDeg: 35, refSpeedMs: 15, turnMode: 2, trackingM: 2 },
+    'inav10 flyinto': { system: 'inav10', bankDeg: 35, refSpeedMs: 15, turnMode: 3, trackingM: 0 },
+    'inav10 direct': { system: 'inav10', bankDeg: 35, refSpeedMs: 15, turnMode: 0, trackingM: 0 },
+    'inav9 off': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 0, loiterM: 0 },
+    'inav9 on': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 1, loiterM: 75 },
+    'inav9 on-cut': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 2, loiterM: 75 },
+    arduplane: { system: 'arduplane', wpRadiusM: 90, l1Period: 17, l1Damping: 0.75, cruiseMs: 18 },
+    px4: { system: 'px4', npfgPeriod: 10, npfgDamping: 0.7, trimMs: 15 },
+  };
+  const models: Section = {};
+  for (const [name, s] of Object.entries(SETTINGS)) {
+    models[name] = {
+      approximate: turnPreviewApproximate(s),
+      system: turnSettingsSystem(s),
+      specs: [20, 45, 90, 135, 170].map((deltaDeg) => [deltaDeg, cornerSpec(s, { deltaDeg, speedMs: null, acceptM: 0 })]),
+      'mission speed 25': cornerSpec(s, { deltaDeg: 90, speedMs: 25, acceptM: 0 }),
+      'speed floor': cornerSpec(s, { deltaDeg: 90, speedMs: 1, acceptM: 0 }),
+      'accept 30': cornerSpec(s, { deltaDeg: 90, speedMs: null, acceptM: 30 }),
+    };
+  }
+
+  // INAV: square with a jump back over it once, a speed on WP3, a POI after WP4, a hold and a fly-by-home.
+  const e7 = (p: GeoPoint) => ({ lat: Math.round(p.lat * 1e7), lon: Math.round(p.lon * 1e7) });
+  const iwp = (n: number, action: WpAction, p: GeoPoint | null, p1 = 0, p2 = 0, flag = 0): Waypoint => ({
+    number: n, action, ...(p ? e7(p) : { lat: 0, lon: 0 }), altitude: 5000, p1, p2, p3: 0, flag,
+  });
+  const sq = [at(0, 0), at(0, 600), at(45, 849), at(90, 600)];
+  const inavMission = [
+    iwp(1, WpAction.Waypoint, sq[0]), iwp(2, WpAction.Waypoint, sq[1]), iwp(3, WpAction.Waypoint, sq[2], 2500),
+    iwp(4, WpAction.Waypoint, sq[3]), iwp(5, WpAction.Jump, null, 1, 1), iwp(6, WpAction.Waypoint, at(135, 500)),
+    iwp(7, WpAction.SetPoi, at(135, 900)), iwp(8, WpAction.Waypoint, at(180, 700)),
+    iwp(9, WpAction.Waypoint, null, 0, 0, 0x48), iwp(10, WpAction.Waypoint, at(270, 500)),
+    iwp(11, WpAction.PosholdTime, at(300, 700), 10), iwp(12, WpAction.Waypoint, at(330, 400)), iwp(13, WpAction.Land, at(0, 300)),
+  ];
+  const home = at(200, 300);
+  const inav: Section = {};
+  for (const name of ['inav10 flyby', 'inav10 flyinto', 'inav9 on', 'inav9 on-cut']) {
+    inav[name] = inavTurnPreview(inavMission, home, SETTINGS[name]).map((c) => summary(c, c.wp));
+  }
+  inav['inav10 flyby, no home'] = inavTurnPreview(inavMission, null, SETTINGS['inav10 flyby']).length;
+  // A POI or a heading item after the corner waypoint changes nothing: the turn goes to the next flown waypoint.
+  for (const [name, mod] of [['poi', iwp(3, WpAction.SetPoi, at(300, 900))], ['heading', iwp(3, WpAction.SetHead, null, 90)]] as const) {
+    const m = [iwp(1, WpAction.Waypoint, at(180, 600)), iwp(2, WpAction.Waypoint, WP), mod, iwp(4, WpAction.Waypoint, at(90, 600))];
+    for (const sn of ['inav10 flyby', 'inav10 flyinto', 'inav9 on-cut']) {
+      inav[`${sn}, ${name} after the corner`] = inavTurnPreview(m, null, SETTINGS[sn]).map((c) => [c.at.label, summary(c, c.wp)]);
+    }
+  }
+
+  // ArduPlane: take-off at the start, a DO_CHANGE_SPEED, a waypoint with an acceptance radius, an RTL in between.
+  const awp = (command: number, p: GeoPoint | null, param1 = 0, param2 = 0): ArduWaypoint => ({
+    command, frame: p ? 3 : 2, param1, param2, param3: 0, param4: 0, ...(p ? e7(p) : { lat: 0, lon: 0 }), alt: 80, autocontinue: true,
+  });
+  const arduMission = [
+    awp(CMD.NAV_TAKEOFF, null, 10), awp(CMD.NAV_WAYPOINT, at(0, 500)), awp(CMD.DO_CHANGE_SPEED, null, 0, 24),
+    awp(CMD.NAV_WAYPOINT, at(45, 1000), 0, 40), awp(CMD.NAV_WAYPOINT, at(100, 900)), awp(CMD.NAV_RETURN_TO_LAUNCH, null),
+    awp(CMD.NAV_WAYPOINT, at(160, 800)), awp(CMD.NAV_WAYPOINT, at(220, 900)), awp(CMD.NAV_LOITER_UNLIM, at(260, 600)),
+  ];
+  const ctx = arduPosContext('ardupilot', arduMission, null, { planned: at(180, 200), replayHome: null });
+  const ardu: Section = {};
+  for (const name of ['arduplane', 'px4']) {
+    const c = name === 'px4' ? arduPosContext('px4', arduMission, null, NO_TAKEOFF_FALLBACK, { vehicleClass: 'plane', start: at(180, 200) }) : ctx;
+    ardu[name] = arduTurnPreview(arduMission, c, null, SETTINGS[name]).map((p) => summary(p, p.wp));
+  }
+
+  const none: RouteCommand = { point: null, jump: null };
+  const pt = (lat: number): RouteCommand => ({ point: { lat, lon: 8, altM: 0, legSpeedMs: null }, jump: null });
+  const trace = traceRoute([pt(47), pt(47.001), { point: null, jump: null, breaksPath: true }, none, pt(47.002), { point: null, jump: { targetIndex: 0, repeats: 1 } }]);
+
+  // Heights of the 3D drawing: the start on the inbound leg, the end on the outbound leg, linear along the line.
+  const hRun = (hp: number | null, hw: number | null, hn: number | null, d: number) => [[
+    { ...at(180, 1000), corner: false, h: hp }, { ...WP, corner: true, h: hw }, { ...at((360 + d) % 360, 1000), corner: false, h: hn },
+  ]];
+  const hSummary = (spec: CornerSpec, hp: number | null, hw: number | null, hn: number | null, d = 90) => {
+    const c = previewCorners(hRun(hp, hw, hn, d), () => spec)[0];
+    const h = c?.heights;
+    return c && { kind: c.kind, heights: h && { first: r2(h[0]), last: r2(h[h.length - 1]), min: r2(Math.min(...h)), max: r2(Math.max(...h)), n: h.length } };
+  };
+  const heights: Section = {
+    'fillet r80, climb into level': hSummary(specs['fillet r80'], 100, 200, 200),
+    'fillet r80, level into climb': hSummary(specs['fillet r80'], 200, 200, 300),
+    'flyOver r80, descending': hSummary(specs['flyOver r80'], 300, 200, 100),
+    'flyInto r80, descending': hSummary(specs['flyInto r80'], 300, 200, 100),
+    'fillet r80, next without height': hSummary(specs['fillet r80'], 100, 200, null),
+    'fillet r80, corner without height': hSummary(specs['fillet r80'], 100, null, 200),
+    'inav10 flyby mission': inavTurnPreview(inavMission, home, SETTINGS['inav10 flyby'], { start: 0, at: (i) => (i === 8 ? null : 100 + 10 * i) })
+      .map((c) => [c.at.label, c.heights && [r2(c.heights[0]), r2(c.heights[c.heights.length - 1])]]),
+    'inav10 flyby mission, no heights': inavTurnPreview(inavMission, home, SETTINGS['inav10 flyby']).map((c) => c.heights),
+  };
+
+  return { geometry, shortLegs, models, inav, ardu, heights, traceRoute: { sources: trace.sources, breakBefore: trace.breakBefore } };
+}
+
 // ── Entry points ─────────────────────────────────────────────────────────────
 
 export async function goldenResult(dir: string): Promise<Record<string, Section>> {
@@ -795,6 +945,7 @@ export async function goldenResult(dir: string): Promise<Record<string, Section>
   out['(ardu-plan-edges)'] = planEdges();
   out['(inav-basics)'] = await inavBasics();
   out['(route-stats)'] = routeStats();
+  out['(turn-preview)'] = turnPreviewCases();
   out['(ardu-agl)'] = await arduAgl();
   Object.assign(out, await storeSequences());
   return out;

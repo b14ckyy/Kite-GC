@@ -1338,6 +1338,8 @@
     "missionControl": "Missionssteuerung",
     "defaultWpAlt": "Standard-WP-Höhe",
     "defaultPhTime": "Standard-PH-Zeit",
+    "turnPreview": "Kurvenvorschau Flächenflieger",
+    "turnPreviewHint": "Dünne Linie an den Missionsecken: ungefähr, wie ein verbundener Flächenflieger dort kurvt, aus seinen Einstellungen. Ohne Wind, ohne Live-Geschwindigkeit",
     "alerts": "Warnungen",
     "altitude": "Höhe",
     "batteryAlert": "Akku-Warnung",
