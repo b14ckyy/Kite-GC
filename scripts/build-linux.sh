@@ -10,7 +10,8 @@
 #   - Rust (via rustup)
 #   - System packages (Debian/Ubuntu example):
 #       sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
-#                        libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+#                        libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+#                        libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 # ============================================================
 
 set -e

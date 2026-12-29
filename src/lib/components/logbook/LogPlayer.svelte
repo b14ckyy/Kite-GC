@@ -7,7 +7,7 @@
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import type { Flight, TelemetryRecord } from '$lib/stores/flightlog';
-  import { getUsedFlightModes, segmentTrackByAltitude, segmentTrackBySpeed, segmentTrackBySignal, AGL_OVER_LIMIT_COLOR, type TrackColorMode, type FlightModeInfo, type GradientResult } from '$lib/helpers/trackColors';
+  import { getUsedFlightModes, segmentTrackByAltitude, segmentTrackBySpeed, segmentTrackBySignal, AGL_OVER_LIMIT_COLOR, SIGNAL_LOST_COLOR, type TrackColorMode, type FlightModeInfo, type GradientResult } from '$lib/helpers/trackColors';
   import type { ReplayAglState } from '$lib/stores/replayAgl';
   import type { UavModelOverride } from '$lib/helpers/uavIcons';
   import type { AltitudeUnit, SpeedUnit } from '$lib/stores/settings';
@@ -133,7 +133,7 @@
     return null;
   });
 
-  // The gradient itself is computed in metres and m/s; only the legend's end label is converted.
+  // The gradient is computed in metres and m/s; only the legend labels are converted.
   const legendMax = $derived(
     !gradientMeta ? null
     : trackColorMode === 'altitude' ? convertAltitude(gradientMeta.max, altitudeUnit)
@@ -142,6 +142,9 @@
   );
   const aglLegendMax = $derived(
     trackColorMode === 'agl' && replayAgl?.agl ? convertAltitude(replayAgl.agl.scaleMax, altitudeUnit) : null,
+  );
+  const legendMin = $derived(
+    gradientMeta && trackColorMode === 'speed' ? Math.round(convertSpeed(gradientMeta.min, speedUnit).value) : 0
   );
 
   function handleColorModeChange(event: Event) {
@@ -439,13 +442,20 @@
         </div>
       {:else if legendMax}
         <div class="track-legend">
-          <span class="gradient-label">0 {legendMax.unit}</span>
+          <span class="gradient-label">{legendMin} {legendMax.unit}</span>
           <span class="gradient-bar {trackColorMode === 'altitude' ? 'altitude-bar' : 'speed-bar'}"></span>
           <span class="gradient-label">{Math.round(legendMax.value)} {legendMax.unit}</span>
         </div>
       {:else if gradientMeta && trackColorMode === 'signal'}
         <div class="track-legend">
           <span class="gradient-label">{gradientMeta.fieldLabel}</span>
+          {#if gradientMeta.max > 0}
+            <span class="legend-item">
+              <span class="legend-dot" style:background={SIGNAL_LOST_COLOR}></span>
+              <span class="gradient-label">0</span>
+            </span>
+          {/if}
+          <span class="gradient-label">{Math.round(gradientMeta.min)}</span>
           <span class="gradient-bar signal-bar"></span>
           <span class="gradient-label">{Math.round(gradientMeta.max)}</span>
         </div>
@@ -835,7 +845,7 @@
   }
 
   .speed-bar {
-    background: linear-gradient(to right, hsl(240,80%,50%), hsl(120,80%,50%), hsl(60,80%,50%), hsl(0,80%,50%));
+    background: linear-gradient(to right, hsl(0,80%,50%), hsl(60,80%,50%), hsl(120,80%,50%), hsl(240,80%,50%));
   }
 
   .signal-bar {
