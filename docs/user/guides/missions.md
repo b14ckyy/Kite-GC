@@ -346,12 +346,17 @@ not tuned well, the flown track differs.
 | Flight stack | What the line shows | Planning speed |
 |---|---|---|
 | **INAV 10** and newer | the turn of the configured waypoint turn mode (`nav_fw_wp_turn_mode`): cut inside the corner, fly over, fly over and return to the leg (with waypoint tracking on), or fly into the next leg. The radius follows from the speed and `nav_fw_bank_angle` | the waypoint's own speed where it has one, else `fw_reference_airspeed` |
-| **INAV 7 to 9** | the turn of `nav_fw_wp_turn_smoothing`: off = fly over, ON = around the waypoint on the loiter radius, ON-CUT = an early turn towards the next waypoint | `fw_reference_airspeed` |
-| **ArduPlane** | a cut that starts where ArduPlane switches to the next waypoint (`WP_RADIUS` or the L1 distance, whichever is shorter, less for course changes under 90°; a waypoint's own acceptance radius replaces it). Where that distance is under 5 m the waypoint is flown over | the last speed change before the leg, else `AIRSPEED_CRUISE` |
-| **PX4** (fixed wing) | a cut that starts at PX4's switch distance (from `NPFG_PERIOD`, `NPFG_DAMPING` and the speed) | the last speed change before the leg, else `FW_AIRSPD_TRIM` |
+| **INAV 7 to 9** | the turn of `nav_fw_wp_turn_smoothing`: off = fly over, ON = around the waypoint on the loiter radius, ON-CUT = an early turn towards the next waypoint. With waypoint tracking on (`nav_fw_wp_tracking_accuracy`) the turn ends on the leg, without it the line points at the next waypoint | `fw_reference_airspeed` |
+| **ArduPlane** | the turn from where ArduPlane switches to the next waypoint (`WP_RADIUS` or the L1 distance, whichever is shorter, less for course changes under 90°; a waypoint's own acceptance radius replaces it), flown with the L1 steering (`NAVL1_PERIOD`, `NAVL1_DAMPING`) up to the roll limit (`ROLL_LIMIT_DEG`), until it is back on the leg | the last speed change before the leg, else `AIRSPEED_CRUISE` |
+| **PX4** (fixed wing) | the turn from PX4's switch distance (from `NPFG_PERIOD`, `NPFG_DAMPING` and the speed), steered onto the next leg up to the roll limit (`FW_R_LIM`) | the last speed change before the leg, else `FW_AIRSPD_TRIM` |
 
-On ArduPlane and PX4 the line is dashed: these flight stacks do not plan a turn, they switch to the next
-leg and steer onto it, so only the point where the turn begins is known and the arc is an approximation.
+On ArduPlane and PX4 the line is dashed: these flight stacks do not plan a turn. They switch to the next
+leg and steer onto it, so the line is the result of their steering rule at the planning speed: at higher
+speed and sharp corners it swings out beyond the next leg before it comes back. How quickly the aircraft
+rolls is not part of it.
+
+A preview line shows only where the flight leaves the planned legs: it ends where the aircraft is back on
+the leg, or at the next waypoint where it heads straight for that.
 
 No turn is drawn at a course change of 30° or less (INAV), at hold, loiter, take-off and landing items, at
 the last waypoint, on a multirotor or an ArduPilot QuadPlane, and without a connected flight controller. A changed setting
