@@ -260,8 +260,9 @@ or another viewer:
 
 The pieces follow the telemetry at four points a second at most and skip a standstill; a long flight
 uses longer pieces, so that a layer stays at about 5,000 of them. A layer without data is left out:
-**Signal** when the flight recorded none, **AGL** when the terrain data of the track is not there. A
-mission lies at its planned heights, or on the ground when a height cannot be worked out.
+**Signal** when the flight recorded none (or only 0), **AGL** when the terrain data of the track is not
+there. A mission lies at its planned heights, or as a whole on the ground when one of them cannot be
+worked out.
 
 The folder layout follows [flightlog2kml](https://codeberg.org/stronnag/flightlog2kml) by Jonathan
 Hudson.

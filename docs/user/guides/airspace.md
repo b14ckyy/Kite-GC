@@ -208,9 +208,9 @@ While the Airspace Manager is switched on, the **Track** button of a flight in t
 
 The layer is the file the [KML export](logbook.md#exporting) writes, at its heights: the plain
 **Track** (on), the colour layers **Flight mode**, **Altitude**, **AGL**, **Speed** and **Signal** as
-groups (off) and the linked **Mission** (on). A line the file gives no colour of its own gets one of
-six colours by its position in the layer, so that the tracks of two flights differ; lines and points
-with a colour in the file keep it. The map on screen moves to frame the new track, and the 3D map
+groups (off) and the linked **Mission** (on). A line of a flight track that has no colour of its own gets
+one of six colours by its position in the layer, so that the tracks of two flights differ; lines and
+points with a colour keep it, and a file that was opened is never recoloured. The map on screen moves to frame the new track, and the 3D map
 leaves a follow camera for it.
 
 On the 3D map the track of a running replay is drawn 1 m above these heights, like the aircraft, so
