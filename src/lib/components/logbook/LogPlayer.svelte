@@ -7,7 +7,8 @@
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import type { Flight, TelemetryRecord } from '$lib/stores/flightlog';
-  import { getUsedFlightModes, segmentTrackByAltitude, segmentTrackBySpeed, segmentTrackBySignal, type TrackColorMode, type FlightModeInfo, type GradientResult } from '$lib/helpers/trackColors';
+  import { getUsedFlightModes, segmentTrackByAltitude, segmentTrackBySpeed, segmentTrackBySignal, AGL_OVER_LIMIT_COLOR, type TrackColorMode, type FlightModeInfo, type GradientResult } from '$lib/helpers/trackColors';
+  import type { ReplayAglState } from '$lib/stores/replayAgl';
   import type { UavModelOverride } from '$lib/helpers/uavIcons';
   import type { AltitudeUnit, SpeedUnit } from '$lib/stores/settings';
   import { convertAltitude, convertSpeed } from '$lib/utils/units';
@@ -44,6 +45,7 @@
     modelOverride = 'auto' as UavModelOverride,
     onModelOverrideChange = (_v: UavModelOverride) => {},
     playbackTrack = [] as TelemetryRecord[],
+    replayAgl = null as ReplayAglState | null,
     warnAltitudeM = 120,
     altitudeUnit = 'm' as AltitudeUnit,
     speedUnit = 'kmh' as SpeedUnit,
@@ -79,6 +81,8 @@
     modelOverride?: UavModelOverride;
     onModelOverrideChange?: (v: UavModelOverride) => void;
     playbackTrack?: TelemetryRecord[];
+    /** AGL state of `playbackTrack`; null when it belongs to another track or AGL is off. */
+    replayAgl?: ReplayAglState | null;
     warnAltitudeM?: number;
     altitudeUnit?: AltitudeUnit;
     speedUnit?: SpeedUnit;
@@ -97,6 +101,7 @@
   const COLOR_MODES: { value: TrackColorMode; labelKey: string }[] = [
     { value: 'flightmode', labelKey: 'player.trackFlightMode' },
     { value: 'altitude',   labelKey: 'player.trackAltitude' },
+    { value: 'agl',        labelKey: 'player.trackAgl' },
     { value: 'speed',      labelKey: 'player.trackSpeed' },
     { value: 'signal',     labelKey: 'player.trackSignal' },
     { value: 'none',       labelKey: 'player.trackNone' },
@@ -134,6 +139,9 @@
     : trackColorMode === 'altitude' ? convertAltitude(gradientMeta.max, altitudeUnit)
     : trackColorMode === 'speed' ? convertSpeed(gradientMeta.max, speedUnit)
     : null
+  );
+  const aglLegendMax = $derived(
+    trackColorMode === 'agl' && replayAgl?.agl ? convertAltitude(replayAgl.agl.scaleMax, altitudeUnit) : null,
   );
 
   function handleColorModeChange(event: Event) {
@@ -414,6 +422,20 @@
               {mode.label}
             </span>
           {/each}
+        </div>
+      {:else if aglLegendMax}
+        <div class="track-legend">
+          <span class="gradient-label">0 {aglLegendMax.unit}</span>
+          <span class="gradient-bar altitude-bar"></span>
+          <span class="gradient-label">{Math.round(aglLegendMax.value)} {aglLegendMax.unit}</span>
+          {#if replayAgl?.agl?.limitOn}
+            <span class="legend-dot" style:background={AGL_OVER_LIMIT_COLOR}></span>
+            <span class="gradient-label">{$t('player.aglAboveLimit')}</span>
+          {/if}
+        </div>
+      {:else if trackColorMode === 'agl' && replayAgl}
+        <div class="track-legend">
+          <span class="gradient-label">{replayAgl.status === 'unavailable' ? $t('player.aglNoTerrain') : $t('player.aglLoading')}</span>
         </div>
       {:else if legendMax}
         <div class="track-legend">

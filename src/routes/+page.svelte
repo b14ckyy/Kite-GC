@@ -175,6 +175,7 @@
     type TelemetryRecord,
   } from "$lib/stores/flightlog";
   import type { TrackColorMode } from "$lib/helpers/trackColors";
+  import { replayAgl, updateReplayAgl } from "$lib/stores/replayAgl";
   import { PLATFORM_GENERIC, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { modeCategory } from "$lib/helpers/flightModeRegistry";
 
@@ -3606,6 +3607,14 @@
   );
   // Only with the player: a connect ends the replay, and its track must not return without the control to unload it.
   const mapTrack = $derived(playbackActive && !isPrimaryConnected ? selectedTrackWithPosition : []);
+  $effect(() => {
+    const track = trackColorMode === 'agl' || mapTrack.length === 0 ? mapTrack : null;
+    const warn = warnAltitudeM;
+    void trackHeightsRev;
+    untrack(() => updateReplayAgl(track, warn));
+  });
+  const replayAglShown = $derived($replayAgl?.track === mapTrack ? $replayAgl : null);
+  const replayAglResult = $derived(replayAglShown?.agl ?? null);
   const playbackPoint = $derived(
     playbackActive && !isPrimaryConnected && selectedTrackWithPosition.length > 0
       ? selectedTrackWithPosition[Math.min(playbackIndex, selectedTrackWithPosition.length - 1)]
@@ -4399,6 +4408,7 @@
         playbackPoint={playbackPoint}
         {nightMode2D}
         {trackColorMode}
+        playbackAgl={replayAglResult}
         platformType={mapPlatformType}
         {modelOverride}
         {uiScale}
@@ -4429,6 +4439,7 @@
           playbackHeightsRev={trackHeightsRev}
           {replayStartEpochMs}
           {trackColorMode}
+          playbackAgl={replayAglResult}
           platformType={mapPlatformType}
           {modelOverride}
           fcVariant={replayFcVariant}
@@ -4739,6 +4750,7 @@
     {modelOverride}
     onModelOverrideChange={(v) => { modelOverride = v; }}
     playbackTrack={mapTrack}
+    replayAgl={replayAglShown}
     {warnAltitudeM}
     altitudeUnit={interfaceSettings.altitudeUnit}
     speedUnit={interfaceSettings.speedUnit}

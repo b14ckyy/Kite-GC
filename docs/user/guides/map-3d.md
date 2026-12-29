@@ -46,7 +46,7 @@ terrain below it. Its colour:
 
 - **Live** — the growing trail is always coloured by **flight mode**.
 - **Replay** — the track-colour dropdown in the player colours it by **flight mode**, **altitude**,
-  **speed** or **signal**.
+  **AGL** (height above the terrain), **speed** or **signal**.
 
 A replayed flight is drawn on the same heights the [track export](logbook.md#exporting) writes: the
 shape is the flight controller's altitude estimate, the GPS altitude sets the level, and a start

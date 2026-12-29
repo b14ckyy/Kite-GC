@@ -7,10 +7,11 @@
 
 import type { TelemetryRecord } from '$lib/stores/flightlog';
 import { modeColor, modeLabel } from './flightModeRegistry';
+import type { TrackAgl } from './trackAgl';
 
 // ── Types ───────────────────────────────────────────────────────────
 
-export type TrackColorMode = 'flightmode' | 'altitude' | 'speed' | 'signal' | 'none';
+export type TrackColorMode = 'flightmode' | 'altitude' | 'agl' | 'speed' | 'signal' | 'none';
 
 export interface FlightModeInfo {
   id: string;
@@ -82,7 +83,12 @@ export function getNavStateColor(navState: number): string {
 // Maps a value in [min, max] to a color on a blue→green→yellow→red gradient.
 // Uses HSL hue rotation: 240° (blue) → 120° (green) → 60° (yellow) → 0° (red).
 
-const GRADIENT_STEPS = 20;
+export const GRADIENT_STEPS = 20;
+
+/** AGL above the warning limit: off the blue→red scale, so "over" never reads as "at" the limit. */
+export const AGL_OVER_LIMIT_COLOR = '#ff00ff';
+
+const PLAIN_TRACK_COLOR = '#f5a623';
 
 export function getGradientColor(value: number, min: number, max: number): string {
   if (max <= min) return 'hsl(240, 80%, 55%)'; // blue fallback
@@ -239,6 +245,38 @@ export function segmentTrackByAltitude(
   };
 }
 
+/** Bucketed AGL colour: above the last gradient step the over-limit colour, without a value the plain one. */
+function aglColor(value: number | undefined, agl: TrackAgl): { step: number; color: string } {
+  if (value == null) return { step: -2, color: PLAIN_TRACK_COLOR };
+  if (agl.limitOn && value > agl.scaleMax) return { step: GRADIENT_STEPS, color: AGL_OVER_LIMIT_COLOR };
+  const step = quantize(value, 0, agl.scaleMax, GRADIENT_STEPS);
+  return { step, color: getGradientColor(step + 0.5, 0, GRADIENT_STEPS) };
+}
+
+/** Segment by height above terrain; the scale is the one `agl` was computed for (its stations depend on it). */
+export function segmentTrackByAgl(track: TelemetryRecord[], agl: TrackAgl): GradientResult {
+  const segments: TrackSegment[] = [];
+  let current: TrackSegment | null = null;
+  let currentStep = -1;
+
+  for (const r of track) {
+    const lat = r.lat;
+    const lon = r.lon;
+    if (lat == null || lon == null) continue;
+
+    const { step, color } = aglColor(agl.values.get(r), agl);
+    if (!current || step !== currentStep) {
+      const bridge: [number, number][] = current && current.points.length > 0 ? [current.points[current.points.length - 1]] : [];
+      current = { points: bridge, color };
+      segments.push(current);
+      currentStep = step;
+    }
+    current.points.push([lat, lon]);
+  }
+
+  return { segments, min: 0, max: agl.scaleMax, fieldLabel: 'AGL', unit: 'm' };
+}
+
 /**
  * Segment by ground speed gradient (blue=slow → red=fast).
  * Range is always 0 … track-max.
@@ -255,30 +293,27 @@ export function segmentTrackBySpeed(track: TelemetryRecord[]): GradientResult {
   };
 }
 
-/**
- * Build a per-point color function for a given color mode, calibrated against
- * the whole track (so gradient ranges match the segmented line). Used by the 3D
- * map's progressive curtain/shadow, which colors points incrementally rather
- * than re-segmenting on every frame.
- */
+/** Per-point colour calibrated on the whole track, so it matches the segmented line; for the 3D map's
+ *  progressive curtain/shadow, which colours points one by one. */
 export function trackPointColorizer(
   track: TelemetryRecord[],
   colorMode: TrackColorMode,
   warnAltitudeM = 0,
+  agl: TrackAgl | null = null,
 ): (r: TelemetryRecord) => string {
   if (colorMode === 'flightmode') {
     return (r) => modeColor(r.mode_primary ?? '');
   }
-  // The gradient modes QUANTIZE to the same GRADIENT_STEPS buckets the 2D segmenter uses. Continuous
-  // per-point colours were the 3D replay's downfall: the consumer chunks the flown-track deco into
-  // colour RUNS, and a colour that changes on almost every point (241 possible hues) finalizes a
-  // ground-clamped primitive every 1–3 points — thousands of them over a long log, and Cesium never
-  // re-batches entities. Bucketed values produce the long runs the chunking was designed around.
+  // Gradient modes must stay quantised to GRADIENT_STEPS buckets: the 3D deco is chunked into colour runs,
+  // and a colour per point finalizes a ground-clamped primitive every few points (Cesium never re-batches).
   if (colorMode === 'altitude') {
     const getV = (r: TelemetryRecord) => r.baro_alt_m ?? r.alt_m;
     const [, trackMax] = fieldRange(track, getV);
     const max = warnAltitudeM > 0 ? warnAltitudeM : trackMax;
     return (r) => getGradientColor(quantize(getV(r) ?? 0, 0, max, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
+  }
+  if (colorMode === 'agl' && agl) {
+    return (r) => aglColor(agl.values.get(r), agl).color;
   }
   if (colorMode === 'speed') {
     const getV = (r: TelemetryRecord) => r.speed_ms;
@@ -291,7 +326,7 @@ export function trackPointColorizer(
     const [lo, hi] = fieldRange(track, getV);
     return (r) => getSignalGradientColor(quantize(getV(r) ?? lo, lo, hi, GRADIENT_STEPS) + 0.5, 0, GRADIENT_STEPS);
   }
-  return () => '#f5a623';
+  return () => PLAIN_TRACK_COLOR;
 }
 
 /**
