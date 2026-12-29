@@ -1340,6 +1340,7 @@
     "importBlackbox": "Blackbox importieren",
     "importingBlackbox": "Blackbox wird importiert...",
     "empty": "Noch keine Flüge aufgezeichnet.",
+    "unknownAircraft": "Unbekanntes Fluggerät",
     "unnamedCraft": "Unbenanntes Fluggerät",
     "craft": "Fluggerät",
     "type": "Typ",

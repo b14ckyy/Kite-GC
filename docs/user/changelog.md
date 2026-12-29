@@ -556,6 +556,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     *Logbook and replay*
 
+    - **Logbook: the flight tree follows the vehicle library** — a flight sits under the vehicle it is
+      linked to, not under its recorded craft name, and moves when you link it to another one; flights
+      linked to no vehicle are collected under "Unknown aircraft". [#513]
     - **Replay: the player hangs below the terrain strip.** With the Terrain Analysis in its
       **Map** strip the replay player lay underneath it; it now hangs from the strip's
       lower edge, so the player stays usable while the profile is on screen. [#346]
@@ -1422,3 +1425,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#503]: https://github.com/b14ckyy/Kite-GC/pull/503
 [#504]: https://github.com/b14ckyy/Kite-GC/pull/504
 [#506]: https://github.com/b14ckyy/Kite-GC/pull/506
+[#513]: https://github.com/b14ckyy/Kite-GC/pull/513
