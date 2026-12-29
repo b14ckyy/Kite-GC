@@ -36784,17 +36784,17 @@
       "arduplane": [
         {
           "first": [
-            47.0039588,
-            8
+            47.0040307,
+            8.0000045
           ],
-          "kind": "fillet",
+          "kind": "lineCapture",
           "last": [
-            47.0046478,
-            8.0007568
+            47.005043,
+            8.0026891
           ],
-          "maxDistM": 59.8,
-          "points": 16,
-          "radiusM": 79.83,
+          "maxDistM": 212.77,
+          "points": 19,
+          "radiusM": 67.66,
           "wp": [
             47.0044966,
             8
@@ -36802,17 +36802,17 @@
         },
         {
           "first": [
-            47.0062577,
-            8.0088191
+            47.0062711,
+            8.0088958
           ],
-          "kind": "fillet",
+          "kind": "lineCapture",
           "last": [
-            47.0060066,
-            8.0094326
+            47.0038676,
+            8.0100966
           ],
-          "maxDistM": 40,
-          "points": 20,
-          "radiusM": 36.91,
+          "maxDistM": 283.11,
+          "points": 27,
+          "radiusM": 58.74,
           "wp": [
             47.0063588,
             8.0093254
@@ -36820,17 +36820,17 @@
         },
         {
           "first": [
-            46.9937441,
-            7.9934849
+            46.9937524,
+            7.9933802
           ],
-          "kind": "fillet",
+          "kind": "lineCapture",
           "last": [
-            46.9945602,
-            7.9923486
+            46.9966024,
+            7.9922724
           ],
-          "maxDistM": 84.61,
-          "points": 18,
-          "radiusM": 92.97,
+          "maxDistM": 311.76,
+          "points": 25,
+          "radiusM": 67.9,
           "wp": [
             46.9937995,
             7.9923723
@@ -36840,17 +36840,17 @@
       "px4": [
         {
           "first": [
-            47.0041944,
-            8
+            47.0042303,
+            8.0000026
           ],
-          "kind": "fillet",
+          "kind": "lineCapture",
           "last": [
-            47.0045815,
-            8.0004252
+            47.0048885,
+            8.0020081
           ],
-          "maxDistM": 33.6,
+          "maxDistM": 158.38,
           "points": 16,
-          "radiusM": 44.85,
+          "radiusM": 20.62,
           "wp": [
             47.0044966,
             8
@@ -36858,17 +36858,17 @@
         },
         {
           "first": [
-            47.006223,
-            8.008645
+            47.006236,
+            8.0087217
           ],
-          "kind": "fillet",
+          "kind": "lineCapture",
           "last": [
-            47.0058854,
-            8.0094694
+            47.0029071,
+            8.0103889
           ],
-          "maxDistM": 53.76,
-          "points": 20,
-          "radiusM": 49.61,
+          "maxDistM": 392.19,
+          "points": 30,
+          "radiusM": 49.29,
           "wp": [
             47.0063588,
             8.0093254
@@ -36876,17 +36876,17 @@
         },
         {
           "first": [
-            46.9937643,
-            7.9930792
+            46.9937704,
+            7.9930007
           ],
-          "kind": "fillet",
+          "kind": "lineCapture",
           "last": [
-            46.9942829,
-            7.9923572
+            46.9944761,
+            7.9923567
           ],
-          "maxDistM": 53.76,
-          "points": 18,
-          "radiusM": 59.07,
+          "maxDistM": 75.24,
+          "points": 13,
+          "radiusM": 49.29,
           "wp": [
             46.9937995,
             7.9923723
@@ -37075,186 +37075,6 @@
           8
         ]
       },
-      "fillet t60 135 left": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          46.9996184,
-          7.9994405
-        ],
-        "maxDistM": 60,
-        "points": 29,
-        "radiusM": 24.85,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 135 right": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          46.9996184,
-          8.0005595
-        ],
-        "maxDistM": 60,
-        "points": 29,
-        "radiusM": 24.85,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 170 left": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          46.9994686,
-          7.9998626
-        ],
-        "maxDistM": 60,
-        "points": 36,
-        "radiusM": 5.25,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 170 right": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          46.9994686,
-          8.0001374
-        ],
-        "maxDistM": 60,
-        "points": 36,
-        "radiusM": 5.25,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 20 left": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          47.0005071,
-          7.9997294
-        ],
-        "maxDistM": 60,
-        "points": 5,
-        "radiusM": 340.28,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 20 right": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          47.0005071,
-          8.0002706
-        ],
-        "maxDistM": 60,
-        "points": 5,
-        "radiusM": 340.28,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 45 left": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          47.0003815,
-          7.9994405
-        ],
-        "maxDistM": 60,
-        "points": 11,
-        "radiusM": 144.85,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 45 right": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          47.0003815,
-          8.0005595
-        ],
-        "maxDistM": 60,
-        "points": 11,
-        "radiusM": 144.85,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 90 left": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          47,
-          7.9992088
-        ],
-        "maxDistM": 60,
-        "points": 20,
-        "radiusM": 60,
-        "wp": [
-          47,
-          8
-        ]
-      },
-      "fillet t60 90 right": {
-        "first": [
-          46.9994604,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          47,
-          8.0007912
-        ],
-        "maxDistM": 60,
-        "points": 20,
-        "radiusM": 60,
-        "wp": [
-          47,
-          8
-        ]
-      },
       "flyAround l75 r80 135 left": {
         "first": [
           46.9987537,
@@ -37329,8 +37149,8 @@
       },
       "flyAround l75 r80 20 left": {
         "first": [
-          46.9997658,
-          8
+          46.9998241,
+          8.0000113
         ],
         "kind": "flyAround",
         "last": [
@@ -37338,7 +37158,7 @@
           7.9954892
         ],
         "maxDistM": 1000,
-        "points": 9,
+        "points": 8,
         "radiusM": 80,
         "wp": [
           47,
@@ -37347,8 +37167,8 @@
       },
       "flyAround l75 r80 20 right": {
         "first": [
-          46.9997658,
-          8
+          46.9998241,
+          7.9999887
         ],
         "kind": "flyAround",
         "last": [
@@ -37356,7 +37176,7 @@
           8.0045108
         ],
         "maxDistM": 1000,
-        "points": 9,
+        "points": 8,
         "radiusM": 80,
         "wp": [
           47,
@@ -37797,8 +37617,8 @@
       },
       "flyOver r80 lead 100 135 left": {
         "first": [
-          46.9991007,
-          8
+          46.9991631,
+          7.999996
         ],
         "kind": "flyOver",
         "last": [
@@ -37806,7 +37626,7 @@
           7.9906768
         ],
         "maxDistM": 1000,
-        "points": 30,
+        "points": 29,
         "radiusM": 80,
         "wp": [
           47,
@@ -37815,8 +37635,8 @@
       },
       "flyOver r80 lead 100 135 right": {
         "first": [
-          46.9991007,
-          8
+          46.9991631,
+          8.000004
         ],
         "kind": "flyOver",
         "last": [
@@ -37824,7 +37644,7 @@
           8.0093232
         ],
         "maxDistM": 1000,
-        "points": 30,
+        "points": 29,
         "radiusM": 80,
         "wp": [
           47,
@@ -37833,8 +37653,8 @@
       },
       "flyOver r80 lead 100 170 left": {
         "first": [
-          46.9991007,
-          8
+          46.9991631,
+          7.999996
         ],
         "kind": "flyOver",
         "last": [
@@ -37842,7 +37662,7 @@
           7.9977106
         ],
         "maxDistM": 1000,
-        "points": 38,
+        "points": 37,
         "radiusM": 80,
         "wp": [
           47,
@@ -37851,8 +37671,8 @@
       },
       "flyOver r80 lead 100 170 right": {
         "first": [
-          46.9991007,
-          8
+          46.9991631,
+          8.000004
         ],
         "kind": "flyOver",
         "last": [
@@ -37860,7 +37680,7 @@
           8.0022894
         ],
         "maxDistM": 1000,
-        "points": 38,
+        "points": 37,
         "radiusM": 80,
         "wp": [
           47,
@@ -37869,8 +37689,8 @@
       },
       "flyOver r80 lead 100 20 left": {
         "first": [
-          46.9991007,
-          8
+          46.9991585,
+          7.9999966
         ],
         "kind": "flyOver",
         "last": [
@@ -37878,7 +37698,7 @@
           7.9954892
         ],
         "maxDistM": 1000,
-        "points": 6,
+        "points": 5,
         "radiusM": 80,
         "wp": [
           47,
@@ -37887,8 +37707,8 @@
       },
       "flyOver r80 lead 100 20 right": {
         "first": [
-          46.9991007,
-          8
+          46.9991585,
+          8.0000034
         ],
         "kind": "flyOver",
         "last": [
@@ -37896,7 +37716,7 @@
           8.0045108
         ],
         "maxDistM": 1000,
-        "points": 6,
+        "points": 5,
         "radiusM": 80,
         "wp": [
           47,
@@ -37905,8 +37725,8 @@
       },
       "flyOver r80 lead 100 45 left": {
         "first": [
-          46.9991007,
-          8
+          46.9991597,
+          7.9999964
         ],
         "kind": "flyOver",
         "last": [
@@ -37914,7 +37734,7 @@
           7.9906746
         ],
         "maxDistM": 1000,
-        "points": 11,
+        "points": 10,
         "radiusM": 80,
         "wp": [
           47,
@@ -37923,8 +37743,8 @@
       },
       "flyOver r80 lead 100 45 right": {
         "first": [
-          46.9991007,
-          8
+          46.9991597,
+          8.0000036
         ],
         "kind": "flyOver",
         "last": [
@@ -37932,7 +37752,7 @@
           8.0093254
         ],
         "maxDistM": 1000,
-        "points": 11,
+        "points": 10,
         "radiusM": 80,
         "wp": [
           47,
@@ -37941,8 +37761,8 @@
       },
       "flyOver r80 lead 100 90 left": {
         "first": [
-          46.9991007,
-          8
+          46.9991625,
+          7.9999961
         ],
         "kind": "flyOver",
         "last": [
@@ -37950,7 +37770,7 @@
           7.9868134
         ],
         "maxDistM": 1000,
-        "points": 20,
+        "points": 19,
         "radiusM": 80,
         "wp": [
           47,
@@ -37959,8 +37779,8 @@
       },
       "flyOver r80 lead 100 90 right": {
         "first": [
-          46.9991007,
-          8
+          46.9991625,
+          8.0000039
         ],
         "kind": "flyOver",
         "last": [
@@ -37968,7 +37788,7 @@
           8.0131866
         ],
         "maxDistM": 1000,
-        "points": 20,
+        "points": 19,
         "radiusM": 80,
         "wp": [
           47,
@@ -38741,8 +38561,8 @@
       "inav9 on-cut": [
         {
           "first": [
-            47.0045865,
-            8
+            47.0046372,
+            8.0000064
           ],
           "kind": "flyOver",
           "last": [
@@ -38750,7 +38570,7 @@
             8.0079171
           ],
           "maxDistM": 600.33,
-          "points": 19,
+          "points": 17,
           "radiusM": 32.77,
           "wp": [
             47.0053959,
@@ -38759,8 +38579,8 @@
         },
         {
           "first": [
-            47.0053983,
-            8.0067291
+            47.0053939,
+            8.0068035
           ],
           "kind": "flyOver",
           "last": [
@@ -38768,7 +38588,7 @@
             8.0079119
           ],
           "maxDistM": 600.34,
-          "points": 19,
+          "points": 17,
           "radiusM": 32.77,
           "wp": [
             47.0053987,
@@ -38777,8 +38597,8 @@
         },
         {
           "first": [
-            47.0008091,
-            8.0079127
+            47.0007584,
+            8.0079062
           ],
           "kind": "flyOver",
           "last": [
@@ -38786,7 +38606,7 @@
             8
           ],
           "maxDistM": 600,
-          "points": 19,
+          "points": 17,
           "radiusM": 32.77,
           "wp": [
             46.9999997,
@@ -38795,8 +38615,8 @@
         },
         {
           "first": [
-            47,
-            8.0011868
+            47.0000044,
+            8.0011124
           ],
           "kind": "flyOver",
           "last": [
@@ -38804,7 +38624,7 @@
             8
           ],
           "maxDistM": 600,
-          "points": 19,
+          "points": 17,
           "radiusM": 32.77,
           "wp": [
             47,
@@ -38813,8 +38633,8 @@
         },
         {
           "first": [
-            47.0008091,
-            8.0079127
+            47.0007587,
+            8.0079063
           ],
           "kind": "flyOver",
           "last": [
@@ -38822,7 +38642,7 @@
             8.0046619
           ],
           "maxDistM": 430.97,
-          "points": 8,
+          "points": 6,
           "radiusM": 32.77,
           "wp": [
             46.9999997,
@@ -38831,8 +38651,8 @@
         },
         {
           "first": [
-            46.9946272,
-            8.0013803
+            46.9945953,
+            8.0013235
           ],
           "kind": "flyOver",
           "last": [
@@ -38840,7 +38660,7 @@
             7.998647
           ],
           "maxDistM": 430.5,
-          "points": 24,
+          "points": 22,
           "radiusM": 32.77,
           "wp": [
             46.9937047,
@@ -38849,8 +38669,8 @@
         },
         {
           "first": [
-            46.9995315,
-            7.9943747
+            46.9995775,
+            7.9943
           ],
           "kind": "flyOver",
           "last": [
@@ -38858,7 +38678,7 @@
             7.9920056
           ],
           "maxDistM": 365.76,
-          "points": 9,
+          "points": 6,
           "radiusM": 32.77,
           "wp": [
             46.9999998,
@@ -38871,8 +38691,8 @@
           2,
           {
             "first": [
-              46.9991906,
-              8
+              46.9992413,
+              8.0000064
             ],
             "kind": "flyOver",
             "last": [
@@ -38880,7 +38700,7 @@
               8.0079119
             ],
             "maxDistM": 600,
-            "points": 19,
+            "points": 17,
             "radiusM": 32.77,
             "wp": [
               47,
@@ -38894,8 +38714,8 @@
           2,
           {
             "first": [
-              46.9991906,
-              8
+              46.9992413,
+              8.0000064
             ],
             "kind": "flyOver",
             "last": [
@@ -38903,7 +38723,7 @@
               8.0079119
             ],
             "maxDistM": 600,
-            "points": 19,
+            "points": 17,
             "radiusM": 32.77,
             "wp": [
               47,
@@ -38913,57 +38733,1011 @@
         ]
       ]
     },
+    "legacyTracking": {
+      "inav9 off": {
+        "first": [
+          47,
+          8
+        ],
+        "kind": "flyOver",
+        "last": [
+          46.9999992,
+          8.0131866
+        ],
+        "maxDistM": 1000,
+        "points": 21,
+        "radiusM": 32.77,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "inav9 off tracking": {
+        "first": [
+          47,
+          8
+        ],
+        "kind": "flyOverS",
+        "last": [
+          47,
+          8.0012221
+        ],
+        "maxDistM": 92.68,
+        "points": 39,
+        "radiusM": 32.77,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "inav9 on": {
+        "first": [
+          46.9990461,
+          8
+        ],
+        "kind": "flyAround",
+        "last": [
+          46.9999992,
+          8.0131866
+        ],
+        "maxDistM": 1000,
+        "points": 31,
+        "radiusM": 32.77,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "inav9 on tracking": {
+        "first": [
+          46.9990461,
+          8
+        ],
+        "kind": "flyAround",
+        "last": [
+          47,
+          8.000783
+        ],
+        "maxDistM": 106.07,
+        "points": 40,
+        "radiusM": 32.77,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "inav9 on-cut": {
+        "first": [
+          46.9992399,
+          8.0000061
+        ],
+        "kind": "flyOver",
+        "last": [
+          46.9999992,
+          8.0131866
+        ],
+        "maxDistM": 1000,
+        "points": 18,
+        "radiusM": 32.77,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "inav9 on-cut tracking": {
+        "first": [
+          46.9991906,
+          8
+        ],
+        "kind": "flyOverS",
+        "last": [
+          47,
+          8.0011868
+        ],
+        "maxDistM": 90,
+        "points": 21,
+        "radiusM": 32.77,
+        "wp": [
+          47,
+          8
+        ]
+      }
+    },
+    "lineCapture": {
+      "arduplane 15 m/s 125 left": {
+        "first": [
+          46.9995238,
+          7.9999887
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9989097,
+          7.9977046
+        ],
+        "leadM": 60.87,
+        "maxDistM": 212.13,
+        "overshootM": 10.02,
+        "pathM": 215.95,
+        "points": 25,
+        "radiusM": 27.47,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 15 m/s 125 mirrors": true,
+      "arduplane 15 m/s 125 right": {
+        "first": [
+          46.9995238,
+          8.0000113
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9989097,
+          8.0022954
+        ],
+        "leadM": 60.87,
+        "maxDistM": 212.13,
+        "overshootM": 10.02,
+        "pathM": 215.95,
+        "points": 25,
+        "radiusM": 27.47,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 15 m/s 170 left": {
+        "first": [
+          46.9995238,
+          7.9999884
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9974869,
+          7.9993636
+        ],
+        "leadM": 60.87,
+        "maxDistM": 283.58,
+        "overshootM": 43.87,
+        "pathM": 301.9,
+        "points": 35,
+        "radiusM": 27.06,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 15 m/s 170 mirrors": true,
+      "arduplane 15 m/s 170 right": {
+        "first": [
+          46.9995238,
+          8.0000116
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9974869,
+          8.0006364
+        ],
+        "leadM": 60.87,
+        "maxDistM": 283.58,
+        "overshootM": 43.87,
+        "pathM": 301.9,
+        "points": 35,
+        "radiusM": 27.06,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 15 m/s 3": null,
+      "arduplane 15 m/s 30 left": {
+        "first": [
+          46.9998894,
+          7.999996
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0010796,
+          7.9991012
+        ],
+        "leadM": 20.29,
+        "maxDistM": 138.05,
+        "overshootM": 4.12,
+        "pathM": 149.98,
+        "points": 11,
+        "radiusM": 77.6,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 15 m/s 30 mirrors": true,
+      "arduplane 15 m/s 30 right": {
+        "first": [
+          46.9998894,
+          8.000004
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0010796,
+          8.0008988
+        ],
+        "leadM": 20.29,
+        "maxDistM": 138.05,
+        "overshootM": 4.12,
+        "pathM": 149.98,
+        "points": 11,
+        "radiusM": 77.6,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 15 m/s 90 left": {
+        "first": [
+          46.9995242,
+          7.999992
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000085,
+          7.9975127
+        ],
+        "leadM": 60.87,
+        "maxDistM": 188.63,
+        "overshootM": 4.16,
+        "pathM": 213.95,
+        "points": 20,
+        "radiusM": 38.26,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 15 m/s 90 mirrors": true,
+      "arduplane 15 m/s 90 right": {
+        "first": [
+          46.9995242,
+          8.000008
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000085,
+          8.0024873
+        ],
+        "leadM": 60.87,
+        "maxDistM": 188.63,
+        "overshootM": 4.16,
+        "pathM": 213.95,
+        "points": 20,
+        "radiusM": 38.26,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 15 m/s 90, acceptance 30": {
+        "first": [
+          46.9998016,
+          8.00001
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000045,
+          8.0023978
+        ],
+        "leadM": 30,
+        "maxDistM": 181.84,
+        "overshootM": 11.24,
+        "pathM": 195.96,
+        "points": 20,
+        "radiusM": 31.09,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 125 left": {
+        "first": [
+          46.999298,
+          7.9999876
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9981934,
+          7.9962119
+        ],
+        "leadM": 90,
+        "maxDistM": 350.54,
+        "overshootM": 30.09,
+        "pathM": 377.94,
+        "points": 34,
+        "radiusM": 63.73,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 125 mirrors": true,
+      "arduplane 25 m/s 125 right": {
+        "first": [
+          46.999298,
+          8.0000124
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9981934,
+          8.0037881
+        ],
+        "leadM": 90,
+        "maxDistM": 350.54,
+        "overshootM": 30.09,
+        "pathM": 377.94,
+        "points": 34,
+        "radiusM": 63.73,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 170 left": {
+        "first": [
+          46.999298,
+          7.9999876
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9951918,
+          7.9987702
+        ],
+        "leadM": 90,
+        "maxDistM": 542.72,
+        "overshootM": 111.04,
+        "pathM": 651.87,
+        "points": 57,
+        "radiusM": 63.73,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 170 mirrors": true,
+      "arduplane 25 m/s 170 right": {
+        "first": [
+          46.999298,
+          8.0000124
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9951918,
+          8.0012298
+        ],
+        "leadM": 90,
+        "maxDistM": 542.72,
+        "overshootM": 111.04,
+        "pathM": 651.87,
+        "points": 57,
+        "radiusM": 63.73,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 30 left": {
+        "first": [
+          46.999838,
+          7.9999937
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0020313,
+          7.9982949
+        ],
+        "leadM": 30,
+        "maxDistM": 260.26,
+        "overshootM": 7.52,
+        "pathM": 277.97,
+        "points": 16,
+        "radiusM": 123.05,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 30 mirrors": true,
+      "arduplane 25 m/s 30 right": {
+        "first": [
+          46.999838,
+          8.0000063
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0020313,
+          8.0017051
+        ],
+        "leadM": 30,
+        "maxDistM": 260.26,
+        "overshootM": 7.52,
+        "pathM": 277.97,
+        "points": 16,
+        "radiusM": 123.05,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 90 left": {
+        "first": [
+          46.9992445,
+          7.9999975
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000086,
+          7.9956285
+        ],
+        "leadM": 90,
+        "maxDistM": 331.51,
+        "overshootM": 8.16,
+        "pathM": 375.94,
+        "points": 27,
+        "radiusM": 63.77,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 90 mirrors": true,
+      "arduplane 25 m/s 90 right": {
+        "first": [
+          46.9992445,
+          8.0000025
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000086,
+          8.0043715
+        ],
+        "leadM": 90,
+        "maxDistM": 331.51,
+        "overshootM": 8.16,
+        "pathM": 375.94,
+        "points": 27,
+        "radiusM": 63.77,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "arduplane 25 m/s 90, outbound 150 m": {
+        "first": [
+          46.9992445,
+          8.0000025
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000733,
+          8.001978
+        ],
+        "leadM": 90,
+        "maxDistM": 150.22,
+        "overshootM": 8.15,
+        "pathM": 194.27,
+        "points": 18,
+        "radiusM": 63.77,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 125 left": {
+        "first": [
+          46.9997513,
+          7.9999918
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9986346,
+          7.9971183
+        ],
+        "leadM": 33.6,
+        "maxDistM": 266.1,
+        "overshootM": 9,
+        "pathM": 269.97,
+        "points": 29,
+        "radiusM": 19.25,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 125 mirrors": true,
+      "px4 15 m/s 125 right": {
+        "first": [
+          46.9997513,
+          8.0000082
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9986346,
+          8.0028817
+        ],
+        "leadM": 33.6,
+        "maxDistM": 266.1,
+        "overshootM": 9,
+        "pathM": 269.97,
+        "points": 29,
+        "radiusM": 19.25,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 170 left": {
+        "first": [
+          46.9997513,
+          7.9999918
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.996864,
+          7.999176
+        ],
+        "leadM": 33.6,
+        "maxDistM": 354.27,
+        "overshootM": 33.9,
+        "pathM": 373.97,
+        "points": 43,
+        "radiusM": 19.25,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 170 mirrors": true,
+      "px4 15 m/s 170 right": {
+        "first": [
+          46.9997513,
+          8.0000082
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.996864,
+          8.000824
+        ],
+        "leadM": 33.6,
+        "maxDistM": 354.27,
+        "overshootM": 33.9,
+        "pathM": 373.97,
+        "points": 43,
+        "radiusM": 19.25,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 3": null,
+      "px4 15 m/s 30 left": {
+        "first": [
+          46.9997517,
+          7.9999968
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0010781,
+          7.9990723
+        ],
+        "leadM": 33.6,
+        "maxDistM": 139,
+        "overshootM": 0,
+        "pathM": 163.98,
+        "points": 11,
+        "radiusM": 48.04,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 30 mirrors": true,
+      "px4 15 m/s 30 right": {
+        "first": [
+          46.9997517,
+          8.0000032
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0010781,
+          8.0009277
+        ],
+        "leadM": 33.6,
+        "maxDistM": 139,
+        "overshootM": 0,
+        "pathM": 163.98,
+        "points": 11,
+        "radiusM": 48.04,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 90 left": {
+        "first": [
+          46.9997513,
+          7.9999918
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9999911,
+          7.9988213
+        ],
+        "leadM": 33.6,
+        "maxDistM": 89.39,
+        "overshootM": 0,
+        "pathM": 97.97,
+        "points": 14,
+        "radiusM": 19.25,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 90 mirrors": true,
+      "px4 15 m/s 90 right": {
+        "first": [
+          46.9997513,
+          8.0000082
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9999911,
+          8.0011787
+        ],
+        "leadM": 33.6,
+        "maxDistM": 89.39,
+        "overshootM": 0,
+        "pathM": 97.97,
+        "points": 14,
+        "radiusM": 19.25,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 15 m/s 90, acceptance 30": {
+        "first": [
+          46.9997513,
+          8.0000082
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9999911,
+          8.0011787
+        ],
+        "leadM": 33.6,
+        "maxDistM": 89.39,
+        "overshootM": 0,
+        "pathM": 97.97,
+        "points": 14,
+        "radiusM": 19.25,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 125 left": {
+        "first": [
+          46.9995503,
+          7.999997
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9967506,
+          7.9931736
+        ],
+        "leadM": 56,
+        "maxDistM": 631.32,
+        "overshootM": 39.84,
+        "pathM": 669.93,
+        "points": 48,
+        "radiusM": 53.48,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 125 mirrors": true,
+      "px4 25 m/s 125 right": {
+        "first": [
+          46.9995503,
+          8.000003
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9967506,
+          8.0068264
+        ],
+        "leadM": 56,
+        "maxDistM": 631.32,
+        "overshootM": 39.84,
+        "pathM": 669.93,
+        "points": 48,
+        "radiusM": 53.48,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 170 left": {
+        "first": [
+          46.9995503,
+          7.999997
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9936091,
+          7.9983346
+        ],
+        "leadM": 56,
+        "maxDistM": 721.77,
+        "overshootM": 96.59,
+        "pathM": 825.9,
+        "points": 63,
+        "radiusM": 53.48,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 170 mirrors": true,
+      "px4 25 m/s 170 right": {
+        "first": [
+          46.9995503,
+          8.000003
+        ],
+        "kind": "lineCapture",
+        "last": [
+          46.9936091,
+          8.0016654
+        ],
+        "leadM": 56,
+        "maxDistM": 721.77,
+        "overshootM": 96.59,
+        "pathM": 825.9,
+        "points": 63,
+        "radiusM": 53.48,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 30 left": {
+        "first": [
+          46.9995683,
+          7.9999962
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0023504,
+          7.997995
+        ],
+        "leadM": 56,
+        "maxDistM": 302.36,
+        "overshootM": 0,
+        "pathM": 345.98,
+        "points": 20,
+        "radiusM": 80.06,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 30 mirrors": true,
+      "px4 25 m/s 30 right": {
+        "first": [
+          46.9995683,
+          8.0000038
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0023504,
+          8.002005
+        ],
+        "leadM": 56,
+        "maxDistM": 302.36,
+        "overshootM": 0,
+        "pathM": 345.98,
+        "points": 20,
+        "radiusM": 80.06,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 90 left": {
+        "first": [
+          46.9995503,
+          7.999997
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000088,
+          7.9949936
+        ],
+        "leadM": 56,
+        "maxDistM": 379.66,
+        "overshootM": 5.11,
+        "pathM": 405.95,
+        "points": 30,
+        "radiusM": 53.48,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 90 mirrors": true,
+      "px4 25 m/s 90 right": {
+        "first": [
+          46.9995503,
+          8.000003
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000088,
+          8.0050064
+        ],
+        "leadM": 56,
+        "maxDistM": 379.66,
+        "overshootM": 5.11,
+        "pathM": 405.95,
+        "points": 30,
+        "radiusM": 53.48,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "px4 25 m/s 90, outbound 150 m": {
+        "first": [
+          46.9995503,
+          8.000003
+        ],
+        "kind": "lineCapture",
+        "last": [
+          47.0000417,
+          8.001978
+        ],
+        "leadM": 56,
+        "maxDistM": 150.07,
+        "overshootM": 5.11,
+        "pathM": 176.26,
+        "points": 18,
+        "radiusM": 53.48,
+        "radiusOk": true,
+        "wp": [
+          47,
+          8
+        ]
+      }
+    },
     "models": {
       "arduplane": {
         "accept 30": {
-          "kind": "fillet",
-          "tangentM": 30
+          "accelMaxMs2": 9.80665,
+          "gainPerS": 0.554415922825,
+          "kind": "lineCapture",
+          "leadM": 30,
+          "lookAheadM": 73.04985,
+          "speedMs": 18
         },
         "approximate": true,
         "mission speed 25": {
-          "kind": "fillet",
-          "tangentM": 90
+          "accelMaxMs2": 9.80665,
+          "gainPerS": 0.554415922825,
+          "kind": "lineCapture",
+          "leadM": 90,
+          "lookAheadM": 101.458125,
+          "speedMs": 25
         },
         "specs": [
           [
             20,
             {
-              "kind": "fillet",
-              "tangentM": 16.2333
+              "accelMaxMs2": 9.80665,
+              "gainPerS": 0.554415922825,
+              "kind": "lineCapture",
+              "leadM": 16.2333,
+              "lookAheadM": 73.04985,
+              "speedMs": 18
             }
           ],
           [
             45,
             {
-              "kind": "fillet",
-              "tangentM": 36.524925
+              "accelMaxMs2": 9.80665,
+              "gainPerS": 0.554415922825,
+              "kind": "lineCapture",
+              "leadM": 36.524925,
+              "lookAheadM": 73.04985,
+              "speedMs": 18
             }
           ],
           [
             90,
             {
-              "kind": "fillet",
-              "tangentM": 73.04985
+              "accelMaxMs2": 9.80665,
+              "gainPerS": 0.554415922825,
+              "kind": "lineCapture",
+              "leadM": 73.04985,
+              "lookAheadM": 73.04985,
+              "speedMs": 18
             }
           ],
           [
             135,
             {
-              "kind": "fillet",
-              "tangentM": 73.04985
+              "accelMaxMs2": 9.80665,
+              "gainPerS": 0.554415922825,
+              "kind": "lineCapture",
+              "leadM": 73.04985,
+              "lookAheadM": 73.04985,
+              "speedMs": 18
             }
           ],
           [
             170,
             {
-              "kind": "fillet",
-              "tangentM": 73.04985
+              "accelMaxMs2": 9.80665,
+              "gainPerS": 0.554415922825,
+              "kind": "lineCapture",
+              "leadM": 73.04985,
+              "lookAheadM": 73.04985,
+              "speedMs": 18
             }
           ]
         ],
         "speed floor": {
-          "kind": "fillet",
-          "tangentM": 20.291625
+          "accelMaxMs2": 9.80665,
+          "gainPerS": 0.554415922825,
+          "kind": "lineCapture",
+          "leadM": 20.291625,
+          "lookAheadM": 20.291625,
+          "speedMs": 5
         },
         "system": "ardupilot"
       },
@@ -39279,17 +40053,71 @@
         },
         "system": "inav"
       },
+      "inav9 off tracking": {
+        "accept 30": {
+          "kind": "flyOverS",
+          "radiusM": 32.7668777327
+        },
+        "approximate": false,
+        "mission speed 25": {
+          "kind": "flyOverS",
+          "radiusM": 32.7668777327
+        },
+        "specs": [
+          [
+            20,
+            {
+              "kind": "none"
+            }
+          ],
+          [
+            45,
+            {
+              "kind": "flyOverS",
+              "radiusM": 32.7668777327
+            }
+          ],
+          [
+            90,
+            {
+              "kind": "flyOverS",
+              "radiusM": 32.7668777327
+            }
+          ],
+          [
+            135,
+            {
+              "kind": "flyOverS",
+              "radiusM": 32.7668777327
+            }
+          ],
+          [
+            170,
+            {
+              "kind": "flyOverS",
+              "radiusM": 32.7668777327
+            }
+          ]
+        ],
+        "speed floor": {
+          "kind": "flyOverS",
+          "radiusM": 32.7668777327
+        },
+        "system": "inav"
+      },
       "inav9 on": {
         "accept 30": {
           "kind": "flyAround",
           "loiterM": 75,
-          "radiusM": 32.7668777327
+          "radiusM": 32.7668777327,
+          "track": false
         },
         "approximate": false,
         "mission speed 25": {
           "kind": "flyAround",
           "loiterM": 75,
-          "radiusM": 32.7668777327
+          "radiusM": 32.7668777327,
+          "track": false
         },
         "specs": [
           [
@@ -39303,7 +40131,8 @@
             {
               "kind": "flyAround",
               "loiterM": 75,
-              "radiusM": 32.7668777327
+              "radiusM": 32.7668777327,
+              "track": false
             }
           ],
           [
@@ -39311,7 +40140,8 @@
             {
               "kind": "flyAround",
               "loiterM": 75,
-              "radiusM": 32.7668777327
+              "radiusM": 32.7668777327,
+              "track": false
             }
           ],
           [
@@ -39319,7 +40149,8 @@
             {
               "kind": "flyAround",
               "loiterM": 75,
-              "radiusM": 32.7668777327
+              "radiusM": 32.7668777327,
+              "track": false
             }
           ],
           [
@@ -39333,7 +40164,72 @@
         "speed floor": {
           "kind": "flyAround",
           "loiterM": 75,
-          "radiusM": 32.7668777327
+          "radiusM": 32.7668777327,
+          "track": false
+        },
+        "system": "inav"
+      },
+      "inav9 on tracking": {
+        "accept 30": {
+          "kind": "flyAround",
+          "loiterM": 75,
+          "radiusM": 32.7668777327,
+          "track": true
+        },
+        "approximate": false,
+        "mission speed 25": {
+          "kind": "flyAround",
+          "loiterM": 75,
+          "radiusM": 32.7668777327,
+          "track": true
+        },
+        "specs": [
+          [
+            20,
+            {
+              "kind": "none"
+            }
+          ],
+          [
+            45,
+            {
+              "kind": "flyAround",
+              "loiterM": 75,
+              "radiusM": 32.7668777327,
+              "track": true
+            }
+          ],
+          [
+            90,
+            {
+              "kind": "flyAround",
+              "loiterM": 75,
+              "radiusM": 32.7668777327,
+              "track": true
+            }
+          ],
+          [
+            135,
+            {
+              "kind": "flyAround",
+              "loiterM": 75,
+              "radiusM": 32.7668777327,
+              "track": true
+            }
+          ],
+          [
+            170,
+            {
+              "kind": "flyOverS",
+              "radiusM": 32.7668777327
+            }
+          ]
+        ],
+        "speed floor": {
+          "kind": "flyAround",
+          "loiterM": 75,
+          "radiusM": 32.7668777327,
+          "track": true
         },
         "system": "inav"
       },
@@ -39395,56 +40291,146 @@
         },
         "system": "inav"
       },
-      "px4": {
+      "inav9 on-cut tracking": {
         "accept 30": {
-          "kind": "fillet",
-          "tangentM": 33.6
+          "kind": "flyOverS",
+          "leadM": 90,
+          "radiusM": 32.7668777327
         },
-        "approximate": true,
+        "approximate": false,
         "mission speed 25": {
-          "kind": "fillet",
-          "tangentM": 56
+          "kind": "flyOverS",
+          "leadM": 90,
+          "radiusM": 32.7668777327
         },
         "specs": [
           [
             20,
             {
-              "kind": "fillet",
-              "tangentM": 33.6
+              "kind": "none"
             }
           ],
           [
             45,
             {
-              "kind": "fillet",
-              "tangentM": 33.6
+              "kind": "flyOverS",
+              "leadM": 90,
+              "radiusM": 32.7668777327
             }
           ],
           [
             90,
             {
-              "kind": "fillet",
-              "tangentM": 33.6
+              "kind": "flyOverS",
+              "leadM": 90,
+              "radiusM": 32.7668777327
             }
           ],
           [
             135,
             {
-              "kind": "fillet",
-              "tangentM": 33.6
+              "kind": "flyOverS",
+              "leadM": 165,
+              "radiusM": 32.7668777327
             }
           ],
           [
             170,
             {
-              "kind": "fillet",
-              "tangentM": 33.6
+              "kind": "flyOverS",
+              "radiusM": 32.7668777327
             }
           ]
         ],
         "speed floor": {
-          "kind": "fillet",
-          "tangentM": 11.2
+          "kind": "flyOverS",
+          "leadM": 90,
+          "radiusM": 32.7668777327
+        },
+        "system": "inav"
+      },
+      "px4": {
+        "accept 30": {
+          "accelMaxMs2": 11.6871103688,
+          "gainPerS": 0.879645943005,
+          "kind": "lineCapture",
+          "leadM": 33.6,
+          "lookAheadM": 105,
+          "speedMs": 15
+        },
+        "approximate": true,
+        "mission speed 25": {
+          "accelMaxMs2": 11.6871103688,
+          "gainPerS": 0.879645943005,
+          "kind": "lineCapture",
+          "leadM": 56,
+          "lookAheadM": 175,
+          "speedMs": 25
+        },
+        "specs": [
+          [
+            20,
+            {
+              "accelMaxMs2": 11.6871103688,
+              "gainPerS": 0.879645943005,
+              "kind": "lineCapture",
+              "leadM": 33.6,
+              "lookAheadM": 105,
+              "speedMs": 15
+            }
+          ],
+          [
+            45,
+            {
+              "accelMaxMs2": 11.6871103688,
+              "gainPerS": 0.879645943005,
+              "kind": "lineCapture",
+              "leadM": 33.6,
+              "lookAheadM": 105,
+              "speedMs": 15
+            }
+          ],
+          [
+            90,
+            {
+              "accelMaxMs2": 11.6871103688,
+              "gainPerS": 0.879645943005,
+              "kind": "lineCapture",
+              "leadM": 33.6,
+              "lookAheadM": 105,
+              "speedMs": 15
+            }
+          ],
+          [
+            135,
+            {
+              "accelMaxMs2": 11.6871103688,
+              "gainPerS": 0.879645943005,
+              "kind": "lineCapture",
+              "leadM": 33.6,
+              "lookAheadM": 105,
+              "speedMs": 15
+            }
+          ],
+          [
+            170,
+            {
+              "accelMaxMs2": 11.6871103688,
+              "gainPerS": 0.879645943005,
+              "kind": "lineCapture",
+              "leadM": 33.6,
+              "lookAheadM": 105,
+              "speedMs": 15
+            }
+          ]
+        ],
+        "speed floor": {
+          "accelMaxMs2": 11.6871103688,
+          "gainPerS": 0.879645943005,
+          "kind": "lineCapture",
+          "leadM": 11.2,
+          "lookAheadM": 35,
+          "speedMs": 5
         },
         "system": "px4"
       }
@@ -39471,24 +40457,6 @@
         ]
       },
       "fillet r80 90, outbound 50 m": null,
-      "fillet t60 90, outbound 50 m": {
-        "first": [
-          46.9997752,
-          8
-        ],
-        "kind": "fillet",
-        "last": [
-          47,
-          8.0003297
-        ],
-        "maxDistM": 25,
-        "points": 20,
-        "radiusM": 25,
-        "wp": [
-          47,
-          8
-        ]
-      },
       "flyAround l75 r80 135, inbound 100 m": null,
       "flyInto r80 90, inbound 150 m": {
         "first": [
@@ -39511,8 +40479,8 @@
       "flyOver r80 90, outbound 100 m": null,
       "flyOver r80 lead 2000 90, inbound 1000 m": {
         "first": [
-          46.9910068,
-          8
+          46.9910645,
+          8.0000034
         ],
         "kind": "flyOver",
         "last": [
@@ -39520,7 +40488,7 @@
           8.0131866
         ],
         "maxDistM": 1000,
-        "points": 12,
+        "points": 11,
         "radiusM": 80,
         "wp": [
           47,
@@ -39563,6 +40531,45 @@
         1,
         4
       ]
+    },
+    "trim": {
+      "flyOver r200 15": {
+        "first": [
+          47,
+          8
+        ],
+        "kind": "flyOver",
+        "last": [
+          47.0086867,
+          8.0034135
+        ],
+        "maxDistM": 1000,
+        "points": 6,
+        "radiusM": 200,
+        "wp": [
+          47,
+          8
+        ]
+      },
+      "flyOver r33 10": null,
+      "flyOver r33 90": {
+        "first": [
+          47,
+          8
+        ],
+        "kind": "flyOver",
+        "last": [
+          46.9999992,
+          8.0131866
+        ],
+        "maxDistM": 1000,
+        "points": 21,
+        "radiusM": 33,
+        "wp": [
+          47,
+          8
+        ]
+      }
     }
   },
   "ardu-copter.waypoints": {

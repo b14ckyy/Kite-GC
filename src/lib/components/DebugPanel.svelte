@@ -61,13 +61,15 @@
         ['nav_fw_bank_angle', `${s.bankDeg}°`], ['fw_reference_airspeed', `${Math.round(s.refSpeedMs * 100)} cm/s`],
         ['nav_fw_wp_turn_smoothing', TURN_SMOOTHING[s.smoothing] ?? String(s.smoothing)],
         ['nav_fw_loiter_radius', s.smoothing !== 0 ? `${Math.round(s.loiterM * 100)} cm` : 'not read'],
+        ['nav_fw_wp_tracking_accuracy', String(s.trackingM)],
       ];
       case 'arduplane': return [
         ['WP_RADIUS', `${s.wpRadiusM} m`], ['NAVL1_PERIOD', `${s.l1Period} s`], ['NAVL1_DAMPING', String(s.l1Damping)],
-        ['AIRSPEED_CRUISE / TRIM_ARSPD_CM', `${s.cruiseMs.toFixed(1)} m/s`],
+        ['AIRSPEED_CRUISE / TRIM_ARSPD_CM', `${s.cruiseMs.toFixed(1)} m/s`], ['ROLL_LIMIT_DEG / LIM_ROLL_CD', `${s.rollLimitDeg}°`],
       ];
       case 'px4': return [
         ['NPFG_PERIOD', `${s.npfgPeriod} s`], ['NPFG_DAMPING', String(s.npfgDamping)], ['FW_AIRSPD_TRIM', `${s.trimMs.toFixed(1)} m/s`],
+        ['FW_R_LIM', `${s.rollLimitDeg}°`],
       ];
     }
   }
@@ -1582,7 +1584,8 @@
               <th class="col-num">V</th>
               <th class="col-name">Kind</th>
               <th class="col-num">Radius</th>
-              <th class="col-num">Tangent</th>
+              <th class="col-num">Lead</th>
+              <th class="col-num">Overshoot</th>
             </tr>
           </thead>
           <tbody>
@@ -1593,14 +1596,15 @@
                 <td class="col-num">{planningSpeedMs(s, c.at.speedMs).toFixed(1)} m/s{turnSpeedSource(s, c.at.speedMs)}</td>
                 <td class="col-name">{c.kind}</td>
                 <td class="col-num">{c.radiusM.toFixed(0)} m</td>
-                <td class="col-num">{c.tangentM != null ? `${c.tangentM.toFixed(0)} m` : '—'}</td>
+                <td class="col-num">{c.leadM != null ? `${c.leadM.toFixed(0)} m` : '—'}</td>
+                <td class="col-num">{c.overshootM != null ? `${c.overshootM.toFixed(0)} m` : '—'}</td>
               </tr>
             {:else}
-              <tr><td class="empty-cell" colspan="6">No corner drawn.</td></tr>
+              <tr><td class="empty-cell" colspan="7">No corner drawn.</td></tr>
             {/each}
           </tbody>
         </table>
-        <div class="perf-hint">V: the planning speed (mission speed where set, else the reference; floor 5 m/s). Plain corners (INAV: 30° or less) are not listed.</div>
+        <div class="perf-hint">V: the planning speed (mission speed where set, else the reference; floor 5 m/s). Radius of a line capture: the tightest one flown; overshoot: how far it swings beyond the outbound leg. Plain corners (INAV: 30° or less) are not listed.</div>
       {/if}
     </div>
   {:else if tab === 'fleet'}

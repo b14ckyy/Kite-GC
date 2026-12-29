@@ -10,11 +10,17 @@ export interface GeoPoint { lat: number; lon: number }
 
 export type CornerSpec =
   | { kind: 'none' }
-  | { kind: 'fillet'; tangentM: number }
   | { kind: 'fillet'; radiusM: number }
-  | { kind: 'flyOver'; radiusM: number; leadM?: number }
-  | { kind: 'flyOverS' | 'flyInto'; radiusM: number }
-  | { kind: 'flyAround'; loiterM: number; radiusM: number };
+  | { kind: 'flyOver' | 'flyOverS'; radiusM: number; leadM?: number }
+  | { kind: 'flyInto'; radiusM: number }
+  | { kind: 'flyAround'; loiterM: number; radiusM: number; track?: boolean }
+  | LineCaptureSpec;
+
+/** A line follower onto the outbound leg, integrated from `leadM` before the waypoint at constant speed: lateral
+ *  acceleration `gainPerS · V · sin(Nu)` limited to `accelMaxMs2`, Nu from the L1 law with look-ahead `lookAheadM`. */
+export interface LineCaptureSpec {
+  kind: 'lineCapture'; leadM: number; speedMs: number; lookAheadM: number; gainPerS: number; accelMaxMs2: number;
+}
 
 export type CornerKind = Exclude<CornerSpec['kind'], 'none'>;
 
@@ -24,11 +30,13 @@ export interface CornerPath {
   wp: GeoPoint;
   /** From where the path leaves the inbound leg to where it rejoins the outbound leg or reaches the next point. */
   points: GeoPoint[];
-  /** Radius of the turn arc (m); flyAround: of its exit turn. */
+  /** Radius of the turn arc (m); flyAround: of its exit turn; lineCapture: the tightest one flown. */
   radiusM: number;
-  /** Where it leaves the inbound leg, metres before the waypoint: a fillet (by tangent length: after the half-leg
-   *  cap) or a fly-over with a lead; null for the others. */
-  tangentM: number | null;
+  /** Where it leaves the inbound leg, metres before the waypoint (fillet, fly-over with a lead, line capture); null
+   *  for the others. */
+  leadM: number | null;
+  /** lineCapture: how far the path swings beyond the outbound leg (m); null for the others. */
+  overshootM: number | null;
   deltaDeg: number;
   /** Per point, from the heights of the route points around the corner (`cornerHeights`); null without them. */
   heights: number[] | null;
@@ -99,13 +107,10 @@ function arc(out: V[], c: V, r: number, a0: number, sweep: number, sense: number
   }
 }
 
-/** `cap`: a tangent length shrinks to half the shorter leg; a radius never does (no tighter turn than R), a corner
- *  that does not fit then fails `valid`. */
-function fillet(f: Frame, tangentM: number, cap: boolean): { pts: V[]; r: number; t: number } | null {
-  const tanHalf = Math.tan(f.delta / 2);
-  const t = cap ? Math.min(tangentM, f.lIn / 2, f.lOut / 2) : tangentM;
-  const r = t / tanHalf;
-  if (!(r >= SAME_POINT_M) || !Number.isFinite(r)) return null;
+/** Never tighter than `r` on short legs: a corner that does not fit fails `valid`. */
+function fillet(f: Frame, r: number): { pts: V[]; r: number; t: number } | null {
+  const t = r * Math.tan(f.delta / 2);
+  if (!(r >= SAME_POINT_M) || !Number.isFinite(t)) return null;
   const a = mul(f.uIn, -t);
   const c = add(a, mul(left(f.uIn), f.s * r));
   const pts = [a];
@@ -127,34 +132,48 @@ function tangentExit(f: Frame, o: V, h: V, r: number, pts: V[]): boolean {
   return true;
 }
 
-/** `leadM`: the turn starts that far before the waypoint on the inbound leg (capped at the leg). */
-function flyOver(f: Frame, r: number, leadM: number): V[] | null {
-  const o = mul(f.uIn, -Math.min(leadM, f.lIn));
-  const pts = [o];
-  return tangentExit(f, o, f.uIn, r, pts) ? pts : null;
-}
-
-/** Arc 1 past the leg course by γ, straight, arc 2 in the opposite sense onto the leg at least 2 r before the next
- *  waypoint; null otherwise. */
-function flyOverS(f: Frame, r: number): V[] | null {
-  const gamma = clamp(f.delta / 2, 20 * DEG, 45 * DEG);
-  const turn1 = f.delta + gamma;
-  const c1 = mul(left(f.uIn), f.s * r);
-  const a0 = ang(sub(ORIGIN, c1));
+/** From `o` (the last point of `pts`) on heading `h`: arc 1 to an intercept course γ = clamp(half the remaining
+ *  turn, 20°, 45°) off the leg course, straight, arc 2 onto the leg at least 2 r before the next waypoint. Ending
+ *  outside the leg, arc 1 turns past the leg course and arc 2 back; inside, arc 1 stops short and arc 2 turns on.
+ *  False (and `pts` untouched) where that does not fit. */
+function sExit(f: Frame, o: V, h: V, r: number, pts: V[]): boolean {
+  const remaining = sweepOf(ang(h), ang(f.uOut), f.s);
+  const gamma = clamp(remaining / 2, 20 * DEG, 45 * DEG);
+  const c1 = add(o, mul(left(h), f.s * r));
+  const a0 = ang(sub(o, c1));
+  const aligned = { x: c1.x + r * Math.cos(a0 + f.s * remaining), y: c1.y + r * Math.sin(a0 + f.s * remaining) };
+  const inside = f.s * cross(f.uOut, aligned) > 0;
+  const turn1 = inside ? remaining - gamma : remaining + gamma;
+  const sense2 = inside ? f.s : -f.s;
+  if (turn1 < 0) return false;
   const a1 = a0 + f.s * turn1;
   const e1 = { x: c1.x + r * Math.cos(a1), y: c1.y + r * Math.sin(a1) };
-  const h1 = rot(f.uIn, f.s * turn1);
+  const h1 = rot(h, f.s * turn1);
   // Arc 2 ends at uOut·t2 on the leg; its start s2 = uOut·t2 + k lies on the straight from e1 along h1.
-  const k = mul(sub(left(h1), left(f.uOut)), f.s * r);
+  const k = mul(sub(left(h1), left(f.uOut)), -sense2 * r);
   const t2 = -cross(h1, sub(k, e1)) / cross(h1, f.uOut);
   const s2 = add(mul(f.uOut, t2), k);
-  if (!(t2 > 0) || t2 > f.lOut - 2 * r || dot(sub(s2, e1), h1) < 0) return null;
-  const c2 = sub(mul(f.uOut, t2), mul(left(f.uOut), f.s * r));
-  const pts = [ORIGIN];
+  if (!(t2 > 0) || t2 > f.lOut - 2 * r || dot(sub(s2, e1), h1) < 0) return false;
+  const c2 = add(mul(f.uOut, t2), mul(left(f.uOut), sense2 * r));
   arc(pts, c1, r, a0, turn1, f.s);
   pts.push(s2);
-  arc(pts, c2, r, ang(sub(s2, c2)), gamma, -f.s);
-  return pts;
+  arc(pts, c2, r, ang(sub(s2, c2)), gamma, sense2);
+  return true;
+}
+
+/** `track`: onto the leg (`sExit`), else, or where that does not fit, straight at the next waypoint (`tangentExit`).
+ *  Returns the form drawn, null when neither fits. */
+function exitTurn(f: Frame, o: V, h: V, r: number, track: boolean, pts: V[]): 'leg' | 'next' | null {
+  if (track && sExit(f, o, h, r, pts)) return 'leg';
+  return tangentExit(f, o, h, r, pts) ? 'next' : null;
+}
+
+/** `leadM`: the turn starts that far before the waypoint on the inbound leg (capped at the leg). */
+function flyOver(f: Frame, r: number, leadM: number, track: boolean): { pts: V[]; exit: 'leg' | 'next' } | null {
+  const o = mul(f.uIn, -Math.min(leadM, f.lIn));
+  const pts = [o];
+  const exit = exitTurn(f, o, f.uIn, r, track, pts);
+  return exit ? { pts, exit } : null;
 }
 
 /** Counter arc tangent to the inbound leg, main arc ending at the waypoint on the outbound course; the circles
@@ -176,8 +195,8 @@ function flyInto(f: Frame, r: number): V[] | null {
 }
 
 /** Circle of `loiterM` through the waypoint, centre on the inside bisector, from where it crosses the inbound leg;
- *  then a tangent exit of `r` from the waypoint on course inbound + Δ/2. */
-function flyAround(f: Frame, loiterM: number, r: number): V[] | null {
+ *  then the exit turn of `r` from the waypoint on course inbound + Δ/2. */
+function flyAround(f: Frame, loiterM: number, r: number, track: boolean): { pts: V[]; exit: 'leg' | 'next' } | null {
   const bis = sub(f.uOut, f.uIn);
   const bl = len(bis);
   if (bl < 1e-9) return null;
@@ -186,43 +205,114 @@ function flyAround(f: Frame, loiterM: number, r: number): V[] | null {
   const pts = [start];
   const a0 = ang(sub(start, cf));
   arc(pts, cf, loiterM, a0, sweepOf(a0, ang(sub(ORIGIN, cf)), f.s), f.s);
-  return tangentExit(f, ORIGIN, rot(f.uIn, (f.s * f.delta) / 2), r, pts) ? pts : null;
+  const exit = exitTurn(f, ORIGIN, rot(f.uIn, (f.s * f.delta) / 2), r, track, pts);
+  return exit ? { pts, exit } : null;
 }
 
-function build(f: Frame, spec: CornerSpec): { kind: CornerKind; pts: V[]; r: number; t?: number } | null {
+const LC_STEP_M = 2;
+const LC_MAX_PATH_M = 3000;
+const SIN_45 = Math.SQRT1_2;
+
+/** Ends on the leg (|xt| < 1 m, course within 2°), at the next waypoint's abeam line, or after LC_MAX_PATH_M.
+ *  Sign convention: xt > 0 left of the outbound line; Nu > 0 turns left (counter-clockwise). */
+function lineCapture(f: Frame, sp: LineCaptureSpec): { pts: V[]; r: number; t: number; overshoot: number } | null {
+  const v = sp.speedMs;
+  const l1 = sp.lookAheadM;
+  if (!(v > 0) || !(l1 > 0) || !(sp.accelMaxMs2 > 0) || !(sp.gainPerS > 0)) return null;
+  const lead = clamp(sp.leadM, 0, f.lIn);
+  let p = mul(f.uIn, -lead);
+  let hdg = ang(f.uIn);
+  const pts = [p];
+  let keptHdg = hdg;
+  let keptDist = 0;
+  let maxAcc = 0;
+  let overshoot = 0;
+  for (let travelled = 0; travelled < LC_MAX_PATH_M; travelled += LC_STEP_M) {
+    const dir = { x: Math.cos(hdg), y: Math.sin(hdg) };
+    const xt = cross(f.uOut, p);
+    const nu2 = Math.atan2(cross(dir, f.uOut), dot(dir, f.uOut));
+    if (Math.abs(xt) < 1 && Math.abs(nu2) < 2 * DEG) break;
+    const nu1 = Math.asin(clamp(xt / l1, -SIN_45, SIN_45));
+    const nu = clamp(nu2 - nu1, -Math.PI / 2, Math.PI / 2);
+    const acc = clamp(sp.gainPerS * v * Math.sin(nu), -sp.accelMaxMs2, sp.accelMaxMs2);
+    maxAcc = Math.max(maxAcc, Math.abs(acc));
+    const nextP = add(p, mul(dir, LC_STEP_M));
+    hdg += (acc / v) * (LC_STEP_M / v);
+    const a0 = dot(p, f.uOut);
+    const a1 = dot(nextP, f.uOut);
+    if (a0 < f.lOut && a1 >= f.lOut) {
+      pts.push(add(p, mul(sub(nextP, p), (f.lOut - a0) / (a1 - a0))));
+      return { pts, r: maxAcc > 0 ? (v * v) / maxAcc : Infinity, t: lead, overshoot };
+    }
+    p = nextP;
+    overshoot = Math.max(overshoot, -f.s * cross(f.uOut, p));
+    keptDist += LC_STEP_M;
+    if (Math.abs(hdg - keptHdg) >= 5 * DEG || keptDist >= 20) { pts.push(p); keptHdg = hdg; keptDist = 0; }
+  }
+  if (pts[pts.length - 1] !== p) pts.push(p);
+  return { pts, r: maxAcc > 0 ? (v * v) / maxAcc : Infinity, t: lead, overshoot };
+}
+
+/** Distance from `p` to the segment from the origin along `u` for `l` metres. */
+function segDist(p: V, u: V, l: number): number {
+  const a = clamp(dot(p, u), 0, l);
+  return len(sub(p, mul(u, a)));
+}
+
+/** A leading part on the inbound leg and a trailing part on the outbound leg (within 1 m) only repeat the legs and
+ *  are cut, the join points kept. Null when nothing leaves that band. */
+function trimToLegs(f: Frame, pts: V[]): V[] | null {
+  const onIn = (p: V) => segDist(p, mul(f.uIn, -1), f.lIn) <= 1;
+  const onOut = (p: V) => segDist(p, f.uOut, f.lOut) <= 1;
+  if (pts.every((p) => onIn(p) || onOut(p))) return null;
+  let first = 0;
+  if (onIn(pts[0])) while (first + 1 < pts.length && onIn(pts[first + 1])) first++;
+  let last = pts.length - 1;
+  if (onOut(pts[last])) while (last - 1 > first && onOut(pts[last - 1])) last--;
+  const out = pts.slice(first, last + 1);
+  return out.length >= 2 ? out : null;
+}
+
+function build(f: Frame, spec: CornerSpec): { kind: CornerKind; pts: V[]; r: number; t?: number; overshoot?: number } | null {
   switch (spec.kind) {
     case 'none':
       return null;
     case 'fillet': {
-      const byTangent = 'tangentM' in spec;
-      const res = fillet(f, byTangent ? spec.tangentM : spec.radiusM * Math.tan(f.delta / 2), byTangent);
+      const res = fillet(f, spec.radiusM);
       return res && { kind: 'fillet', pts: res.pts, r: res.r, t: res.t };
     }
-    case 'flyOver': {
-      const lead = Math.min(spec.leadM ?? 0, f.lIn);
-      const pts = flyOver(f, spec.radiusM, lead);
-      return pts && { kind: 'flyOver', pts, r: spec.radiusM, t: lead > 0 ? lead : undefined };
-    }
+    case 'flyOver':
     case 'flyOverS': {
-      const pts = flyOverS(f, spec.radiusM);
-      return pts ? { kind: 'flyOverS', pts, r: spec.radiusM } : build(f, { kind: 'flyOver', radiusM: spec.radiusM });
+      const lead = Math.min(spec.leadM ?? 0, f.lIn);
+      const res = flyOver(f, spec.radiusM, lead, spec.kind === 'flyOverS');
+      if (!res) return null;
+      // Only a straight to the next waypoint can trail along the leg.
+      const pts = res.exit === 'leg' ? res.pts : trimToLegs(f, res.pts);
+      return pts && { kind: res.exit === 'leg' ? 'flyOverS' : 'flyOver', pts, r: spec.radiusM, t: lead > 0 ? lead : undefined };
+    }
+    case 'lineCapture': {
+      const res = lineCapture(f, spec);
+      const trimmed = res && trimToLegs(f, res.pts);
+      return res && trimmed && { kind: 'lineCapture', pts: trimmed, r: res.r, t: res.t, overshoot: res.overshoot };
     }
     case 'flyInto': {
       const pts = flyInto(f, spec.radiusM);
       return pts ? { kind: 'flyInto', pts, r: spec.radiusM } : build(f, { kind: 'flyOver', radiusM: spec.radiusM });
     }
     case 'flyAround': {
-      const pts = flyAround(f, spec.loiterM, spec.radiusM);
+      const res = flyAround(f, spec.loiterM, spec.radiusM, spec.track ?? false);
+      const pts = res && (res.exit === 'leg' ? res.pts : trimToLegs(f, res.pts));
       return pts && { kind: 'flyAround', pts, r: spec.radiusM };
     }
   }
 }
 
-/** A path must not start before the previous waypoint nor end beyond the next one. */
-function valid(f: Frame, pts: V[]): boolean {
+/** A path must not start before the previous waypoint nor end beyond the next one (a line capture is clipped at
+ *  that waypoint's abeam line instead). */
+function valid(f: Frame, kind: CornerKind, pts: V[]): boolean {
   if (pts.length < 2 || pts.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return false;
   const tol = 0.01;
-  return -dot(pts[0], f.uIn) <= f.lIn + tol && dot(pts[pts.length - 1], f.uOut) <= f.lOut + tol;
+  return -dot(pts[0], f.uIn) <= f.lIn + tol && (kind === 'lineCapture' || dot(pts[pts.length - 1], f.uOut) <= f.lOut + tol);
 }
 
 /** Course change at `wp` (deg, 0..180), null when a leg has no length. */
@@ -240,10 +330,10 @@ export function cornerPath(prev: GeoPoint, wp: GeoPoint, next: GeoPoint, spec: C
 function cornerOf(f: Frame, wp: GeoPoint, spec: CornerSpec): CornerPath | null {
   if (f.delta < MIN_TURN) return null;
   const res = build(f, spec);
-  if (!res || !valid(f, res.pts)) return null;
+  if (!res || !valid(f, res.kind, res.pts)) return null;
   return {
     kind: res.kind, wp: { lat: wp.lat, lon: wp.lon }, points: res.pts.map((p) => toGeo(wp, p)), radiusM: res.r,
-    tangentM: res.t ?? null, deltaDeg: f.delta / DEG, heights: null,
+    leadM: res.t ?? null, overshootM: res.overshoot ?? null, deltaDeg: f.delta / DEG, heights: null,
   };
 }
 

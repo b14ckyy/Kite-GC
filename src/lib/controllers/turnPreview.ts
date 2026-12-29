@@ -60,7 +60,10 @@ function inavSettings(r: InavTurnRead): TurnSettings | null {
   }
   if (r.wp_turn_smoothing == null) return null;
   if (r.wp_turn_smoothing !== 0 && r.loiter_radius_cm == null) return null;
-  return { system: 'inav', bankDeg: bank, refSpeedMs: ref / 100, smoothing: r.wp_turn_smoothing, loiterM: (r.loiter_radius_cm ?? 0) / 100 };
+  return {
+    system: 'inav', bankDeg: bank, refSpeedMs: ref / 100, smoothing: r.wp_turn_smoothing,
+    loiterM: (r.loiter_radius_cm ?? 0) / 100, trackingM: r.wp_tracking_accuracy ?? 0,
+  };
 }
 
 /** One parameter per call on the single param slot; the first missing one ends the read, and so does a reset
@@ -81,7 +84,14 @@ async function mavSettings(system: 'ardupilot' | 'px4', vehicleId: string | null
       cruiseMs = cm != null ? cm / 100 : null;
     }
     if (!positive(cruiseMs)) return null;
-    return { system: 'arduplane', wpRadiusM, l1Period, l1Damping, cruiseMs };
+    // ROLL_LIMIT_DEG (deg) from ArduPlane 4.5, LIM_ROLL_CD (centidegrees) before.
+    let rollLimitDeg = await read('ROLL_LIMIT_DEG');
+    if (rollLimitDeg == null) {
+      const cd = await read('LIM_ROLL_CD');
+      rollLimitDeg = cd != null ? cd / 100 : null;
+    }
+    if (!positive(rollLimitDeg) || rollLimitDeg >= 90) return null;
+    return { system: 'arduplane', wpRadiusM, l1Period, l1Damping, cruiseMs, rollLimitDeg };
   }
   const npfgPeriod = await read('NPFG_PERIOD');
   if (!positive(npfgPeriod)) return null;
@@ -89,7 +99,9 @@ async function mavSettings(system: 'ardupilot' | 'px4', vehicleId: string | null
   if (!positive(npfgDamping)) return null;
   const trimMs = await read('FW_AIRSPD_TRIM');
   if (!positive(trimMs)) return null;
-  return { system: 'px4', npfgPeriod, npfgDamping, trimMs };
+  const rollLimitDeg = await read('FW_R_LIM');
+  if (!positive(rollLimitDeg) || rollLimitDeg >= 90) return null;
+  return { system: 'px4', npfgPeriod, npfgDamping, trimMs, rollLimitDeg };
 }
 
 function missionReady(system: AutopilotSystem): boolean {

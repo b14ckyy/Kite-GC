@@ -23,7 +23,7 @@ pub struct InavTurnSettings {
     pub reference_airspeed_cms: Option<f32>,
     /// `nav_fw_wp_turn_mode` (INAV 10+): 0 DIRECT, 1 COORD_FLYBY, 2 COORD_FLYOVER, 3 COORD_FLYINTO.
     pub wp_turn_mode: Option<u8>,
-    /// `nav_fw_wp_tracking_accuracy`, metres; read for COORD_FLYOVER only.
+    /// `nav_fw_wp_tracking_accuracy` (INAV 10: m, read for COORD_FLYOVER only; 7-9: > 0 means on, unit differs).
     pub wp_tracking_accuracy: Option<u8>,
     /// `nav_fw_wp_turn_smoothing` (before INAV 10): 0 OFF, 1 ON, 2 ON-CUT.
     pub wp_turn_smoothing: Option<u8>,
@@ -59,6 +59,7 @@ fn read(state: &AppState, handle: &MspRequester) -> Result<InavTurnSettings, Str
     // No turn mode: the model is the turn smoothing of INAV 7-9.
     if s.wp_turn_mode.is_none() {
         s.wp_turn_smoothing = u8_setting("nav_fw_wp_turn_smoothing")?;
+        s.wp_tracking_accuracy = u8_setting("nav_fw_wp_tracking_accuracy")?;
         if s.wp_turn_smoothing.is_some_and(|v| v != TURN_SMOOTHING_OFF) {
             s.loiter_radius_cm = try_read_uint_setting(handle, "nav_fw_loiter_radius")?.map(|v| v as u16);
         }

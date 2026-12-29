@@ -17,9 +17,9 @@ import { previewCorners, type CornerPath, type CornerSpec, type GeoPoint, type T
 /** Speeds in m/s, lengths in m, angles in degrees. */
 export type TurnSettings =
   | { system: 'inav10'; bankDeg: number; refSpeedMs: number; turnMode: number; trackingM: number }
-  | { system: 'inav'; bankDeg: number; refSpeedMs: number; smoothing: number; loiterM: number }
-  | { system: 'arduplane'; wpRadiusM: number; l1Period: number; l1Damping: number; cruiseMs: number }
-  | { system: 'px4'; npfgPeriod: number; npfgDamping: number; trimMs: number };
+  | { system: 'inav'; bankDeg: number; refSpeedMs: number; smoothing: number; loiterM: number; trackingM: number }
+  | { system: 'arduplane'; wpRadiusM: number; l1Period: number; l1Damping: number; cruiseMs: number; rollLimitDeg: number }
+  | { system: 'px4'; npfgPeriod: number; npfgDamping: number; trimMs: number; rollLimitDeg: number };
 
 export function turnSettingsSystem(s: TurnSettings): 'inav' | 'ardupilot' | 'px4' {
   return s.system === 'arduplane' ? 'ardupilot' : s.system === 'px4' ? 'px4' : 'inav';
@@ -73,31 +73,42 @@ function inav10Corner(s: Extract<TurnSettings, { system: 'inav10' }>, c: CornerI
 }
 
 /** nav_fw_wp_turn_smoothing: 0 OFF, 1 ON, 2 ON-CUT. ON-CUT counts the waypoint reached `d` before it and turns
- *  from there to the next one at the bank radius. */
+ *  from there to the next one at the bank radius. With tracking every exit ends on the leg. */
 function inavLegacyCorner(s: Extract<TurnSettings, { system: 'inav' }>, c: CornerInput): CornerSpec {
   const v = planningSpeedMs(s, null);
   const r = bankRadius(v, s.bankDeg);
   if (c.deltaDeg <= 30) return NONE;
-  if (s.smoothing === 0 || c.deltaDeg >= 160) return { kind: 'flyOver', radiusM: r };
+  const track = s.trackingM > 0;
+  const over = track ? 'flyOverS' : 'flyOver';
+  if (s.smoothing === 0 || c.deltaDeg >= 160) return { kind: over, radiusM: r };
   if (s.smoothing === 2) {
-    return { kind: 'flyOver', radiusM: r, leadM: v + s.loiterM * clamp(Math.tan((c.deltaDeg / 2) * (Math.PI / 180)), 1, 2) };
+    return { kind: over, radiusM: r, leadM: v + s.loiterM * clamp(Math.tan((c.deltaDeg / 2) * (Math.PI / 180)), 1, 2) };
   }
-  if (s.smoothing === 1) return s.loiterM >= 1 ? { kind: 'flyAround', loiterM: s.loiterM, radiusM: r } : { kind: 'flyOver', radiusM: r };
+  if (s.smoothing === 1) return s.loiterM >= 1 ? { kind: 'flyAround', loiterM: s.loiterM, radiusM: r, track } : { kind: over, radiusM: r };
   return NONE;
 }
 
-/** AP_L1_Control::turn_distance; a waypoint's acceptance radius replaces it. */
+const accelMax = (rollLimitDeg: number) => G * Math.tan(clamp(rollLimitDeg, 1, 89) * (Math.PI / 180));
+
+/** Switch at AP_L1_Control::turn_distance (a waypoint's acceptance radius replaces it), then the L1 law
+ *  (update_waypoint): L1 = 0.3183·ζ·T·V, a = 4ζ²·V²/L1·sin(Nu), limited by the roll limit. */
 function arduPlaneCorner(s: Extract<TurnSettings, { system: 'arduplane' }>, c: CornerInput): CornerSpec {
   const v = planningSpeedMs(s, c.speedMs);
-  const d90 = Math.min(Math.max(0, s.wpRadiusM), 0.3183 * s.l1Damping * s.l1Period * v);
+  const l1 = 0.3183 * s.l1Damping * s.l1Period * v;
+  const d90 = Math.min(Math.max(0, s.wpRadiusM), l1);
   const d = c.acceptM > 0 ? c.acceptM : c.deltaDeg >= 90 ? d90 : (d90 * c.deltaDeg) / 90;
-  if (d < 5) return { kind: 'flyOver', radiusM: (s.l1Period * v) / (4 * Math.PI * s.l1Damping) };
-  return { kind: 'fillet', tangentM: d };
+  const k = 4 * s.l1Damping * s.l1Damping;
+  return { kind: 'lineCapture', leadM: d, speedMs: v, lookAheadM: l1, gainPerS: (k * v) / l1, accelMaxMs2: accelMax(s.rollLimitDeg) };
 }
 
-/** NPFG switch distance (NPFG_SW_DST_MLT 0.32), independent of the course change. */
+/** NPFG as an L1 form: switch at NPFG_SW_DST_MLT (0.32)·ζ·T·V, look-ahead T·ζ·V, gain p_gain = 4π·ζ/T, limited by
+ *  FW_R_LIM. Not NPFG's own bearing blend. */
 function px4Corner(s: Extract<TurnSettings, { system: 'px4' }>, c: CornerInput): CornerSpec {
-  return { kind: 'fillet', tangentM: 0.32 * s.npfgDamping * s.npfgPeriod * planningSpeedMs(s, c.speedMs) };
+  const v = planningSpeedMs(s, c.speedMs);
+  return {
+    kind: 'lineCapture', leadM: 0.32 * s.npfgDamping * s.npfgPeriod * v, speedMs: v, lookAheadM: s.npfgPeriod * s.npfgDamping * v,
+    gainPerS: (4 * Math.PI * s.npfgDamping) / s.npfgPeriod, accelMaxMs2: accelMax(s.rollLimitDeg),
+  };
 }
 
 export function cornerSpec(s: TurnSettings, c: CornerInput): CornerSpec {

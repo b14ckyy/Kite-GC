@@ -797,7 +797,6 @@ function turnPreviewCases(): Section {
 
   const specs: Record<string, CornerSpec> = {
     'fillet r80': { kind: 'fillet', radiusM: 80 },
-    'fillet t60': { kind: 'fillet', tangentM: 60 },
     'flyOver r80': { kind: 'flyOver', radiusM: 80 },
     'flyOverS r80': { kind: 'flyOverS', radiusM: 80 },
     'flyInto r80': { kind: 'flyInto', radiusM: 80 },
@@ -815,7 +814,6 @@ function turnPreviewCases(): Section {
   const shortLegs: Section = {
     'fillet r80 90, outbound 50 m': corner(90, specs['fillet r80'], 1000, 50),
     'fillet r80 90, outbound 100 m': corner(90, specs['fillet r80'], 1000, 100),
-    'fillet t60 90, outbound 50 m': corner(90, specs['fillet t60'], 1000, 50),
     'flyOver r80 lead 2000 90, inbound 1000 m': corner(90, { kind: 'flyOver', radiusM: 80, leadM: 2000 }),
     'flyOver r80 90, outbound 100 m': corner(90, specs['flyOver r80'], 1000, 100),
     'flyOverS r80 90, outbound 300 m': corner(90, specs['flyOverS r80'], 1000, 300),
@@ -831,11 +829,14 @@ function turnPreviewCases(): Section {
     'inav10 flyover tracking': { system: 'inav10', bankDeg: 35, refSpeedMs: 15, turnMode: 2, trackingM: 2 },
     'inav10 flyinto': { system: 'inav10', bankDeg: 35, refSpeedMs: 15, turnMode: 3, trackingM: 0 },
     'inav10 direct': { system: 'inav10', bankDeg: 35, refSpeedMs: 15, turnMode: 0, trackingM: 0 },
-    'inav9 off': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 0, loiterM: 0 },
-    'inav9 on': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 1, loiterM: 75 },
-    'inav9 on-cut': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 2, loiterM: 75 },
-    arduplane: { system: 'arduplane', wpRadiusM: 90, l1Period: 17, l1Damping: 0.75, cruiseMs: 18 },
-    px4: { system: 'px4', npfgPeriod: 10, npfgDamping: 0.7, trimMs: 15 },
+    'inav9 off': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 0, loiterM: 0, trackingM: 0 },
+    'inav9 on': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 1, loiterM: 75, trackingM: 0 },
+    'inav9 on-cut': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 2, loiterM: 75, trackingM: 0 },
+    'inav9 off tracking': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 0, loiterM: 0, trackingM: 2 },
+    'inav9 on tracking': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 1, loiterM: 75, trackingM: 2 },
+    'inav9 on-cut tracking': { system: 'inav', bankDeg: 35, refSpeedMs: 15, smoothing: 2, loiterM: 75, trackingM: 2 },
+    arduplane: { system: 'arduplane', wpRadiusM: 90, l1Period: 17, l1Damping: 0.75, cruiseMs: 18, rollLimitDeg: 45 },
+    px4: { system: 'px4', npfgPeriod: 10, npfgDamping: 0.7, trimMs: 15, rollLimitDeg: 50 },
   };
   const models: Section = {};
   for (const [name, s] of Object.entries(SETTINGS)) {
@@ -917,7 +918,52 @@ function turnPreviewCases(): Section {
     'inav10 flyby mission, no heights': inavTurnPreview(inavMission, home, SETTINGS['inav10 flyby']).map((c) => c.heights),
   };
 
-  return { geometry, shortLegs, models, inav, ardu, heights, traceRoute: { sources: trace.sources, breakBefore: trace.breakBefore } };
+  // Line capture (ArduPlane / PX4): lead, end, path length, overshoot beyond the outbound leg, tightest radius
+  // against the bank limit's V²/a, and whether the right turn mirrors the left one.
+  const pathLen = (c: CornerPath) => c.points.slice(1).reduce((sum, p, k) => sum + haversineDistance(c.points[k].lat, c.points[k].lon, p.lat, p.lon), 0);
+  const lc = (c: CornerPath | null, vMin: number) => c && {
+    ...summary(c), leadM: c.leadM == null ? null : r2(c.leadM), overshootM: c.overshootM == null ? null : r2(c.overshootM),
+    pathM: r2(pathLen(c)), radiusOk: c.radiusM >= vMin - 0.01,
+  };
+  const mirrors = (a: CornerPath | null, b: CornerPath | null) => !!a && !!b && a.points.length === b.points.length
+    && a.points.every((p, k) => Math.abs(p.lat - b.points[k].lat) < 1e-9 && Math.abs((p.lon - WP.lon) + (b.points[k].lon - WP.lon)) < 1e-9);
+  const lineCapture: Section = {};
+  for (const [sys, speeds] of [['arduplane', [15, 25]], ['px4', [15, 25]]] as const) {
+    const st = SETTINGS[sys];
+    const roll = st.system === 'arduplane' || st.system === 'px4' ? st.rollLimitDeg : 45;
+    for (const v of speeds) {
+      const vMin = (v * v) / (9.80665 * Math.tan((roll * Math.PI) / 180));
+      for (const d of [30, 90, 125, 170]) {
+        const spec = cornerSpec(st, { deltaDeg: d, speedMs: v, acceptM: 0 });
+        const l = cornerPath(at(180, 1000), WP, at(360 - d, 1000), spec);
+        const r = cornerPath(at(180, 1000), WP, at(d, 1000), spec);
+        lineCapture[`${sys} ${v} m/s ${d} left`] = lc(l, vMin);
+        lineCapture[`${sys} ${v} m/s ${d} right`] = lc(r, vMin);
+        lineCapture[`${sys} ${v} m/s ${d} mirrors`] = mirrors(l, r);
+      }
+    }
+    lineCapture[`${sys} 15 m/s 90, acceptance 30`] = lc(cornerPath(at(180, 1000), WP, at(90, 1000), cornerSpec(st, { deltaDeg: 90, speedMs: 15, acceptM: 30 })), 0);
+    lineCapture[`${sys} 25 m/s 90, outbound 150 m`] = lc(cornerPath(at(180, 1000), WP, at(90, 150), cornerSpec(st, { deltaDeg: 90, speedMs: 25, acceptM: 0 })), 0);
+    lineCapture[`${sys} 15 m/s 3`] = lc(cornerPath(at(180, 1000), WP, at(3, 1000), cornerSpec(st, { deltaDeg: 3, speedMs: 15, acceptM: 0 })), 0);
+  }
+
+  // A fly-over whose straight only repeats the leg: dropped or cut to the arc; at 90° unchanged.
+  const trim: Section = {
+    'flyOver r33 10': corner(10, { kind: 'flyOver', radiusM: 33 }),
+    'flyOver r200 15': corner(15, { kind: 'flyOver', radiusM: 200 }),
+    'flyOver r33 90': corner(90, { kind: 'flyOver', radiusM: 33 }),
+  };
+
+  // INAV 7-9: tracking on ends every exit on the leg, off points it at the next waypoint.
+  const legacyTracking: Section = {};
+  for (const name of ['inav9 off', 'inav9 on', 'inav9 on-cut', 'inav9 off tracking', 'inav9 on tracking', 'inav9 on-cut tracking']) {
+    legacyTracking[name] = corner(90, cornerSpec(SETTINGS[name], { deltaDeg: 90, speedMs: null, acceptM: 0 }));
+  }
+
+  return {
+    geometry, shortLegs, models, inav, ardu, heights, lineCapture, trim, legacyTracking,
+    traceRoute: { sources: trace.sources, breakBefore: trace.breakBefore },
+  };
 }
 
 // ── Entry points ─────────────────────────────────────────────────────────────
