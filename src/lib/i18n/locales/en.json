@@ -1338,6 +1338,8 @@
     "missionControl": "Mission Control",
     "defaultWpAlt": "Default WP Altitude",
     "defaultPhTime": "Default PH Time",
+    "turnPreview": "Fixed-wing turn preview",
+    "turnPreviewHint": "Thin line at the mission corners: roughly how a connected fixed wing turns there, from its settings. No wind, no live speed",
     "alerts": "Alerts",
     "altitude": "Altitude",
     "batteryAlert": "Battery alert",

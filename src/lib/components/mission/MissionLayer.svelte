@@ -11,10 +11,13 @@
   import { autopilotSystem, type AutopilotSystem } from '$lib/stores/autopilotContext';
   import InavMissionLayer from './InavMissionLayer.svelte';
   import ArduMissionLayer from './ArduMissionLayer.svelte';
+  import { startTurnPreview } from '$lib/controllers/turnPreview';
   import type L from 'leaflet';
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
+
+  startTurnPreview();
 
   let currentSystem = $state<AutopilotSystem>(get(autopilotSystem));
   const unsub = autopilotSystem.subscribe(s => { currentSystem = s; });

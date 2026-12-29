@@ -63,6 +63,7 @@
     airspeedEnabled = true,
     windEnabled = false,
     directionLines = true,
+    turnPreview = true,
     mavlinkFullTelemetry = false,
     flightLoggingEnabled = false,
     flightRecordingEnabled = false,
@@ -124,6 +125,7 @@
     airspeedEnabled?: boolean;
     windEnabled?: boolean;
     directionLines?: boolean;
+    turnPreview?: boolean;
     mavlinkFullTelemetry?: boolean;
     flightLoggingEnabled?: boolean;
     flightRecordingEnabled?: boolean;
@@ -720,6 +722,10 @@
       <div class="s-row">
         <span class="s-label">{$t('settings.defaultPhTime')}</span>
         <NumberStepper bind:value={phTime} min={1} max={600} step={1} decimals={0} unit="s" onchange={onPhTimeChange} />
+      </div>
+      <div class="s-row" title={$t('settings.turnPreviewHint')}>
+        <label class="s-label" for="turn-preview-toggle">{$t('settings.turnPreview')}</label>
+        <Toggle checked={turnPreview} id="turn-preview-toggle" onchange={(c) => onPatch({ turnPreview: c })} />
       </div>
     </div>
 

@@ -103,6 +103,8 @@
   import { arduTakeoffAnchor, arduTakeoffFallback } from "$lib/stores/arduTakeoffAnchor";
   import { startReference, startMarker, arduClimbOut } from "$lib/stores/startPoint";
   import type { StartMarker, StartReference } from "$lib/helpers/startPoint";
+  import { activeTurnSettings } from "$lib/stores/turnPreview";
+  import { arduTurnPreview, inavTurnPreview, turnPreviewApproximate, type TurnCorner, type TurnSettings } from "$lib/helpers/turnPreviewModels";
   import { arduPosContext, arduItemPos, arduMarkerPos, arduMissionPoints, firstTakeoffPos, anchorChanged, isClimbOutTakeoff, locatedAtZero, type ArduPosContext, type ArduTakeoffAnchor, type ArduTakeoffFallback, type ClimbOutInput } from "$lib/helpers/arduTakeoffAnchor";
   import { MISSION_PATH_COLOR } from "$lib/helpers/missionIconPrimitives";
   import { autopilotSystem, type AutopilotSystem } from "$lib/stores/autopilotContext";
@@ -348,6 +350,8 @@
   let unsubArduAnchor3d: (() => void) | undefined;
   let unsubArduFallback3d: (() => void) | undefined;
   let unsubStartMarker3d: (() => void) | undefined;
+  let curTurns3d: TurnSettings | null = null;
+  let unsubTurns3d: (() => void) | undefined;
 
   // Live trail — driven entirely by `liveTrack` (full history since arm), so it renders whenever 3D opens, at
   // the right height once the geoid offset is known. Finalized runs are static polylines; the growing run
@@ -1765,6 +1769,7 @@
     // Ungated: the mission subscriber above can build before the marker follows the same change.
     unsubStartMarker3d = startMarker.subscribe((m) => { curStartMarker3d = m; scheduleMissionRender(); });
     unsubClimbOut3d = arduClimbOut.subscribe((c) => { curClimbOut3d = c; if (curArduMission.length && curAutopilotSystem === 'px4') scheduleMissionRender(); });
+    unsubTurns3d = activeTurnSettings.subscribe((s) => { curTurns3d = s; scheduleMissionRender(); });
 
     // Foreign-vehicle contacts: click to select (sync with list/2D), hover → pointer cursor.
     radar3dPickHandler = new Cesium.ScreenSpaceEventHandler(viewer.canvas);
@@ -1940,6 +1945,7 @@
     unsubArduFallback3d?.();
     unsubStartMarker3d?.();
     unsubClimbOut3d?.();
+    unsubTurns3d?.();
     unsubLiveTrack?.();
     unsubConnection?.();
     unsubFrameMission3d?.();
@@ -5229,7 +5235,22 @@
 
     if (fpActive.length > 1) model.lines.push({ positions: fpActive, color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: false });
     if (fpGreyed.length > 1) model.lines.push({ positions: fpGreyed, color: '#666666', alpha: 0.4, width: 2, dashed: true });
+    if (curTurns3d) {
+      const home = curStartRef3d && { lat: curStartRef3d.lat, lon: curStartRef3d.lon };
+      const heights = { start: curLaunch ? launchGround : null, at: (i: number) => alts.get(i)?.altMsl ?? null };
+      pushTurnLines(model, inavTurnPreview(wps, home, curTurns3d, heights), turnPreviewApproximate(curTurns3d));
+    }
     return model;
+  }
+
+  /** The 2D turn preview's corners at the path's heights; a corner without them is left out. */
+  function pushTurnLines(model: Mission3DModel, corners: TurnCorner[], approximate: boolean) {
+    for (const c of corners) {
+      const h = c.heights;
+      if (!h) continue;
+      const positions = c.points.map((p, k) => ({ lat: p.lat, lon: p.lon, altMsl: h[k] }));
+      model.lines.push({ positions, color: '#ffffff', alpha: 0.9, width: 1.5, dashed: approximate });
+    }
   }
 
   // ── ArduPilot mission adapter ──
@@ -5379,7 +5400,7 @@
         }
       }
 
-      // DO_JUMP connector (previous located WP → target), purple dashed — mirrors the 2D layer.
+      // Mirrors the 2D layer's jump connector.
       if (wp.command === MAV_CMD_DO_JUMP && wp.param1 > 0) {
         const tIdx = Math.round(wp.param1) - 1;
         let prevLocIdx = -1;
@@ -5402,6 +5423,10 @@
     if (lp && fp.length > 0) {
       model.launch = { lat: lp.lat, lon: lp.lon, groundMsl: homeRefMsl ?? 0 };
       model.lines.push({ positions: [{ lat: lp.lat, lon: lp.lon, altMsl: homeRefMsl ?? 0 }, fp[0]], color: '#f39c12', alpha: 0.7, width: 2, dashed: true });
+    }
+    if (curTurns3d) {
+      const heights = { start: lp ? homeRefMsl : null, at: (i: number) => alts.get(i)?.altMsl ?? null };
+      pushTurnLines(model, arduTurnPreview(wps, ctx, lp && { lat: lp.lat, lon: lp.lon }, curTurns3d, heights), turnPreviewApproximate(curTurns3d));
     }
 
     return model;

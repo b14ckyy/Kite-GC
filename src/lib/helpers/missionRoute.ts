@@ -32,6 +32,9 @@ export interface RoutePoint {
 export interface RouteCommand {
   point: RoutePoint | null;
   jump: { targetIndex: number; repeats: number } | null;
+  /** A point-less step after which the path does not continue from the point before (a leg home). Ignored by
+   *  the stats. */
+  breaksPath?: boolean;
 }
 
 export interface SimulatedRoute {
@@ -43,30 +46,36 @@ export interface SimulatedRoute {
   truncated: boolean;
 }
 
-/**
- * Walk a mission's commands, following JUMP redirects, to produce the ordered flight-path nodes actually
- * flown — so route stats reflect the real distance/time including cross-jumps and repeat counts.
- *
- * Finite jump counters do NOT reset once exhausted (matches ArduPilot/INAV: DO_JUMP / NAV jump counters
- * are one-shot, so nested loops don't multiply). An infinite jump (repeats < 0) is NOT taken — the route
- * is traversed once and the jump is only flagged, giving "one full pass + repeats-forever hint" rather
- * than an unbounded length. A hard step cap guards against pathological configs.
- */
-export function simulateRoute(cmds: RouteCommand[], maxSteps = 50000): SimulatedRoute {
+/** `simulateRoute` with the command index of each point and whether a `breaksPath` step ran before it. */
+export interface RouteTrace extends SimulatedRoute {
+  sources: number[];
+  breakBefore: boolean[];
+}
+
+/** Jump counters are one-shot (ArduPilot / INAV: nested loops do not multiply); an infinite jump is not taken,
+ *  only flagged, so the route is one full pass. */
+export function traceRoute(cmds: RouteCommand[], maxSteps = 50000): RouteTrace {
   const points: RoutePoint[] = [];
+  const sources: number[] = [];
+  const breakBefore: boolean[] = [];
   const finiteRemaining = new Map<number, number>(); // jump index → remaining finite repeats
   let hasInfiniteJump = false;
   let truncated = false;
+  let pendingBreak = false;
   let pc = 0;
   let steps = 0;
 
   while (pc >= 0 && pc < cmds.length) {
     if (++steps > maxSteps) { truncated = true; break; }
     const c = cmds[pc];
-    if (c.point) { points.push(c.point); pc++; continue; }
+    if (c.point) {
+      points.push(c.point); sources.push(pc); breakBefore.push(pendingBreak);
+      pendingBreak = false; pc++; continue;
+    }
+    if (c.breaksPath) pendingBreak = true;
     if (c.jump && c.jump.targetIndex >= 0 && c.jump.targetIndex < cmds.length) {
       const { targetIndex, repeats } = c.jump;
-      if (repeats < 0) { hasInfiniteJump = true; pc++; continue; } // infinite → count one pass, just flag
+      if (repeats < 0) { hasInfiniteJump = true; pc++; continue; }
       let rem = finiteRemaining.get(pc);
       if (rem === undefined) rem = repeats;
       if (rem > 0) { finiteRemaining.set(pc, rem - 1); pc = targetIndex; continue; }
@@ -74,6 +83,12 @@ export function simulateRoute(cmds: RouteCommand[], maxSteps = 50000): Simulated
     }
     pc++; // modifier / non-geo / invalid jump target → skip
   }
+  return { points, hasInfiniteJump, truncated, sources, breakBefore };
+}
+
+/** The flight-path nodes actually flown, jumps expanded (`traceRoute`). */
+export function simulateRoute(cmds: RouteCommand[], maxSteps = 50000): SimulatedRoute {
+  const { points, hasInfiniteJump, truncated } = traceRoute(cmds, maxSteps);
   return { points, hasInfiniteJump, truncated };
 }
 

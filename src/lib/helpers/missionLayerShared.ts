@@ -12,6 +12,7 @@ import { editorMarkerTarget } from '$lib/helpers/missionEditorPopup.svelte';
 import { launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
 import type { StartMarker } from '$lib/helpers/startPoint';
 import type { WpDetailLine } from '$lib/helpers/missionWpDetails';
+import type { CornerPath } from '$lib/helpers/turnPreview';
 
 /** Not added to a group: the caller adds it. */
 export function paramLabel(latLng: L.LatLng, lines: string[]): L.Marker {
@@ -122,6 +123,16 @@ export function nearestLeg(points: L.LatLng[], at: L.LatLng, skip: (s: number) =
 
 export function startConnector(group: L.LayerGroup, from: L.LatLngExpression, to: L.LatLngExpression): L.Polyline {
   return L.polyline([from, to], { color: '#f39c12', weight: 2, opacity: 0.7, dashArray: '6 5' }).addTo(group);
+}
+
+/** Not interactive: the legs under it stay clickable for inserting waypoints. `approximate`: dashed. */
+export function turnPreviewLines(group: L.LayerGroup, corners: CornerPath[], approximate: boolean): void {
+  const dash = approximate ? { dashArray: '5 4' } : {};
+  for (const c of corners) {
+    const pts = c.points.map((p) => L.latLng(p.lat, p.lon));
+    L.polyline(pts, { color: '#000', weight: 3.5, opacity: 0.35, interactive: false, ...dash }).addTo(group);
+    L.polyline(pts, { color: '#ffffff', weight: 1.5, opacity: 0.9, interactive: false, ...dash }).addTo(group);
+  }
 }
 
 /** Pans so `ll` lands where an editor opening upward from it has room. */
