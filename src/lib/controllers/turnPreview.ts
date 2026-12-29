@@ -90,7 +90,7 @@ async function mavSettings(system: 'ardupilot' | 'px4', vehicleId: string | null
       const cd = await read('LIM_ROLL_CD');
       rollLimitDeg = cd != null ? cd / 100 : null;
     }
-    if (!positive(rollLimitDeg) || rollLimitDeg >= 90) return null;
+    if (!positive(rollLimitDeg)) return null;
     return { system: 'arduplane', wpRadiusM, l1Period, l1Damping, cruiseMs, rollLimitDeg };
   }
   const npfgPeriod = await read('NPFG_PERIOD');
@@ -100,7 +100,7 @@ async function mavSettings(system: 'ardupilot' | 'px4', vehicleId: string | null
   const trimMs = await read('FW_AIRSPD_TRIM');
   if (!positive(trimMs)) return null;
   const rollLimitDeg = await read('FW_R_LIM');
-  if (!positive(rollLimitDeg) || rollLimitDeg >= 90) return null;
+  if (!positive(rollLimitDeg)) return null;
   return { system: 'px4', npfgPeriod, npfgDamping, trimMs, rollLimitDeg };
 }
 

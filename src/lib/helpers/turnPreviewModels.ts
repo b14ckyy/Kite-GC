@@ -72,8 +72,8 @@ function inav10Corner(s: Extract<TurnSettings, { system: 'inav10' }>, c: CornerI
   }
 }
 
-/** nav_fw_wp_turn_smoothing: 0 OFF, 1 ON, 2 ON-CUT. ON-CUT counts the waypoint reached `d` before it and turns
- *  from there to the next one at the bank radius. With tracking every exit ends on the leg. */
+/** nav_fw_wp_turn_smoothing: 0 OFF, 1 ON, 2 ON-CUT. ON-CUT counts the waypoint reached `d` before it and turns from
+ *  there at the bank radius. Tracking on: the exit ends on the leg where it fits, else at the next waypoint. */
 function inavLegacyCorner(s: Extract<TurnSettings, { system: 'inav' }>, c: CornerInput): CornerSpec {
   const v = planningSpeedMs(s, null);
   const r = bankRadius(v, s.bankDeg);
@@ -101,12 +101,12 @@ function arduPlaneCorner(s: Extract<TurnSettings, { system: 'arduplane' }>, c: C
   return { kind: 'lineCapture', leadM: d, speedMs: v, lookAheadM: l1, gainPerS: (k * v) / l1, accelMaxMs2: accelMax(s.rollLimitDeg) };
 }
 
-/** NPFG as an L1 form: switch at NPFG_SW_DST_MLT (0.32)·ζ·T·V, look-ahead T·ζ·V, gain p_gain = 4π·ζ/T, limited by
- *  FW_R_LIM. Not NPFG's own bearing blend. */
+/** NPFG as an L1 form: switch at NPFG_SW_DST_MLT (0.32)·ζ·T·V, look-ahead ζ·T·V/π (NPFG's look-ahead angle near the
+ *  path), gain p_gain = 4π·ζ/T, limited by FW_R_LIM. Capture angle capped at 45° (NPFG: up to 90°). */
 function px4Corner(s: Extract<TurnSettings, { system: 'px4' }>, c: CornerInput): CornerSpec {
   const v = planningSpeedMs(s, c.speedMs);
   return {
-    kind: 'lineCapture', leadM: 0.32 * s.npfgDamping * s.npfgPeriod * v, speedMs: v, lookAheadM: s.npfgPeriod * s.npfgDamping * v,
+    kind: 'lineCapture', leadM: 0.32 * s.npfgDamping * s.npfgPeriod * v, speedMs: v, lookAheadM: 0.3183 * s.npfgDamping * s.npfgPeriod * v,
     gainPerS: (4 * Math.PI * s.npfgDamping) / s.npfgPeriod, accelMaxMs2: accelMax(s.rollLimitDeg),
   };
 }

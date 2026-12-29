@@ -28,7 +28,8 @@ export interface CornerPath {
   /** The construction drawn, after the fallbacks. */
   kind: CornerKind;
   wp: GeoPoint;
-  /** From where the path leaves the inbound leg to where it rejoins the outbound leg or reaches the next point. */
+  /** From where the path leaves the inbound leg to where it rejoins the outbound leg, reaches the next point or, for a
+   *  line capture, that point's abeam line. */
   points: GeoPoint[];
   /** Radius of the turn arc (m); flyAround: of its exit turn; lineCapture: the tightest one flown. */
   radiusM: number;
@@ -132,10 +133,9 @@ function tangentExit(f: Frame, o: V, h: V, r: number, pts: V[]): boolean {
   return true;
 }
 
-/** From `o` (the last point of `pts`) on heading `h`: arc 1 to an intercept course γ = clamp(half the remaining
- *  turn, 20°, 45°) off the leg course, straight, arc 2 onto the leg at least 2 r before the next waypoint. Ending
- *  outside the leg, arc 1 turns past the leg course and arc 2 back; inside, arc 1 stops short and arc 2 turns on.
- *  False (and `pts` untouched) where that does not fit. */
+/** From `o` (last point of `pts`) on heading `h`: arc 1 to an intercept course γ = clamp(remaining / 2, 20°, 45°) off
+ *  the leg course (past it from outside the leg, short of it from inside), straight, arc 2 onto the leg at least 2 r
+ *  before the next waypoint. False, `pts` untouched, where that does not fit. */
 function sExit(f: Frame, o: V, h: V, r: number, pts: V[]): boolean {
   const remaining = sweepOf(ang(h), ang(f.uOut), f.s);
   const gamma = clamp(remaining / 2, 20 * DEG, 45 * DEG);
@@ -220,6 +220,8 @@ function lineCapture(f: Frame, sp: LineCaptureSpec): { pts: V[]; r: number; t: n
   const l1 = sp.lookAheadM;
   if (!(v > 0) || !(l1 > 0) || !(sp.accelMaxMs2 > 0) || !(sp.gainPerS > 0)) return null;
   const lead = clamp(sp.leadM, 0, f.lIn);
+  // Euler steps longer than a quarter of the look-ahead zigzag instead of settling.
+  const step = clamp(l1 / 4, 0.25, LC_STEP_M);
   let p = mul(f.uIn, -lead);
   let hdg = ang(f.uIn);
   const pts = [p];
@@ -227,7 +229,7 @@ function lineCapture(f: Frame, sp: LineCaptureSpec): { pts: V[]; r: number; t: n
   let keptDist = 0;
   let maxAcc = 0;
   let overshoot = 0;
-  for (let travelled = 0; travelled < LC_MAX_PATH_M; travelled += LC_STEP_M) {
+  for (let travelled = 0; travelled < LC_MAX_PATH_M; travelled += step) {
     const dir = { x: Math.cos(hdg), y: Math.sin(hdg) };
     const xt = cross(f.uOut, p);
     const nu2 = Math.atan2(cross(dir, f.uOut), dot(dir, f.uOut));
@@ -236,8 +238,8 @@ function lineCapture(f: Frame, sp: LineCaptureSpec): { pts: V[]; r: number; t: n
     const nu = clamp(nu2 - nu1, -Math.PI / 2, Math.PI / 2);
     const acc = clamp(sp.gainPerS * v * Math.sin(nu), -sp.accelMaxMs2, sp.accelMaxMs2);
     maxAcc = Math.max(maxAcc, Math.abs(acc));
-    const nextP = add(p, mul(dir, LC_STEP_M));
-    hdg += (acc / v) * (LC_STEP_M / v);
+    const nextP = add(p, mul(dir, step));
+    hdg += (acc / v) * (step / v);
     const a0 = dot(p, f.uOut);
     const a1 = dot(nextP, f.uOut);
     if (a0 < f.lOut && a1 >= f.lOut) {
@@ -246,7 +248,7 @@ function lineCapture(f: Frame, sp: LineCaptureSpec): { pts: V[]; r: number; t: n
     }
     p = nextP;
     overshoot = Math.max(overshoot, -f.s * cross(f.uOut, p));
-    keptDist += LC_STEP_M;
+    keptDist += step;
     if (Math.abs(hdg - keptHdg) >= 5 * DEG || keptDist >= 20) { pts.push(p); keptHdg = hdg; keptDist = 0; }
   }
   if (pts[pts.length - 1] !== p) pts.push(p);

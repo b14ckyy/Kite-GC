@@ -23,7 +23,7 @@ pub struct InavTurnSettings {
     pub reference_airspeed_cms: Option<f32>,
     /// `nav_fw_wp_turn_mode` (INAV 10+): 0 DIRECT, 1 COORD_FLYBY, 2 COORD_FLYOVER, 3 COORD_FLYINTO.
     pub wp_turn_mode: Option<u8>,
-    /// `nav_fw_wp_tracking_accuracy` (INAV 10: m, read for COORD_FLYOVER only; 7-9: > 0 means on, unit differs).
+    /// `nav_fw_wp_tracking_accuracy`: INAV 10 metres, read for COORD_FLYOVER only; before 10 only > 0 = on is used.
     pub wp_tracking_accuracy: Option<u8>,
     /// `nav_fw_wp_turn_smoothing` (before INAV 10): 0 OFF, 1 ON, 2 ON-CUT.
     pub wp_turn_smoothing: Option<u8>,

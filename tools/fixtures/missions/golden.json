@@ -36840,17 +36840,17 @@
       "px4": [
         {
           "first": [
-            47.0042303,
-            8.0000026
+            47.0042304,
+            8.0000015
           ],
           "kind": "lineCapture",
           "last": [
-            47.0048885,
-            8.0020081
+            47.0047607,
+            8.0012988
           ],
-          "maxDistM": 158.38,
-          "points": 16,
-          "radiusM": 20.62,
+          "maxDistM": 102.77,
+          "points": 15,
+          "radiusM": 35.54,
           "wp": [
             47.0044966,
             8
@@ -36863,11 +36863,11 @@
           ],
           "kind": "lineCapture",
           "last": [
-            47.0029071,
-            8.0103889
+            47.0048171,
+            8.0098047
           ],
-          "maxDistM": 392.19,
-          "points": 30,
+          "maxDistM": 175.24,
+          "points": 20,
           "radiusM": 49.29,
           "wp": [
             47.0063588,
@@ -36881,11 +36881,11 @@
           ],
           "kind": "lineCapture",
           "last": [
-            46.9944761,
-            7.9923567
+            46.9953919,
+            7.9923146
           ],
-          "maxDistM": 75.24,
-          "points": 13,
+          "maxDistM": 177.12,
+          "points": 20,
           "radiusM": 49.29,
           "wp": [
             46.9937995,
@@ -39256,14 +39256,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          46.9986346,
-          7.9971183
+          46.9993846,
+          7.9987111
         ],
         "leadM": 33.6,
-        "maxDistM": 266.1,
-        "overshootM": 9,
-        "pathM": 269.97,
-        "points": 29,
+        "maxDistM": 119.31,
+        "overshootM": 8.3,
+        "pathM": 123.97,
+        "points": 22,
         "radiusM": 19.25,
         "radiusOk": true,
         "wp": [
@@ -39279,14 +39279,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          46.9986346,
-          8.0028817
+          46.9993846,
+          8.0012889
         ],
         "leadM": 33.6,
-        "maxDistM": 266.1,
-        "overshootM": 9,
-        "pathM": 269.97,
-        "points": 29,
+        "maxDistM": 119.31,
+        "overshootM": 8.3,
+        "pathM": 123.97,
+        "points": 22,
         "radiusM": 19.25,
         "radiusOk": true,
         "wp": [
@@ -39301,14 +39301,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          46.996864,
-          7.999176
+          46.9985385,
+          7.9996342
         ],
         "leadM": 33.6,
-        "maxDistM": 354.27,
-        "overshootM": 33.9,
-        "pathM": 373.97,
-        "points": 43,
+        "maxDistM": 164.87,
+        "overshootM": 32.57,
+        "pathM": 189.96,
+        "points": 41,
         "radiusM": 19.25,
         "radiusOk": true,
         "wp": [
@@ -39324,14 +39324,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          46.996864,
-          8.000824
+          46.9985385,
+          8.0003658
         ],
         "leadM": 33.6,
-        "maxDistM": 354.27,
-        "overshootM": 33.9,
-        "pathM": 373.97,
-        "points": 43,
+        "maxDistM": 164.87,
+        "overshootM": 32.57,
+        "pathM": 189.96,
+        "points": 41,
         "radiusM": 19.25,
         "radiusOk": true,
         "wp": [
@@ -39342,20 +39342,20 @@
       "px4 15 m/s 3": null,
       "px4 15 m/s 30 left": {
         "first": [
-          46.9997517,
-          7.9999968
+          46.9998596,
+          7.999993
         ],
         "kind": "lineCapture",
         "last": [
-          47.0010781,
-          7.9990723
+          47.0005139,
+          7.9995801
         ],
         "leadM": 33.6,
-        "maxDistM": 139,
-        "overshootM": 0,
-        "pathM": 163.98,
-        "points": 11,
-        "radiusM": 48.04,
+        "maxDistM": 65.42,
+        "overshootM": 1.45,
+        "pathM": 79.98,
+        "points": 7,
+        "radiusM": 94.35,
         "radiusOk": true,
         "wp": [
           47,
@@ -39365,20 +39365,20 @@
       "px4 15 m/s 30 mirrors": true,
       "px4 15 m/s 30 right": {
         "first": [
-          46.9997517,
-          8.0000032
+          46.9998596,
+          8.000007
         ],
         "kind": "lineCapture",
         "last": [
-          47.0010781,
-          8.0009277
+          47.0005139,
+          8.0004199
         ],
         "leadM": 33.6,
-        "maxDistM": 139,
-        "overshootM": 0,
-        "pathM": 163.98,
-        "points": 11,
-        "radiusM": 48.04,
+        "maxDistM": 65.42,
+        "overshootM": 1.45,
+        "pathM": 79.98,
+        "points": 7,
+        "radiusM": 94.35,
         "radiusOk": true,
         "wp": [
           47,
@@ -39387,20 +39387,20 @@
       },
       "px4 15 m/s 90 left": {
         "first": [
-          46.9997513,
-          7.9999918
+          46.999769,
+          7.9999877
         ],
         "kind": "lineCapture",
         "last": [
-          46.9999911,
-          7.9988213
+          47.0000036,
+          7.9985514
         ],
         "leadM": 33.6,
-        "maxDistM": 89.39,
-        "overshootM": 0,
-        "pathM": 97.97,
-        "points": 14,
-        "radiusM": 19.25,
+        "maxDistM": 109.86,
+        "overshootM": 3.89,
+        "pathM": 121.97,
+        "points": 16,
+        "radiusM": 24.12,
         "radiusOk": true,
         "wp": [
           47,
@@ -39410,20 +39410,20 @@
       "px4 15 m/s 90 mirrors": true,
       "px4 15 m/s 90 right": {
         "first": [
-          46.9997513,
-          8.0000082
+          46.999769,
+          8.0000123
         ],
         "kind": "lineCapture",
         "last": [
-          46.9999911,
-          8.0011787
+          47.0000036,
+          8.0014486
         ],
         "leadM": 33.6,
-        "maxDistM": 89.39,
-        "overshootM": 0,
-        "pathM": 97.97,
-        "points": 14,
-        "radiusM": 19.25,
+        "maxDistM": 109.86,
+        "overshootM": 3.89,
+        "pathM": 121.97,
+        "points": 16,
+        "radiusM": 24.12,
         "radiusOk": true,
         "wp": [
           47,
@@ -39432,20 +39432,20 @@
       },
       "px4 15 m/s 90, acceptance 30": {
         "first": [
-          46.9997513,
-          8.0000082
+          46.999769,
+          8.0000123
         ],
         "kind": "lineCapture",
         "last": [
-          46.9999911,
-          8.0011787
+          47.0000036,
+          8.0014486
         ],
         "leadM": 33.6,
-        "maxDistM": 89.39,
-        "overshootM": 0,
-        "pathM": 97.97,
-        "points": 14,
-        "radiusM": 19.25,
+        "maxDistM": 109.86,
+        "overshootM": 3.89,
+        "pathM": 121.97,
+        "points": 16,
+        "radiusM": 24.12,
         "radiusOk": true,
         "wp": [
           47,
@@ -39459,14 +39459,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          46.9967506,
-          7.9931736
+          46.9984651,
+          7.996808
         ],
         "leadM": 56,
-        "maxDistM": 631.32,
-        "overshootM": 39.84,
-        "pathM": 669.93,
-        "points": 48,
+        "maxDistM": 296.19,
+        "overshootM": 39.1,
+        "pathM": 339.9,
+        "points": 34,
         "radiusM": 53.48,
         "radiusOk": true,
         "wp": [
@@ -39482,14 +39482,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          46.9967506,
-          8.0068264
+          46.9984651,
+          8.003192
         ],
         "leadM": 56,
-        "maxDistM": 631.32,
-        "overshootM": 39.84,
-        "pathM": 669.93,
-        "points": 48,
+        "maxDistM": 296.19,
+        "overshootM": 39.1,
+        "pathM": 339.9,
+        "points": 34,
         "radiusM": 53.48,
         "radiusOk": true,
         "wp": [
@@ -39504,14 +39504,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          46.9936091,
-          7.9983346
+          46.9969651,
+          7.9992281
         ],
         "leadM": 56,
-        "maxDistM": 721.77,
+        "maxDistM": 342.5,
         "overshootM": 96.59,
-        "pathM": 825.9,
-        "points": 63,
+        "pathM": 463.86,
+        "points": 49,
         "radiusM": 53.48,
         "radiusOk": true,
         "wp": [
@@ -39527,14 +39527,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          46.9936091,
-          8.0016654
+          46.9969651,
+          8.0007719
         ],
         "leadM": 56,
-        "maxDistM": 721.77,
+        "maxDistM": 342.5,
         "overshootM": 96.59,
-        "pathM": 825.9,
-        "points": 63,
+        "pathM": 463.86,
+        "points": 49,
         "radiusM": 53.48,
         "radiusOk": true,
         "wp": [
@@ -39544,20 +39544,20 @@
       },
       "px4 25 m/s 30 left": {
         "first": [
-          46.9995683,
+          46.9996762,
           7.9999962
         ],
         "kind": "lineCapture",
         "last": [
-          47.0023504,
-          7.997995
+          47.0010463,
+          7.9991292
         ],
         "leadM": 56,
-        "maxDistM": 302.36,
-        "overshootM": 0,
-        "pathM": 345.98,
-        "points": 20,
-        "radiusM": 80.06,
+        "maxDistM": 133.77,
+        "overshootM": 2.29,
+        "pathM": 167.97,
+        "points": 10,
+        "radiusM": 160.23,
         "radiusOk": true,
         "wp": [
           47,
@@ -39567,20 +39567,20 @@
       "px4 25 m/s 30 mirrors": true,
       "px4 25 m/s 30 right": {
         "first": [
-          46.9995683,
+          46.9996762,
           8.0000038
         ],
         "kind": "lineCapture",
         "last": [
-          47.0023504,
-          8.002005
+          47.0010463,
+          8.0008708
         ],
         "leadM": 56,
-        "maxDistM": 302.36,
-        "overshootM": 0,
-        "pathM": 345.98,
-        "points": 20,
-        "radiusM": 80.06,
+        "maxDistM": 133.77,
+        "overshootM": 2.29,
+        "pathM": 167.97,
+        "points": 10,
+        "radiusM": 160.23,
         "radiusOk": true,
         "wp": [
           47,
@@ -39594,14 +39594,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          47.0000088,
-          7.9949936
+          47.000005,
+          7.9975223
         ],
         "leadM": 56,
-        "maxDistM": 379.66,
-        "overshootM": 5.11,
-        "pathM": 405.95,
-        "points": 30,
+        "maxDistM": 187.9,
+        "overshootM": 6.57,
+        "pathM": 215.95,
+        "points": 21,
         "radiusM": 53.48,
         "radiusOk": true,
         "wp": [
@@ -39617,14 +39617,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          47.0000088,
-          8.0050064
+          47.000005,
+          8.0024777
         ],
         "leadM": 56,
-        "maxDistM": 379.66,
-        "overshootM": 5.11,
-        "pathM": 405.95,
-        "points": 30,
+        "maxDistM": 187.9,
+        "overshootM": 6.57,
+        "pathM": 215.95,
+        "points": 21,
         "radiusM": 53.48,
         "radiusOk": true,
         "wp": [
@@ -39639,14 +39639,14 @@
         ],
         "kind": "lineCapture",
         "last": [
-          47.0000417,
+          47.0000227,
           8.001978
         ],
         "leadM": 56,
-        "maxDistM": 150.07,
-        "overshootM": 5.11,
-        "pathM": 176.26,
-        "points": 18,
+        "maxDistM": 150.02,
+        "overshootM": 6.57,
+        "pathM": 178,
+        "points": 19,
         "radiusM": 53.48,
         "radiusOk": true,
         "wp": [
@@ -40355,7 +40355,7 @@
           "gainPerS": 0.879645943005,
           "kind": "lineCapture",
           "leadM": 33.6,
-          "lookAheadM": 105,
+          "lookAheadM": 33.4215,
           "speedMs": 15
         },
         "approximate": true,
@@ -40364,7 +40364,7 @@
           "gainPerS": 0.879645943005,
           "kind": "lineCapture",
           "leadM": 56,
-          "lookAheadM": 175,
+          "lookAheadM": 55.7025,
           "speedMs": 25
         },
         "specs": [
@@ -40375,7 +40375,7 @@
               "gainPerS": 0.879645943005,
               "kind": "lineCapture",
               "leadM": 33.6,
-              "lookAheadM": 105,
+              "lookAheadM": 33.4215,
               "speedMs": 15
             }
           ],
@@ -40386,7 +40386,7 @@
               "gainPerS": 0.879645943005,
               "kind": "lineCapture",
               "leadM": 33.6,
-              "lookAheadM": 105,
+              "lookAheadM": 33.4215,
               "speedMs": 15
             }
           ],
@@ -40397,7 +40397,7 @@
               "gainPerS": 0.879645943005,
               "kind": "lineCapture",
               "leadM": 33.6,
-              "lookAheadM": 105,
+              "lookAheadM": 33.4215,
               "speedMs": 15
             }
           ],
@@ -40408,7 +40408,7 @@
               "gainPerS": 0.879645943005,
               "kind": "lineCapture",
               "leadM": 33.6,
-              "lookAheadM": 105,
+              "lookAheadM": 33.4215,
               "speedMs": 15
             }
           ],
@@ -40419,7 +40419,7 @@
               "gainPerS": 0.879645943005,
               "kind": "lineCapture",
               "leadM": 33.6,
-              "lookAheadM": 105,
+              "lookAheadM": 33.4215,
               "speedMs": 15
             }
           ]
@@ -40429,7 +40429,7 @@
           "gainPerS": 0.879645943005,
           "kind": "lineCapture",
           "leadM": 11.2,
-          "lookAheadM": 35,
+          "lookAheadM": 11.1405,
           "speedMs": 5
         },
         "system": "px4"
