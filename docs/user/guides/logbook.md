@@ -41,6 +41,9 @@ total time and distance.
 The aircraft level is the [vehicle library](vehicles.md): a flight sits under the vehicle it is linked
 to, whatever craft name it was recorded with. Flights linked to no vehicle are collected under
 **Unknown aircraft**. Linking a flight to another vehicle in its details moves it in the tree.
+Kite links a new flight by the flight controller's hardware ID, else by its craft name; ArduPilot, PX4
+and an INAV craft without a name are recognised by the hardware ID alone, see
+[Linking flights](vehicles.md#linking-flights).
 
 The **search** box looks in the vehicle name, the recorded craft name, location, date and notes; a
 flight number such as `#170` finds exactly that flight. Each entry shows date and time, flight number,
