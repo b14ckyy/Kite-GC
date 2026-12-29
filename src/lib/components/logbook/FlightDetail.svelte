@@ -417,8 +417,11 @@
     if (next === linkedVehicleId) return;
     vehicleBusy = true;
     const id = flight.id;
+    // A live recording and its imported log are one flight: both records move, or the pair counts for two vehicles.
+    const partner = flight.linked_flight_id;
     try {
       await flightSetVehicle(id, next, dbPath);
+      if (partner != null) await flightSetVehicle(partner, next, dbPath);
       if (flight.id === id) linkedVehicleId = next;
       onVehicleChanged?.();
     } catch (err) {
