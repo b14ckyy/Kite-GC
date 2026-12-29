@@ -559,6 +559,9 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Logbook: the flight tree follows the vehicle library** — a flight sits under the vehicle it is
       linked to, not under its recorded craft name, and moves when you link it to another one; flights
       linked to no vehicle are collected under "Unknown aircraft". [#513]
+    - **Replay: the speed and signal track colours use the range the flight was flown in** — the scale
+      covers the inner 95 % of the values instead of running from 0 or from a single spike, so a cruise
+      flight is no longer one colour. A lost link (signal 0) is drawn in magenta. [#PRNUM]
     - **Replay: the player hangs below the terrain strip.** With the Terrain Analysis in its
       **Map** strip the replay player lay underneath it; it now hangs from the strip's
       lower edge, so the player stays usable while the profile is on screen. [#346]
