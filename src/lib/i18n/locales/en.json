@@ -1213,7 +1213,7 @@
     "detail3DLow": "Low",
     "detail3DMedium": "Medium",
     "detail3DHigh": "High",
-    "detail3DHint": "How detailed the 3D map is drawn. Low: half the display's pixel density and coarse map tiles, saves GPU and battery. Medium: native pixel density, map tiles one level coarser than the 2D map. High: the same map tiles as the 2D map, about four times as many to load and hold. Default: Medium on desktop, Low on phones and tablets.",
+    "detail3DHint": "How detailed the 3D map is drawn. Low: half the display's pixel density and coarse map tiles, saves GPU and battery. Medium: native pixel density, map tiles one level coarser than the 2D map. High: the same map tiles as the 2D map; the map then takes about three times the graphics memory. Default: Medium on desktop, Low on phones and tablets.",
     "userLocation": "Your Location",
     "locationNone": "not set",
     "detectLocation": "Detect",

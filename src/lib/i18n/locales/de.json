@@ -1213,7 +1213,7 @@
     "detail3DLow": "Niedrig",
     "detail3DMedium": "Mittel",
     "detail3DHigh": "Hoch",
-    "detail3DHint": "Wie detailliert die 3D-Karte gezeichnet wird. Niedrig: halbe Pixeldichte des Displays und grobe Kartenkacheln, schont GPU und Akku. Mittel: native Pixeldichte, Kartenkacheln eine Stufe gröber als in der 2D-Karte. Hoch: dieselben Kartenkacheln wie in der 2D-Karte, etwa viermal so viele zu laden und zu halten. Standard: Mittel am Desktop, Niedrig auf Phone und Tablet.",
+    "detail3DHint": "Wie detailliert die 3D-Karte gezeichnet wird. Niedrig: halbe Pixeldichte des Displays und grobe Kartenkacheln, schont GPU und Akku. Mittel: native Pixeldichte, Kartenkacheln eine Stufe gröber als in der 2D-Karte. Hoch: dieselben Kartenkacheln wie in der 2D-Karte; die Karte braucht dann etwa dreimal so viel Grafikspeicher. Standard: Mittel am Desktop, Niedrig auf Phone und Tablet.",
     "userLocation": "Dein Standort",
     "locationNone": "nicht gesetzt",
     "detectLocation": "Ermitteln",
