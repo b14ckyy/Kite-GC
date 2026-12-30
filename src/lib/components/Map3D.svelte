@@ -961,13 +961,19 @@
 
   /** Frame the whole loaded mission (free look only; a load never over a replay, which frames its own
    *  track). Range 0 lets Cesium fit the sphere to the viewport. */
-  function frameMission3d(overReplay = false) {
+  async function frameMission3d(overReplay = false) {
     if (!viewer || !isFreeLook() || (get(replayActive) && !overReplay)) return;
     const carts = missionCarts();
     if (carts.length === 0) return;
     pendingUavJump3d = false; // a mission load is the latest positioning intent
-    stopEntityTracking();
     const sphere = Cesium.BoundingSphere.fromPoints(carts);
+    // The points are on the ellipsoid: in high terrain the fit would aim below the ground.
+    const centre = Cesium.Cartographic.fromCartesian(sphere.center);
+    const gen = ++searchJumpGen3d;
+    const ground = await groundHeightAt(Cesium.Math.toDegrees(centre.latitude), Cesium.Math.toDegrees(centre.longitude));
+    if (gen !== searchJumpGen3d || !viewer || viewer.isDestroyed() || !isFreeLook()) return;
+    stopEntityTracking();
+    sphere.center = Cesium.Cartesian3.fromRadians(centre.longitude, centre.latitude, ground);
     const range = sphere.radius > 1 ? 0 : 600; // 0 = fit the whole sphere to the viewport; 600 m for a single WP
     viewer.camera.flyToBoundingSphere(sphere, {
       duration: 1.2,
@@ -1881,11 +1887,7 @@
       // 3D fix. Free look only; follow/orbit/fpv already track the UAV.
       if (pendingUavJump3d && isFreeLook() && telem.fixType >= 2 && telem.numSat >= MIN_FIX_SATELLITES) {
         pendingUavJump3d = false;
-        stopEntityTracking();
-        viewer.camera.flyToBoundingSphere(
-          new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(telem.lon, telem.lat, alt), 1),
-          { duration: 1.2, offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-45), 600) },
-        );
+        void jumpToUavOnConnect3d(telem.lat, telem.lon, alt);
       }
 
       hud.heading = telem.yaw; hud.pitch = telem.pitch; hud.roll = telem.roll;
@@ -6538,6 +6540,19 @@
     if (!viewer || viewer.isDestroyed()) return 0;
     const loaded = viewer.scene.globe.getHeight(carto);
     return loaded !== undefined && Number.isFinite(loaded) ? loaded : 0;
+  }
+
+  /** The first fix can carry a height that still lacks its ground correction: a target below the terrain
+   *  would park the camera on the ground, so it never sits lower than the terrain there. */
+  async function jumpToUavOnConnect3d(lat: number, lon: number, alt: number) {
+    const gen = ++searchJumpGen3d;
+    const ground = await groundHeightAt(lat, lon);
+    if (gen !== searchJumpGen3d || !viewer || viewer.isDestroyed() || !isFreeLook()) return;
+    stopEntityTracking();
+    viewer.camera.flyToBoundingSphere(
+      new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(lon, lat, Math.max(alt, ground)), 1),
+      { duration: 1.2, offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-45), 600) },
+    );
   }
 
   /** Fly to a search hit or a layer track, looking down at the box laid on the ground at its centre; a bare
