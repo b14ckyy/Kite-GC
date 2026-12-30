@@ -57,7 +57,6 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[], ctx: ArduPosCont
 
 /** One command per item, points by `arduRoutePos`. */
 export function arduRouteCommands(wps: ArduWaypoint[], ctx: ArduPosContext): { cmds: RouteCommand[]; hasUnlimitedHold: boolean } {
-  // JUMP_TAG id → its item index, so a DO_JUMP_TAG can resolve to a redirect target.
   const tagIndex = new Map<number, number>();
   wps.forEach((w, i) => { if (w.command === CMD.JUMP_TAG) tagIndex.set(Math.round(w.param1), i); });
 

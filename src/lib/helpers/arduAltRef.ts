@@ -10,6 +10,7 @@ import {
 } from './arduMissionTypes';
 import { cmdHasLocation, cmdIsTakeoff } from './arduCommandCatalog';
 import { fromDisplayKind, type KindUnits } from '$lib/utils/units';
+import type { AltRef } from './missionRoute';
 
 /** `trn`: the firmware's terrain frame, flown from the FC's own terrain data. `agl`: Kite resolves it to AMSL. */
 export type ArduAltRef = 'rel' | 'amsl' | 'agl' | 'trn';
@@ -35,7 +36,7 @@ export function arduAltRef(w: ArduWaypoint): ArduAltRef {
 }
 
 /** The reference for altitude differences: Kite's AGL stands on the ground like the terrain frame. */
-export const arduRouteRef = (w: ArduWaypoint): 'rel' | 'amsl' | 'trn' => {
+export const arduRouteRef = (w: ArduWaypoint): AltRef => {
   const r = arduAltRef(w);
   return r === 'agl' ? 'trn' : r;
 };

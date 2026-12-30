@@ -9,6 +9,7 @@ import type { ArduWaypoint } from './arduMissionTypes';
 import type { AutopilotSystem } from '$lib/stores/autopilotContext';
 import { cmdHasLocation, cmdIsTakeoff, cmdStandaloneCoordinate } from './arduCommandCatalog';
 import { arduRouteRef } from './arduAltRef';
+import type { AltRef } from './missionRoute';
 
 export interface LatLon { lat: number; lon: number }
 
@@ -252,7 +253,7 @@ export function outOfFit(w: ArduWaypoint, ctx: ArduPosContext): boolean {
   return ctx.system === 'px4' && locatedAtZero(w);
 }
 
-export interface ArduRoutePoint extends LatLon { altM: number; altRef: 'rel' | 'amsl' | 'trn'; inFit: boolean }
+export interface ArduRoutePoint extends LatLon { altM: number; altRef: AltRef; inFit: boolean }
 
 /** The route in item order, jumps not followed (library preview and metadata). */
 export function arduRoutePath(wps: readonly ArduWaypoint[], ctx: ArduPosContext): ArduRoutePoint[] {
