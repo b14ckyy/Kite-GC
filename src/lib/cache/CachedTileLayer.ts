@@ -17,7 +17,7 @@ import {
   setRegionVerified,
   MIN_DETECT_ZOOM,
 } from "$lib/cache/tileAvailability";
-import { isUserProviderId, type CustomMapSpec, type MapProvider } from "$lib/config/mapProviders";
+import { isCatalogProviderId, isUserProviderId, type CustomMapSpec, type MapProvider } from "$lib/config/mapProviders";
 import { customLayerZoom, fillTileTemplate, userLayerZoom } from "$lib/helpers/tileTemplate";
 import { recordCustomTile } from "$lib/stores/customMaps";
 
@@ -418,11 +418,12 @@ export function cachedTileLayer(
   return layer;
 }
 
-/** Extra layer options for a custom or user online map: tile size with its level shift, over-zoom above
- *  the highest level (a low max zoom must not cap the whole map) and the seam-CSS class. Built-in
- *  providers get nothing. Spread AFTER the caller's own options. */
+/** Extra layer options for a custom, user online or non-256 px catalog map: tile size with its level shift,
+ *  over-zoom above the highest level (a low max zoom must not cap the whole map) and the seam-CSS class.
+ *  Built-in providers get nothing. Spread AFTER the caller's own options. */
 export function providerLayerOptions(p: MapProvider): Partial<L.TileLayerOptions> & { customMap?: CustomMapSpec } {
   if (isUserProviderId(p.id)) return userLayerZoom(p.maxZoom, p.tileSize ?? 256);
+  if (isCatalogProviderId(p.id) && p.tileSize) return userLayerZoom(p.maxNativeZoom ?? p.maxZoom, p.tileSize);
   if (!p.custom) return {};
   return { customMap: p.custom, ...customLayerZoom(p.custom.maxZoom, p.custom.tileSize), attribution: "" };
 }

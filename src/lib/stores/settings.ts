@@ -92,10 +92,8 @@ function normalizeRadarLink<T extends Partial<RadarLinkFields>>(src: T): T & Pic
 }
 
 /** Fixed, always-present ADS-B providers (URL defined in code, not editable/deletable). Only their
- *  on/off state is persisted (in `radar.adsb.builtins`). */
-export const BUILTIN_ADSB_PROVIDERS: { name: string; url: string }[] = [
-  { name: 'adsb.fi', url: 'https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{dist}' },
-];
+ *  on/off state is persisted (in `radar.adsb.builtins`). Online feeds come from the provider catalog. */
+export const BUILTIN_ADSB_PROVIDERS: { name: string; url: string }[] = [];
 
 /** Radar (foreign-vehicle tracking) settings: master switch + per-system enables + per-system
  *  source config (ADS-B online from Phase 1; more added per phase). */
@@ -176,7 +174,7 @@ export const DEFAULT_RADAR: RadarSettings = {
   enabled: true,
   adsb: {
     enabled: true,
-    builtins: { 'adsb.fi': true },
+    builtins: {},
     online: [],
     local: [],
     mspFromFc: false,
@@ -317,6 +315,49 @@ export const DEFAULT_TELEMETRY_API: TelemetryApiSettings = {
 /** Which protocol the connection bar starts on: `last` (default) restores the last-used one; a fixed value
  *  overrides that stored choice on every launch. */
 export type DefaultProtocol = 'last' | 'msp' | 'mavlink' | 'telemetry';
+
+// ── Provider catalog (online list of map and ADS-B sources — see stores/providerCatalog.ts) ────────────
+/** The user's state of one catalog entry, keyed by entry id. `key` is plain text like a user online
+ *  map's URL: never log it. `enabled` is an ADS-B feed's switch (unset = Kite's default for that id). */
+export interface CatalogProviderSettings {
+  key?: string;
+  layers?: Record<string, boolean>;
+  enabled?: boolean;
+}
+
+export interface CatalogSettings {
+  /** Fetch the list online (startup, at most once a day). A cached or frozen copy serves either way. */
+  enabled: boolean;
+  providers: Record<string, CatalogProviderSettings>;
+}
+
+export const DEFAULT_CATALOG: CatalogSettings = { enabled: true, providers: {} };
+
+/** Keep only well-formed entries of a stored `catalog` block (a hand-edited profile must not break a row). */
+function normalizeCatalog(raw: unknown, legacyBuiltins: unknown): CatalogSettings {
+  const pc = (raw && typeof raw === 'object' ? raw : {}) as { enabled?: unknown; providers?: unknown };
+  const providers: Record<string, CatalogProviderSettings> = {};
+  const src = pc.providers && typeof pc.providers === 'object' && !Array.isArray(pc.providers) ? pc.providers : {};
+  for (const [id, v] of Object.entries(src as Record<string, unknown>)) {
+    if (id === '__proto__' || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+    // Unknown fields stay (a newer Kite may have written them); a known one of the wrong type goes.
+    const e: Record<string, unknown> = { ...(v as Record<string, unknown>) };
+    if (e.key !== undefined && typeof e.key !== 'string') delete e.key;
+    if (e.enabled !== undefined && typeof e.enabled !== 'boolean') delete e.enabled;
+    if (e.layers && typeof e.layers === 'object' && !Array.isArray(e.layers)) {
+      e.layers = Object.fromEntries(Object.entries(e.layers).filter(([, on]) => typeof on === 'boolean'));
+    } else {
+      delete e.layers;
+    }
+    providers[id] = e as CatalogProviderSettings;
+  }
+  // adsb.fi was a built-in feed: a stored switch of it carries over to its catalog entry.
+  const legacy = legacyBuiltins && typeof legacyBuiltins === 'object' ? (legacyBuiltins as Record<string, unknown>)['adsb.fi'] : undefined;
+  if (typeof legacy === 'boolean' && providers['adsb.fi']?.enabled === undefined) {
+    providers['adsb.fi'] = { ...providers['adsb.fi'], enabled: legacy };
+  }
+  return { enabled: typeof pc.enabled === 'boolean' ? pc.enabled : DEFAULT_CATALOG.enabled, providers };
+}
 
 // ── Update check (GitHub releases — see controllers/updateCheck.ts) ─────────────────────────────────
 /** Update-check channel: off, stable releases, patch releases of the running minor only, or include
@@ -478,6 +519,8 @@ export interface AppSettings {
   rcControl: RcControlSettings;
   /** Startup update check (GitHub releases) — channel + skipped version. */
   updateCheck: UpdateCheckSettings;
+  /** Online provider catalog: fetch switch + per-entry key, layers and feed switch. */
+  catalog: CatalogSettings;
   telemetryApi: TelemetryApiSettings;
 }
 
@@ -570,6 +613,7 @@ const defaults: AppSettings = {
   rcControl: DEFAULT_RC_CONTROL,
   updateCheck: DEFAULT_UPDATE_CHECK,
   telemetryApi: DEFAULT_TELEMETRY_API,
+  catalog: DEFAULT_CATALOG,
 };
 
 function load(): AppSettings {
@@ -631,6 +675,7 @@ function load(): AppSettings {
             alerts: { ...dr.alerts, ...(pr.alerts ?? {}) },
           };
         })(),
+        catalog: normalizeCatalog(parsed.catalog, parsed.radar?.adsb?.builtins),
         airspace: (() => {
           const da = defaults.airspace;
           const pa = (parsed.airspace ?? {}) as Partial<AirspaceSettings>;

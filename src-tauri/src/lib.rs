@@ -5,6 +5,7 @@ mod aero;
 #[cfg(target_os = "android")]
 mod android;
 mod child_env;
+mod catalog;
 mod commands;
 mod custom_maps;
 mod debug_mode;
@@ -155,6 +156,7 @@ use commands::control::{
     mav_vtol_transition,
 };
 use commands::update_check::check_for_update;
+use commands::catalog::provider_catalog_get;
 use commands::updater::{install_update, update_kind};
 use hid::HidManager;
 use mission::store::MissionStore;
@@ -683,6 +685,7 @@ pub fn run() {
             mav_rtl,
             mav_rc_release,
             check_for_update,
+            provider_catalog_get,
             update_kind,
             install_update,
             mav_reposition,

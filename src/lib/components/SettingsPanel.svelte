@@ -9,7 +9,12 @@
   import { invoke } from '@tauri-apps/api/core';
   import { t, locale } from 'svelte-i18n';
   import { SUPPORTED_LOCALES } from '$lib/i18n';
-  import { MAP_PROVIDERS, getProviderById, isCustomProviderId, userProviderId } from '$lib/config/mapProviders';
+  import {
+    MAP_PROVIDERS, CATALOG_PROVIDER_PREFIX, catalogMapUse, getProviderById, isCatalogProviderId, isCustomProviderId,
+    userProviderId,
+  } from '$lib/config/mapProviders';
+  import { providerCatalog, catalogChoice, CATALOG_MAP_USE_LABEL } from '$lib/stores/providerCatalog';
+  import ProviderCatalogSettings from '$lib/components/ProviderCatalogSettings.svelte';
   import { settings } from '$lib/stores/settings';
   import { aeroCacheStats, refreshAeroCacheStats, clearAeroCache } from '$lib/stores/airspace';
   import { formatBackupSize, type DbBackupInfo } from '$lib/controllers/dbBackupPrompt';
@@ -382,14 +387,17 @@
   // folder row lives in the Map tab's Providers group.
   if (hasCustomMaps) void ensureCustomMapsLoaded();
   /** What the selector shows: the provider the maps really use — a custom map whose folder is gone
-   *  falls back like any unknown id. A custom id waits for the first listing instead of flashing it. */
+   *  falls back like any unknown id. A custom or catalog id waits for the first listing instead of flashing it. */
   const providerSelectValue = $derived.by(() => {
     const listed = $customMaps;
-    // A deleted user online map falls back too: re-resolve after every list change. The registry is
-    // current by then — the user-map store's settings subscriber (registered at import) runs inside the
-    // store write itself, before this derived is re-read.
+    const catalog = $providerCatalog;
+    // A deleted user online map or an unusable catalog entry falls back too: re-resolve after every list
+    // change. The registries are current by then — their stores' subscribers (registered at import) run
+    // inside the store write itself, before this derived is re-read.
     void $settings.userMapProviders;
+    void $settings.catalog;
     if (!listed.loaded && isCustomProviderId(mapProvider)) return mapProvider;
+    if (!catalog.loaded && isCatalogProviderId(mapProvider)) return mapProvider;
     return getProviderById(mapProvider).id;
   });
   let userMapsOpen = $state(false);
@@ -487,6 +495,17 @@
           {#if $settings.userMapProviders.length > 0}
             <optgroup label={$t('settings.userMaps.group')}>
               {#each $settings.userMapProviders as m (m.id)}<option value={userProviderId(m)}>{m.name}</option>{/each}
+            </optgroup>
+          {/if}
+          {#if $providerCatalog.maps.length > 0}
+            <!-- An entry that cannot be used (offline, no key yet) is listed, not selectable. -->
+            <optgroup label={$t('settings.catalog.selectGroup')}>
+              {#each $providerCatalog.maps as m (m.id)}
+                {@const use = catalogMapUse(m, catalogChoice($settings.catalog, m.id))}
+                <option value={`${CATALOG_PROVIDER_PREFIX}${m.id}`} disabled={use !== 'ok'} title={m.note ?? ''}>
+                  {use === 'ok' ? m.name : $t('settings.catalog.optionUnavailable', { values: { name: m.name, state: $t(CATALOG_MAP_USE_LABEL[use]) } })}
+                </option>
+              {/each}
             </optgroup>
           {/if}
           {#if hasCustomMaps && $customMaps.providers.length > 0}
@@ -807,6 +826,12 @@
           </p>
         {/if}
       {/if}
+    </div>
+
+    <!-- ── Online provider catalog ───────────────────── -->
+    <div class="s-group">
+      <h4 class="s-head">{$t('settings.catalog.group')}</h4>
+      <ProviderCatalogSettings />
     </div>
 
     <!-- ── Cache ─────────────────────────────────────── -->

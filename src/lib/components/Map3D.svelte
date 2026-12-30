@@ -54,7 +54,8 @@
   import { connection, type ConnectionStatus } from "$lib/stores/connection";
   import { settings } from "$lib/stores/settings";
   import { gcsLocation } from "$lib/stores/gcsLocation";
-  import { getProviderById, isCustomProviderId, isCustomTileUrl } from "$lib/config/mapProviders";
+  import { getProviderById, isCatalogProviderId, isCustomProviderId, isCustomTileUrl } from "$lib/config/mapProviders";
+  import { ensureProviderCatalogLoaded } from "$lib/stores/providerCatalog";
   import { fillTileTemplate } from "$lib/helpers/tileTemplate";
   import type { MapProvider } from "$lib/config/mapProviders";
   import { ensureCustomMapsLoaded, watchMapProvider } from "$lib/stores/customMaps";
@@ -1295,8 +1296,9 @@
     cesiumContainer.appendChild(creditDiv);
 
     // Build the base imagery provider from the selected map provider (a custom map needs the
-    // custom-map folder listed first, or it would resolve to the fallback provider).
+    // custom-map folder listed first, a catalog map the catalog, or it would resolve to the fallback).
     if (isCustomProviderId(mapProviderId)) await ensureCustomMapsLoaded();
+    if (isCatalogProviderId(mapProviderId)) await ensureProviderCatalogLoaded();
     const baseProvider = getProviderById(mapProviderId);
 
     const viewerOptions: Cesium.Viewer.ConstructorOptions = {
