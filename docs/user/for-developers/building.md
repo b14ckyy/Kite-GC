@@ -351,7 +351,13 @@ runs `npm run check` (svelte-check + TypeScript) and `cargo check`. `just check`
 platform-specific variants (via just's `[windows]` / `[unix]` attributes) and pick the right one
 automatically. CI runs the same checks on Windows, Linux and macOS on every push and pull request,
 plus clippy (informational), `cargo test`, a `cargo check` for iOS (`aarch64-apple-ios`, on the macOS
-runner) and one for Android (`aarch64-linux-android`); full release builds are not run in CI.
+runner) and one for Android (`aarch64-linux-android`). Full release builds are not part of these
+checks: the **Release build** workflow builds the packages on demand.
+
+**Nightly builds.** The `development` branch is built once per night when it has new commits, through
+the same workflow, and published as portable downloads for Windows and Linux in a repository of its
+own: [b14ckyy/Kite-GC-nightly](https://github.com/b14ckyy/Kite-GC-nightly/releases). They are
+untested builds for trying what is coming, not for flying.
 
 ## Troubleshooting
 
