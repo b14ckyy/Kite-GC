@@ -126,7 +126,7 @@
   import FpvHud from "$lib/components/FpvHud.svelte";
   import { convertSpeed, convertAltitude, convertDistance, convertVerticalSpeed, formatConverted, speedDigits } from "$lib/utils/units";
   import { haversineDistance, bearing, destinationPoint } from "$lib/utils/geo";
-  import type { SpeedUnit, AltitudeUnit, RadarMapSettings, GcsMode } from "$lib/stores/settings";
+  import type { SpeedUnit, AltitudeUnit, RadarMapSettings, GcsMode, Detail3D } from "$lib/stores/settings";
   import { radarVehicles, radarSelection, type RadarSnapshot } from "$lib/stores/radarTracking";
   import { aeroData, aeroDebug3d, aeroFocus, aeroSelected, selectAirspace, type AeroPoint, type Airspace, type AltLimit } from "$lib/stores/airspace";
   import { airspaceStyle, airspaceBoundaryM, airspaceContainsPoint, airspaceIsRelevant, isAirspaceHidden, airportBillboard, rcAirfieldBillboard } from "$lib/helpers/airspaceStyle";
@@ -264,7 +264,7 @@
   // A 60fps baseline always applies (else Cesium renders at 120/144 Hz for nothing). Low power = 20fps:
   // off = 60 · on = always 20 · auto = 20 only while on battery (queried from the backend).
   let lowPower3DSetting: 'off' | 'on' | 'auto' = 'off';
-  let highRes3DSetting = false;
+  let detail3DSetting: Detail3D = 'low';
   let onBattery = false;
   let batteryPollId: ReturnType<typeof setInterval> | undefined;
   const BASE_FPS = 60;
@@ -800,12 +800,14 @@
     const hasSubdomains = cesiumUrl.includes('{s}');
     const subdomains = hasSubdomains ? ['a', 'b', 'c'] : [];
 
-    // High-Resolution 3D off renders at half density, but Cesium picks levels in CSS pixels: below one
-    // rendered pixel per CSS pixel (DPR 1) wider tiles make it take a lower level. A custom map is left
-    // alone — free tiles, and a lower level falls below its lowest folder level sooner (blank globe).
+    // Cesium picks the imagery level from the tile width it is told, and on its own lands one level below
+    // the 2D map's. High claims half the width (the 2D map's level); low renders at half density and
+    // claims wider tiles, except on a custom map: a lower level falls below its lowest folder sooner.
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const coarser = highRes3DSetting || provider.custom ? 1 : Math.max(1, 2 / dpr);
-    const texelPx = Math.round((provider.custom?.tileSize ?? provider.tileSize ?? 256) * coarser);
+    const widthFactor = detail3DSetting === 'high' ? 0.5
+      : detail3DSetting === 'medium' || provider.custom ? 1
+      : Math.max(1, 2 / dpr);
+    const texelPx = Math.round((provider.custom?.tileSize ?? provider.tileSize ?? 256) * widthFactor);
 
     const imgProvider = new Cesium.UrlTemplateImageryProvider({
       url: cesiumUrl,
@@ -1157,10 +1159,10 @@
   /** Shift the projection so the camera axis lands in the middle of the uncovered area (the screen minus
    *  `centerInsetRight`): a frustum `xOffset` of `right · inset / W` moves the WINDOW, not the camera.
    *  Cesium's projection and culling honour it, its screen→ray helpers (getPickRay) do NOT. */
-  /** settings.highRes3D: native pixel density, or half of it (Cesium's default is CSS pixels). */
+  /** settings.detail3D: half the pixel density on low, native otherwise (Cesium's default is CSS pixels). */
   function applyRenderResolution() {
     if (!viewer) return;
-    viewer.resolutionScale = highRes3DSetting ? 1 : 0.5;
+    viewer.resolutionScale = detail3DSetting === 'low' ? 0.5 : 1;
     viewer.scene.requestRender();
   }
 
@@ -1533,7 +1535,7 @@
       hudSpeedUnit = s.interface?.speedUnit ?? 'kmh';
       hudAltUnit = s.interface?.altitudeUnit ?? 'm';
       lowPower3DSetting = s.lowPower3D ?? 'off';
-      highRes3DSetting = s.highRes3D ?? false;
+      detail3DSetting = s.detail3D ?? 'low';
     });
     unsubSettings();
 
@@ -1960,11 +1962,11 @@
         applyFrameRateCap();
         void refreshBattery(); // auto mode → fetch battery state + re-apply
       }
-      const highRes = next.highRes3D ?? false;
-      if (highRes !== highRes3DSetting) {
-        highRes3DSetting = highRes;
+      const detail = next.detail3D ?? 'low';
+      if (detail !== detail3DSetting) {
+        detail3DSetting = detail;
         applyRenderResolution();
-        // The imagery level follows the render resolution — rebuild the layers with the new tile width.
+        // The imagery level follows the detail setting: rebuild the layers with the new tile width.
         applyMapProvider(getProviderById(next.mapProvider));
       }
       const aspEnabledChg = next.airspace.enabled !== airspaceEnabled;
