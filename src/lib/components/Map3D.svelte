@@ -881,6 +881,7 @@
         return;
       }
       pendingUavJump3d = false; // a log load is the latest positioning intent
+      searchJumpGen3d++;
       stopEntityTracking();
       viewer.camera.flyToBoundingSphere(sphere, {
         duration: 1.2,
@@ -913,8 +914,7 @@
     return carts;
   }
 
-  /** Frame the whole loaded mission (free look only; a load never over a replay, which frames its own
-   *  track). Range 0 lets Cesium fit the sphere to the viewport. */
+  /** Frame the whole loaded mission (free look only; a load never over a replay, which frames its own track). */
   async function frameMission3d(overReplay = false) {
     if (!viewer || !isFreeLook() || (get(replayActive) && !overReplay)) return;
     const carts = missionCarts();
@@ -924,8 +924,9 @@
     // The points are on the ellipsoid: in high terrain the fit would aim below the ground.
     const centre = Cesium.Cartographic.fromCartesian(sphere.center);
     const gen = ++searchJumpGen3d;
+    aeroFocusGen3d++;
     const ground = await groundHeightAt(Cesium.Math.toDegrees(centre.latitude), Cesium.Math.toDegrees(centre.longitude));
-    if (gen !== searchJumpGen3d || !viewer || viewer.isDestroyed() || !isFreeLook()) return;
+    if (gen !== searchJumpGen3d || !viewer || viewer.isDestroyed() || !isFreeLook() || (get(replayActive) && !overReplay)) return;
     stopEntityTracking();
     sphere.center = Cesium.Cartesian3.fromRadians(centre.longitude, centre.latitude, ground);
     const range = sphere.radius > 1 ? 0 : 600; // 0 = fit the whole sphere to the viewport; 600 m for a single WP
@@ -1623,6 +1624,7 @@
       if (cameraMode === 'fleet') cameraMode = 'free';
       if (!isFreeLook()) return;
       pendingUavJump3d = false;
+      searchJumpGen3d++;
       stopEntityTracking();
       viewer.camera.flyTo({ destination: Cesium.Rectangle.fromDegrees(b[0], b[1], b[2], b[3]), duration: 1.2 });
     });
@@ -1817,6 +1819,7 @@
       if (c.status === 'connected' && was !== 'connected') {
         pendingConnectArmCheck = true;
         pendingUavJump3d = true; // jump to the UAV on the first 3D fix after this connect
+        needsInitialRecenter = false; // that jump places the camera; the recenter would fit the bare model
         geoidGen++; geoidPromise = null;
         geoidComputed = false; geoidAtCraft = false;
       }
@@ -1836,7 +1839,7 @@
     unsubWpFocus3d = onWaypointFocus(focusWaypoint3d);
     unsubFrameMission3d = frameMissionSignal.subscribe(() => {
       if (frameSigInit3d) { frameSigInit3d = false; return; }
-      frameMission3d();
+      void frameMission3d();
     });
 
     // Low-power render cap: apply now + (auto mode) poll the battery state periodically.
@@ -4002,8 +4005,9 @@
     const cv = cam.frustum.computeCullingVolume(cam.position, cam.direction, cam.up);
     const seen = (c: Cesium.Cartesian3) => cv.computeVisibility(new Cesium.BoundingSphere(c, 1)) !== Cesium.Intersect.OUTSIDE;
     const drawn = drawnWps.map((w) => w.cart);
-    if (f.source === 'list' && !(drawn.length > 0 ? drawn : missionCarts()).some(seen)) { frameMission3d(true); return; }
+    if (f.source === 'list' && !(drawn.length > 0 ? drawn : missionCarts()).some(seen)) { void frameMission3d(true); return; }
     pendingUavJump3d = false;
+    searchJumpGen3d++;
     // The marker flies at the waypoint's altitude; a target on the ground would push it out of the top.
     const WP_MATCH_DEG = 1e-6;
     const marker = drawnWps.find((w) => Math.abs(w.lat - f.lat) < WP_MATCH_DEG && Math.abs(w.lon - f.lon) < WP_MATCH_DEG);
@@ -6131,7 +6135,8 @@
   // ── Map search jump (stores/mapFocus, source 'search') ──
   let searchPin3d: Cesium.Entity | undefined;
   let searchPin3dTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Bumped per search jump: a jump still waiting for its terrain height is dropped by a newer one. */
+  /** Bumped by every camera jump (search, connect, mission fit, log, layer, waypoint): a jump still waiting for its
+   *  terrain height is dropped by a newer one. */
   let searchJumpGen3d = 0;
   const SEARCH_PIN_IMG = "data:image/svg+xml;base64," + btoa(SEARCH_PIN_SVG);
 
@@ -6173,8 +6178,9 @@
    *  would park the camera on the ground, so it never sits lower than the terrain there. */
   async function jumpToUavOnConnect3d(lat: number, lon: number, alt: number) {
     const gen = ++searchJumpGen3d;
+    aeroFocusGen3d++;
     const ground = await groundHeightAt(lat, lon);
-    if (gen !== searchJumpGen3d || !viewer || viewer.isDestroyed() || !isFreeLook()) return;
+    if (gen !== searchJumpGen3d || !viewer || viewer.isDestroyed() || !isFreeLook() || curReplayActive) return;
     stopEntityTracking();
     viewer.camera.flyToBoundingSphere(
       new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(lon, lat, Math.max(alt, ground)), 1),
