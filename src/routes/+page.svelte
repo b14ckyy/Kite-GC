@@ -180,6 +180,7 @@
   import { replayAgl, updateReplayAgl } from "$lib/stores/replayAgl";
   import { PLATFORM_GENERIC, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { modeCategory } from "$lib/helpers/flightModeRegistry";
+  import { MAP_SWITCH_FADE_MS, type MapView2d } from "$lib/helpers/mapViewMatch";
 
   // ── Layout zone CSS custom properties (driven by layout store) ──
   const gridSideWidth = $derived(
@@ -206,7 +207,7 @@
   $effect(() => {
     const editing = $editMode || $arduEditMode;
     if (editing || $tempEditWp !== null || $arduTempEditWp !== null) untrack(() => {
-      if (editing && mapViewMode === '3d') mapViewMode = '2d';
+      if (editing && mapViewMode === '3d') { cutMapSwitch(); mapViewMode = '2d'; }
       if (mapInFrame) { savedMapViewMode = '2d'; setMapLocation('main'); }
     });
   });
@@ -228,21 +229,33 @@
       if ($arduEditMode) arduEditMode.set(false);
     });
   });
-  // Map3D instance handle — used to read the 3D camera focus on a 3D→2D switch so
-  // the 2D map can re-centre on the same spot (keeping its own zoom).
   type TrailPoint = { lat: number; lon: number; mode: string };
-  /** 2D map instance — trail backfill after the page was hidden (BACKGROUND_TELEMETRY.md) and a resumed flight's trail. */
-  let mapRef: { appendTrailPoints?: (points: TrailPoint[]) => void; restoreTrail?: (points: TrailPoint[]) => void } | undefined = $state();
+  /** 2D map instance — trail backfill after the page was hidden (BACKGROUND_TELEMETRY.md), a resumed flight's
+   *  trail, and its view for the seamless 2D ⇄ 3D switch. */
+  let mapRef: {
+    appendTrailPoints?: (points: TrailPoint[]) => void;
+    restoreTrail?: (points: TrailPoint[]) => void;
+    getView?: () => MapView2d | null;
+    showView?: (lat: number, lon: number, zoom: number) => void;
+  } | undefined = $state();
   // `connection-lost` while hidden → one reconnect attempt on return (unless the recording-interrupted
   // prompt took over). Not a loop.
   let lostWhileHidden = false;
 
+  /** Map3D instance: the camera focus (radar centre, instant 3D→2D switch) and the seamless switch. */
   let map3dRef: {
     getCamFocus?: () => { lat: number; lon: number; range: number } | null;
     getCamSubpoint?: () => { lat: number; lon: number } | null;
     getCamGeo?: () => { sub: { lat: number; lon: number }; focus: { lat: number; lon: number } | null; headingDeg: number } | null;
     isFreeLook?: () => boolean;
     applyIonToken?: (token: string) => void;
+    canSeamlessSwitch?: () => boolean;
+    prepareEnter?: (view: MapView2d) => Promise<boolean>;
+    runEnter?: () => Promise<void>;
+    prepareExit?: () => { lat: number; lon: number; zoom: number } | null;
+    runExit?: (view: MapView2d) => Promise<boolean>;
+    finishExit?: () => void;
+    cutTransition?: () => void;
   } | undefined = $state();
 
   // Cesium key prompt: no token (re-armed on each 2D→3D switch, so "remind later" returns) or a token
@@ -284,7 +297,88 @@
   // (the 3D camera mode persists on its own since Map3D stays mounted).
   let map2dViewMode = $state<'free' | 'follow' | 'heading-follow' | 'fleet'>('free');
 
+  // ── Seamless 2D ⇄ 3D switch ── both layers show while it runs; the 3D layer on top fades in or out.
+  // Instant on mobile, in power saving, with reduced motion, and before the viewer exists.
+  let mapSwitch = $state<null | '2d' | '3d'>(null); // target of the running switch
+  let mapSwitchGen = 0;
+  let mapSwitchFade: Animation | null = null;
+  let map3dLayerEl: HTMLDivElement | undefined = $state();
+
+  function seamlessSwitchAllowed(): boolean {
+    if (isMobile || get(lowPowerActive) || miniMapLocked) return false;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+    return !!map3dRef?.canSeamlessSwitch?.() && !!mapRef?.getView && !!map3dLayerEl;
+  }
+
+  function fadeMap3dLayer(from: number, to: number): Animation | null {
+    mapSwitchFade?.cancel();
+    mapSwitchFade = map3dLayerEl?.animate([{ opacity: from }, { opacity: to }], {
+      duration: MAP_SWITCH_FADE_MS, easing: 'ease-in-out', fill: 'both',
+    }) ?? null;
+    return mapSwitchFade;
+  }
+
+  function endMapSwitch() {
+    mapSwitch = null;
+    mapSwitchFade?.cancel();
+    mapSwitchFade = null;
+  }
+
+  /** Cuts a running switch to its end state; for whatever is about to set `mapViewMode` directly. */
+  function cutMapSwitch() {
+    const target = mapSwitch;
+    if (!target) return;
+    mapSwitchGen++;
+    map3dRef?.cutTransition?.();
+    endMapSwitch();
+    mapViewMode = target;
+  }
+
+  async function seamlessTo3d() {
+    const view = mapRef?.getView?.();
+    if (!view || !map3dRef?.prepareEnter) { mapViewMode = '3d'; return; }
+    const gen = ++mapSwitchGen;
+    mapSwitch = '3d';
+    await tick(); // the 3D layer is laid out visible (at opacity 0) before Cesium sizes and renders it
+    if (gen !== mapSwitchGen) return;
+    const ready = await map3dRef.prepareEnter(view);
+    if (gen !== mapSwitchGen) return;
+    if (!ready) { cutMapSwitch(); return; }
+    const fade = fadeMap3dLayer(0, 1);
+    mapViewMode = '3d'; // Map3D leaves the camera to the switch while it runs
+    await fade?.finished.catch(() => {});
+    if (gen !== mapSwitchGen) return;
+    await map3dRef.runEnter?.();
+    if (gen !== mapSwitchGen) return;
+    endMapSwitch();
+  }
+
+  async function seamlessTo2d() {
+    const plan = map3dRef?.prepareExit?.();
+    if (!plan) { toggleMapViewInstant(); return; }
+    const gen = ++mapSwitchGen;
+    mapSwitch = '2d';
+    mapRef?.showView?.(plan.lat, plan.lon, plan.zoom);
+    const view = mapRef?.getView?.() ?? { ...plan, bearingDeg: 0 };
+    const swung = await map3dRef?.runExit?.(view);
+    if (gen !== mapSwitchGen) return;
+    if (!swung) { cutMapSwitch(); return; }
+    const fade = fadeMap3dLayer(1, 0);
+    mapViewMode = '2d';
+    await fade?.finished.catch(() => {});
+    if (gen !== mapSwitchGen) return;
+    map3dRef?.finishExit?.();
+    endMapSwitch();
+  }
+
   function toggleMapView() {
+    cutMapSwitch();
+    if (!seamlessSwitchAllowed()) toggleMapViewInstant();
+    else if (mapViewMode === '3d') void seamlessTo2d();
+    else void seamlessTo3d();
+  }
+
+  function toggleMapViewInstant() {
     if (mapViewMode === '3d') {
       // 3D → 2D: hand the spot the 3D camera looks at to the 2D map (its zoom stays).
       const f = map3dRef?.getCamFocus?.();
@@ -500,12 +594,14 @@
     untrack(() => {
       if (lock && !miniLockActive) {
         miniLockActive = true;
+        cutMapSwitch();
         savedMapViewMode = mapViewMode;
         savedMode2d = map2dViewMode;
         mapViewMode = '2d';
         map2dViewMode = $settings.miniMapHeadingUp ? 'heading-follow' : 'follow';
       } else if (!lock && miniLockActive) {
         miniLockActive = false;
+        cutMapSwitch();
         mapViewMode = savedMapViewMode;
         map2dViewMode = savedMode2d;
       }
@@ -4425,7 +4521,7 @@
   >
     <!-- 2D stays mounted (hidden) exactly like 3D below: the live track lives in Leaflet layers
          inside the component, so unmounting it on every switch to 3D threw the trail away. -->
-    <div class="map2d-layer" class:active={mapViewMode === '2d'}>
+    <div class="map2d-layer" class:active={mapViewMode === '2d' || mapSwitch !== null} inert={mapSwitch !== null}>
       <Map
         bind:this={mapRef}
         playbackTrack={mapTrack}
@@ -4451,7 +4547,13 @@
     </div>
     <!-- 3D stays mounted (hidden) once opened, so toggling back is instant. -->
     {#if map3dEverOpened}
-      <div class="map3d-layer" class:active={mapViewMode === '3d'}>
+      <div
+        class="map3d-layer"
+        class:active={mapViewMode === '3d' || mapSwitch !== null}
+        class:switch-preroll={mapSwitch === '3d' && mapViewMode === '2d'}
+        inert={mapSwitch !== null}
+        bind:this={map3dLayerEl}
+      >
         <Map3D
           centerInsetRight={phoneMapInset}
           centerInsetBottom={phoneMapInsetBottom}
@@ -5383,6 +5485,10 @@
   .map3d-layer:not(.active) {
     visibility: hidden;
     pointer-events: none;
+  }
+  /* Seamless switch: the 3D layer renders unseen until its fade (both layers are inert meanwhile). */
+  .map3d-layer.switch-preroll {
+    opacity: 0;
   }
   .layer-map.in-frame {
     top: auto;

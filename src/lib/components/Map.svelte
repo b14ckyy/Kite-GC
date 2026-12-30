@@ -22,6 +22,7 @@
   import { switchVehicle } from "$lib/controllers/connectionController";
   import { matchActiveMode } from "$lib/helpers/mavModes";
   import { vehicleColor } from "$lib/helpers/vehicleColors";
+  import type { MapView2d } from "$lib/helpers/mapViewMatch";
   import { safehomeWorking, isSafehomeEmpty, setSafehomePosition } from "$lib/stores/safehome";
   import {
     geozoneWorking, geozoneEditing, geozoneMissionResult, GEOZONE_SHAPE_CIRCULAR,
@@ -1959,6 +1960,27 @@
     map.setView(target, zoom, options);
   }
 
+  /** The view the 3D camera matches on a seamless switch: visual centre, zoom, bearing at the screen top. */
+  export function getView(): MapView2d | null {
+    if (!map) return null;
+    const size = map.getSize();
+    const c = map.containerPointToLatLng(L.point(size.x / 2 - centerOffsetX(), size.y / 2 - centerOffsetY()));
+    return { lat: c.lat, lon: c.lng, zoom: map.getZoom(), bearingDeg: -mapRotationDeg };
+  }
+
+  /** The 3D view handed over on a seamless switch, without animation. A follow mode keeps the aircraft
+   *  as its centre and takes only the zoom; the fleet fit keeps its own view. */
+  export function showView(lat: number, lon: number, zoom: number) {
+    if (!map || miniControls) return;
+    if (viewMode === 'free') { centerOn([lat, lon], zoom, { animate: false }); return; }
+    if (viewMode === 'fleet') return;
+    map.setZoom(zoom, { animate: false });
+    if (followTarget) {
+      followCurrent = { ...followTarget };
+      applyFollowFrame();
+    }
+  }
+
   /** 3D → 2D: resume from the newest target without gliding in from a minutes-old position. */
   $effect(() => {
     if (mapViewMode !== '2d' || !followParked) return;
@@ -1968,10 +1990,12 @@
     applyFollowFrame();
   });
 
+  let mapRotationDeg = 0;
   /** Rotates the map container (`null` = north-up). The variable goes only to the panes that hold
    *  upright elements: on the container it would restyle every tile and path on each follow frame. */
   function setMapRotation(deg: number | null): void {
     if (!mapContainer) return;
+    mapRotationDeg = deg ?? 0;
     const value = `${deg ?? 0}deg`;
     mapContainer.style.transform = deg === null ? '' : `rotate(${value})`;
     const panes = mapContainer.querySelectorAll<HTMLElement>(
