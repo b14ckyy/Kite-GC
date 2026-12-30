@@ -2118,12 +2118,23 @@ source at once and merges them into <strong>one list</strong>: the same aircraft
 </tr>
 </tbody>
 </table>
-<p><strong>Online services.</strong> <strong>adsb.fi</strong> is built in; switch it on and it works. <strong>Add source</strong> adds another
-service that answers in the same format: a name, a URL template with the placeholders <code>{lat}</code>,
-<code>{lon}</code> and <code>{dist}</code> (nautical miles), and an optional API key. Online sources are fetched <strong>around the
-area you are looking at</strong>, the 2D map centre or the 3D camera focus, so panning the map moves the
-query. <strong>Web download radius</strong> and <strong>Online poll interval</strong> under <strong>Online service</strong> apply to all of
-them.</p>
+<p><strong>Online services.</strong> They come from two places, both listed under <strong>Online sources</strong>:</p>
+<ul>
+<li><strong>From the <a href="../custom-maps/#online-provider-catalog">online provider catalog</a></strong>, the list Kite
+  downloads from its documentation site. Each service is a row <strong>name · catalog</strong> with a <strong>Terms</strong> link
+  and its switch. <strong>adsb.fi</strong> is one of them and is on unless you switched it off; any other service
+  starts switched off. The rows appear once Kite has the list, so a fresh installation needs internet
+  at its first start (or a <code>providers.json</code> next to the program). A service the list marks as offline
+  stays greyed out with <strong>Offline</strong> and the list's note, one this Kite cannot read with <strong>Not supported
+  by this Kite version</strong>; neither can be switched on. Each service sets its own terms of use: see its
+  <strong>Terms</strong>.</li>
+<li><strong>Your own</strong>: <strong>Add source</strong> adds another service that answers in the same format: a name, a URL
+  template with the placeholders <code>{lat}</code>, <code>{lon}</code> and <code>{dist}</code> (nautical miles), and an optional API
+  key.</li>
+</ul>
+<p>Online sources are fetched <strong>around the area you are looking at</strong>, the 2D map centre or the 3D camera
+focus, so panning the map moves the query. <strong>Web download radius</strong> and <strong>Online poll interval</strong> under
+<strong>Online service</strong> apply to all of them.</p>
 <p><strong>Local receiver.</strong> <strong>Add receiver</strong> under <strong>Local sources</strong>, then choose how it is connected: see
 <a href="#connecting-a-local-device">Connecting a local device</a>. MAVLink v1 and v2 are both accepted; Kite
 detects the version itself.</p>
@@ -2138,7 +2149,7 @@ service</strong>, <strong>Online sources</strong> and <strong>Local sources</str
 <li><strong>Every source has its own switch</strong>, so you can mute one without deleting it.</li>
 <li><strong>To edit a source, switch it off.</strong> An enabled row is one line (name · count · switch); a disabled
   row shows its fields (URL and API key, or the connection) and a delete button. New rows start
-  disabled, so you can fill them in first.</li>
+  disabled, so you can fill them in first. Catalog services have the switch only.</li>
 <li><strong>The badge</strong> next to the switch is the live contact count of that source (green), or a red ✕ when
   it failed.</li>
 <li><strong>A failing source is retried less and less often</strong>, down to once a minute, and returns to your poll
@@ -2150,6 +2161,14 @@ service</strong>, <strong>Online sources</strong> and <strong>Local sources</str
 <p class="admonition-title">Online ADS-B needs internet</p>
 <p>In the field without a connection, a <strong>local receiver</strong> or the <strong>UAV source</strong> keep working.</p>
 </div>
+<p><strong>No ADS-B source active.</strong> While ADS-B is on but none of its sources is switched on, the ADS-B group
+of the <a href="#the-tracked-vehicle-list">tracked-vehicle list</a> shows this line instead of <strong>No contacts.</strong>
+Two buttons lead to the sources:</p>
+<ul>
+<li><strong>Show sources</strong> — while the panel is folded down to the list: opens it again on the ADS-B tab.</li>
+<li><strong>Open settings</strong> — while Kite has no catalog services at all: opens Settings → Map, where
+  <strong><a href="../custom-maps/#fetching-the-list">the catalog download</a></strong> is switched on.</li>
+</ul>
 <h2 id="formationflight">FormationFlight<a class="headerlink" href="#formationflight" title="Permanent link">¶</a></h2>
 <p><strong>FormationFlight</strong> (the open-source ESP32 mesh radar, formerly INAV-Radar) lets a group of pilots see
 each other. Each aircraft carries an ESP32 module that broadcasts its position over its radio and
@@ -2358,6 +2377,12 @@ everything else is set in the Radar panel.</p>
 <td>ADS-B tab</td>
 <td>on / off</td>
 <td>off</td>
+</tr>
+<tr>
+<td>Catalog services (one switch each)</td>
+<td>ADS-B tab → Online sources</td>
+<td>on / off</td>
+<td>adsb.fi on, every other off</td>
 </tr>
 <tr>
 <td><strong>Stage 1 — Caution</strong>, <strong>Stage 2 — Collision warning</strong>, <strong>Alert sound</strong>, <strong>Alert voice</strong></td>

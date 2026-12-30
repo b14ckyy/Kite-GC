@@ -2062,7 +2062,7 @@ app contacts while you use it.</p>
 <li><strong>Your data stays on your device.</strong> Settings, flight logs, missions, vehicle and battery records are
   stored locally and leave the device only when you export or share them.</li>
 <li><strong>Some features talk to third-party services directly from your device</strong> (map tiles, terrain,
-  weather, ADS-B traffic, airspace data, the update check). Those services see the technical details of
+  weather, ADS-B traffic, airspace data, the update check, the provider list). Those services see the technical details of
   such requests. The list below says exactly which ones and when.</li>
 </ul>
 <h2 id="who-provides-kite">Who provides Kite<a class="headerlink" href="#who-provides-kite" title="Permanent link">¶</a></h2>
@@ -2087,7 +2087,12 @@ service by the app.</p>
 <tbody>
 <tr>
 <td><strong>Settings</strong></td>
-<td>Units, layout, connection settings, map providers, API keys you entered (Cesium ion, OpenAIP, and any key inside the URL of a custom online provider), interface options</td>
+<td>Units, layout, connection settings, map providers, API keys you entered (Cesium ion, OpenAIP, maps of the online provider catalog, and any key inside the URL of a custom online provider), interface options</td>
+<td>App data folder of the OS</td>
+</tr>
+<tr>
+<td><strong>Provider list</strong></td>
+<td>The last downloaded copy of the online provider catalog (<code>provider-catalog-v1.json</code>): map and ADS-B services, nothing about you</td>
 <td>App data folder of the OS</td>
 </tr>
 <tr>
@@ -2194,6 +2199,12 @@ Each provider handles the request under its own privacy policy, which we link be
 <td>Settings → Updates → <em>Check for updates: Disabled</em> (a copy from Google Play: the switch off)</td>
 </tr>
 <tr>
+<td><strong>At app start, at most once a day</strong> (when the saved copy is missing or a day old), and when you press <em>Refresh</em></td>
+<td>Kite's documentation site on GitHub Pages, <code>b14ckyy.github.io</code> (<a href="https://docs.github.com/site-policy/privacy-policies">GitHub privacy statement</a>)</td>
+<td>A request for one file, the <a href="../guides/custom-maps/#online-provider-catalog">provider list</a> (<code>catalog/v1/providers.json</code>). No data about you, your installation or your settings. On by default. Nothing is requested while a <code>providers.json</code> lies next to the program (desktop)</td>
+<td>Settings → Map → Online provider catalog → <em>Fetch the provider list online</em> (the last downloaded copy stays in use)</td>
+</tr>
+<tr>
 <td><strong>When a flight is recorded</strong> (the aircraft arms with a valid GPS fix)</td>
 <td>Open-Meteo (<a href="https://open-meteo.com/en/terms">privacy</a>) and OpenStreetMap Nominatim (<a href="https://osmfoundation.org/wiki/Privacy_Policy">privacy</a>)</td>
 <td>The take-off coordinates — to Open-Meteo rounded to two decimals (about 1 km) — to store the weather and the place name in the logbook entry</td>
@@ -2201,8 +2212,8 @@ Each provider handles the request under its own privacy policy, which we link be
 </tr>
 <tr>
 <td><strong>While the map is shown</strong></td>
-<td>The map tile provider you selected: OpenStreetMap (<a href="https://osmfoundation.org/wiki/Privacy_Policy">privacy</a>), OpenTopoMap, Esri ArcGIS (<a href="https://www.esri.com/en-us/privacy/overview">privacy</a>); Kite 1.0.1 and earlier also CARTO (<a href="https://carto.com/privacy">privacy</a>) for the dark map — or, with a <a href="../guides/custom-maps/#custom-online-providers">custom online provider</a> selected, the service you added, under its own policy</td>
-<td>The map tiles for the area on screen, i.e. which region you are looking at; for a custom online provider also the API key you put into its URL</td>
+<td>The map tile provider you selected: OpenStreetMap (<a href="https://osmfoundation.org/wiki/Privacy_Policy">privacy</a>), Esri ArcGIS (<a href="https://www.esri.com/en-us/privacy/overview">privacy</a>); Kite 1.0.1 and earlier also CARTO (<a href="https://carto.com/privacy">privacy</a>) for the dark map — or, with a map of the <a href="../guides/custom-maps/#online-provider-catalog">online provider catalog</a> selected (OpenTopoMap, for example), that service, under its own policy (its <em>Terms</em> link in Settings → Map → Online provider catalog); with a <a href="../guides/custom-maps/#custom-online-providers">custom online provider</a> selected, the service you added, under its own policy</td>
+<td>The map tiles for the area on screen, i.e. which region you are looking at; for a catalog map with a key, also that key; for a custom online provider also the API key you put into its URL</td>
 <td>Use the map without internet — Kite then shows only what the system's web cache still holds</td>
 </tr>
 <tr>
@@ -2252,7 +2263,7 @@ Each provider handles the request under its own privacy policy, which we link be
 </tr>
 <tr>
 <td><strong>Radar / ADS-B traffic</strong></td>
-<td>adsb.fi, and any online service you add yourself (community ADS-B aggregators; each publishes its own terms)</td>
+<td>The online services you switched on: those of the <a href="../guides/custom-maps/#online-provider-catalog">online provider catalog</a> (adsb.fi, on by default) and any you add yourself (community ADS-B aggregators; each publishes its own terms)</td>
 <td>The query centre (the map viewport or your aircraft's position) and a search radius, polled while the radar is on</td>
 </tr>
 <tr>

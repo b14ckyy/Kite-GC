@@ -1303,6 +1303,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#online-provider-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Online provider catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#cache" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2113,6 +2124,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#online-provider-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Online provider catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#cache" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2252,7 +2274,7 @@ clicked into ignores the wheel, so scrolling the panel never changes a value by 
 <tbody>
 <tr>
 <td><strong>Map Provider</strong></td>
-<td>The map imagery source — used by <strong>both the 2D map and the 3D globe</strong>. After the built-in maps the list shows your custom online providers under <strong>Custom online maps</strong>; on the desktop it ends with your offline maps under <strong>Custom offline maps</strong>, each marked <strong>▦</strong>. Both are set up under <strong><a href="#providers">Providers</a></strong> (Map tab). See <strong><a href="../../guides/custom-maps/">Your own maps</a></strong>.</td>
+<td>The map imagery source — used by <strong>both the 2D map and the 3D globe</strong>. After the built-in maps (OpenStreetMap and four ESRI maps) the list shows your custom online providers under <strong>Custom online maps</strong>, then the maps of the downloaded provider list under <strong>Online catalog</strong> (one that cannot be used yet is greyed out, with its state in brackets); on the desktop it ends with your offline maps under <strong>Custom offline maps</strong>, each marked <strong>▦</strong>. Your own maps are set up under <strong><a href="#providers">Providers</a></strong>, the catalog under <strong><a href="#online-provider-catalog">Online provider catalog</a></strong> (Map tab). See <strong><a href="../../guides/custom-maps/">Your own maps</a></strong>.</td>
 <td>ESRI Hybrid</td>
 </tr>
 <tr>
@@ -2537,6 +2559,32 @@ App Store tell you about new versions themselves, and GitHub releases have no iO
 </tr>
 </tbody>
 </table>
+<h3 id="online-provider-catalog">Online provider catalog<a class="headerlink" href="#online-provider-catalog" title="Permanent link">¶</a></h3>
+<p>A list of additional map and ADS-B services that Kite downloads from its documentation site. See
+<strong><a href="../../guides/custom-maps/#online-provider-catalog">Online provider catalog</a></strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What it does</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Fetch the provider list online</strong></td>
+<td>Download the list at app start, at most once a day. Off stops the download; the services of the last copy stay available. Below it: where the list came from and its date, and <strong>Refresh</strong> (download it now; greyed out while the switch is off or a <code>providers.json</code> lies next to the program).</td>
+<td>On</td>
+</tr>
+<tr>
+<td>One row per map</td>
+<td>Name, region, <strong>Terms</strong> link and state (<strong>Available</strong>, <strong>Key needed</strong>, <strong>Offline</strong>, <strong>Not usable</strong>). A map that needs a key or has optional layers gets a gear button (<strong>Key and layers</strong>) with an <strong>API key</strong> field and a switch per layer.</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>The ADS-B services of the list are switched in the Radar panel, see
+<strong><a href="../../guides/radar-and-adsb/#ads-b">Radar &amp; ADS-B</a></strong>.</p>
 <h3 id="cache">Cache<a class="headerlink" href="#cache" title="Permanent link">¶</a></h3>
 <table>
 <thead>
