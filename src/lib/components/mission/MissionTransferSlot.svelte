@@ -83,7 +83,9 @@
       <div class="mission-stats" class:covered={!!$missionTransfer || !!status}>
         <span class="stat" title={$t('mission.statDistance')}>⤢ {fmtDist(stats.legDistanceM)}</span>
         {#if stats.hasInfiniteJump}<span class="stat" title={$t('mission.infiniteRepeatTip')}>↻∞</span>{/if}
-        <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
+        {#if stats.climbM !== null && stats.descentM !== null}
+          <span class="stat" title={$t('mission.statClimbDescent')}>↑{fmtAltDelta(stats.climbM)} ↓{fmtAltDelta(stats.descentM)}</span>
+        {/if}
         {#if estTimeText}
           <span class="stat" title={$t('mission.statTime')}>⏱ {estTimeText}</span>
         {/if}

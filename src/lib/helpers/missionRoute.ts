@@ -17,11 +17,31 @@ export function haversineM(aLat: number, aLon: number, bLat: number, bLon: numbe
   return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Altitude reference of a waypoint: home-relative, MSL, or above the terrain under it. */
+export type AltRef = 'rel' | 'amsl' | 'trn';
+
+/** Altitude differences are only meaningful when every point shares one REL or AMSL reference; a
+ *  terrain-relative point differs from its neighbour by the ground under both. */
+export function altDeltasKnown(refs: Iterable<AltRef>): boolean {
+  return sameAltRef(refs, true);
+}
+
+/** Every point in one reference: a lowest-to-highest range means something only then. */
+export function sameAltRef(refs: Iterable<AltRef>, noTerrain = false): boolean {
+  let first: AltRef | null = null;
+  for (const r of refs) {
+    if (first !== null && ((noTerrain && r === 'trn') || r !== first)) return false;
+    first = r;
+  }
+  return true;
+}
+
 /** One flight-path node, already resolved by the per-stack adapter. */
 export interface RoutePoint {
   lat: number; // degrees
   lon: number; // degrees
-  altM: number; // metres (reference-agnostic — used only for climb/descent deltas)
+  altM: number; // metres in `altRef`, as the waypoint stores it
+  altRef: AltRef;
   /** Cruise speed (m/s) in effect for the leg ENDING at this point, or null when unknown. */
   legSpeedMs: number | null;
 }
@@ -96,17 +116,14 @@ export interface RouteStats {
   /** Number of flight-path nodes. */
   geoCount: number;
   legDistanceM: number;
-  climbM: number;
-  descentM: number;
+  /** null when the points do not share one REL or AMSL reference (see `altDeltasKnown`). */
+  climbM: number | null;
+  descentM: number | null;
   /** Total flight time (s), or null when any travel leg's speed is unknown (we don't guess). */
   timeS: number | null;
 }
 
-/**
- * Distance / climb / descent / time over an ordered list of flight-path nodes. `extraHoldS` is added
- * to the time (e.g. INAV timed PosHolds) — but only when the travel time itself is known, since a total
- * is meaningless without it.
- */
+/** `extraHoldS` (e.g. INAV timed PosHolds) is added only when the travel time itself is known. */
 export function computeRouteStats(points: RoutePoint[], extraHoldS = 0): RouteStats {
   let legDistanceM = 0;
   let climbM = 0;
@@ -128,11 +145,12 @@ export function computeRouteStats(points: RoutePoint[], extraHoldS = 0): RouteSt
     prev = p;
   }
 
+  const altKnown = altDeltasKnown(points.map((p) => p.altRef));
   return {
     geoCount: points.length,
     legDistanceM,
-    climbM,
-    descentM,
+    climbM: altKnown ? climbM : null,
+    descentM: altKnown ? descentM : null,
     timeS: points.length > 1 && timeKnown ? timeS + extraHoldS : null,
   };
 }
@@ -154,7 +172,7 @@ export interface MissionMetadata {
 
 /** A located item in degrees and metres; `null` in the list breaks the path (no leg across it). `outOfBox`:
  *  measured, but not part of the bounding box. */
-export type MetadataPoint = { lat: number; lon: number; altM: number; outOfBox?: boolean } | null;
+export type MetadataPoint = { lat: number; lon: number; altM: number; altRef: AltRef; outOfBox?: boolean } | null;
 
 /** Straight legs between consecutive located items, jumps not followed. All null without a located item. */
 export function computeRouteMetadata(wpCount: number, path: MetadataPoint[]): MissionMetadata {
@@ -162,6 +180,7 @@ export function computeRouteMetadata(wpCount: number, path: MetadataPoint[]): Mi
   let located = 0;
   let boxed = 0;
   let dist = 0;
+  const refs: AltRef[] = [];
   let prev: MetadataPoint = null;
   let maxA = -Infinity;
   let minA = Infinity;
@@ -172,6 +191,7 @@ export function computeRouteMetadata(wpCount: number, path: MetadataPoint[]): Mi
   for (const p of path) {
     if (p) {
       located++;
+      refs.push(p.altRef);
       if (prev) dist += haversineM(prev.lat, prev.lon, p.lat, p.lon);
       maxA = Math.max(maxA, p.altM);
       minA = Math.min(minA, p.altM);
@@ -194,7 +214,12 @@ export function computeRouteMetadata(wpCount: number, path: MetadataPoint[]): Mi
     bndbox.maxLat = maxLat;
     bndbox.maxLon = maxLon;
   }
-  return { wpCount, totalDistanceM: located > 1 ? dist : 0, altDiffM: maxA - minA, maxAltM: maxA, minAltM: minA, bndbox };
+  // A difference needs one REL or AMSL reference, the range one reference of any kind.
+  const oneRef = sameAltRef(refs);
+  return {
+    wpCount, totalDistanceM: located > 1 ? dist : 0, altDiffM: altDeltasKnown(refs) ? maxA - minA : null,
+    maxAltM: oneRef ? maxA : null, minAltM: oneRef ? minA : null, bndbox,
+  };
 }
 
 /** The metadata columns of a library row. */

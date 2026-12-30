@@ -3797,12 +3797,14 @@
         "ardupilot/neither": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -3811,18 +3813,21 @@
         "ardupilot/planned": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -3831,18 +3836,21 @@
         "ardupilot/standIn": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -3851,18 +3859,21 @@
         "px4": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -3871,18 +3882,21 @@
         "px4/copter": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -3891,18 +3905,21 @@
         "px4/plane": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -3911,12 +3928,14 @@
         "px4/plane, no start": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -4588,12 +4607,14 @@
         "ardupilot/neither": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -4602,24 +4623,28 @@
         "ardupilot/planned": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 45,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -4628,24 +4653,28 @@
         "ardupilot/standIn": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 45,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -4654,24 +4683,28 @@
         "px4": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 45,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -4680,24 +4713,28 @@
         "px4/copter": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 45,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -4706,24 +4743,28 @@
         "px4/plane": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 45,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -4732,18 +4773,21 @@
         "px4/plane, no start": [
           {
             "altM": 45,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -5372,18 +5416,21 @@
         "ardupilot/neither": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -5392,18 +5439,21 @@
         "ardupilot/planned": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -5412,18 +5462,21 @@
         "ardupilot/standIn": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -5432,18 +5485,21 @@
         "px4": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
@@ -5452,18 +5508,21 @@
         "px4/copter": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
@@ -5472,18 +5531,21 @@
         "px4/plane": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
@@ -5492,18 +5554,21 @@
         "px4/plane, no start": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
@@ -6347,36 +6412,42 @@
         "ardupilot/neither": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 25,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -6385,36 +6456,42 @@
         "ardupilot/planned": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 25,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -6423,36 +6500,42 @@
         "ardupilot/standIn": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 25,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -6461,36 +6544,42 @@
         "px4": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 25,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -6499,36 +6588,42 @@
         "px4/copter": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 25,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -6537,36 +6632,42 @@
         "px4/plane": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 25,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -6575,30 +6676,35 @@
         "px4/plane, no start": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 25,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -7352,6 +7458,7 @@
         "ardupilot/neither": [
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -7360,24 +7467,28 @@
         "ardupilot/planned": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -7386,24 +7497,28 @@
         "ardupilot/standIn": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -7412,24 +7527,28 @@
         "px4": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -7438,24 +7557,28 @@
         "px4/copter": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -7464,24 +7587,28 @@
         "px4/plane": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -7490,18 +7617,21 @@
         "px4/plane, no start": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -8118,12 +8248,14 @@
         "ardupilot/neither": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -8132,12 +8264,14 @@
         "ardupilot/planned": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -8146,12 +8280,14 @@
         "ardupilot/standIn": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -8160,18 +8296,21 @@
         "px4": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -8180,18 +8319,21 @@
         "px4/copter": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -8200,18 +8342,21 @@
         "px4/plane": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -8220,18 +8365,21 @@
         "px4/plane, no start": [
           {
             "altM": 40,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -8956,18 +9104,21 @@
         "ardupilot/neither": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -8976,24 +9127,28 @@
         "ardupilot/planned": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -9002,24 +9157,28 @@
         "ardupilot/standIn": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
@@ -9028,24 +9187,28 @@
         "px4": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
@@ -9054,24 +9217,28 @@
         "px4/copter": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
@@ -9080,24 +9247,28 @@
         "px4/plane": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
@@ -9106,18 +9277,21 @@
         "px4/plane, no start": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 0,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
@@ -9854,24 +10028,28 @@
         "ardupilot/neither": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -9880,24 +10058,28 @@
         "ardupilot/planned": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -9906,24 +10088,28 @@
         "ardupilot/standIn": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36338,
             "lon": 149.16518
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -9932,24 +10118,28 @@
         "px4": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -9958,24 +10148,28 @@
         "px4/copter": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -9984,24 +10178,28 @@
         "px4/plane": [
           {
             "altM": 30,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.36345,
             "lon": 149.16505
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -10010,18 +10208,21 @@
         "px4/plane, no start": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3612,
             "lon": 149.166
           },
           {
             "altM": 20,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -10752,24 +10953,28 @@
         "ardupilot/neither": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 65,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -10778,24 +10983,28 @@
         "ardupilot/planned": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 65,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -10804,24 +11013,28 @@
         "ardupilot/standIn": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 65,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -10830,24 +11043,28 @@
         "px4": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 65,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -10856,24 +11073,28 @@
         "px4/copter": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 65,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -10882,24 +11103,28 @@
         "px4/plane": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 65,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -10908,24 +11133,28 @@
         "px4/plane, no start": [
           {
             "altM": 60,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3625,
             "lon": 149.1645
           },
           {
             "altM": 65,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "inFit": false,
             "lat": 0,
             "lon": 0
           },
           {
             "altM": 80,
+            "altRef": "rel",
             "inFit": true,
             "lat": -35.3618,
             "lon": 149.1652
@@ -18259,48 +18488,56 @@
         "points": [
           {
             "altM": 50,
+            "altRef": "rel",
             "lat": 47,
             "legSpeedMs": 10,
             "lon": 8
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "lat": 47.001,
             "legSpeedMs": 10,
             "lon": 8
           },
           {
             "altM": 55,
+            "altRef": "rel",
             "lat": 47.001,
             "legSpeedMs": 12,
             "lon": 8.002
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "lat": 47.001,
             "legSpeedMs": 10,
             "lon": 8
           },
           {
             "altM": 55,
+            "altRef": "rel",
             "lat": 47.001,
             "legSpeedMs": 12,
             "lon": 8.002
           },
           {
             "altM": 60,
+            "altRef": "rel",
             "lat": 47.001,
             "legSpeedMs": 10,
             "lon": 8
           },
           {
             "altM": 55,
+            "altRef": "rel",
             "lat": 47.001,
             "legSpeedMs": 12,
             "lon": 8.002
           },
           {
             "altM": 40,
+            "altRef": "rel",
             "lat": 47,
             "legSpeedMs": 12,
             "lon": 8.002
@@ -18329,18 +18566,21 @@
         "points": [
           {
             "altM": 50,
+            "altRef": "rel",
             "lat": 47,
             "legSpeedMs": null,
             "lon": 8
           },
           {
             "altM": 70,
+            "altRef": "rel",
             "lat": 47.002,
             "legSpeedMs": 8,
             "lon": 8.001
           },
           {
             "altM": 30,
+            "altRef": "rel",
             "lat": 47.001,
             "legSpeedMs": 8,
             "lon": 8.003
@@ -18369,12 +18609,14 @@
         "points": [
           {
             "altM": 50,
+            "altRef": "rel",
             "lat": 47,
             "legSpeedMs": 10,
             "lon": 8
           },
           {
             "altM": 50,
+            "altRef": "rel",
             "lat": 47.0005,
             "legSpeedMs": 10,
             "lon": 8.0005
@@ -18395,18 +18637,21 @@
       "points": [
         {
           "altM": 50,
+          "altRef": "rel",
           "lat": 47,
           "legSpeedMs": 10,
           "lon": 8
         },
         {
           "altM": 60,
+          "altRef": "rel",
           "lat": 47.001,
           "legSpeedMs": 10,
           "lon": 8
         },
         {
           "altM": 55,
+          "altRef": "rel",
           "lat": 47.001,
           "legSpeedMs": 12,
           "lon": 8.002
@@ -44996,21 +45241,21 @@
       }
     ],
     "computeMissionMetadata": {
-      "altDiffM": 620.25,
+      "altDiffM": null,
       "bndbox": {
         "maxLat": 47.034,
         "maxLon": 7.998,
         "minLat": 47.03,
         "minLon": 7.99
       },
-      "maxAltM": 660.5,
-      "minAltM": 40.25,
+      "maxAltM": null,
+      "minAltM": null,
       "totalDistanceM": 1543.3708598,
       "wpCount": 6
     },
     "computeMissionStats": {
-      "climbM": 1200.25,
-      "descentM": 620.25,
+      "climbM": null,
+      "descentM": null,
       "estTimeS": 164.33708598,
       "geoCount": 6,
       "hasInfiniteJump": false,
@@ -45121,8 +45366,8 @@
           ]
         ],
         "computeMissionStats": {
-          "climbM": 1200.25,
-          "descentM": 620.25,
+          "climbM": null,
+          "descentM": null,
           "estTimeS": 164.33708598,
           "geoCount": 6,
           "hasInfiniteJump": false,
@@ -48051,7 +48296,7 @@
       ]
     },
     "buildArduMissionInput": {
-      "alt_diff_m": 610,
+      "alt_diff_m": null,
       "bndbox_max_lat": -35.359,
       "bndbox_max_lon": 149.1705,
       "bndbox_min_lat": -35.362,
@@ -48060,8 +48305,8 @@
       "format": "ardupilot",
       "home_lat": null,
       "home_lon": null,
-      "max_alt_m": 650,
-      "min_alt_m": 40,
+      "max_alt_m": null,
+      "min_alt_m": null,
       "name": "kite-old.waypoints",
       "notes": null,
       "source_xml": null,
@@ -48071,35 +48316,35 @@
       "wp_count": 5
     },
     "computeArduMissionMetadata": {
-      "altDiffM": 610,
+      "altDiffM": null,
       "bndbox": {
         "maxLat": -35.359,
         "maxLon": 149.1705,
         "minLat": -35.362,
         "minLon": 149.164
       },
-      "maxAltM": 650,
-      "minAltM": 40,
+      "maxAltM": null,
+      "minAltM": null,
       "totalDistanceM": 890.347481157,
       "wpCount": 5
     },
     "computeArduMissionMetadataPlanned": {
-      "altDiffM": 610,
+      "altDiffM": null,
       "bndbox": {
         "maxLat": -35.359,
         "maxLon": 149.1705,
         "minLat": -35.362,
         "minLon": 149.164
       },
-      "maxAltM": 650,
-      "minAltM": 40,
+      "maxAltM": null,
+      "minAltM": null,
       "totalDistanceM": 890.347481157,
       "wpCount": 5
     },
     "computeArduMissionStats": {
       "none/neither": {
-        "climbM": 0,
-        "descentM": 610,
+        "climbM": null,
+        "descentM": null,
         "estTimeS": null,
         "geoCount": 4,
         "hasInfiniteJump": false,
@@ -48107,8 +48352,8 @@
         "legDistanceM": 890.347481157
       },
       "none/planned": {
-        "climbM": 0,
-        "descentM": 610,
+        "climbM": null,
+        "descentM": null,
         "estTimeS": null,
         "geoCount": 4,
         "hasInfiniteJump": false,
@@ -48116,8 +48361,8 @@
         "legDistanceM": 890.347481157
       },
       "plain": {
-        "climbM": 0,
-        "descentM": 610,
+        "climbM": null,
+        "descentM": null,
         "estTimeS": null,
         "geoCount": 4,
         "hasInfiniteJump": false,
@@ -48125,8 +48370,8 @@
         "legDistanceM": 890.347481157
       },
       "standIn/neither": {
-        "climbM": 0,
-        "descentM": 610,
+        "climbM": null,
+        "descentM": null,
         "estTimeS": null,
         "geoCount": 4,
         "hasInfiniteJump": false,

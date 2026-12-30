@@ -6,12 +6,12 @@
 
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { hashWaypoints, toDeg, altToM, fliesOverHome, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
+import { hashWaypoints, toDeg, altToM, fliesOverHome, WpAction, WP_FLAG_LAST, ALT_MODE_AMSL, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import { missionDbFindByHash, missionDbList, missionDbMerge, missionDbSetHash } from '$lib/stores/flightlog';
 import {
   computeRouteMetadata, computeRouteStats, metadataColumns, simulateRoute,
-  type MetadataPoint, type MissionMetadata, type RouteCommand,
+  type AltRef, type MetadataPoint, type MissionMetadata, type RouteCommand,
 } from '$lib/helpers/missionRoute';
 import { arduMissionKey, arduPlannerKey, px4BareKey } from '$lib/helpers/arduStoredForm';
 import { isFlightPathWp } from '$lib/helpers/missionGeometry';
@@ -35,6 +35,14 @@ export function autoMissionName(): string {
 }
 
 const hasAgl = (wps: Waypoint[]) => wps.some((w) => (w.alt_mode ?? 0) === ALT_MODE_AGL);
+
+/** An AGL fly-by-home is flown as REL (backend `agl_over_home`). */
+function inavAltRef(w: Waypoint): AltRef {
+  const mode = w.alt_mode ?? ((w.p3 & 1) ? ALT_MODE_AMSL : 0);
+  if (mode === ALT_MODE_AMSL) return 'amsl';
+  if (mode === ALT_MODE_AGL) return fliesOverHome(w) ? 'rel' : 'trn';
+  return 'rel';
+}
 
 /** SHA-256 over the FC form (AGL resolved). Without terrain the AGL form is hashed; `rehashLibraryMissions`
  *  fixes it later. */
@@ -137,7 +145,7 @@ export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
   const path: MetadataPoint[] = [];
   for (const w of wps) {
     if (isFlightPathWp(w.action) && !(w.lat === 0 && w.lon === 0)) {
-      path.push({ lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude) });
+      path.push({ lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude), altRef: inavAltRef(w) });
     }
     // A mission set: no leg from the end of one mission to the start of the next.
     if (w.flag === WP_FLAG_LAST) path.push(null);
@@ -146,14 +154,13 @@ export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
 }
 
 export interface MissionStats {
-  /** Number of flown waypoints (a POI is not one) in the active mission part (up to the first Land/RTH). */
+  /** Flown route nodes of the active part (up to the first Land/RTH), jump repeats included; a POI is not one. */
   geoCount: number;
   /** Sum of straight-line leg distances between them (launch→WP1 not included). */
   legDistanceM: number;
-  /** Sum of positive altitude changes across the legs. */
-  climbM: number;
-  /** Sum of altitude losses across the legs (positive number). */
-  descentM: number;
+  /** Positive totals; null when the waypoints' altitude references do not allow a difference. */
+  climbM: number | null;
+  descentM: number | null;
   /** Flight time in seconds, or null when not every leg has an explicitly-set WP speed (we don't
    *  guess a cruise speed). With <2 geo-WPs it's also null. */
   estTimeS: number | null;
@@ -181,7 +188,7 @@ export function inavRouteCommands(wps: Waypoint[]): { active: Waypoint[]; cmds: 
     }
     if (isFlightPathWp(w.action) && !(w.lat === 0 && w.lon === 0)) {
       return {
-        point: { lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude), legSpeedMs: curSpeedMs },
+        point: { lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude), altRef: inavAltRef(w), legSpeedMs: curSpeedMs },
         jump: null,
       };
     }

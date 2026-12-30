@@ -18,7 +18,7 @@ import { computeRouteMetadata, computeRouteStats, metadataColumns, simulateRoute
 import { CMD } from '$lib/helpers/arduCommandCatalog';
 import { arduLibraryPosContext, arduRoutePath, arduRoutePos, type ArduPosContext, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { arduMissionKey } from './arduStoredForm';
-import { hasArduAgl } from './arduAltRef';
+import { arduRouteRef, hasArduAgl } from './arduAltRef';
 import { resolveArduAgl } from './arduAglResolve';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
 
@@ -52,18 +52,15 @@ export type ArduMissionMetadata = MissionMetadata;
 
 /** The route the stats measure (`arduRoutePath`); `ctx` from `arduLibraryPosContext`. */
 export function computeArduMissionMetadata(wps: ArduWaypoint[], ctx: ArduPosContext): ArduMissionMetadata {
-  return computeRouteMetadata(wps.length, arduRoutePath(wps, ctx).map((p) => ({ lat: p.lat, lon: p.lon, altM: p.altM, outOfBox: !p.inFit })));
+  return computeRouteMetadata(wps.length, arduRoutePath(wps, ctx).map((p) => ({ lat: p.lat, lon: p.lon, altM: p.altM, altRef: p.altRef, outOfBox: !p.inFit })));
 }
 
 /** One command per item, points by `arduRoutePos`. */
 export function arduRouteCommands(wps: ArduWaypoint[], ctx: ArduPosContext): { cmds: RouteCommand[]; hasUnlimitedHold: boolean } {
-  // JUMP_TAG id → its item index, so a DO_JUMP_TAG can resolve to a redirect target.
   const tagIndex = new Map<number, number>();
   wps.forEach((w, i) => { if (w.command === CMD.JUMP_TAG) tagIndex.set(Math.round(w.param1), i); });
 
-  // Geo nodes carry the forward cruise speed (DO_CHANGE_SPEED air/groundspeed). DO_JUMP (param1 = target seq,
-  // 1-based) and DO_JUMP_TAG (param1 = tag id) become redirects (param2 = num_times, -1 = infinite), which
-  // simulateRoute expands into the flown path.
+  // DO_JUMP param1 = target seq (1-based), DO_JUMP_TAG param1 = tag id; param2 = repeats (-1 = infinite).
   let curSpeedMs: number | null = null;
   let hasUnlimitedHold = false;
   const cmds: RouteCommand[] = wps.map((w, i) => {
@@ -80,7 +77,7 @@ export function arduRouteCommands(wps: ArduWaypoint[], ctx: ArduPosContext): { c
       return { point: null, jump: { targetIndex: tagIndex.get(Math.round(w.param1)) ?? -1, repeats: Math.round(w.param2) } };
     }
     const p = arduRoutePos(wps, i, ctx);
-    return { point: p ? { lat: p.lat, lon: p.lon, altM: w.alt, legSpeedMs: curSpeedMs } : null, jump: null };
+    return { point: p ? { lat: p.lat, lon: p.lon, altM: w.alt, altRef: arduRouteRef(w), legSpeedMs: curSpeedMs } : null, jump: null };
   });
   return { cmds, hasUnlimitedHold };
 }

@@ -45,8 +45,8 @@ Waypoint, PosHold or Land, and altitude).
 
 In the list, main waypoints get a numbered badge and modifiers are indented under the point they
 follow; a *Jump* shows as **↺N**. The numbers on the map match the list. The summary under the list
-shows total distance and climb / descent, and a flight time only when your waypoints set a cruise speed
-(it is not guessed).
+shows the total distance, climb / descent when all waypoints share one altitude reference (REL or AMSL),
+and a flight time only when your waypoints set a cruise speed (it is not guessed).
 
 Numbering differs per stack; each counts the way its flight controller does:
 

@@ -756,7 +756,7 @@ async function inavBasics(): Promise<Section> {
 
 function routeStats(): Section {
   const pt = (lat: number, lon: number, altM: number, legSpeedMs: number | null): RouteCommand =>
-    ({ point: { lat, lon, altM, legSpeedMs }, jump: null });
+    ({ point: { lat, lon, altM, altRef: 'rel', legSpeedMs }, jump: null });
   const jump = (targetIndex: number, repeats: number): RouteCommand => ({ point: null, jump: { targetIndex, repeats } });
   const none: RouteCommand = { point: null, jump: null };
   const lists: Record<string, RouteCommand[]> = {
@@ -894,7 +894,7 @@ function turnPreviewCases(): Section {
   }
 
   const none: RouteCommand = { point: null, jump: null };
-  const pt = (lat: number): RouteCommand => ({ point: { lat, lon: 8, altM: 0, legSpeedMs: null }, jump: null });
+  const pt = (lat: number): RouteCommand => ({ point: { lat, lon: 8, altM: 0, altRef: 'rel', legSpeedMs: null }, jump: null });
   const trace = traceRoute([pt(47), pt(47.001), { point: null, jump: null, breaksPath: true }, none, pt(47.002), { point: null, jump: { targetIndex: 0, repeats: 1 } }]);
 
   // Heights of the 3D drawing: the start on the inbound leg, the end on the outbound leg, linear along the line.
