@@ -739,7 +739,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **3D map: the first switch to 3D no longer waits on the tile cache.** With a well-filled map cache
       the screen stayed black for a second or more before anything appeared. [#523]
     - **Missions: no invented climb across altitude references.** Climb, descent and the altitude difference of
-      newly saved library missions are left out when the waypoints mix relative, sea-level or terrain heights. [#PRNUM]
+      newly saved library missions are left out when the waypoints mix relative, sea-level or terrain heights, and so is
+      the library's altitude range. An INAV *Set POI* no longer counts as a flown point in distance and climb. [#PRNUM]
     - **PX4: no more waypoints in the terrain frame.** PX4 does not take them and refused the whole upload.
       The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
       patterns do not offer "Ground". [#491]
