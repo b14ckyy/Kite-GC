@@ -738,6 +738,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     - **3D map: the first switch to 3D no longer waits on the tile cache.** With a well-filled map cache
       the screen stayed black for a second or more before anything appeared. [#523]
+    - **Missions: no more invented climb in mixed altitude references** — climb, descent and the library's altitude difference added up
+      raw waypoint numbers across relative, sea-level and terrain heights. They are now left out when the waypoints share no reference. [#PRNUM]
     - **PX4: no more waypoints in the terrain frame.** PX4 does not take them and refused the whole upload.
       The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
       patterns do not offer "Ground". [#491]
@@ -1434,3 +1436,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#513]: https://github.com/b14ckyy/Kite-GC/pull/513
 [#517]: https://github.com/b14ckyy/Kite-GC/pull/517
 [#523]: https://github.com/b14ckyy/Kite-GC/pull/523
+[#PRNUM]: https://github.com/b14ckyy/Kite-GC/pull/PRNUM
