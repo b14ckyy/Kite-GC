@@ -4268,9 +4268,9 @@
     return {
       uri,
       customShader: modelKeyLightShader,
-      minimumPixelSize: 146, // doubled for the slimmer low-poly set — reads at a distance again
+      minimumPixelSize: 131, // large for the slim low-poly set: it has to read at a distance
       maximumScale: 4000,
-      scale: 5.2,
+      scale: 4.7,
       color: tint,
       // No mode tint on the model (it muddies the nav lights and the body); the trail and the mode chip carry
       // the flight-mode colour.
