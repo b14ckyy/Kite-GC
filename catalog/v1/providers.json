@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "updated": "2026-12-30",
+  "maps": [
+    {
+      "id": "opentopomap",
+      "name": "OpenTopoMap",
+      "url": "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+      "attribution": "Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)",
+      "terms": "https://opentopomap.org/about",
+      "region": "World",
+      "maxZoom": 17,
+      "status": "online"
+    }
+  ],
+  "adsb": [
+    {
+      "id": "adsb.fi",
+      "name": "adsb.fi",
+      "url": "https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{dist}",
+      "format": "readsb",
+      "minPollSec": 1,
+      "terms": "https://github.com/adsbfi/opendata",
+      "status": "online"
+    }
+  ]
+}
