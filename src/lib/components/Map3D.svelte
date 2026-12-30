@@ -976,8 +976,8 @@
 
   // Suppress content fly-to until this timestamp (set by a 2D→3D camera sync).
   let recenterSuppressUntil = 0;
-  // Pitch used when framing the 2D viewport in free mode (steep-ish, near top-down 2D).
-  const SYNC_PITCH = Cesium.Math.toRadians(-55);
+  // Pitch of the free 3D view when it has none of its own yet.
+  const SYNC_PITCH = Cesium.Math.toRadians(-45);
   const MIN_SYNC_RANGE_M = 50;
 
   /** The free camera is linked to the 2D map: it looks at the spot the 2D map shows (`settings.map.center`)

@@ -5,7 +5,7 @@
 // scale, and the camera pose around a ground point in that point's local east-north-up frame.
 
 /** Longest wait for the hidden globe's tiles before the cross-fade starts anyway. */
-export const MAP_SWITCH_PREROLL_MAX_MS = 1500;
+export const MAP_SWITCH_PREROLL_MAX_MS = 700;
 /** Cross-fade between the 2D and the 3D layer. */
 export const MAP_SWITCH_FADE_MS = 300;
 /** Camera tilt and terrain growth (3D side), and the swing back to top-down. */
