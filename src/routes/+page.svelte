@@ -163,7 +163,7 @@
   import { arduEditMode, arduTempEditWp, parseArduMissionFile, arduMissionFlags, arduFcTransferBusy } from "$lib/stores/missionArdupilot";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
-  import { catalogAdsbFeeds, startProviderCatalog } from "$lib/stores/providerCatalog";
+  import { catalogAdsbFeeds, providerCatalog, startProviderCatalog } from "$lib/stores/providerCatalog";
   import type { AppSettings, InterfaceSettings, PanelConfig, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel } from "$lib/stores/settings";
   import { layout, GRID_DEFAULTS } from '$lib/stores/layout';
   import {
@@ -1362,7 +1362,6 @@
       simCenter: [lat, lon],
       adsb: {
         enabled: radarSettings.adsb.enabled,
-        // Built-ins (url from code + persisted on/off), the catalog feeds and the custom providers.
         online: [
           ...BUILTIN_ADSB_PROVIDERS.map((b) => ({ name: b.name, url: b.url, enabled: radarSettings.adsb.builtins[b.name] ?? true })),
           ...get(catalogAdsbFeeds),
@@ -1387,9 +1386,11 @@
     startBreachMonitor();
     startTelemetryLostNotice();
     startVideoRecording();
-    // The first emission is the initial push; later ones only when the catalog feeds really changed.
+    // First push once the catalog has answered (a push rebuilds every radar source), then only when
+    // its feeds really changed.
     let catalogFeedsKey = '';
     catalogAdsbFeeds.subscribe((feeds) => {
+      if (!get(providerCatalog).loaded) return;
       const key = JSON.stringify(feeds);
       if (key === catalogFeedsKey) return;
       catalogFeedsKey = key;

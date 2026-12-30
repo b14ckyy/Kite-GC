@@ -91,8 +91,8 @@ function normalizeRadarLink<T extends Partial<RadarLinkFields>>(src: T): T & Pic
   };
 }
 
-/** Fixed, always-present ADS-B providers (URL defined in code, not editable/deletable). Only their
- *  on/off state is persisted (in `radar.adsb.builtins`). Online feeds come from the provider catalog. */
+/** ADS-B feeds compiled in (URL in code, on/off in `radar.adsb.builtins`); empty while the provider
+ *  catalog carries adsb.fi. */
 export const BUILTIN_ADSB_PROVIDERS: { name: string; url: string }[] = [];
 
 /** Radar (foreign-vehicle tracking) settings: master switch + per-system enables + per-system
@@ -650,7 +650,8 @@ function load(): AppSettings {
           const dr = defaults.radar;
           const pr = (parsed.radar ?? {}) as Partial<RadarSettings>;
           const pa = (pr.adsb ?? {}) as Partial<RadarSettings['adsb']>;
-          const builtinNames = new Set(BUILTIN_ADSB_PROVIDERS.map((p) => p.name));
+          // adsb.fi stays in: early defaults stored it as a custom row, and it is a catalog feed now.
+          const builtinNames = new Set([...BUILTIN_ADSB_PROVIDERS.map((p) => p.name), 'adsb.fi']);
           return {
             ...dr,
             ...pr,

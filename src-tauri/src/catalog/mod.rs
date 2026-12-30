@@ -18,7 +18,7 @@ pub const SCHEMA: u64 = 1;
 pub const REFETCH_AFTER_SECS: u64 = 24 * 3600;
 #[cfg(desktop)]
 const FROZEN_FILE: &str = "providers.json";
-const CACHE_FILE: &str = "provider-catalog.json";
+const CACHE_FILE: &str = "provider-catalog-v1.json";
 
 const MAX_ID: usize = 64;
 const MAX_NAME: usize = 100;
@@ -426,7 +426,14 @@ fn decode_cache(text: &str) -> Result<CachedCopy, String> {
 
 /// `None` when there is no cache; an unreadable one is logged and treated as missing.
 pub fn read_cache(path: &Path) -> Option<CachedCopy> {
-    let text = std::fs::read_to_string(path).ok()?;
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(e) => {
+            log::warn!("provider catalog: cache {} unreadable: {e}", path.display());
+            return None;
+        }
+    };
     decode_cache(&text).inspect_err(|e| log::warn!("provider catalog: {e}")).ok()
 }
 
@@ -471,7 +478,13 @@ pub fn read_frozen() -> Option<Catalog> {
             log::warn!("provider catalog: frozen copy {} ignored: larger than {} KiB", path.display(), MAX_BYTES / 1024);
             continue;
         }
-        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                log::warn!("provider catalog: frozen copy {} ignored: {e}", path.display());
+                continue;
+            }
+        };
         match parse_bytes(&bytes) {
             Ok(c) => return Some(c),
             Err(e) => log::warn!("provider catalog: frozen copy {} ignored: {e}", path.display()),

@@ -69,7 +69,7 @@ export const MAP_PROVIDERS: MapProvider[] = [
     attribution:
       '&copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, Maxar, Earthstar Geographics',
     maxZoom: 20,
-    // Raised from 17 → 20 now that placeholder detection falls back per-region.
+    // 3D may use all 20 levels: placeholder detection falls back per region.
     cesiumMaxZoom: 20,
     dark: true,
     detectPlaceholders: true,
@@ -81,7 +81,7 @@ export const MAP_PROVIDERS: MapProvider[] = [
     attribution:
       '&copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, Maxar, Earthstar Geographics',
     maxZoom: 20,
-    // Raised from 17 → 20 now that placeholder detection falls back per-region.
+    // 3D may use all 20 levels: placeholder detection falls back per region.
     cesiumMaxZoom: 20,
     dark: true,
     detectPlaceholders: true,
@@ -101,8 +101,7 @@ export const MAP_PROVIDERS: MapProvider[] = [
     ],
   },
   {
-    // Replaces "CartoDB Dark Matter" (id cartodb-dark): CARTO's basemap servers answer every tile
-    // with an "API KEY REQUIRED" image since November 2026.
+    // Successor of the removed cartodb-dark (REPLACED_PROVIDER_IDS): CARTO's servers require an API key.
     id: "esri-dark",
     label: "ESRI Dark Gray",
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",

@@ -96,7 +96,12 @@ async function load(fetch: FetchMode): Promise<void> {
   providerCatalog.update((s) => ({ ...s, busy: true }));
   try {
     const r = await invoke<CatalogReply>('provider_catalog_get', { fetch });
-    providerCatalog.set({ ...r, loaded: true, busy: false });
+    // A failed fetch with no copy on disk must not empty a list that is in use.
+    if (r.error && r.source === 'none') {
+      providerCatalog.update((s) => ({ ...s, loaded: true, busy: false, error: r.error }));
+    } else {
+      providerCatalog.set({ ...r, loaded: true, busy: false });
+    }
   } catch (e) {
     console.warn('[catalog] load failed:', e);
     providerCatalog.update((s) => ({ ...s, loaded: true, busy: false, error: e instanceof Error ? e.message : String(e) }));
@@ -108,7 +113,8 @@ let chain: Promise<void> = Promise.resolve();
 let firstLoad: Promise<void> | null = null;
 
 function queue(fetch: FetchMode): Promise<void> {
-  chain = chain.then(() => load(fetch));
+  // Checked when its turn comes: the switch may have gone off while an earlier load was running.
+  chain = chain.then(() => load(fetch === 'due' && !get(settings).catalog.enabled ? 'never' : fetch));
   return chain;
 }
 
