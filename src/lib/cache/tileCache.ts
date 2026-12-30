@@ -277,7 +277,12 @@ export async function clearCache(): Promise<void> {
 }
 
 /** Initialize the cache on app startup — call once after settings are loaded */
-export async function initTileCache(maxMB: number): Promise<void> {
+let statsSynced: Promise<void> | null = null;
+
+/** Set the size limit and count what the cache holds. The count reads every stored tile (over a second
+ *  on a full cache), so it runs once per session, whichever map asks first. */
+export function initTileCache(maxMB: number): Promise<void> {
   currentMaxBytes = maxMB * 1024 * 1024;
-  await syncStatsFromDb();
+  statsSynced ??= syncStatsFromDb();
+  return statsSynced;
 }

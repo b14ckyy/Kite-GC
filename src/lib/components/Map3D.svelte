@@ -1242,8 +1242,8 @@
     });
     unsubSettings(); // read once, unsubscribe
 
-    // Init tile cache (shared with 2D map)
-    await initTileCache(cacheMaxMB);
+    // Not awaited: tiles are read and written without the cache's size count.
+    void initTileCache(cacheMaxMB);
 
     if (ionToken) {
       Cesium.Ion.defaultAccessToken = ionToken;
