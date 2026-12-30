@@ -1774,6 +1774,7 @@
     "close": "Close search",
     "placeholder": "Place or coordinates",
     "myLocation": "Go to my location",
+    "vehicleLocation": "Go to the aircraft",
     "searching": "Searching…",
     "noHits": "No place found.",
     "offline": "Search service not reachable. Coordinates work offline.",

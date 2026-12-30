@@ -86,8 +86,9 @@
     MAP_SWITCH_PREROLL_MAX_MS, MAP_SWITCH_TILT_MS, rangeForZoom, zoomForRange, easeInOutCubic,
     lerpAngleRad, orbitAxes, orbitAngles, type MapView2d,
   } from "$lib/helpers/mapViewMatch";
-  import { SwitchPosition, rawPosition, beginHeightSquash, setHeightSquash, endHeightSquash } from "$lib/helpers/mapSwitchHeights";
+  import { SwitchPosition, rawPosition, beginHeightSquash, setHeightSquash, endHeightSquash, squashedPoint } from "$lib/helpers/mapSwitchHeights";
   import { isMobile } from "$lib/platform";
+  import { cameraMotionAllowed } from "$lib/helpers/cameraMotion";
   import { holdRepeat } from "$lib/helpers/holdRepeat";
   import type { TelemetryRecord } from "$lib/stores/flightlog";
   import { toTelemetryData } from "$lib/adapters/telemetryAdapter";
@@ -188,7 +189,13 @@
     onIonTokenRejected,
     centerInsetRight = 0,
     centerInsetBottom = 0,
+    vehiclePresent = false,
+    map2dMode = 'free',
   }: {
+    /** The vehicle marker is on the map (stores/vehicleOnMap): the camera modes that lock onto it need it. */
+    vehiclePresent?: boolean;
+    /** The 2D map's own view mode: free (and fleet) keep the free camera linked to the 2D view. */
+    map2dMode?: 'free' | 'follow' | 'heading-follow' | 'fleet';
     /** Width (css px) of an overlay covering the map's RIGHT edge (phone widget column): the corner controls
      *  move left by it and the projection is shifted (`frustum.xOffset`, applyCenterInset) so the camera
      *  target sits in the middle of the UNCOVERED area (PHONE_UI.md D16). */
@@ -1051,28 +1058,37 @@
     });
   }
 
+  /** The camera of the current mode once 3D shows without a travel (instant switch, a cut switch). */
   function placeCameraForMode() {
-    if (cameraMode === 'fpv') enterFpv();
-    else if (cameraMode !== 'free' && pHas) reanchorLockCamera();
-    else setCameraFromMapView();
+    if (cameraMode === 'free') {
+      if (freeView && !linkedTo2d()) restoreFreeView();
+      else setCameraFromMapView();
+    } else if (cameraMode === 'fleet') {
+      if (!pHas) { setCameraFromMapView(); return; }
+      chaseInited = false;
+      orbitInited = false;
+      fitFleet3D(true);
+      viewer?.scene.requestRender();
+    } else {
+      placeLockedCamera();
+      if (!pHas && cameraMode !== 'fpv') setCameraFromMapView();
+    }
   }
 
-  /** Re-anchor a locked (follow/orbit) camera onto the UAV after a 2D→3D switch. */
-  function reanchorLockCamera() {
-    if (!pHas) { setCameraFromMapView(); return; }
-    chaseInited = false;
-    orbitInited = false;
-    if (cameraMode === 'fpv') {
-      const q = smEntity && (smEntity.orientation as Cesium.ConstantProperty).getValue(viewer!.clock.currentTime) as Cesium.Quaternion | undefined;
-      if (q) updateFpvCamera(q, pToLat, pToLon, pToAlt);
-    } else if (cameraMode === 'follow') updateChaseCamera(pToLat, pToLon, pToAlt, aToHead);
-    else if (cameraMode === 'orbit') updateOrbitCamera(pToLat, pToLon, pToAlt);
-    else if (cameraMode === 'fleet') fitFleet3D(true);
-    viewer?.scene.requestRender();
+  /** Only a free 2D map keeps the free 3D camera linked to its view (the fleet fit is a free view as well). */
+  function linkedTo2d(): boolean {
+    return map2dMode === 'free' || map2dMode === 'fleet';
   }
 
   // Heading and pitch of the free camera when 3D was last left; position and range come from the 2D map.
   let cam3dSnapshot: { heading: number; pitch: number } | null = null;
+
+  // Each mode's own view for the session: free around its pivot, orbit around the aircraft, chase range and pitch.
+  type PivotPose = { pivot: Cesium.Cartesian3; heading: number; pitch: number; range: number; roll: number };
+  let freeView: PivotPose | null = null;
+  let orbitMemory: OrbitView | null = null;
+  let chaseMemory: { range: number; pitch: number } | null = null;
+  const FREE_SKY_PIVOT_M = 1000; // pivot ahead of a free camera that sees no ground
 
   /** Taken around the ground point looked at, the frame `lookAtGround` applies them in: the camera's own
    *  heading / pitch differ from those by the earth's curvature, which shows at a far zoom. */
@@ -1082,10 +1098,10 @@
     cam3dSnapshot = { heading, pitch };
   }
 
-  /** 3D → 2D: the ground point the camera looks at and the whole 2D zoom that fits its range; null when it
-   *  looks at the sky. Changes nothing. */
+  /** 3D → 2D: the ground point the linked free camera looks at and the whole 2D zoom that fits its range; null
+   *  when it looks at the sky or is not linked (the 2D map keeps its own view). Changes nothing. */
   export function exitPlan(): { lat: number; lon: number; zoom: number } | null {
-    if (!viewer || viewer.isDestroyed()) return null;
+    if (!viewer || viewer.isDestroyed() || cameraMode !== 'free' || !linkedTo2d()) return null;
     const f = getCamFocus();
     return f ? { lat: f.lat, lon: f.lon, zoom: zoomFittingRange(f.lat, f.range) } : null;
   }
@@ -1252,8 +1268,8 @@
     return cameraMode === 'free';
   }
 
-  // `active` pauses rendering while hidden and remembers the free camera's angles; a seamless switch places
-  // the camera itself.
+  // `active` pauses rendering while hidden and remembers the mode's view; a seamless switch places the camera
+  // itself.
   $effect(() => {
     const on = active; // the only tracked dependency — this effect reacts to the 2D/3D toggle
     const v = viewer;
@@ -1284,14 +1300,20 @@
         updateRally3D();      // (re)build rally markers for the now-visible 3D view
       } else {
         closeGuided3d(); // a Fly-Here form must not wait, unseen, for the next 3D session
+        // A mode travel ends here; its pose mid-way is no mode's view.
+        const travelling = modeTravel !== null;
+        if (travelling) cutTransition();
         // Leaving 3D while in FPV: undo FPV's viewer changes (camera inputs, model/track, wheel handler)
         // so nothing carries over and blocks the map — but keep cameraMode 'fpv' to re-enter next activate.
         if (cameraMode === 'fpv') restoreFromFpv();
         // Flights only advance while the view renders: finish one now, or it lands over the 2D sync later.
         v.camera.completeFlight();
-        // Remember 3D's own angles (free mode only, and only while it looks at the ground). A seamless switch
-        // took them before its swing to top-down.
-        if (cameraMode === 'free' && !exitSnapshotHeld) rememberFreeAngles();
+        // Remember the mode's own view (the free angles only while it looks at the ground). A seamless switch
+        // took it before its swing to top-down.
+        if (!exitSnapshotHeld && !travelling) {
+          if (cameraMode === 'free') rememberFreeAngles();
+          saveModeView();
+        }
         exitSnapshotHeld = false;
         v.useDefaultRenderLoop = false;
       }
@@ -1307,8 +1329,9 @@
   // The lock loops, the fleet fit and the late ground correction keep their hands off the camera meanwhile.
   let camXfade = false;
   let xfEnter: { lat: number; lon: number; ground: number; sampled: boolean; range: number; heading: number; tilting: boolean } | null = null;
-  let xfExit: { lat: number; lon: number; height: number; heading: number; pitch: number; range: number } | null = null;
-  // The exit took the free camera's angles before its swing; the deactivation must not take the top-down ones.
+  // `height` = the flattened plane; `fromUav`: the swing starts around the aircraft, which flies on meanwhile.
+  let xfExit: { lat: number; lon: number; height: number; heading: number; pitch: number; roll: number; range: number; linked: boolean; fromUav: boolean } | null = null;
+  // The exit took the mode's view before its swing; the deactivation must not take the top-down one.
   let exitSnapshotHeld = false;
   let xfTerrainSaved: { exag: number; rel: number } | null = null; // the scene's own values, restored exactly
   const XF_MIN_PREROLL_FRAMES = 2; // `tilesLoaded` still describes the old view on the first frame
@@ -1340,26 +1363,51 @@
 
   /** Camera `range` from `pivot`, heading/pitch in the pivot's east-north-up frame as `lookAt` takes them,
    *  except that the heading survives a straight-down pitch (lookAt turns that one north). */
-  function placeAroundPivot(pivot: Cesium.Cartesian3, heading: number, pitch: number, range: number) {
+  function placeAroundPivot(pivot: Cesium.Cartesian3, heading: number, pitch: number, range: number, roll = 0) {
     const cam = viewer!.camera;
     Cesium.Transforms.eastNorthUpToFixedFrame(pivot, undefined, xfEnu);
     const { dir, up } = orbitAxes(heading, pitch);
     const dirW = Cesium.Cartesian3.normalize(Cesium.Matrix4.multiplyByPointAsVector(xfEnu, new Cesium.Cartesian3(...dir), new Cesium.Cartesian3()), new Cesium.Cartesian3());
-    const upW = Cesium.Cartesian3.normalize(Cesium.Matrix4.multiplyByPointAsVector(xfEnu, new Cesium.Cartesian3(...up), new Cesium.Cartesian3()), new Cesium.Cartesian3());
+    let upW = Cesium.Cartesian3.normalize(Cesium.Matrix4.multiplyByPointAsVector(xfEnu, new Cesium.Cartesian3(...up), new Cesium.Cartesian3()), new Cesium.Cartesian3());
+    if (roll) {
+      const side = Cesium.Cartesian3.cross(dirW, upW, new Cesium.Cartesian3());
+      upW = Cesium.Cartesian3.add(Cesium.Cartesian3.multiplyByScalar(upW, Math.cos(roll), upW), Cesium.Cartesian3.multiplyByScalar(side, Math.sin(roll), side), new Cesium.Cartesian3());
+    }
     const dest = Cesium.Cartesian3.subtract(pivot, Cesium.Cartesian3.multiplyByScalar(dirW, range, new Cesium.Cartesian3()), new Cesium.Cartesian3());
     cam.lookAtTransform(Cesium.Matrix4.IDENTITY);
     cam.setView({ destination: dest, orientation: { direction: dirW, up: upW } });
   }
 
-  /** The current camera as heading / pitch / range around `pivot` (the inverse of placeAroundPivot). */
-  function poseAroundPivot(pivot: Cesium.Cartesian3): { heading: number; pitch: number; range: number } {
-    const cam = viewer!.camera;
+  /** A view direction and screen-up (world) as heading / pitch / roll in the east-north-up frame of `pivot`. */
+  function anglesAt(pivot: Cesium.Cartesian3, dirW: Cesium.Cartesian3, upW: Cesium.Cartesian3): { heading: number; pitch: number; roll: number } {
     Cesium.Transforms.eastNorthUpToFixedFrame(pivot, undefined, xfEnu);
     const toEnu = Cesium.Matrix4.inverseTransformation(xfEnu, new Cesium.Matrix4());
-    const d = Cesium.Matrix4.multiplyByPointAsVector(toEnu, cam.directionWC, new Cesium.Cartesian3());
-    const u = Cesium.Matrix4.multiplyByPointAsVector(toEnu, cam.upWC, new Cesium.Cartesian3());
+    const d = Cesium.Matrix4.multiplyByPointAsVector(toEnu, dirW, new Cesium.Cartesian3());
+    const u = Cesium.Matrix4.multiplyByPointAsVector(toEnu, upW, new Cesium.Cartesian3());
     const { heading, pitch } = orbitAngles([d.x, d.y, d.z], [u.x, u.y, u.z]);
-    return { heading, pitch, range: Cesium.Cartesian3.distance(cam.positionWC, pivot) };
+    const level = new Cesium.Cartesian3(...orbitAxes(heading, pitch).up);
+    const turn = Cesium.Cartesian3.dot(Cesium.Cartesian3.cross(level, u, new Cesium.Cartesian3()), d);
+    return { heading, pitch, roll: Math.atan2(turn, Cesium.Cartesian3.dot(level, u)) };
+  }
+
+  /** The current camera as heading / pitch / roll / range around `pivot` (the inverse of placeAroundPivot). */
+  function poseAroundPivot(pivot: Cesium.Cartesian3): { heading: number; pitch: number; roll: number; range: number } {
+    const cam = viewer!.camera;
+    return { ...anglesAt(pivot, cam.directionWC, cam.upWC), range: Cesium.Cartesian3.distance(cam.positionWC, pivot) };
+  }
+
+  const TRAVEL_HOP = 0.5; // peak lift of a long travel, per metre of way beyond the ranges at both ends
+
+  /** One frame of a travel between two poses: pivot, angles and log range blended by `k`. A way longer than the
+   *  ranges at both ends lifts the camera on a hop, or it would skim the flattened ground. Returns the range used. */
+  function placeBetween(a: PivotPose, b: PivotPose, k: number): number {
+    const ca = Cesium.Cartographic.fromCartesian(a.pivot), cb = Cesium.Cartographic.fromCartesian(b.pivot);
+    const pivot = Cesium.Cartesian3.fromRadians(lerpAngleRad(ca.longitude, cb.longitude, k), lerp(ca.latitude, cb.latitude, k), lerp(ca.height, cb.height, k));
+    const range = Math.exp(lerp(Math.log(Math.max(0.01, a.range)), Math.log(Math.max(0.01, b.range)), k));
+    const hop = Math.max(0, Cesium.Cartesian3.distance(a.pivot, b.pivot) - Math.max(a.range, b.range)) * TRAVEL_HOP * Math.sin(Math.PI * k);
+    const r = Math.hypot(range, hop);
+    placeAroundPivot(pivot, lerpAngleRad(a.heading, b.heading, k), lerp(a.pitch, b.pitch, k), r, lerp(a.roll, b.roll, k));
+    return r;
   }
 
   /** Resolves once a frame after this call was drawn (true), or false when the switch was cut meanwhile. */
@@ -1478,13 +1526,15 @@
     return xfWaitForGlobe(gen);
   }
 
-  /** 2D → 3D once the top-down 3D layer shows: the free camera tilts into its own heading/pitch around the 2D
-   *  centre while terrain and drawn heights grow; a locked mode takes the camera at once and only the terrain grows. */
+  /** 2D → 3D once the top-down 3D layer shows: the linked free camera tilts into its own heading/pitch around the 2D
+   *  centre while terrain and drawn heights grow; a mode with a view of its own travels there; the fleet fit cuts. */
   export async function runEnter(): Promise<void> {
     const e = xfEnter, v = viewer;
     if (!e || !v || v.isDestroyed()) return;
     const gen = xfGen;
     e.tilting = true;
+    const target = enterTarget();
+    if (target) { await travelInto(e, gen, target); return; }
     const free = cameraMode === 'free' || (cameraMode !== 'fpv' && !pHas);
     // A locked camera is placed on the real aircraft at once, so the drawn heights take their real values with it.
     if (!free) { camXfade = false; endHeightSquash(); placeCameraForMode(); }
@@ -1506,28 +1556,77 @@
     log3d('debug', `seamless switch to 3D: zoom-matched range ${Math.round(e.range)} m, ${free ? 'free tilt' : cameraMode}, ground ${e.sampled ? 'sampled' : 'not sampled'}, pre-roll ${xfPreroll.loaded ? 'ended on loaded tiles' : 'hit the limit'} after ${xfPreroll.ms} ms`);
   }
 
-  /** 3D → 2D, step 1: the ground point the camera looks at and the integer 2D zoom that fits its range, or
-   *  null (looking at the sky) for the instant switch. The camera stays where it is. */
-  export function prepareExit(): { lat: number; lon: number; zoom: number } | null {
+  /** What a switch to 3D travels to, read per frame (the aircraft flies on): a locked mode's pose around the
+   *  aircraft, or the free camera's own view when the 2D map is not free. Null = the tilt in place or the cut. */
+  function enterTarget(): (() => PivotPose | null) | null {
+    if (cameraMode === 'orbit' || cameraMode === 'follow' || cameraMode === 'fpv') return pHas ? lockedPose : null;
+    const f = freeView;
+    return cameraMode === 'free' && f && !linkedTo2d() ? () => f : null;
+  }
+
+  // Inside this range of the FPV eye the travel is in the model: it goes now, not with the lens at the end.
+  const FPV_TRAVEL_HIDE_M = 4;
+
+  /** Travel from the top-down start into the target pose; the drawn heights grow with the terrain and the target
+   *  is taken where it is drawn, so the aircraft stays put on screen. At the end the mode places its camera on the
+   *  very same pose and its own loop carries on from there. */
+  async function travelInto(e: NonNullable<typeof xfEnter>, gen: number, target: () => PivotPose | null) {
+    const v = viewer!;
+    const from: PivotPose = { pivot: Cesium.Cartesian3.fromDegrees(e.lon, e.lat, e.ground), heading: e.heading, pitch: -Math.PI / 2, range: e.range, roll: 0 };
+    const fpv = cameraMode === 'fpv';
+    const lens0 = Cesium.Math.toRadians(60), lens1 = Cesium.Math.toRadians(fpvFov);
+    let last: PivotPose | null = null;
+    const done = await xfAnimate(gen, MAP_SWITCH_TILT_MS, (k) => {
+      setTerrainGrowth(k);
+      const t = target() ?? last;
+      if (!t) return;
+      last = t;
+      const r = placeBetween(from, { ...t, pivot: squashedPoint(t.pivot) }, k);
+      if (fpv) setLens(lerp(lens0, lens1, k));
+      if (fpv && r < FPV_TRAVEL_HIDE_M) setModelHiddenForFpv(true);
+    });
+    if (!done) return;
+    xfGen++;
+    restoreTerrain();
+    camXfade = false;
+    xfEnter = null;
+    placeCameraForMode();
+    recenterSuppressUntil = performance.now() + 1500;
+    v.scene.requestRender();
+  }
+
+  /** 3D → 2D, step 1: the integer 2D zoom that fits the camera's range at the point it looks at (the aircraft for a
+   *  locked mode), and whether the 2D map takes that view (linked); null (looking at the sky) for the instant switch. */
+  export function prepareExit(): { lat: number; lon: number; zoom: number; linked: boolean } | null {
     const v = viewer;
     if (!v || v.isDestroyed() || !active) return null;
     cutTransition();
     v.camera.completeFlight();
     stopEntityTracking();
+    const fromUav = pHas && (cameraMode === 'orbit' || cameraMode === 'follow' || cameraMode === 'fpv');
+    saveModeView();
     if (cameraMode === 'fpv') restoreFromFpv(); // its lens would change the scale during the swing
     v.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
     const f = getCamFocus();
-    if (!f) return null;
+    const linked = cameraMode === 'free' && linkedTo2d();
+    let x: NonNullable<typeof xfExit>;
+    if (fromUav) {
+      const lat = lastFollowLat, lon = lastFollowLon;
+      const pose = poseAroundPivot(cart(lat, lon, Math.max(lastFollowAlt, 1)));
+      // The plane lies on the ground under the aircraft; the aircraft sinks onto it during the swing.
+      const ground = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat));
+      x = { lat, lon, height: ground ?? f?.height ?? 0, ...pose, linked, fromUav };
+    } else if (f) {
+      const pose = poseAroundPivot(Cesium.Cartesian3.fromDegrees(f.lon, f.lat, f.height));
+      if (cameraMode === 'free') cam3dSnapshot = { heading: pose.heading, pitch: pose.pitch };
+      x = { lat: f.lat, lon: f.lon, height: f.height, ...pose, linked, fromUav };
+    } else return null;
     xfGen++;
     camXfade = true;
     chaseLerpActive = false; orbitLerpActive = false;
-    const pose = poseAroundPivot(Cesium.Cartesian3.fromDegrees(f.lon, f.lat, f.height));
-    if (cameraMode === 'free') {
-      cam3dSnapshot = { heading: pose.heading, pitch: pose.pitch };
-      exitSnapshotHeld = true;
-    }
-    xfExit = { lat: f.lat, lon: f.lon, height: f.height, ...pose };
-    return { lat: f.lat, lon: f.lon, zoom: zoomFittingRange(f.lat, pose.range) };
+    exitSnapshotHeld = true;
+    xfExit = x;
+    return { lat: x.lat, lon: x.lon, zoom: zoomFittingRange(x.lat, x.range), linked };
   }
 
   /** 3D → 2D, step 2: swing to straight down over the view the 2D map now shows while the terrain sinks flat. */
@@ -1535,12 +1634,34 @@
     const x = xfExit, v = viewer;
     if (!x || !v || v.isDestroyed()) return Promise.resolve(false);
     flattenTerrainAt(x.lat, x.lon, x.height);
+    if (!x.linked) return swingTo2d(x, view);
     const r0 = Math.log(Math.max(1, x.range)), r1 = Math.log(rangeFor2dZoom(view.lat, view.zoom));
     const toHeading = Cesium.Math.toRadians(view.bearingDeg);
     return xfAnimate(xfGen, MAP_SWITCH_TILT_MS, (k) => {
       setTerrainGrowth(1 - k);
       const pivot = Cesium.Cartesian3.fromDegrees(lerp(x.lon, view.lon, k), lerp(x.lat, view.lat, k), x.height);
       placeAroundPivot(pivot, lerpAngleRad(x.heading, toHeading, k), lerp(x.pitch, -Math.PI / 2, k), Math.exp(lerp(r0, r1, k)));
+    });
+  }
+
+  /** The swing without the link: to straight down at the 2D map's own zoom over what it will show, the aircraft for
+   *  a follow mode (north up, or its heading up). The aircraft is read per frame where it is drawn. */
+  function swingTo2d(x: NonNullable<typeof xfExit>, view: MapView2d): Promise<boolean> {
+    const follow = map2dMode === 'follow' || map2dMode === 'heading-follow';
+    const headingUp = map2dMode === 'heading-follow';
+    const start: PivotPose = { pivot: Cesium.Cartesian3.fromDegrees(x.lon, x.lat, x.height), heading: x.heading, pitch: x.pitch, range: x.range, roll: x.roll };
+    const fixed = Cesium.Cartesian3.fromDegrees(view.lon, view.lat, x.height);
+    let lastUav: Cesium.Cartesian3 | null = null; // kept if the aircraft goes during the swing
+    return xfAnimate(xfGen, MAP_SWITCH_TILT_MS, (k) => {
+      setTerrainGrowth(1 - k);
+      const uav = pHas ? squashedPoint(cart(lastFollowLat, lastFollowLon, Math.max(lastFollowAlt, 1))) : lastUav;
+      lastUav = uav;
+      const a = x.fromUav && uav ? { ...start, pivot: uav } : start;
+      const onUav = follow && uav !== null;
+      const pivot = follow && uav ? uav : fixed;
+      const c = Cesium.Cartographic.fromCartesian(pivot);
+      const heading = onUav ? (headingUp ? Cesium.Math.toRadians(lastFollowHeading) : 0) : Cesium.Math.toRadians(view.bearingDeg);
+      placeBetween(a, { pivot, heading, pitch: -Math.PI / 2, range: rangeFor2dZoom(Cesium.Math.toDegrees(c.latitude), view.zoom), roll: 0 }, k);
     });
   }
 
@@ -1554,13 +1675,15 @@
     log3d('debug', 'seamless switch to 2D');
   }
 
-  /** Ends a running switch at once: terrain restored, and a shown 3D view gets its camera for the mode. */
+  /** Ends a running switch or mode travel at once: terrain restored, and a shown 3D view gets its camera for the mode. */
   export function cutTransition() {
     if (!xfEnter && !xfExit && !xfTerrainSaved && !camXfade) return;
     const entering = xfEnter !== null;
+    const travelling = modeTravel !== null;
     xfGen++;
     if (xfRaf) { cancelAnimationFrame(xfRaf); xfRaf = 0; }
     xfAnimSettle?.(false);
+    if (travelling) { endModeTravel(); settleLens(); }
     restoreTerrain();
     camXfade = false;
     xfEnter = null;
@@ -1568,7 +1691,8 @@
     const v = viewer;
     if (!v || v.isDestroyed()) return;
     if (!active) { v.useDefaultRenderLoop = false; return; }
-    if (entering || cameraMode !== 'free') placeCameraForMode();
+    if (travelling && cameraMode === 'free') restoreFreeView();
+    else if (entering || cameraMode !== 'free') placeCameraForMode();
     v.scene.requestRender();
   }
 
@@ -6138,11 +6262,16 @@
   const FPV_EXIT_RANGE_M = 200;
   const FPV_EXIT_PITCH = -30 * (Math.PI / 180);
 
+  /** To free look for a jump that flies on from here: just out of the cockpit, not to the remembered view. */
   function exitFpv() {
     restoreFromFpv();
     cameraMode = 'free';
-    // Step back from the cockpit: Cesium's free controls pivot on the ground point under the gesture,
-    // and a level cockpit view has none (stuck on touch). Same heading, level horizon, aircraft in view.
+    stepBackFromCockpit();
+  }
+
+  // Cesium's free controls pivot on the ground point under the gesture, and a level cockpit view has none (stuck
+  // on touch): same heading, behind and above the aircraft.
+  function stepBackFromCockpit() {
     if (viewer && (lastFollowLat !== 0 || lastFollowLon !== 0)) {
       const target = Cesium.Cartesian3.fromDegrees(lastFollowLon, lastFollowLat, Math.max(lastFollowAlt, 1));
       viewer.camera.lookAt(target, new Cesium.HeadingPitchRange(viewer.camera.heading, FPV_EXIT_PITCH, FPV_EXIT_RANGE_M));
@@ -6219,56 +6348,240 @@
     return true;
   }
 
+  // Order: free → (fleet) → orbit → 3rd person → FPV → free; every mode comes back with its own view.
   function cycleCameraMode() {
+    if (!vehiclePresent) return;
     // A flight still running would be read by the follow / orbit loops as the user's zoom.
     viewer?.camera.cancelFlight();
     // While an entity is tracked, the button first gives the camera back.
     if (stopEntityTracking()) return;
-    if (cameraMode === 'orbit') { enterFpv(); return; }
-    if (cameraMode === 'fpv') { exitFpv(); return; }
-    if (cameraMode === 'free' && fleet3dOn && fleet3dCount >= 2) { enterFleetCamera(); return; }
-    if (cameraMode === 'free' || cameraMode === 'fleet') {
-      cameraMode = 'follow';
-      lockRange = 200;
-      followPitch = -20 * (Math.PI / 180);
-      chaseInited = false;
-      chaseLastTarget = undefined;
-      setFollowCameraControls(true);
-      if (lastFollowLat !== 0 || lastFollowLon !== 0) {
-        // Initial snap: HPR.heading = camera look direction = UAV heading → camera behind UAV
-        const initTarget = Cesium.Cartesian3.fromDegrees(
-          lastFollowLon, lastFollowLat, Math.max(lastFollowAlt, 1)
-        );
-        viewer?.camera.lookAt(initTarget, new Cesium.HeadingPitchRange(
-          lastFollowHeading * (Math.PI / 180),
-          followPitch,
-          lockRange
-        ));
-        updateChaseCamera(lastFollowLat, lastFollowLon, lastFollowAlt, lastFollowHeading);
-      }
-    } else if (cameraMode === 'follow') {
-      cameraMode = 'orbit';
-      setFollowCameraControls(false); // restore Cesium's free rotate for orbit
-      chaseLerpActive = false;
-      chaseInited = false;
-      orbitInited = false;
-      orbitLastCenter = undefined;
-      lockRange = LOCK_ORBIT_RANGE;
-      if (lastFollowLat !== 0 || lastFollowLon !== 0) {
-        orbitCenter = Cesium.Cartesian3.fromDegrees(
-          lastFollowLon, lastFollowLat, Math.max(lastFollowAlt, 1)
-        );
-        viewer?.camera.lookAt(orbitCenter, new Cesium.HeadingPitchRange(
-          0, -30 * (Math.PI / 180), lockRange
-        ));
-        orbitCurrentPos = { lat: lastFollowLat, lon: lastFollowLon, alt: lastFollowAlt };
-        orbitTargetPos  = { ...orbitCurrentPos };
-        orbitInited = true;
-        orbitLerpActive = true;
-        requestAnimationFrame(orbitAnimationLoop);
-        viewer?.scene.requestRender();
-      }
+    if (cameraMode === 'free' && fleet3dOn && fleet3dCount >= 2) {
+      if (modeTravel) cutTransition();
+      saveModeView();
+      enterFleetCamera();
+      return;
     }
+    switchCameraMode(cameraMode === 'orbit' ? 'follow' : cameraMode === 'follow' ? 'fpv' : cameraMode === 'fpv' ? 'free' : 'orbit');
+  }
+
+  /** Leaves the current mode, its view remembered, for `next` on its own view: a travel from the camera as it is,
+   *  a cut where camera moves do not animate. A switch during a travel starts the next one from where it is. */
+  function switchCameraMode(next: Camera3DMode) {
+    const travelling = modeTravel !== null;
+    const lens0 = currentLens();
+    const animate = !!viewer && active && !xfEnter && !xfExit && cameraMotionAllowed();
+    const from = animate ? (travelling ? travelSnapshot() : startPoseOf(cameraMode)) : null;
+    if (travelling) stopModeTravel();
+    else saveModeView();
+    const prev = cameraMode;
+    if (prev === 'fpv') restoreFromFpv();
+    leaveLockedMode();
+    cameraMode = next;
+    const to = from ? targetPoseOf(next) : null;
+    if (from && to) { void travelToMode(from, to, lens0); return; }
+    if (travelling) settleLens();
+    if (next !== 'free') placeLockedCamera();
+    else if (freeView) restoreFreeView();
+    else if (prev === 'fpv') stepBackFromCockpit();
+  }
+
+  // The running in-3D mode travel; `range` = the camera's distance to the pivot it was last placed around.
+  let modeTravel: { range: number } | null = null;
+
+  /** Travel between two mode poses, both read per frame (the aircraft flies on); the lens follows, the model hides
+   *  near the cockpit. Inputs rest meanwhile; at the end the mode places its camera on the very same pose. */
+  async function travelToMode(from: () => PivotPose | null, to: () => PivotPose | null, lens0: number) {
+    const v = viewer!;
+    const mine = { range: 0 };
+    modeTravel = mine;
+    camXfade = true;
+    v.scene.screenSpaceCameraController.enableInputs = false;
+    const lens1 = Cesium.Math.toRadians(cameraMode === 'fpv' ? fpvFov : 60);
+    let lastA: PivotPose | null = null, lastB: PivotPose | null = null;
+    const done = await xfAnimate(++xfGen, MAP_SWITCH_TILT_MS, (k) => {
+      const a = from() ?? lastA, b = to() ?? lastB;
+      if (!a || !b) return;
+      lastA = a; lastB = b;
+      mine.range = placeBetween(a, b, k);
+      setLens(lerp(lens0, lens1, k));
+      setModelHiddenForFpv(mine.range < FPV_TRAVEL_HIDE_M);
+    });
+    // A cut or the next switch has taken over.
+    if (!done || modeTravel !== mine) return;
+    xfGen++;
+    endModeTravel();
+    if (cameraMode !== 'free') { placeLockedCamera(); return; }
+    settleLens();
+    restoreFreeView();
+  }
+
+  /** Ends the running travel where it is, without its hand-over. */
+  function stopModeTravel() {
+    xfGen++;
+    if (xfRaf) { cancelAnimationFrame(xfRaf); xfRaf = 0; }
+    xfAnimSettle?.(false);
+    endModeTravel();
+  }
+
+  function endModeTravel() {
+    modeTravel = null;
+    camXfade = false;
+    if (viewer && !viewer.isDestroyed()) viewer.scene.screenSpaceCameraController.enableInputs = true;
+  }
+
+  /** The camera mid-travel, held still. */
+  function travelSnapshot(): () => PivotPose {
+    const cam = viewer!.camera;
+    const reach = Math.max(1, modeTravel?.range ?? 1);
+    const pivot = Cesium.Cartesian3.add(cam.positionWC, Cesium.Cartesian3.multiplyByScalar(cam.directionWC, reach, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+    const p: PivotPose = { pivot, ...poseAroundPivot(pivot) };
+    return () => p;
+  }
+
+  /** Where a travel out of `mode` starts: the camera as it is, carried along with the aircraft by the locked modes
+   *  (the chase keeps its lag behind the aircraft's heading). */
+  function startPoseOf(mode: Camera3DMode): () => PivotPose | null {
+    if (pHas && mode === 'fpv') return () => lockedPose('fpv');
+    if (pHas && (mode === 'orbit' || mode === 'follow')) {
+      const s = poseAroundPivot(uavPivot());
+      const turn = mode === 'follow' ? s.heading - Cesium.Math.toRadians(lastFollowHeading) : 0;
+      return () => ({ ...s, pivot: uavPivot(), heading: mode === 'follow' ? Cesium.Math.toRadians(lastFollowHeading) + turn : s.heading });
+    }
+    const p = freePoseNow();
+    return () => p;
+  }
+
+  /** Where a travel into `mode` ends; null = the mode is placed with a cut. */
+  function targetPoseOf(mode: Camera3DMode): (() => PivotPose | null) | null {
+    if (mode === 'orbit' || mode === 'follow' || mode === 'fpv') return pHas ? () => lockedPose(mode) : null;
+    if (mode !== 'free' || !viewer) return null;
+    const f = freeView ?? (pHas ? { pivot: uavPivot(), heading: viewer.camera.heading, pitch: FPV_EXIT_PITCH, range: FPV_EXIT_RANGE_M, roll: 0 } : null);
+    return f ? () => f : null;
+  }
+
+  function currentLens(): number {
+    const f = viewer?.camera.frustum;
+    return f instanceof Cesium.PerspectiveFrustum && f.fov !== undefined ? f.fov : Cesium.Math.toRadians(60);
+  }
+  function setLens(fov: number) {
+    const f = viewer?.camera.frustum;
+    if (f instanceof Cesium.PerspectiveFrustum) f.fov = fov;
+  }
+  /** Outside FPV: the default lens and the model back, whatever a travel left. */
+  function settleLens() {
+    if (cameraMode === 'fpv') return;
+    restoreFov();
+    setModelHiddenForFpv(false);
+  }
+
+  function leaveLockedMode() {
+    setFollowCameraControls(false);
+    chaseLerpActive = false; orbitLerpActive = false; chaseInited = false; orbitInited = false;
+    viewer?.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+  }
+
+  // The vehicle left the map: free look, on its own remembered view. A switch still running is cut first.
+  $effect(() => {
+    if (vehiclePresent) return;
+    untrack(() => {
+      if (cameraMode === 'free') return;
+      if (xfEnter || xfExit) cutTransition();
+      if (active) { switchCameraMode('free'); return; }
+      if (cameraMode === 'fpv') restoreFromFpv();
+      leaveLockedMode();
+      cameraMode = 'free';
+    });
+  });
+
+  /** Remembers the current mode's view (free: around the ground point it looks at; FPV: nothing). */
+  function saveModeView() {
+    if (!viewer || viewer.isDestroyed()) return;
+    if (cameraMode === 'free') {
+      freeView = freePoseNow();
+    } else if (cameraMode === 'orbit' && orbitInited) {
+      const o = orbitViewAt(orbitCenter);
+      orbitMemory = { heading: o.heading, pitch: o.pitch, range: Math.max(LOCK_ZOOM_MIN, Math.min(LOCK_ZOOM_MAX, o.range)) };
+    } else if (cameraMode === 'follow' && chaseInited) {
+      chaseMemory = { range: lockRange, pitch: followPitch };
+    }
+  }
+
+  /** The camera as it is, around the ground point it looks at (a point ahead of it when it sees no ground). */
+  function freePoseNow(): PivotPose {
+    const cam = viewer!.camera;
+    const f = getCamFocus();
+    const pivot = f
+      ? Cesium.Cartesian3.fromDegrees(f.lon, f.lat, f.height)
+      : Cesium.Cartesian3.add(cam.positionWC, Cesium.Cartesian3.multiplyByScalar(cam.directionWC, FREE_SKY_PIVOT_M, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+    return { pivot, ...poseAroundPivot(pivot) };
+  }
+
+  const uavPivot = () => cart(lastFollowLat, lastFollowLon, Math.max(lastFollowAlt, 1));
+
+  function restoreFreeView() {
+    if (!viewer || !freeView) return;
+    stopEntityTracking();
+    const f = freeView;
+    placeAroundPivot(f.pivot, f.heading, f.pitch, f.range, f.roll);
+    recenterSuppressUntil = performance.now() + 1500;
+    viewer.scene.requestRender();
+  }
+
+  /** The orbit / chase / FPV camera around the aircraft as it is now: the mode's remembered view, else its entry
+   *  view. FPV: the eye looking along the nose, the pivot FPV_PIVOT_M ahead of it. */
+  function lockedPose(mode: Camera3DMode = cameraMode): PivotPose | null {
+    if (!viewer || !pHas) return null;
+    if (mode === 'fpv') {
+      const q = smEntity && (smEntity.orientation as Cesium.ConstantProperty).getValue(viewer.clock.currentTime) as Cesium.Quaternion | undefined;
+      if (!q) return null;
+      const rot = Cesium.Matrix3.fromQuaternion(q, new Cesium.Matrix3());
+      const dir = Cesium.Matrix3.getColumn(rot, 0, new Cesium.Cartesian3());
+      const up = Cesium.Matrix3.getColumn(rot, 2, new Cesium.Cartesian3());
+      const eye = cart(lastFollowLat, lastFollowLon, lastFollowAlt + FPV_EYE_HEIGHT_M);
+      const pivot = Cesium.Cartesian3.add(eye, Cesium.Cartesian3.multiplyByScalar(dir, FPV_PIVOT_M, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+      return { pivot, ...anglesAt(pivot, dir, up), range: FPV_PIVOT_M };
+    }
+    const pivot = uavPivot();
+    if (mode === 'orbit') return { pivot, ...(orbitMemory ?? ORBIT_ENTRY_VIEW), roll: 0 };
+    if (mode !== 'follow') return null;
+    const c = chaseMemory ?? CHASE_ENTRY_VIEW;
+    return { pivot, heading: Cesium.Math.toRadians(lastFollowHeading), pitch: c.pitch, range: c.range, roll: 0 };
+  }
+
+  /** Puts the orbit / chase / FPV camera on its pose around the aircraft; the mode's loop carries on from the
+   *  camera as placed. Without a position only the mode's range and controls are set. */
+  function placeLockedCamera() {
+    if (!viewer) return;
+    if (cameraMode === 'fpv') {
+      enterFpv();
+      const q = smEntity && pHas ? (smEntity.orientation as Cesium.ConstantProperty).getValue(viewer.clock.currentTime) as Cesium.Quaternion | undefined : undefined;
+      if (q) updateFpvCamera(q, lastFollowLat, lastFollowLon, lastFollowAlt);
+      return;
+    }
+    const follow = cameraMode === 'follow';
+    setFollowCameraControls(follow);
+    if (follow) {
+      const c = chaseMemory ?? CHASE_ENTRY_VIEW;
+      lockRange = c.range;
+      followPitch = c.pitch;
+    } else lockRange = (orbitMemory ?? ORBIT_ENTRY_VIEW).range;
+    const p = lockedPose();
+    if (!p) return;
+    const pos = { lat: lastFollowLat, lon: lastFollowLon, alt: lastFollowAlt };
+    if (follow) {
+      chaseCurrent = { ...pos, heading: lastFollowHeading };
+      chaseTarget = { ...chaseCurrent };
+      chaseLastTarget = Cesium.Cartesian3.clone(p.pivot, chaseLastTarget);
+      chaseInited = true;
+    } else {
+      orbitCurrentPos = { ...pos };
+      orbitTargetPos = { ...pos };
+      orbitCenter = p.pivot;
+      orbitLastCenter = Cesium.Cartesian3.clone(p.pivot, orbitLastCenter);
+      orbitInited = true;
+    }
+    viewer.camera.lookAt(p.pivot, new Cesium.HeadingPitchRange(p.heading, p.pitch, p.range));
+    viewer.scene.requestRender();
   }
 
   // ── Zoom ──
@@ -6277,6 +6590,10 @@
   const LOCK_ZOOM_MIN = 20;
   const LOCK_ZOOM_MAX = 1500; // max zoom-out distance to the UAV (m)
   const LOCK_ORBIT_RANGE = 200; // orbit range on entering the mode (m)
+  // Entry views while a mode has none of its own yet (orbit: looking north).
+  const ORBIT_ENTRY_VIEW: OrbitView = { heading: 0, pitch: Cesium.Math.toRadians(-45), range: LOCK_ORBIT_RANGE };
+  const CHASE_ENTRY_VIEW = { range: 200, pitch: Cesium.Math.toRadians(-20) };
+  const FPV_PIVOT_M = 1;
   // Orbit zoom-out limit: raised for an airspace view, then follows a zoom-in back down to LOCK_ZOOM_MAX.
   let orbitRangeCap = LOCK_ZOOM_MAX;
   // A held zoom button: a fifth of a step every 50 ms = one step per 250 ms, without visible steps.
@@ -6305,7 +6622,7 @@
   }
 
   function applyZoom3D(dir: 1 | -1, strength: number) {
-    if (!viewer) return;
+    if (!viewer || modeTravel) return; // the travel owns the camera
     if (cameraMode === 'fpv') {
       // FPV "zoom" = the lens FOV (narrower = zoom in), 30°…120°.
       fpvFov = Math.max(FPV_FOV_MIN, Math.min(FPV_FOV_MAX, fpvFov + (dir > 0 ? -10 : 10) * strength));
@@ -6508,14 +6825,14 @@
   let searchJumpGen3d = 0;
   const SEARCH_PIN_IMG = "data:image/svg+xml;base64," + btoa(SEARCH_PIN_SVG);
 
-  /** Leave follow / orbit / FPV / fleet for free look — the camera is about to be flown elsewhere.
-   *  The same steps as the camera cycle's own exits (exitFpv; enterFpv's chase/orbit shutdown). */
+  /** Leave follow / orbit / FPV / fleet for free look, the mode's view remembered: the camera is about to be
+   *  flown elsewhere. */
   function releaseToFreeLook() {
+    if (modeTravel) cutTransition();
     if (cameraMode === 'free') return;
+    saveModeView();
     if (cameraMode === 'fpv') { exitFpv(); return; }
-    setFollowCameraControls(false);
-    chaseLerpActive = false; orbitLerpActive = false; chaseInited = false; orbitInited = false;
-    viewer?.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+    leaveLockedMode();
     cameraMode = 'free';
   }
 
@@ -6719,6 +7036,7 @@
       class:mode-orbit={cameraMode === 'orbit'}
       class:mode-fpv={cameraMode === 'fpv'}
       class:mode-fleet={cameraMode === 'fleet'}
+      disabled={!vehiclePresent}
       onclick={cycleCameraMode}
       title={camModeTitle}
       aria-label={camModeTitle}
@@ -6931,10 +7249,17 @@
     color: #f5a623;
   }
 
-  .map-cam-btn:hover {
+  .map-cam-btn:hover:not(:disabled) {
     background: var(--btn-active-bg) !important;
     border-color: #37a8db !important;
     color: #37a8db !important;
+  }
+
+  .map-cam-btn:disabled {
+    background: rgba(46, 46, 46, 0.45);
+    border-color: rgba(148, 148, 148, 0.35);
+    color: rgba(148, 148, 148, 0.6);
+    cursor: default;
   }
 
   /* The drawing fills 75 % of the button: the viewBoxes are cropped to it (app.html). */

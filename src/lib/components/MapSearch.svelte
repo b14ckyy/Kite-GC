@@ -11,6 +11,7 @@
   import { t } from 'svelte-i18n';
   import { runMapSearch, jumpToHit, goToMyLocation, type PlaceHit } from '$lib/controllers/mapSearch';
   import { isMobile } from '$lib/platform';
+  import { vehicleOnMap } from '$lib/stores/vehicleOnMap';
 
   let { variant }: { variant: 'toolbar' | 'phone' } = $props();
 
@@ -172,13 +173,14 @@
 
   const magnifierLabel = $derived(open && text.trim() ? $t('mapSearch.search') : open ? $t('mapSearch.close') : $t('mapSearch.open'));
   const statusText = $derived(STATUS_KEYS[status] ? $t(STATUS_KEYS[status] as string) : '');
+  const locateLabel = $derived($vehicleOnMap ? $t('mapSearch.vehicleLocation') : $t('mapSearch.myLocation'));
 </script>
 
 <div class="map-search v-{variant}" class:open bind:this={rootEl}>
   {#if open}
     <div class="ms-panel v-{variant}" bind:this={panelEl} use:floatBelowButton>
       <div class="ms-line">
-        <button class="ms-btn" onclick={locate} title={$t('mapSearch.myLocation')} aria-label={$t('mapSearch.myLocation')}>
+        <button class="ms-btn" onclick={locate} title={locateLabel} aria-label={locateLabel}>
           <!-- location target: ring, centre dot, four ticks -->
           <svg viewBox="1 1 22 22" aria-hidden="true">
             <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2" />
