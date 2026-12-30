@@ -155,7 +155,7 @@ export function inavTurnPreview(wps: Waypoint[], home: GeoPoint | null, s: TurnS
     const w = active[i];
     if (!isFlyByHome(w)) return c;
     if (!home) return { point: null, jump: null, breaksPath: true };
-    return { point: { lat: home.lat, lon: home.lon, altM: c.point?.altM ?? 0, legSpeedMs: null }, jump: null };
+    return { point: { lat: home.lat, lon: home.lon, altM: c.point?.altM ?? 0, altRef: c.point?.altRef ?? 'rel', legSpeedMs: null }, jump: null };
   });
   const runs = runsOf(flown, home, heights, (src, p) => {
     const w = active[src];

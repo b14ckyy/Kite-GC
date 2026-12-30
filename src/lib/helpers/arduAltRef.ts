@@ -34,6 +34,12 @@ export function arduAltRef(w: ArduWaypoint): ArduAltRef {
   return 'rel';
 }
 
+/** The reference for altitude differences: Kite's AGL stands on the ground like the terrain frame. */
+export const arduRouteRef = (w: ArduWaypoint): 'rel' | 'amsl' | 'trn' => {
+  const r = arduAltRef(w);
+  return r === 'agl' ? 'trn' : r;
+};
+
 /** The firmware's terrain frame on an item Kite does not resolve. */
 export const isArduTerrainFrame = (w: ArduWaypoint): boolean => cmdHasLocation(w.command) && arduAltRef(w) === 'trn';
 
