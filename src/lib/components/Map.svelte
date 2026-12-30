@@ -1863,11 +1863,11 @@
     // estimate between GPS updates and spike it after. Only trusted while moving.
     if (speed > DIR_COG_MIN_SPEED && timeMs > 0) {
       if (prevCog == null) {
-        prevCog = course; prevCogTs = timeMs; // seed
+        prevCog = course; prevCogTs = timeMs;
       } else if (course !== prevCog) {
         const dtS = (timeMs - prevCogTs) / 1000;
         if (dtS >= 0.05 && dtS < 4) {
-          const dCog = ((course - prevCog + 540) % 360) - 180; // shortest-path COG change
+          const dCog = ((course - prevCog + 540) % 360) - 180;
           turnRateDegS += ((dCog / dtS) - turnRateDegS) * 0.4; // low-pass (responsive at the ~2–4 Hz COG rate)
           prevCog = course; prevCogTs = timeMs;
         } else if (dtS >= 4) {
@@ -1899,8 +1899,8 @@
       followCurrent = { ...followTarget };
       applyFollowFrame();
     } else if (L.latLng(followCurrent.lat, followCurrent.lon).distanceTo([lat, lon]) > FOLLOW_SNAP_M) {
-      followCurrent = { ...followTarget }; // big jump → snap
-      turnRateDegS = 0; prevCog = null; turnArcShown = false; // jump → drop the stale turn rate + arc
+      followCurrent = { ...followTarget };
+      turnRateDegS = 0; prevCog = null; turnArcShown = false;
       applyFollowFrame();
     }
     if (followRaf == null) {
@@ -1973,17 +1973,10 @@
     return { lat: c.lat, lon: c.lng, zoom: map.getZoom(), bearingDeg: -mapRotationDeg };
   }
 
-  /** The 3D view handed over on a seamless switch, without animation. A follow mode keeps the aircraft
-   *  as its centre and takes only the zoom; the fleet fit keeps its own view. */
+  /** The 3D view handed over on a switch, without animation: only a free map takes it (the fleet fit keeps its own). */
   export function showView(lat: number, lon: number, zoom: number) {
-    if (!map || miniControls) return;
-    if (viewMode === 'free') { centerOn([lat, lon], zoom, { animate: false }); return; }
-    if (viewMode === 'fleet') return;
-    map.setZoom(zoom, { animate: false });
-    if (followTarget) {
-      followCurrent = { ...followTarget };
-      applyFollowFrame();
-    }
+    if (!map || miniControls || viewMode !== 'free') return;
+    centerOn([lat, lon], zoom, { animate: false });
   }
 
   /** 3D → 2D: resume from the newest target without gliding in from a minutes-old position. */
@@ -2611,7 +2604,7 @@
     if (!point || point.lat == null || point.lon == null || !isValidGpsCoordinate(point.lat, point.lon)) {
       if (activeFollowMarker === playbackMarker) {
         activeFollowMarker = undefined;
-        redrawDirLines(); // clears the nose lines (no active marker)
+        redrawDirLines();
       }
       if (playbackMarker) {
         map.removeLayer(playbackMarker);
@@ -2632,7 +2625,7 @@
       if (uavMarker) { followTarget = null; followCurrent = null; dropUavMarker(); }
       playbackMarker = L.marker([point.lat, point.lon], { icon: makeModelIcon(modelSizePx(point.lat)), zIndexOffset: 900 }).addTo(map);
     }
-    setFollowTarget(point.lat, point.lon, heading, td.pitch, td.roll, color, playbackMarker, td.course, td.groundSpeed, point.timestamp_ms ?? 0); // eases + redraws
+    setFollowTarget(point.lat, point.lon, heading, td.pitch, td.roll, color, playbackMarker, td.course, td.groundSpeed, point.timestamp_ms ?? 0);
   }
 
   function applyProvider(provider: MapProvider) {

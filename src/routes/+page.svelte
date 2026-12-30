@@ -322,7 +322,7 @@
   });
 
   // ── Seamless 2D ⇄ 3D switch ── both layers show while it runs, the 3D layer stacked above the 2D map.
-  // Instant with reduced motion and before the viewer exists.
+  // Instant with reduced motion, in the locked mini map, and before the viewer exists.
   let mapSwitch = $state<null | '2d' | '3d'>(null); // target of the running switch
   let mapSwitchGen = 0;
   let map3dLayerEl: HTMLDivElement | undefined = $state();
