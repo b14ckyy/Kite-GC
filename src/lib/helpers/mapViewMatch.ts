@@ -50,6 +50,23 @@ export function orbitAxes(heading: number, pitch: number): { dir: Vec3; up: Vec3
   return { dir: [sh * cp, ch * cp, sp], up: [-sh * sp, -ch * sp, cp] };
 }
 
+/** Lowest growth the drawn heights take: Cesium inverts model matrices, a zero scale throws in the render loop. */
+export const MAP_SWITCH_MIN_GROWTH = 1e-3;
+
+/** Column-major 4×4 that brings every point to `growth` of its height above the plane through `p0` normal to
+ *  the unit `up`: p' = p − (1 − k)·((p − p0)·up)·up, exactly the identity at growth 1. */
+export function heightSquashMatrix(p0: Vec3, up: Vec3, growth: number): number[] {
+  const s = 1 - Math.max(MAP_SWITCH_MIN_GROWTH, Math.min(1, growth));
+  const [x, y, z] = up;
+  const d = s * (p0[0] * x + p0[1] * y + p0[2] * z);
+  return [
+    1 - s * x * x, -s * y * x, -s * z * x, 0,
+    -s * x * y, 1 - s * y * y, -s * z * y, 0,
+    -s * x * z, -s * y * z, 1 - s * z * z, 0,
+    d * x, d * y, d * z, 1,
+  ];
+}
+
 /** Heading and pitch of a view direction given in east-north-up components; `up` decides the heading
  *  when the direction points straight down. */
 export function orbitAngles(dir: Vec3, up: Vec3): { heading: number; pitch: number } {

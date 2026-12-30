@@ -86,6 +86,7 @@
     MAP_SWITCH_PREROLL_MAX_MS, MAP_SWITCH_TILT_MS, rangeForZoom, zoomForRange, easeInOutCubic,
     lerpAngleRad, orbitAxes, orbitAngles, type MapView2d,
   } from "$lib/helpers/mapViewMatch";
+  import { SwitchPosition, rawPosition, beginHeightSquash, setHeightSquash, endHeightSquash } from "$lib/helpers/mapSwitchHeights";
   import { isMobile } from "$lib/platform";
   import { holdRepeat } from "$lib/helpers/holdRepeat";
   import type { TelemetryRecord } from "$lib/stores/flightlog";
@@ -1261,8 +1262,8 @@
   });
 
   // ── Seamless 2D ⇄ 3D switch ──
-  // +page runs the layers and the cross-fade. Here: the camera top-down over the 2D view on flattened terrain,
-  // then the tilt while the terrain grows (enter), or the swing back to top-down (exit).
+  // +page runs the layers. Here: the camera top-down over the 2D view on flattened terrain (drawn heights on the
+  // same plane, mapSwitchHeights), then the tilt while both grow (enter), or the swing back to top-down (exit).
   let xfGen = 0; // bumped by every switch and cut; a stale animation frame or wait ends on it
   let xfRaf = 0;
   let xfFrames = 0; // frames rendered since the hidden pre-roll camera was placed
@@ -1276,17 +1277,21 @@
   const XF_MIN_PREROLL_FRAMES = 2; // `tilesLoaded` still describes the old view on the first frame
   const xfEnu = new Cesium.Matrix4();
 
-  /** Terrain flattened onto `height` (exaggeration relative to it), so the pivot stays put while it grows. */
-  function flattenTerrainAt(height: number) {
+  /** Terrain flattened onto `height` at the pivot (exaggeration relative to it), so the pivot stays put while it
+   *  grows; drawn heights sink onto the same plane. */
+  function flattenTerrainAt(lat: number, lon: number, height: number) {
     const s = viewer!.scene;
     if (!xfTerrainSaved) xfTerrainSaved = { exag: s.verticalExaggeration, rel: s.verticalExaggerationRelativeHeight };
     s.verticalExaggerationRelativeHeight = height;
+    beginHeightSquash(s, Cesium.Cartesian3.fromDegrees(lon, lat, height));
   }
   /** Every change away from exaggeration 1 rebuilds the vertex buffers of all loaded tiles once (Cesium). */
   function setTerrainGrowth(k: number) {
     if (viewer && xfTerrainSaved) viewer.scene.verticalExaggeration = xfTerrainSaved.exag * k;
+    setHeightSquash(k);
   }
   function restoreTerrain() {
+    endHeightSquash();
     if (!xfTerrainSaved) return;
     if (viewer && !viewer.isDestroyed()) {
       viewer.scene.verticalExaggeration = xfTerrainSaved.exag;
@@ -1408,7 +1413,7 @@
     };
     xfEnter = e;
     const place = () => {
-      flattenTerrainAt(e.ground);
+      flattenTerrainAt(e.lat, e.lon, e.ground);
       setTerrainGrowth(0);
       placeAroundPivot(Cesium.Cartesian3.fromDegrees(e.lon, e.lat, e.ground), e.heading, -Math.PI / 2, e.range);
       xfFrames = 0;
@@ -1425,15 +1430,16 @@
     return xfWaitForGlobe(gen);
   }
 
-  /** 2D → 3D after the fade: the free camera tilts into its own heading/pitch around the 2D centre while the
-   *  terrain grows; a locked mode takes the camera at once and only the terrain grows. */
+  /** 2D → 3D once the top-down 3D layer shows: the free camera tilts into its own heading/pitch around the 2D
+   *  centre while terrain and drawn heights grow; a locked mode takes the camera at once and only the terrain grows. */
   export async function runEnter(): Promise<void> {
     const e = xfEnter, v = viewer;
     if (!e || !v || v.isDestroyed()) return;
     const gen = xfGen;
     e.tilting = true;
     const free = cameraMode === 'free' || (cameraMode !== 'fpv' && !pHas);
-    if (!free) { camXfade = false; placeCameraForMode(); }
+    // A locked camera is placed on the real aircraft at once, so the drawn heights take their real values with it.
+    if (!free) { camXfade = false; endHeightSquash(); placeCameraForMode(); }
     const pivot = Cesium.Cartesian3.fromDegrees(e.lon, e.lat, e.ground);
     const to = freeLookAngles();
     const done = await xfAnimate(gen, MAP_SWITCH_TILT_MS, (k) => {
@@ -1480,7 +1486,7 @@
   export function runExit(view: MapView2d): Promise<boolean> {
     const x = xfExit, v = viewer;
     if (!x || !v || v.isDestroyed()) return Promise.resolve(false);
-    flattenTerrainAt(x.height);
+    flattenTerrainAt(x.lat, x.lon, x.height);
     const r0 = Math.log(Math.max(1, x.range)), r1 = Math.log(rangeFor2dZoom(view.lat, view.zoom));
     const toHeading = Cesium.Math.toRadians(view.bearingDeg);
     return xfAnimate(xfGen, MAP_SWITCH_TILT_MS, (k) => {
@@ -2215,6 +2221,7 @@
     unsubPerf3d?.();
     detachPerf3d();
     if (pulseTicker != null) { clearInterval(pulseTicker); pulseTicker = undefined; }
+    endHeightSquash();
     if (viewer && !viewer.isDestroyed()) {
       // Clean up trail segments (they will be destroyed with viewer, but be explicit)
       viewer.entities.removeAll();
@@ -2298,6 +2305,7 @@
         colorBlendMode: modelClass === 'ff' ? Cesium.ColorBlendMode.REPLACE : Cesium.ColorBlendMode.HIGHLIGHT,
         customShader: modelKeyLightShader,
         heightReference: Cesium.HeightReference.NONE,
+        enableVerticalExaggeration: false, // lowered by its SwitchPosition during a map switch
       },
       // Floating info label under the model: callsign + altitude, slightly transparent.
       label: {
@@ -2600,7 +2608,7 @@
         // Model + name
         if (!rec.model) {
           rec.model = vw.entities.add({
-            position,
+            position: new SwitchPosition(position),
             orientation: uavOrientation(position, tv.yaw, tv.pitch, tv.roll),
             model: { ...uavModelGraphics(cesColor, modelUriForPlatform(v.platformType as PlatformType, modelOverride)), colorBlendAmount: FLEET3D_MODEL_TINT },
             label: fleet3dNameLabel(v.name, cesColor, -18),
@@ -2684,7 +2692,7 @@
             }
             for (const p of pts) {
               rec.mission.push(vw.entities.add({
-                position: p.pos,
+                position: new SwitchPosition(p.pos),
                 point: { pixelSize: 9, color: Cesium.Color.fromCssColorString('#1e1e1e').withAlpha(0.8), outlineColor: cesColor, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY },
                 label: { ...fleet3dLabel(String(p.n), cesColor, -8), font: "bold 10px 'Segoe UI', sans-serif" },
               }));
@@ -2722,7 +2730,7 @@
             polyline: {
               positions: new Cesium.CallbackProperty((time) => {
                 const pts = rec.linePts ?? [];
-                const model = rec.lineFromModel ? uavEntity?.position?.getValue(time) : undefined;
+                const model = rec.lineFromModel ? rawPosition(uavEntity, time) : undefined;
                 return model && pts.length === 2 ? [model, pts[1]] : pts;
               }, false),
               width: 2,
@@ -2805,7 +2813,7 @@
     if (sig === rec.modelSig && !rec.selected) return; // selected re-syncs every poll for the live distance/bearing label
     rec.modelSig = sig;
     const pos = Cesium.Cartesian3.fromDegrees(rec.lon, rec.lat, rec.contactEll);
-    e.position = new Cesium.ConstantPositionProperty(pos);
+    e.position = new SwitchPosition(pos);
     e.orientation = new Cesium.ConstantProperty(uavOrientation(pos, rec.headingDeg ?? 0, 0, 0));
     e.model.color = new Cesium.ConstantProperty(rec.color);
     e.model.minimumPixelSize = new Cesium.ConstantProperty(rec.selected ? RADAR_MODEL_MIN_PX * 1.3 : RADAR_MODEL_MIN_PX);
@@ -4269,6 +4277,7 @@
       colorBlendMode: Cesium.ColorBlendMode.MIX,
       colorBlendAmount: 0,
       heightReference: Cesium.HeightReference.NONE,
+      enableVerticalExaggeration: false, // lowered by its SwitchPosition during a map switch
     };
   }
 
@@ -4472,7 +4481,7 @@
 
     if (!uavEntity) {
       uavEntity = viewer.entities.add({
-        position,
+        position: new SwitchPosition(position),
         orientation: orientation as any,
         model: uavModelGraphics(cesiumColor, currentModelUri()),
         label: UAV_LABEL_DEFAULT,
@@ -5176,7 +5185,7 @@
   function missionBillboard(lon: number, lat: number, height: number, svg: string, w: number, h: number, ax: number, ay: number, alpha = 1) {
     const f = WP_3D_SCALE;
     const ent = viewer!.entities.add({
-      position: Cesium.Cartesian3.fromDegrees(lon, lat, height),
+      position: new SwitchPosition(Cesium.Cartesian3.fromDegrees(lon, lat, height)),
       billboard: {
         image: 'data:image/svg+xml,' + encodeURIComponent(sharpSvg(svg)),
         width: w * f, height: h * f,
@@ -5211,7 +5220,7 @@
     const headUpPx = (bottomAnchored ? spec.height * 0.64 : spec.height / 2 - spec.anchorY) * WP_3D_SCALE;
     const d = spec.width * 1.3 * WP_3D_SCALE; // ≈ the head diameter + halo bleed
     const ent = viewer!.entities.add({
-      position: Cesium.Cartesian3.fromDegrees(lon, lat, height),
+      position: new SwitchPosition(Cesium.Cartesian3.fromDegrees(lon, lat, height)),
       billboard: {
         image: 'data:image/svg+xml,' + encodeURIComponent(WP_GLOW_SVG),
         width: d, height: d,
@@ -5702,7 +5711,7 @@
         line: viewer.entities.add({
           polyline: {
             positions: new Cesium.CallbackProperty((time) => {
-              const from = playbackMarkerEntity?.position?.getValue(time);
+              const from = rawPosition(playbackMarkerEntity, time);
               return from && replayTarget ? [from, replayTarget.end] : [];
             }, false),
             width: 2,
@@ -5753,7 +5762,7 @@
 
     if (!playbackMarkerEntity) {
       playbackMarkerEntity = viewer.entities.add({
-        position,
+        position: new SwitchPosition(position),
         orientation: orientation as any,
         model: uavModelGraphics(cesiumColor, currentModelUri()),
       });
