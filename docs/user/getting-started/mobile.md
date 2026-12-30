@@ -22,9 +22,9 @@ the full guide.
 - **Tablets** (iPad and Android tablets) use the **desktop layout** — top bar, docks, navigation rail —
   without window controls.
 - On both, the frosted-glass blur of the widgets, buttons and chips over the map is always off (only
-  the panels keep it), and **High-Resolution 3D** starts switched off. See
+  the panels keep it), and **3D Detail** starts on **Low**. See
   **[Power Saving](../reference/settings.md#display)** and
-  **[High-Resolution 3D](../reference/settings.md#3d-view)** in the Settings reference.
+  **[3D Detail](../reference/settings.md#3d-view)** in the Settings reference.
 - **Android:** Kite runs full screen in landscape, phones and tablets alike, and turns with the device
   between the two landscape sides. The system bars are hidden; swipe in from the edge to bring them
   back for a moment. Kite's text ignores the system font size: use **UI Scale** in
