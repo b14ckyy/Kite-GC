@@ -15,7 +15,7 @@ import {
   type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
 import { sha256Hex, type MissionStats } from './missionLibrary';
-import { altDeltasKnown, computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
+import { altDeltasKnown, sameAltRef, computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
 import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
 import { arduMissionKey } from './arduStoredForm';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
@@ -112,7 +112,8 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMeta
   const altKnown = altDeltasKnown(geo.map((w) => arduFrameRef(w.frame)));
   const altDiffM = altKnown && maxAltM !== null && minAltM !== null ? maxAltM - minAltM : null;
 
-  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
+  const oneRef = sameAltRef(geo.map((w) => arduFrameRef(w.frame)));
+  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM: oneRef ? maxAltM : null, minAltM: oneRef ? minAltM : null, bndbox };
 }
 
 /** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a

@@ -9,7 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { hashWaypoints, hasLocation, toDeg, altToM, fliesOverHome, WpAction, WP_FLAG_LAST, ALT_MODE_AMSL, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import { missionDbFindByHash, missionDbList, missionDbSetHash } from '$lib/stores/flightlog';
-import { altDeltasKnown, computeRouteStats, simulateRoute, type AltRef, type RouteCommand } from '$lib/helpers/missionStats';
+import { altDeltasKnown, sameAltRef, computeRouteStats, simulateRoute, type AltRef, type RouteCommand } from '$lib/helpers/missionStats';
 import { arduMissionKey, arduPlannerKey } from '$lib/helpers/arduStoredForm';
 import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
 
@@ -136,9 +136,12 @@ export interface MissionMetadata {
   };
 }
 
-/** Geometry metadata over the geo-waypoints (legs only; launch→WP1 not included). */
+/** A waypoint the aircraft flies to: a POI is looked at, not flown; 0 / 0 is "no position". */
+const isFlown = (w: Waypoint): boolean => hasLocation(w.action) && w.action !== WpAction.SetPoi && !(w.lat === 0 && w.lon === 0);
+
+/** Geometry metadata over the flown waypoints (legs only; launch→WP1 not included). */
 export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
-  const geo = wps.filter((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
+  const geo = wps.filter(isFlown);
 
   let totalDistanceM: number | null = null;
   let maxAltM: number | null = null;
@@ -160,7 +163,7 @@ export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
     for (const w of wps) {
       // A mission set: no leg from the end of one mission to the start of the next.
       const ends = w.flag === WP_FLAG_LAST;
-      if (!hasLocation(w.action) || (w.lat === 0 && w.lon === 0)) {
+      if (!isFlown(w)) {
         if (ends) prevLat = prevLon = null;
         continue;
       }
@@ -190,7 +193,8 @@ export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
 
   const altDiffM = altKnown && maxAltM !== null && minAltM !== null ? maxAltM - minAltM : null;
 
-  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
+  const oneRef = sameAltRef(geo.map(inavAltRef));
+  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM: oneRef ? maxAltM : null, minAltM: oneRef ? minAltM : null, bndbox };
 }
 
 export interface MissionStats {
@@ -226,7 +230,7 @@ export function computeMissionStats(wps: Waypoint[]): MissionStats {
     if (w.action === WpAction.Jump) {
       return { point: null, jump: { targetIndex: Math.round(w.p1) - 1, repeats: Math.round(w.p2) } };
     }
-    if (hasLocation(w.action) && !(w.lat === 0 && w.lon === 0)) {
+    if (isFlown(w)) {
       return {
         point: { lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude), altRef: inavAltRef(w), legSpeedMs: curSpeedMs },
         jump: null,

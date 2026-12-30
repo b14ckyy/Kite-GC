@@ -27,9 +27,14 @@ export type AltRef = 'rel' | 'amsl' | 'trn';
 /** Altitude differences are only meaningful when every point shares one REL or AMSL reference; a
  *  terrain-relative point differs from its neighbour by the ground under both. */
 export function altDeltasKnown(refs: Iterable<AltRef>): boolean {
+  return sameAltRef(refs, true);
+}
+
+/** Every point in one reference: a lowest-to-highest range means something only then. */
+export function sameAltRef(refs: Iterable<AltRef>, noTerrain = false): boolean {
   let first: AltRef | null = null;
   for (const r of refs) {
-    if (first !== null && (r === 'trn' || r !== first)) return false;
+    if (first !== null && ((noTerrain && r === 'trn') || r !== first)) return false;
     first = r;
   }
   return true;
