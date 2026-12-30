@@ -66,8 +66,8 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-/** Full DB scan to sync in-memory stats — only on init */
-async function syncStatsFromDb(): Promise<void> {
+/** Full DB scan to sync the in-memory stats; false when the database could not be read. */
+async function syncStatsFromDb(): Promise<boolean> {
   try {
     const db = await openDb();
     const tx = db.transaction(STORE_NAME, "readonly");
@@ -84,7 +84,7 @@ async function syncStatsFromDb(): Promise<void> {
       memUsedBytes = 0;
       memTileCount = 0;
       publishStats();
-      return;
+      return true;
     }
 
     let usedBytes = 0;
@@ -105,8 +105,10 @@ async function syncStatsFromDb(): Promise<void> {
     memUsedBytes = usedBytes;
     memTileCount = count;
     publishStats();
+    return true;
   } catch {
     // DB not available — leave stats at zero
+    return false;
   }
 }
 
@@ -276,8 +278,14 @@ export async function clearCache(): Promise<void> {
   }
 }
 
-/** Initialize the cache on app startup — call once after settings are loaded */
-export async function initTileCache(maxMB: number): Promise<void> {
+let statsSynced: Promise<void> | null = null;
+
+/** The size count reads every stored tile (over a second on a full cache), so it runs once per session,
+ *  whichever map asks first; a count that failed is tried again by the next caller. */
+export function initTileCache(maxMB: number): Promise<void> {
   currentMaxBytes = maxMB * 1024 * 1024;
-  await syncStatsFromDb();
+  statsSynced ??= syncStatsFromDb().then((ok) => {
+    if (!ok) statsSynced = null;
+  });
+  return statsSynced;
 }

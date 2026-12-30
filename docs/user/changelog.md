@@ -866,6 +866,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **3D map: the first switch to 3D no longer waits on the tile cache.** With a well-filled map cache
+      the screen stayed black for a second or more before anything appeared. [#523]
     - **PX4: no more waypoints in the terrain frame.** PX4 does not take them and refused the whole upload.
       The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
       patterns do not offer "Ground". [#491]
@@ -1569,3 +1571,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#517]: https://github.com/b14ckyy/Kite-GC/pull/517
 [#519]: https://github.com/b14ckyy/Kite-GC/pull/519
 [#522]: https://github.com/b14ckyy/Kite-GC/pull/522
+[#523]: https://github.com/b14ckyy/Kite-GC/pull/523
