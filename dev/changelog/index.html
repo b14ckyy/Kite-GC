@@ -1769,7 +1769,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 <li><strong>Online provider catalog</strong> — more maps and ADS-B services from a list Kite fetches once a day, with key and layer settings;
   OpenTopoMap and adsb.fi now come from it. See <a href="../guides/custom-maps/#online-provider-catalog">Online provider catalog</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/522">#522</a></li>
 <li><strong>2D ↔ 3D as one move</strong> — the 3D view tilts up out of the 2D map and swings back down into it, and in the free
-  camera both maps keep the same place and scale (desktop). See <a href="../guides/map-3d/#switching-between-2d-and-3d">Switching between 2D and 3D</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/525">#525</a></li>
+  camera both maps keep the same place and scale. See <a href="../guides/map-3d/#switching-between-2d-and-3d">Switching between 2D and 3D</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/525">#525</a></li>
 <li><strong>Custom map layers</strong> — KML and KMZ files as overlays on the 2D and the 3D map, in the file's
   colours, with a 2D / 3D switch per folder. See <a href="../guides/airspace/#custom-map-layers">Custom map layers</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/418">#418</a></li>
 <li><strong>Drop zones</strong> — while a file is dragged over the window, Kite shows what a drop does where and
@@ -1790,6 +1790,8 @@ inside the box of the feature release they belong to, so the notes for one relea
   under the camera instead of at the point it looks at, so turning in place no longer rebuilds them a moment later. <a href="https://github.com/b14ckyy/Kite-GC/pull/509">#509</a></li>
 <li><strong>3D Detail instead of High-Resolution 3D</strong> — Low, Medium or High; High draws the same map tiles as the 2D map, at more
   graphics memory. A High-Resolution 3D switched on becomes Medium, switched off Low. See <a href="../reference/settings/#3d-view">Settings</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/525">#525</a></li>
+<li><strong>3D camera modes</strong> — changing the mode moves the camera instead of cutting, every mode remembers its view, and the order is
+  Free, Orbit, Follow, FPV. The map search's location button goes to the aircraft while one is on the map. See <a href="../guides/map-3d/#camera-modes">Camera modes</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/528">#528</a></li>
 <li><strong>INAV: move several waypoints at once</strong> — Ctrl+drag on the 2D map draws a selection box, and dragging one
   selected marker moves the whole selection, as on ArduPilot / PX4. A click on a leg opens the new waypoint's editor. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>The waypoint editor on the map stays put</strong> — changing a waypoint's coordinates moves the map under the
