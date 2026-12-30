@@ -192,6 +192,14 @@
   // re-init; Map3D's `active` prop pauses its render loop while hidden.
   let map3dEverOpened = $state(false);
   $effect(() => { if (mapViewMode === '3d') map3dEverOpened = true; });
+  // The viewer is built in the background once start-up has settled, so the first switch finds terrain
+  // negotiated and the globe built. Not on mobile and not in power saving: it holds a second GL context.
+  const MAP3D_PRELOAD_DELAY_MS = 3000;
+  onMount(() => {
+    if (isMobile) return;
+    const timer = setTimeout(() => { if (!get(lowPowerActive)) map3dEverOpened = true; }, MAP3D_PRELOAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  });
   // Edit mode exists on the full 2D map only: entering it leaves 3D. The single-waypoint editor works in
   // both views; either brings the map back from a video frame (untracked: that transition only) in 2D,
   // because a restored 3D view would end edit mode and close the editor.
