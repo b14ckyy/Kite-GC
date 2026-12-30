@@ -1,22 +1,95 @@
 # Your own maps
 
-Besides the built-in maps, Kite can show map imagery you bring yourself, in two ways:
+Kite has five maps built in: **OpenStreetMap** and four ESRI maps. Further map imagery comes from
+three places:
 
-| | Custom online providers | Custom maps from a folder |
-|---|---|---|
-| **Source** | An online tile service, added by its URL template | Tile files in a folder on your computer |
-| **Typical use** | A map service you have an account or API key for, such as national aerial imagery | Your own tiles of a flying site, without internet |
-| **Platforms** | Windows, Linux, macOS, Android, iPhone and iPad | Windows, Linux and macOS |
-| **Internet** | Needed; viewed tiles are cached like those of the built-in maps | Not needed |
-| **Set up in** | Settings → Map → Providers → **Custom Online Provider** | Settings → Map → Providers → **Custom Offline Map Location** |
-| **In the map selector** | Group **Custom online maps**, after the built-in maps | Group **Custom offline maps**, at the end, marked **▦** |
+| | Online provider catalog | Custom online providers | Custom maps from a folder |
+|---|---|---|---|
+| **Source** | A list of map services Kite downloads from its documentation site | An online tile service, added by its URL template | Tile files in a folder on your computer |
+| **Typical use** | More ready-made maps, such as OpenTopoMap, without typing a URL | A map service you have an account or API key for, such as national aerial imagery | Your own tiles of a flying site, without internet |
+| **Platforms** | Windows, Linux, macOS, Android, iPhone and iPad | Windows, Linux, macOS, Android, iPhone and iPad | Windows, Linux and macOS |
+| **Internet** | Needed; viewed tiles are cached like those of the built-in maps | Needed; viewed tiles are cached like those of the built-in maps | Not needed |
+| **Set up in** | Nothing to set up; key and layers in Settings → Map → **Online provider catalog** | Settings → Map → Providers → **Custom Online Provider** | Settings → Map → Providers → **Custom Offline Map Location** |
+| **In the map selector** | Group **Online catalog**, after **Custom online maps** | Group **Custom online maps**, after the built-in maps | Group **Custom offline maps**, at the end, marked **▦** |
 
-Either kind replaces the imagery on the 2D map and the 3D globe. You pick it in **Map Provider**
+Each kind replaces the imagery on the 2D map and the 3D globe. You pick it in **Map Provider**
 (**[Settings → Interface → Display](../reference/settings.md#display)**) like any built-in map.
 
 !!! note "The maps in the screenshots are examples"
     The online provider and the offline map shown on this page were set up for the screenshots.
     Neither comes with Kite: you add your own, as described below.
+
+## Online provider catalog
+
+Kite downloads a list of additional map services from its documentation site and offers them in
+**Map Provider** under **Online catalog**. The same list brings ADS-B services for the
+**[radar](radar-and-adsb.md#ads-b)**. OpenTopoMap is one of its maps. The list is fetched on every
+platform; its group is **Online provider catalog** in
+**[Settings → Map](../reference/settings.md#online-provider-catalog)**.
+
+### Fetching the list
+
+- **On by default.** The switch is **Fetch the provider list online**.
+- **When.** At app start and when you switch it on, if Kite has no saved copy or the saved copy is a
+  day old; so at most once a day. **Refresh** fetches it right away while the switch is on.
+- **Without network** Kite uses the last copy it downloaded. The line under the switch shows where the
+  list came from (**Downloaded …**, **Saved copy from …**, or **No list loaded yet**) and the list's
+  own date (**list of …**).
+- **Switched off**, Kite stops downloading the list. The maps and ADS-B services of the last copy stay
+  available.
+- **A failed download** shows **The list could not be downloaded: …** with the reason; the saved copy
+  stays in use.
+- **What is sent:** one request for the list file to the documentation site on GitHub Pages. It
+  carries what every download carries (your IP address and a user agent naming Kite and its version),
+  nothing about you, your aircraft or your settings. See [Privacy](../privacy.md#automatic).
+
+### Using a catalog map
+
+Settings → Map → **Online provider catalog** lists every map of the list with its region, a **Terms**
+link and its state:
+
+| State | Meaning |
+|---|---|
+| **Available** | You can pick it in **Map Provider**. |
+| **Key needed** | The service needs an API key; enter it first (below). |
+| **Offline** | The list marks the service as no longer working. It stays listed but cannot be picked; a note may say why, and **Replaced by …** names the map that takes its place. |
+| **Not usable** | Kite cannot build a valid tile address from the entry with the key you entered. Check the key. |
+
+In **Map Provider** a map that is not **Available** is greyed out, with its state in brackets.
+
+**API key and layers.** A map that needs a key or has optional layers gets a button with a gear icon
+(**Key and layers**) on its row:
+
+- **API key** — the key from your account at that service; **Get a key** opens the service's page for
+  it, where the list names one. The key is stored on this device only, is sent to the service with
+  every tile request, and is not written to the diagnostics log.
+- **Layers** — one switch per optional layer, such as labels drawn over the imagery. The list decides
+  which layers start switched on; your switches are kept. They apply on the 2D map and the 3D globe.
+
+**When the selected map cannot be shown** — the list marks it offline, its key is removed, or the list
+no longer has it — the map shows the replacement the list names, otherwise **OpenStreetMap**. Your
+choice is kept: once the entry is available again, the map returns.
+
+!!! note "Each service has its own terms"
+    **Terms** opens the terms of use of the service behind an entry. Whether your use is allowed by
+    them, and with a key what your plan allows, is yours to check.
+
+### A computer without internet
+
+On Windows, Linux and macOS a file named **`providers.json` next to the program** replaces the online
+list. Download it from
+[`https://b14ckyy.github.io/Kite-GC/catalog/v1/providers.json`](https://b14ckyy.github.io/Kite-GC/catalog/v1/providers.json)
+(the list Kite fetches) on a computer with internet, and put it:
+
+| Copy | Folder |
+|---|---|
+| Windows and Linux | the folder of the Kite executable; for a portable copy the one with the `.portable` file |
+| macOS | the folder that holds `Kite Ground Control.app` |
+
+While the file is there, Kite reads only that file and never downloads the list, whatever the switch
+says; the line under the switch reads **Local file providers.json next to Kite** and **Refresh** is
+greyed out. Remove the file to go back to the online list. A file Kite cannot read is ignored, and the
+diagnostics log names the reason.
 
 ## Custom online providers
 
