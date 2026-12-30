@@ -1337,11 +1337,15 @@
   /** `step(eased k)` once per frame over `ms`, each frame rendered (requestRenderMode draws nothing on its own). */
   function xfAnimate(gen: number, ms: number, step: (k: number) => void): Promise<boolean> {
     return new Promise((resolve) => {
-      const t0 = performance.now();
+      // The clock starts with the first frame: work queued before it (the activation builds) must not eat
+      // the start of the move.
+      let t0 = 0;
       const frame = () => {
         xfRaf = 0;
         if (gen !== xfGen || !viewer || viewer.isDestroyed()) { resolve(false); return; }
-        const t = Math.min(1, (performance.now() - t0) / ms);
+        const now = performance.now();
+        if (!t0) t0 = now;
+        const t = Math.min(1, (now - t0) / ms);
         step(easeInOutCubic(t));
         viewer.scene.requestRender();
         if (t < 1) xfRaf = requestAnimationFrame(frame);

@@ -313,6 +313,10 @@
     mapSwitch = null;
   }
 
+  function nextPaint(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
   /** Cuts a running switch to its end state; for whatever is about to set `mapViewMode` directly. */
   function cutMapSwitch() {
     const target = mapSwitch;
@@ -335,6 +339,11 @@
     if (!ready) { cutMapSwitch(); return; }
     // No fade: the top-down 3D picture is the 2D one. Map3D leaves the camera to the switch while it runs.
     mapViewMode = '3d';
+    // The tilt starts only after the 3D layer has been on screen for a frame, still straight down.
+    await tick();
+    await nextPaint();
+    await nextPaint();
+    if (gen !== mapSwitchGen) return;
     await map3dRef.runEnter?.();
     if (gen !== mapSwitchGen) return;
     endMapSwitch();

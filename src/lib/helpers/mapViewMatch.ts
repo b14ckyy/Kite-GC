@@ -5,7 +5,7 @@
 // scale, and the camera pose around a ground point in that point's local east-north-up frame.
 
 /** Longest wait for the hidden globe's tiles before the 3D layer shows anyway. */
-export const MAP_SWITCH_PREROLL_MAX_MS = 700;
+export const MAP_SWITCH_PREROLL_MAX_MS = 1000;
 /** Camera tilt and terrain growth (3D side), and the swing back to top-down. */
 export const MAP_SWITCH_TILT_MS = 900;
 
