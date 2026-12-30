@@ -1222,7 +1222,6 @@
   // ── Initialization ──
 
   onMount(async () => {
-    // Read settings once
     let ionToken = '';
     let mapProviderId = 'osm';
     let cacheMaxMB = 200;
@@ -1240,7 +1239,7 @@
       lowPower3DSetting = s.lowPower3D ?? 'off';
       highRes3DSetting = s.highRes3D ?? false;
     });
-    unsubSettings(); // read once, unsubscribe
+    unsubSettings();
 
     // Not awaited: tiles are read and written without the cache's size count.
     void initTileCache(cacheMaxMB);
