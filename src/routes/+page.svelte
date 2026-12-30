@@ -153,6 +153,8 @@
   import { canvasSink, mjpegSink } from "$lib/controllers/mjpegSink";
   import { nativeSurface, activeNativeSurfaces } from "$lib/controllers/nativeVideo";
   import { lowPowerActive } from "$lib/stores/lowPower";
+  import { cameraMotionAllowed } from "$lib/helpers/cameraMotion";
+  import { vehicleOnMap } from "$lib/stores/vehicleOnMap";
   import { initPulseBlink } from "$lib/stores/pulseBlink";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import TerrainAnalysisPanel from "$lib/components/terrain/TerrainAnalysisPanel.svelte";
@@ -194,11 +196,10 @@
   let map3dEverOpened = $state(false);
   $effect(() => { if (mapViewMode === '3d') map3dEverOpened = true; });
   // The viewer is built in the background once start-up has settled, so the first switch skips its construction
-  // and the terrain handshake (nothing renders while hidden). Not on mobile or in power saving: a second GL context.
+  // and the terrain handshake (nothing renders while hidden).
   const MAP3D_PRELOAD_DELAY_MS = 3000;
   onMount(() => {
-    if (isMobile) return;
-    const timer = setTimeout(() => { if (!get(lowPowerActive)) map3dEverOpened = true; }, MAP3D_PRELOAD_DELAY_MS);
+    const timer = setTimeout(() => { map3dEverOpened = true; }, MAP3D_PRELOAD_DELAY_MS);
     return () => clearTimeout(timer);
   });
   // Edit mode exists on the full 2D map only: entering it leaves 3D. The single-waypoint editor works in
@@ -252,7 +253,7 @@
     canSeamlessSwitch?: () => boolean;
     prepareEnter?: (view: MapView2d) => Promise<boolean>;
     runEnter?: () => Promise<void>;
-    prepareExit?: () => { lat: number; lon: number; zoom: number } | null;
+    prepareExit?: () => { lat: number; lon: number; zoom: number; linked: boolean } | null;
     exitPlan?: () => { lat: number; lon: number; zoom: number } | null;
     runExit?: (view: MapView2d) => Promise<boolean>;
     finishExit?: () => void;
@@ -303,15 +304,31 @@
   // (the 3D camera mode persists on its own since Map3D stays mounted).
   let map2dViewMode = $state<'free' | 'follow' | 'heading-follow' | 'fleet'>('free');
 
+  // ── Camera modes and the vehicle ── without the vehicle marker both views are free. A gap shorter than
+  // VEHICLE_GONE_MS (the active vehicle switched, a replay flight swapped) does not count as gone.
+  const VEHICLE_GONE_MS = 1000;
+  let vehiclePresent = $state(false);
+  $effect(() => {
+    if ($vehicleOnMap) { vehiclePresent = true; return; }
+    const timer = setTimeout(() => { vehiclePresent = false; }, VEHICLE_GONE_MS);
+    return () => clearTimeout(timer);
+  });
+  $effect(() => {
+    if (vehiclePresent) return;
+    untrack(() => {
+      if (miniLockActive) savedMode2d = 'free';
+      else map2dViewMode = 'free';
+    });
+  });
+
   // ── Seamless 2D ⇄ 3D switch ── both layers show while it runs, the 3D layer stacked above the 2D map.
-  // Instant on mobile, in power saving, with reduced motion, and before the viewer exists.
+  // Instant with reduced motion, in the locked mini map, and before the viewer exists.
   let mapSwitch = $state<null | '2d' | '3d'>(null); // target of the running switch
   let mapSwitchGen = 0;
   let map3dLayerEl: HTMLDivElement | undefined = $state();
 
   function seamlessSwitchAllowed(): boolean {
-    if (isMobile || get(lowPowerActive) || miniMapLocked) return false;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+    if (!cameraMotionAllowed() || miniMapLocked) return false;
     return !!map3dRef?.canSeamlessSwitch?.() && !!mapRef?.getView && !!map3dLayerEl;
   }
 
@@ -366,7 +383,8 @@
     try {
       const plan = map3dRef?.prepareExit?.();
       if (!plan) { endMapSwitch(); toggleMapViewInstant(); return; }
-      mapRef?.showView?.(plan.lat, plan.lon, plan.zoom);
+      // Only the linked free cameras hand the view over; otherwise the 2D map keeps its own.
+      if (plan.linked) mapRef?.showView?.(plan.lat, plan.lon, plan.zoom);
       const view = mapRef?.getView?.() ?? { ...plan, bearingDeg: 0 };
       const swung = await map3dRef?.runExit?.(view);
       if (gen !== mapSwitchGen) return;
@@ -388,7 +406,7 @@
 
   function toggleMapViewInstant() {
     if (mapViewMode === '3d') {
-      // 3D → 2D: the 2D map takes the point the camera looks at and the zoom that fits its range.
+      // 3D → 2D: a linked free 2D map takes the point the camera looks at and the zoom that fits its range.
       const plan = map3dRef?.exitPlan?.();
       if (plan) mapRef?.showView?.(plan.lat, plan.lon, plan.zoom);
       mapViewMode = '2d';
@@ -4543,6 +4561,7 @@
         {mapViewMode}
         onToggleMapView={toggleMapView}
         bind:viewMode={map2dViewMode}
+        {vehiclePresent}
         miniControls={miniMapLocked}
         centerInsetRight={phoneMapInset}
         centerInsetBottom={phoneMapInsetBottom}
@@ -4577,6 +4596,8 @@
           {modelOverride}
           fcVariant={replayFcVariant}
           {mapViewMode}
+          {vehiclePresent}
+          map2dMode={map2dViewMode}
           onToggleMapView={toggleMapView}
           onCamFocus={() => updateRadarCenter()}
           radarActive={radarSettings.enabled}

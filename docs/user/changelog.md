@@ -25,7 +25,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Online provider catalog** — more maps and ADS-B services from a list Kite fetches once a day, with key and layer settings;
       OpenTopoMap and adsb.fi now come from it. See [Online provider catalog](guides/custom-maps.md#online-provider-catalog). [#522]
     - **2D ↔ 3D as one move** — the 3D view tilts up out of the 2D map and swings back down into it, and in the free
-      camera both maps keep the same place and scale (desktop). See [Switching between 2D and 3D](guides/map-3d.md#switching-between-2d-and-3d). [#525]
+      camera both maps keep the same place and scale. See [Switching between 2D and 3D](guides/map-3d.md#switching-between-2d-and-3d). [#525]
     - **Custom map layers** — KML and KMZ files as overlays on the 2D and the 3D map, in the file's
       colours, with a 2D / 3D switch per folder. See [Custom map layers](guides/airspace.md#custom-map-layers). [#418]
     - **Drop zones** — while a file is dragged over the window, Kite shows what a drop does where and
@@ -46,6 +46,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       under the camera instead of at the point it looks at, so turning in place no longer rebuilds them a moment later. [#509]
     - **3D Detail instead of High-Resolution 3D** — Low, Medium or High; High draws the same map tiles as the 2D map, at more
       graphics memory. A High-Resolution 3D switched on becomes Medium, switched off Low. See [Settings](reference/settings.md#3d-view). [#525]
+    - **3D camera modes** — changing the mode moves the camera instead of cutting, every mode remembers its view, and the order is
+      Free, Orbit, Follow, FPV. The map search's location button goes to the aircraft while one is on the map. See [Camera modes](guides/map-3d.md#camera-modes). [#528]
     - **INAV: move several waypoints at once** — Ctrl+drag on the 2D map draws a selection box, and dragging one
       selected marker moves the whole selection, as on ArduPilot / PX4. A click on a leg opens the new waypoint's editor. [#500]
     - **The waypoint editor on the map stays put** — changing a waypoint's coordinates moves the map under the
@@ -1578,3 +1580,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#522]: https://github.com/b14ckyy/Kite-GC/pull/522
 [#523]: https://github.com/b14ckyy/Kite-GC/pull/523
 [#525]: https://github.com/b14ckyy/Kite-GC/pull/525
+[#528]: https://github.com/b14ckyy/Kite-GC/pull/528

@@ -45,6 +45,7 @@
   import { isWebKitGtk, isAndroid, hasCustomMaps } from "$lib/platform";
   import { watchMapProvider } from "$lib/stores/customMaps";
   import { onMapFocus, type MapFocusRequest } from "$lib/stores/mapFocus";
+  import { reportVehicleOnMap } from "$lib/stores/vehicleOnMap";
   import {
     SEARCH_POINT_ZOOM_2D, SEARCH_MAX_ZOOM_2D, SEARCH_FIT_PAD_PX,
     SEARCH_PIN_SHOW_MS, SEARCH_PIN_FADE_MS, SEARCH_PIN_SVG,
@@ -128,6 +129,7 @@
     onToggleMapView,
     miniControls = false,
     viewMode = $bindable<'free' | 'follow' | 'heading-follow' | 'fleet'>('free'),
+    vehiclePresent = false,
     centerInsetRight = 0,
     centerInsetBottom = 0,
     radarActive = false,
@@ -152,6 +154,8 @@
     miniControls?: boolean;
     /** 2D follow state, lifted so it persists across 2D↔3D remounts (bound by the parent). */
     viewMode?: 'free' | 'follow' | 'heading-follow' | 'fleet';
+    /** The vehicle marker is on the map (the parent's view of stores/vehicleOnMap): the follow modes need it. */
+    vehiclePresent?: boolean;
     /** Width (css px) of an overlay covering the map's RIGHT edge (phone widget column, Dev-Docs
      *  active/PHONE_UI.md): the map runs on underneath, but every "centre" (follow, heading-up pivot, explicit
      *  centring) refers to the uncovered area; the corner controls move left by it. */
@@ -1859,11 +1863,11 @@
     // estimate between GPS updates and spike it after. Only trusted while moving.
     if (speed > DIR_COG_MIN_SPEED && timeMs > 0) {
       if (prevCog == null) {
-        prevCog = course; prevCogTs = timeMs; // seed
+        prevCog = course; prevCogTs = timeMs;
       } else if (course !== prevCog) {
         const dtS = (timeMs - prevCogTs) / 1000;
         if (dtS >= 0.05 && dtS < 4) {
-          const dCog = ((course - prevCog + 540) % 360) - 180; // shortest-path COG change
+          const dCog = ((course - prevCog + 540) % 360) - 180;
           turnRateDegS += ((dCog / dtS) - turnRateDegS) * 0.4; // low-pass (responsive at the ~2–4 Hz COG rate)
           prevCog = course; prevCogTs = timeMs;
         } else if (dtS >= 4) {
@@ -1886,6 +1890,7 @@
     else if (turnArcShown && timeMs - turnArcLastActiveTs > TURN_HOLD_MS) turnArcShown = false;
 
     followTarget = { lat, lon, heading, pitch, roll, course, speed, turnRate: turnRateDegS };
+    reportVehicleOnMap(lat, lon);
     if (mapViewMode === '3d') {
       followParked = true;
       return;
@@ -1894,8 +1899,8 @@
       followCurrent = { ...followTarget };
       applyFollowFrame();
     } else if (L.latLng(followCurrent.lat, followCurrent.lon).distanceTo([lat, lon]) > FOLLOW_SNAP_M) {
-      followCurrent = { ...followTarget }; // big jump → snap
-      turnRateDegS = 0; prevCog = null; turnArcShown = false; // jump → drop the stale turn rate + arc
+      followCurrent = { ...followTarget };
+      turnRateDegS = 0; prevCog = null; turnArcShown = false;
       applyFollowFrame();
     }
     if (followRaf == null) {
@@ -1968,17 +1973,10 @@
     return { lat: c.lat, lon: c.lng, zoom: map.getZoom(), bearingDeg: -mapRotationDeg };
   }
 
-  /** The 3D view handed over on a seamless switch, without animation. A follow mode keeps the aircraft
-   *  as its centre and takes only the zoom; the fleet fit keeps its own view. */
+  /** The 3D view handed over on a switch, without animation: only a free map takes it (the fleet fit keeps its own). */
   export function showView(lat: number, lon: number, zoom: number) {
-    if (!map || miniControls) return;
-    if (viewMode === 'free') { centerOn([lat, lon], zoom, { animate: false }); return; }
-    if (viewMode === 'fleet') return;
-    map.setZoom(zoom, { animate: false });
-    if (followTarget) {
-      followCurrent = { ...followTarget };
-      applyFollowFrame();
-    }
+    if (!map || miniControls || viewMode !== 'free') return;
+    centerOn([lat, lon], zoom, { animate: false });
   }
 
   /** 3D → 2D: resume from the newest target without gliding in from a minutes-old position. */
@@ -2222,6 +2220,7 @@
     if (modelDrawn?.marker === uavMarker) modelDrawn = null;
     map?.removeLayer(uavMarker);
     uavMarker = undefined;
+    if (!playbackMarker) reportVehicleOnMap(null, null);
     redrawDirLines();
   }
 
@@ -2605,11 +2604,13 @@
     if (!point || point.lat == null || point.lon == null || !isValidGpsCoordinate(point.lat, point.lon)) {
       if (activeFollowMarker === playbackMarker) {
         activeFollowMarker = undefined;
-        redrawDirLines(); // clears the nose lines (no active marker)
+        redrawDirLines();
       }
       if (playbackMarker) {
         map.removeLayer(playbackMarker);
         playbackMarker = undefined;
+        const live = uavMarker?.getLatLng();
+        reportVehicleOnMap(live?.lat ?? null, live?.lng ?? null);
       }
       return;
     }
@@ -2624,7 +2625,7 @@
       if (uavMarker) { followTarget = null; followCurrent = null; dropUavMarker(); }
       playbackMarker = L.marker([point.lat, point.lon], { icon: makeModelIcon(modelSizePx(point.lat)), zIndexOffset: 900 }).addTo(map);
     }
-    setFollowTarget(point.lat, point.lon, heading, td.pitch, td.roll, color, playbackMarker, td.course, td.groundSpeed, point.timestamp_ms ?? 0); // eases + redraws
+    setFollowTarget(point.lat, point.lon, heading, td.pitch, td.roll, color, playbackMarker, td.course, td.groundSpeed, point.timestamp_ms ?? 0);
   }
 
   function applyProvider(provider: MapProvider) {
@@ -3239,6 +3240,7 @@
   // The $effect applies a mode's side-effects (same path as an external change), so the two never desync.
   // A held follow camera is only released by the first press; the fleet step needs 2+ vehicles.
   function toggleViewMode() {
+    if (!vehiclePresent) return;
     if (followHeld() && (viewMode === 'follow' || viewMode === 'heading-follow')) {
       followHoldReleased = true;
       applyFollowFrame();
@@ -3298,6 +3300,7 @@
   });
 
   onDestroy(() => {
+    reportVehicleOnMap(null, null);
     if (followRaf != null) cancelFrame(followRaf);
     if (nightTimer) clearInterval(nightTimer);
     unsubUserGeo?.();
@@ -3368,6 +3371,7 @@
               class:mode-follow={viewMode === 'follow'}
               class:mode-heading={viewMode === 'heading-follow'}
               class:mode-fleet={viewMode === 'fleet'}
+              disabled={!vehiclePresent}
               onclick={toggleViewMode}
               title={followTitle}
               aria-label={followTitle}>
@@ -3759,6 +3763,14 @@
   .map-heading-btn.mode-free:hover {
     background: rgba(55, 168, 219, 0.12);
     border-color: rgba(55, 168, 219, 0.75);
+  }
+
+  .map-heading-btn:disabled,
+  .map-heading-btn:disabled:hover {
+    background: rgba(46, 46, 46, 0.45);
+    border-color: rgba(148, 148, 148, 0.35);
+    color: rgba(148, 148, 148, 0.6);
+    cursor: default;
   }
 
   /* The drawing fills 75 % of the button: the viewBoxes are cropped to it (app.html). */

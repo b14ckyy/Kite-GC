@@ -67,6 +67,11 @@ export function setHeightSquash(growth: number) {
   updateMatrix();
 }
 
+/** Where a point at its real position is drawn under the running squash (a copy of it when none runs). */
+export function squashedPoint(p: Cesium.Cartesian3, result = new Cesium.Cartesian3()): Cesium.Cartesian3 {
+  return state.active ? Cesium.Matrix4.multiplyByPoint(state.matrix, p, result) : Cesium.Cartesian3.clone(p, result);
+}
+
 /** Every drawn height back to the real one; safe to call when no squash runs. */
 export function endHeightSquash() {
   state.active = false;

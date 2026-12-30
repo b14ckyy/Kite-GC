@@ -11,6 +11,7 @@ import { locale, t } from 'svelte-i18n';
 import { parseCoordinates } from '$lib/helpers/coordinateParse';
 import { requestMapFocus } from '$lib/stores/mapFocus';
 import { gcsLocation } from '$lib/stores/gcsLocation';
+import { vehicleMapPosition } from '$lib/stores/vehicleOnMap';
 import { userGeoLocation, locateUserOnce } from '$lib/helpers/userLocation';
 import { pushLocalStatus } from '$lib/stores/statusText';
 import type { GeoBounds } from '$lib/stores/customMaps';
@@ -90,11 +91,11 @@ export async function runMapSearch(text: string, isCurrent: () => boolean): Prom
   }
 }
 
-/** "To my location": the known ground-station position (GCS marker, else the last OS fix), else one OS request;
- *  the GCS marker setting stays. false = no position (notice in the toast banner; `noticeShown` false when the
- *  filter hid it). A late OS answer after `isCurrent` turned false neither jumps nor notifies. */
+/** "To my location": the vehicle while its marker is on the map; else the known ground-station position (GCS
+ *  marker, else the last OS fix), else one OS request. false = no position (notice in the toast banner;
+ *  `noticeShown` false when the filter hid it). A late OS answer after `isCurrent` turned false does nothing. */
 export async function goToMyLocation(isCurrent: () => boolean): Promise<{ ok: boolean; noticeShown: boolean }> {
-  const known = get(gcsLocation) ?? get(userGeoLocation);
+  const known = vehicleMapPosition() ?? get(gcsLocation) ?? get(userGeoLocation);
   if (known) {
     jumpToPoint(known.lat, known.lon);
     return { ok: true, noticeShown: false };

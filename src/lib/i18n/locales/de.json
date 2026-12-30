@@ -1774,6 +1774,7 @@
     "close": "Suche schließen",
     "placeholder": "Ort oder Koordinaten",
     "myLocation": "Zu meinem Standort",
+    "vehicleLocation": "Zum Fluggerät",
     "searching": "Suche läuft…",
     "noHits": "Kein Ort gefunden.",
     "offline": "Suchdienst nicht erreichbar. Koordinaten funktionieren auch offline.",
