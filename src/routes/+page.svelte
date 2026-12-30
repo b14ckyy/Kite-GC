@@ -196,11 +196,10 @@
   let map3dEverOpened = $state(false);
   $effect(() => { if (mapViewMode === '3d') map3dEverOpened = true; });
   // The viewer is built in the background once start-up has settled, so the first switch skips its construction
-  // and the terrain handshake (nothing renders while hidden). Not on mobile or in power saving: a second GL context.
+  // and the terrain handshake (nothing renders while hidden).
   const MAP3D_PRELOAD_DELAY_MS = 3000;
   onMount(() => {
-    if (isMobile) return;
-    const timer = setTimeout(() => { if (!get(lowPowerActive)) map3dEverOpened = true; }, MAP3D_PRELOAD_DELAY_MS);
+    const timer = setTimeout(() => { map3dEverOpened = true; }, MAP3D_PRELOAD_DELAY_MS);
     return () => clearTimeout(timer);
   });
   // Edit mode exists on the full 2D map only: entering it leaves 3D. The single-waypoint editor works in
@@ -323,7 +322,7 @@
   });
 
   // ── Seamless 2D ⇄ 3D switch ── both layers show while it runs, the 3D layer stacked above the 2D map.
-  // Instant on mobile, in power saving, with reduced motion, and before the viewer exists.
+  // Instant with reduced motion and before the viewer exists.
   let mapSwitch = $state<null | '2d' | '3d'>(null); // target of the running switch
   let mapSwitchGen = 0;
   let map3dLayerEl: HTMLDivElement | undefined = $state();

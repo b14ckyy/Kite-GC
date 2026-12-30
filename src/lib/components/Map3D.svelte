@@ -1328,7 +1328,7 @@
   let xfFrames = 0; // frames rendered since the hidden pre-roll camera was placed
   let xfPreroll = { ms: 0, loaded: false }; // how the last pre-roll ended, for the debug line
   // The lock loops, the fleet fit and the late ground correction keep their hands off the camera meanwhile.
-  let camXfade = false;
+  let camXfade = $state(false);
   let xfEnter: { lat: number; lon: number; ground: number; sampled: boolean; range: number; heading: number; tilting: boolean } | null = null;
   // `height` = the flattened plane; `fromUav`: the swing starts around the aircraft, which flies on meanwhile.
   let xfExit: { lat: number; lon: number; height: number; heading: number; pitch: number; roll: number; range: number; linked: boolean; fromUav: boolean } | null = null;
@@ -6982,7 +6982,7 @@
 <div class="map3d-wrapper" style="--map-inset-right: {centerInsetRight}px">
   <div class="cesium-container" bind:this={cesiumContainer}></div>
 
-  {#if cameraMode === 'fpv'}
+  {#if cameraMode === 'fpv' && !camXfade}
     {@const sp = convertSpeed(hud.speedMs, hudSpeedUnit)}
     {@const al = convertAltitude(hud.altM, hudAltUnit)}
     <FpvHud
