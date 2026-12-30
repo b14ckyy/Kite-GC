@@ -105,21 +105,25 @@ left side, green the right, the yellow spike the nose; the same model draws the 
 
 On the desktop the two maps are one view. Switching to 3D tilts the map you are looking at into the
 third dimension, with the terrain and everything on it rising out of the flat map; switching back lays
-it flat again. Both show the same place at the same scale, and in the **Free** camera the 3D view
-keeps the heading and tilt you left it with.
+it flat again. In the **Free** camera both show the same place at the same scale, and the 3D view
+keeps the heading and tilt you left it with. In a camera mode that follows the aircraft, the camera
+moves from the flat map to its place at the aircraft, and each map keeps its own zoom.
 
 On phones and tablets, while **[Power Saving](../reference/settings.md#display)** is active, and when
 the operating system is set to reduce motion, the switch is instant instead.
 
 ## Camera modes
 
-The **camera** button in the corner cycles through four modes; its icon shows the current one.
+The **camera** button in the corner cycles through four modes; its icon shows the current one. The
+camera moves from one mode's view into the next, and every mode keeps the view you left it with until
+Kite is closed. Without an aircraft on the map (connected with a position, or a replay) the button is
+disabled and the camera stays **Free**; the same goes for the follow button of the 2D map.
 
 | Mode | What you get | Controls |
 |---|---|---|
 | **Free** | Fully manual view, for looking around a site or a mission | Drag to rotate; right-drag or scroll to pan, tilt and zoom. **Double-click an object** (an aircraft, a radar contact) to track it; a click elsewhere or a double-click on empty ground lets go and flies back to where the camera was. The **camera** button lets go without the flight back. |
-| **Follow** | A chase view behind the aircraft, turning with its heading | Scroll for the distance, drag vertically for the pitch |
 | **Orbit** | Locked onto the aircraft | Orbit around it freely |
+| **Follow** | A chase view behind the aircraft, turning with its heading | Scroll for the distance, drag vertically for the pitch |
 | **FPV** | A cockpit view at the aircraft, looking along the flight direction, with a **HUD**: attitude (artificial horizon), heading, speed, altitude and a **flight-path marker** | Scroll or pinch for the field of view |
 
 ![The FPV cockpit view with its HUD](../assets/guides/map-3d/fpv.webp)
