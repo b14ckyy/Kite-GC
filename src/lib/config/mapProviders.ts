@@ -85,18 +85,19 @@ export const MAP_PROVIDERS: MapProvider[] = [
     cesiumMaxZoom: 20,
     dark: true,
     detectPlaceholders: true,
+    // Labels go as deep in 3D as the imagery under them: a lower cap draws them enlarged over sharp tiles.
     overlays: [
       {
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
         attribution: "",
         maxZoom: 20,
-        cesiumMaxZoom: 17,
+        cesiumMaxZoom: 20,
       },
       {
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
         attribution: "",
         maxZoom: 20,
-        cesiumMaxZoom: 17,
+        cesiumMaxZoom: 20,
       },
     ],
   },

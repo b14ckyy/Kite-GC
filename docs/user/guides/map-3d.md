@@ -4,8 +4,9 @@ Beside the flat 2D map, Kite has a **3D globe**: real-world **terrain** with you
 over it, and the **same data as in 2D** — the flight track, the mission, the aircraft and every
 overlay — at its true altitude, with several camera modes up to a first-person cockpit view.
 
-Switch with the **2D / 3D** button in the map's corner controls; the view stays on the same place and
-zoom. Real terrain needs a free **Cesium Ion token** (below).
+Switch with the **2D / 3D** button in the map's corner controls; both maps keep showing the same place
+(see [Switching between 2D and 3D](#switching-between-2d-and-3d)). Real terrain needs a free
+**Cesium Ion token** (below).
 
 !!! warning "3D needs an internet connection"
     The terrain is streamed live from Cesium and is **not** cached for offline use. In the field
@@ -100,6 +101,16 @@ left side, green the right, the yellow spike the nose; the same model draws the 
 | **Airspace & obstacles** | volumes and markers from the Airspace Manager | [Airspace Manager](airspace.md) |
 | **Custom map layers** | your KML / KMZ shapes at the heights the file gives | [Custom map layers](airspace.md#custom-map-layers) |
 
+## Switching between 2D and 3D
+
+On the desktop the two maps are one view. Switching to 3D tilts the map you are looking at into the
+third dimension, with the terrain and everything on it rising out of the flat map; switching back lays
+it flat again. Both show the same place at the same scale, and in the **Free** camera the 3D view
+keeps the heading and tilt you left it with.
+
+On phones and tablets, while **[Power Saving](../reference/settings.md#display)** is active, and when
+the operating system is set to reduce motion, the switch is instant instead.
+
 ## Camera modes
 
 The **camera** button in the corner cycles through four modes; its icon shows the current one.
@@ -131,7 +142,7 @@ In **[Settings → Map → 3D View](../reference/settings.md#3d-view)**:
 | **3D Buildings (OSM)** | OpenStreetMap buildings on the globe; greyed out without a Cesium Ion token | Off |
 | **Real Daytime and Lighting (3D)** | Lights the globe with the real sun position (day / night, shadows). With a low winter sun the globe looks dim at midday too; switch it off for an evenly lit map | On |
 | **Log Replay Time (3D)** | In replay, takes that lighting from the log's time of day, so a dusk flight looks like dusk | On |
-| **High-Resolution 3D** | Renders at the display's native pixel density (on) or at half of it (off). On for a sharp globe on a high-DPI screen, off to give a weak integrated GPU room | On (desktop) · Off (phone / tablet) |
+| **3D Detail** | How detailed the 3D map is drawn. **Low**: half the display's pixel density (on a desktop monitor also coarser map tiles), to give a weak integrated GPU room and save battery. **Medium**: native pixel density, map tiles one level coarser than the 2D map. **High**: the same map tiles as the 2D map, at about three times the graphics memory of Medium. See the [Settings reference](../reference/settings.md#3d-view) | Medium (desktop) · Low (phone / tablet) |
 
 **Power Saving** in **[Settings → Interface → Display](../reference/settings.md#display)** — **Off**,
 **On** or **Auto** (on while running on battery) — helps on laptops and tablets. While active:

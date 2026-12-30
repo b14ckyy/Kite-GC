@@ -1083,8 +1083,6 @@
     "lowPower3DOff": "Désactivé",
     "lowPower3DOn": "Activé",
     "lowPower3DAuto": "Auto (sur batterie)",
-    "highRes3D": "3D haute résolution",
-    "highRes3DHint": "Affiche le globe 3D à la densité de pixels native de l'écran ; désactivé, il est rendu à la moitié pour économiser GPU et batterie et, sauf sur les écrans à haute densité, charge aussi des tuiles de carte en ligne plus grossières. Par défaut : activé sur ordinateur, désactivé sur téléphone et tablette.",
     "userLocation": "Votre position",
     "locationNone": "non définie",
     "detectLocation": "Détecter",

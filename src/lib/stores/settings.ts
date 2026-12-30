@@ -331,6 +331,16 @@ export interface CatalogSettings {
   providers: Record<string, CatalogProviderSettings>;
 }
 
+export type Detail3D = 'low' | 'medium' | 'high';
+export const DEFAULT_DETAIL_3D: Detail3D = isMobile ? 'low' : 'medium';
+
+/** A stored switch of earlier versions (`highRes3D`) carries over: on = medium, off = low. */
+function normalizeDetail3D(raw: unknown, legacyHighRes: unknown): Detail3D {
+  if (raw === 'low' || raw === 'medium' || raw === 'high') return raw;
+  if (typeof legacyHighRes === 'boolean') return legacyHighRes ? 'medium' : 'low';
+  return DEFAULT_DETAIL_3D;
+}
+
 export const DEFAULT_CATALOG: CatalogSettings = { enabled: true, providers: {} };
 
 /** Keep only well-formed entries of a stored `catalog` block (a hand-edited profile must not break a row). */
@@ -492,8 +502,9 @@ export interface AppSettings {
   dbBackupAck: Record<string, { modifiedMs: number; remindAt: number }>;
   /** Low-power 3D render cap: off = uncapped · on = always 20fps · auto = 20fps only while on battery. */
   lowPower3D: 'off' | 'on' | 'auto';
-  /** 3D globe at native pixel density (on) or half of it (off). Default: on for desktop, off for mobile. */
-  highRes3D: boolean;
+  /** 3D map detail. low = half pixel density, imagery a level coarser than medium below 2× screen density ·
+   *  medium = native density, one level below the 2D map's · high = native density, the 2D map's level. */
+  detail3D: Detail3D;
   /** Show the vertical altitude curtain (wall down to ground) under the 3D track. */
   altitudeCurtain3D: boolean;
   /** Light the 3D globe with the real sun position (day/night terminator + shading). */
@@ -596,7 +607,7 @@ const defaults: AppSettings = {
   cesiumKeyPromptDismissed: false,
   dbBackupAck: {},
   lowPower3D: 'auto',
-  highRes3D: !isMobile,
+  detail3D: DEFAULT_DETAIL_3D,
   altitudeCurtain3D: false,
   realLighting3D: true,
   // Off by default: the tileset is a live download and real GPU work, and it is only useful close to
@@ -677,6 +688,7 @@ function load(): AppSettings {
           };
         })(),
         catalog: normalizeCatalog(parsed.catalog, parsed.radar?.adsb?.builtins),
+        detail3D: normalizeDetail3D(parsed.detail3D, (parsed as { highRes3D?: unknown }).highRes3D),
         airspace: (() => {
           const da = defaults.airspace;
           const pa = (parsed.airspace ?? {}) as Partial<AirspaceSettings>;

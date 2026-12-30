@@ -1083,8 +1083,6 @@
     "lowPower3DOff": "Desactivado",
     "lowPower3DOn": "Activado",
     "lowPower3DAuto": "Auto (con batería)",
-    "highRes3D": "3D de alta resolución",
-    "highRes3DHint": "Renderiza el globo 3D a la densidad de píxeles nativa de la pantalla; desactivado, lo renderiza a la mitad para ahorrar GPU y batería y, salvo en pantallas de alta densidad, carga además teselas de mapa en línea más gruesas. Predeterminado: activado en escritorio, desactivado en teléfonos y tabletas.",
     "userLocation": "Tu ubicación",
     "locationNone": "sin definir",
     "detectLocation": "Detectar",

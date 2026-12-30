@@ -180,6 +180,7 @@
   import { replayAgl, updateReplayAgl } from "$lib/stores/replayAgl";
   import { PLATFORM_GENERIC, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { modeCategory } from "$lib/helpers/flightModeRegistry";
+  import type { MapView2d } from "$lib/helpers/mapViewMatch";
 
   // ── Layout zone CSS custom properties (driven by layout store) ──
   const gridSideWidth = $derived(
@@ -188,17 +189,25 @@
 
   // Map view mode: 2D (Leaflet) or 3D (CesiumJS)
   let mapViewMode = $state<'2d' | '3d'>('2d');
-  // Mounted lazily on the first switch to 3D, then kept mounted (hidden) so toggles skip the viewer
-  // re-init; Map3D's `active` prop pauses its render loop while hidden.
+  // Mounted by the preload below or the first switch to 3D, then kept mounted (hidden) so toggles skip the
+  // viewer re-init; Map3D's `active` prop pauses its render loop while hidden.
   let map3dEverOpened = $state(false);
   $effect(() => { if (mapViewMode === '3d') map3dEverOpened = true; });
+  // The viewer is built in the background once start-up has settled, so the first switch skips its construction
+  // and the terrain handshake (nothing renders while hidden). Not on mobile or in power saving: a second GL context.
+  const MAP3D_PRELOAD_DELAY_MS = 3000;
+  onMount(() => {
+    if (isMobile) return;
+    const timer = setTimeout(() => { if (!get(lowPowerActive)) map3dEverOpened = true; }, MAP3D_PRELOAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  });
   // Edit mode exists on the full 2D map only: entering it leaves 3D. The single-waypoint editor works in
   // both views; either brings the map back from a video frame (untracked: that transition only) in 2D,
   // because a restored 3D view would end edit mode and close the editor.
   $effect(() => {
     const editing = $editMode || $arduEditMode;
     if (editing || $tempEditWp !== null || $arduTempEditWp !== null) untrack(() => {
-      if (editing && mapViewMode === '3d') mapViewMode = '2d';
+      if (editing && (mapViewMode === '3d' || mapSwitch === '3d')) { cutMapSwitch(); mapViewMode = '2d'; }
       if (mapInFrame) { savedMapViewMode = '2d'; setMapLocation('main'); }
     });
   });
@@ -220,31 +229,49 @@
       if ($arduEditMode) arduEditMode.set(false);
     });
   });
-  // Map3D instance handle — used to read the 3D camera focus on a 3D→2D switch so
-  // the 2D map can re-centre on the same spot (keeping its own zoom).
   type TrailPoint = { lat: number; lon: number; mode: string };
-  /** 2D map instance — trail backfill after the page was hidden (BACKGROUND_TELEMETRY.md) and a resumed flight's trail. */
-  let mapRef: { appendTrailPoints?: (points: TrailPoint[]) => void; restoreTrail?: (points: TrailPoint[]) => void } | undefined = $state();
+  /** 2D map instance — trail backfill after the page was hidden (BACKGROUND_TELEMETRY.md), a resumed flight's
+   *  trail, and its view for the seamless 2D ⇄ 3D switch. */
+  let mapRef: {
+    appendTrailPoints?: (points: TrailPoint[]) => void;
+    restoreTrail?: (points: TrailPoint[]) => void;
+    getView?: () => MapView2d | null;
+    showView?: (lat: number, lon: number, zoom: number) => void;
+  } | undefined = $state();
   // `connection-lost` while hidden → one reconnect attempt on return (unless the recording-interrupted
   // prompt took over). Not a loop.
   let lostWhileHidden = false;
 
+  /** Map3D instance: the camera focus (radar centre, instant 3D→2D switch) and the seamless switch. */
   let map3dRef: {
     getCamFocus?: () => { lat: number; lon: number; range: number } | null;
     getCamSubpoint?: () => { lat: number; lon: number } | null;
     getCamGeo?: () => { sub: { lat: number; lon: number }; focus: { lat: number; lon: number } | null; headingDeg: number } | null;
     isFreeLook?: () => boolean;
     applyIonToken?: (token: string) => void;
+    canSeamlessSwitch?: () => boolean;
+    prepareEnter?: (view: MapView2d) => Promise<boolean>;
+    runEnter?: () => Promise<void>;
+    prepareExit?: () => { lat: number; lon: number; zoom: number } | null;
+    exitPlan?: () => { lat: number; lon: number; zoom: number } | null;
+    runExit?: (view: MapView2d) => Promise<boolean>;
+    finishExit?: () => void;
+    cutTransition?: () => void;
   } | undefined = $state();
 
   // Cesium key prompt: no token (re-armed on each 2D→3D switch, so "remind later" returns) or a token
   // ion refused (onIonTokenRejected, once per terrain request). "Don't remind me" silences both.
   let cesiumKeyPromptOpen = $state(false);
   let cesiumPromptArmed = true; // re-armed whenever we leave 3D, so "remind later" re-triggers
+  // A refusal while 3D is hidden (the preloaded viewer) waits for 3D to be shown.
+  let ionRejectedUnseen = false;
   $effect(() => {
     if (mapViewMode === '3d') {
       const s = get(settings);
-      if (cesiumPromptArmed && !s.cesiumIonToken && !s.cesiumKeyPromptDismissed) {
+      if (ionRejectedUnseen) {
+        ionRejectedUnseen = false;
+        onIonTokenRejected();
+      } else if (cesiumPromptArmed && !s.cesiumIonToken && !s.cesiumKeyPromptDismissed) {
         cesiumKeyPromptOpen = true;
         cesiumPromptArmed = false;
       }
@@ -255,6 +282,7 @@
   let cesiumKeyRejected = $state(false);
   function onIonTokenRejected() {
     if (get(settings).cesiumKeyPromptDismissed) return;
+    if (mapViewMode !== '3d') { ionRejectedUnseen = true; return; }
     cesiumKeyRejected = true;
     cesiumKeyPromptOpen = true;
   }
@@ -265,7 +293,6 @@
   function cesiumKeySave(token: string) {
     applySettingsPatch({ cesiumIonToken: token });
     cesiumKeyClose();
-    map3dRef?.applyIonToken?.(token);
   }
   function cesiumKeyRemindLater() { cesiumKeyClose(); }
   function cesiumKeyIgnore() {
@@ -276,14 +303,94 @@
   // (the 3D camera mode persists on its own since Map3D stays mounted).
   let map2dViewMode = $state<'free' | 'follow' | 'heading-follow' | 'fleet'>('free');
 
+  // ── Seamless 2D ⇄ 3D switch ── both layers show while it runs, the 3D layer stacked above the 2D map.
+  // Instant on mobile, in power saving, with reduced motion, and before the viewer exists.
+  let mapSwitch = $state<null | '2d' | '3d'>(null); // target of the running switch
+  let mapSwitchGen = 0;
+  let map3dLayerEl: HTMLDivElement | undefined = $state();
+
+  function seamlessSwitchAllowed(): boolean {
+    if (isMobile || get(lowPowerActive) || miniMapLocked) return false;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+    return !!map3dRef?.canSeamlessSwitch?.() && !!mapRef?.getView && !!map3dLayerEl;
+  }
+
+  function endMapSwitch() {
+    mapSwitch = null;
+  }
+
+  function nextPaint(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  /** Cuts a running switch to its end state; for whatever is about to set `mapViewMode` directly. */
+  function cutMapSwitch() {
+    const target = mapSwitch;
+    if (!target) return;
+    mapSwitchGen++;
+    map3dRef?.cutTransition?.();
+    endMapSwitch();
+    mapViewMode = target;
+  }
+
+  // A throw anywhere inside must not leave both layers inert: the switch is cut if it still runs.
+  async function seamlessTo3d() {
+    const view = mapRef?.getView?.();
+    if (!view || !map3dRef?.prepareEnter) { mapViewMode = '3d'; return; }
+    const gen = ++mapSwitchGen;
+    mapSwitch = '3d';
+    try {
+      await tick(); // the 3D layer is laid out visible (at opacity 0) before Cesium sizes and renders it
+      if (gen !== mapSwitchGen) return;
+      const ready = await map3dRef.prepareEnter(view);
+      if (gen !== mapSwitchGen) return;
+      if (!ready) { cutMapSwitch(); return; }
+      // No fade: the top-down 3D picture is the 2D one. Map3D leaves the camera to the switch while it runs.
+      mapViewMode = '3d';
+      // The tilt starts only after the 3D layer has been on screen for a frame, still straight down.
+      await tick();
+      await nextPaint();
+      await nextPaint();
+      if (gen !== mapSwitchGen) return;
+      await map3dRef.runEnter?.();
+      if (gen !== mapSwitchGen) return;
+      endMapSwitch();
+    } finally {
+      if (gen === mapSwitchGen && mapSwitch !== null) cutMapSwitch();
+    }
+  }
+
+  async function seamlessTo2d() {
+    const gen = ++mapSwitchGen;
+    mapSwitch = '2d';
+    try {
+      const plan = map3dRef?.prepareExit?.();
+      if (!plan) { endMapSwitch(); toggleMapViewInstant(); return; }
+      mapRef?.showView?.(plan.lat, plan.lon, plan.zoom);
+      const view = mapRef?.getView?.() ?? { ...plan, bearingDeg: 0 };
+      const swung = await map3dRef?.runExit?.(view);
+      if (gen !== mapSwitchGen) return;
+      if (!swung) { cutMapSwitch(); return; }
+      mapViewMode = '2d';
+      map3dRef?.finishExit?.();
+      endMapSwitch();
+    } finally {
+      if (gen === mapSwitchGen && mapSwitch !== null) cutMapSwitch();
+    }
+  }
+
   function toggleMapView() {
+    cutMapSwitch();
+    if (!seamlessSwitchAllowed()) toggleMapViewInstant();
+    else if (mapViewMode === '3d') void seamlessTo2d();
+    else void seamlessTo3d();
+  }
+
+  function toggleMapViewInstant() {
     if (mapViewMode === '3d') {
-      // 3D → 2D: hand the spot the 3D camera looks at to the 2D map (its zoom stays).
-      const f = map3dRef?.getCamFocus?.();
-      if (f) {
-        const s = get(settings);
-        settings.patch({ map: { center: [f.lat, f.lon], zoom: s.map.zoom } });
-      }
+      // 3D → 2D: the 2D map takes the point the camera looks at and the zoom that fits its range.
+      const plan = map3dRef?.exitPlan?.();
+      if (plan) mapRef?.showView?.(plan.lat, plan.lon, plan.zoom);
       mapViewMode = '2d';
     } else {
       map3dEverOpened = true;
@@ -492,12 +599,14 @@
     untrack(() => {
       if (lock && !miniLockActive) {
         miniLockActive = true;
+        cutMapSwitch();
         savedMapViewMode = mapViewMode;
         savedMode2d = map2dViewMode;
         mapViewMode = '2d';
         map2dViewMode = $settings.miniMapHeadingUp ? 'heading-follow' : 'follow';
       } else if (!lock && miniLockActive) {
         miniLockActive = false;
+        cutMapSwitch();
         mapViewMode = savedMapViewMode;
         map2dViewMode = savedMode2d;
       }
@@ -1613,6 +1722,8 @@
     if (patch.mapProvider != null) mapProvider = patch.mapProvider;
     if (patch.mapCacheMaxMB != null) mapCacheMaxMB = patch.mapCacheMaxMB;
     if (patch.cesiumIonToken != null) cesiumIonToken = patch.cesiumIonToken;
+    // The viewer exists from the preload on and read the token once: a new one is swapped in live.
+    if (patch.cesiumIonToken) { ionRejectedUnseen = false; map3dRef?.applyIonToken?.(patch.cesiumIonToken); }
     if (patch.altitudeCurtain3D != null) altitudeCurtain3D = patch.altitudeCurtain3D;
     if (patch.realLighting3D != null) realLighting3D = patch.realLighting3D;
     if (patch.buildings3D != null) buildings3D = patch.buildings3D;
@@ -4417,7 +4528,7 @@
   >
     <!-- 2D stays mounted (hidden) exactly like 3D below: the live track lives in Leaflet layers
          inside the component, so unmounting it on every switch to 3D threw the trail away. -->
-    <div class="map2d-layer" class:active={mapViewMode === '2d'}>
+    <div class="map2d-layer" class:active={mapViewMode === '2d' || mapSwitch !== null} inert={mapSwitch !== null}>
       <Map
         bind:this={mapRef}
         playbackTrack={mapTrack}
@@ -4443,7 +4554,13 @@
     </div>
     <!-- 3D stays mounted (hidden) once opened, so toggling back is instant. -->
     {#if map3dEverOpened}
-      <div class="map3d-layer" class:active={mapViewMode === '3d'}>
+      <div
+        class="map3d-layer"
+        class:active={mapViewMode === '3d' || mapSwitch !== null}
+        class:switch-preroll={mapSwitch === '3d' && mapViewMode === '2d'}
+        inert={mapSwitch !== null}
+        bind:this={map3dLayerEl}
+      >
         <Map3D
           centerInsetRight={phoneMapInset}
           centerInsetBottom={phoneMapInsetBottom}
@@ -4913,7 +5030,7 @@
             {logReplayTime}
             {nightMode2D}
             lowPower3D={$settings.lowPower3D}
-            highRes3D={$settings.highRes3D}
+            detail3D={$settings.detail3D}
             {gcsMode}
             userLocation={$userGeoLocation}
             onGeoCheck={requestUserLocation}
@@ -5371,10 +5488,18 @@
     position: absolute;
     inset: 0;
   }
+  /* Each a stacking context of its own, 3D above: Leaflet's panes carry z-indices of several hundred and
+     would otherwise cover the 3D layer whenever both show (the seamless switch). */
+  .map2d-layer { z-index: 0; }
+  .map3d-layer { z-index: 1; }
   .map2d-layer:not(.active),
   .map3d-layer:not(.active) {
     visibility: hidden;
     pointer-events: none;
+  }
+  /* Seamless switch: the 3D layer renders unseen until the globe has its tiles (both layers are inert meanwhile). */
+  .map3d-layer.switch-preroll {
+    opacity: 0;
   }
   .layer-map.in-frame {
     top: auto;

@@ -25,10 +25,10 @@
     focusCustomMap, customMapName,
   } from '$lib/stores/customMaps';
   import { WIDGET_DEFS } from '$lib/config/widgetRegistry';
-  import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API } from '$lib/stores/settings';
+  import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API, DEFAULT_DETAIL_3D } from '$lib/stores/settings';
   import { panelState, type SettingsTab } from '$lib/stores/panelState';
   import { resetGcsManual, gcsManuallySet } from '$lib/stores/gcsLocation';
-  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, AirspaceSettings, AirspaceProvider, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol } from '$lib/stores/settings';
+  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, Detail3D, AirspaceSettings, AirspaceProvider, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol } from '$lib/stores/settings';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { isAndroid, isMobile, hasDbCompact, hasCustomMaps, hasRcControl } from '$lib/platform';
   import { updatesSupported, updateKind } from '$lib/controllers/updateCheck';
@@ -59,7 +59,7 @@
     logReplayTime = false,
     nightMode2D = 'off',
     lowPower3D = 'auto',
-    highRes3D = false,
+    detail3D = DEFAULT_DETAIL_3D,
     gcsMode = 'manual',
     userLocation = null,
     defaultProtocol = 'last',
@@ -121,7 +121,7 @@
     logReplayTime?: boolean;
     nightMode2D?: 'off' | 'auto' | 'on';
     lowPower3D?: 'off' | 'on' | 'auto';
-    highRes3D?: boolean;
+    detail3D?: Detail3D;
     gcsMode?: GcsMode;
     userLocation?: { lat: number; lon: number } | null;
     defaultProtocol?: DefaultProtocol;
@@ -725,9 +725,13 @@
         <label class="s-label" for="log-replay-time" class:s-label-disabled={!realLighting3D}>{$t('settings.logReplayTime')}</label>
         <Toggle checked={realLighting3D && logReplayTime} disabled={!realLighting3D} id="log-replay-time" onchange={(c) => onPatch({ logReplayTime: c })} />
       </div>
-      <div class="s-row" title={$t('settings.highRes3DHint')}>
-        <span class="s-label">{$t('settings.highRes3D')}</span>
-        <Toggle checked={highRes3D} id="high-res-3d" onchange={(c) => onPatch({ highRes3D: c })} />
+      <div class="s-row" title={$t('settings.detail3DHint')}>
+        <label class="s-label" for="detail-3d">{$t('settings.detail3D')}</label>
+        <select id="detail-3d" class="s-select" value={detail3D} onchange={(e) => onPatch({ detail3D: (e.target as HTMLSelectElement).value as Detail3D })}>
+          <option value="low">{$t('settings.detail3DLow')}</option>
+          <option value="medium">{$t('settings.detail3DMedium')}</option>
+          <option value="high">{$t('settings.detail3DHigh')}</option>
+        </select>
       </div>
     </div>
 
