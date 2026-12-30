@@ -13,7 +13,7 @@
 import type { UavMesh } from './uavMesh';
 
 const DEG = Math.PI / 180;
-const AMBIENT = 0.5, DIFFUSE = 0.6; // a bit more directional so the side light reveals the attitude
+const AMBIENT = 0.6, DIFFUSE = 0.6; // directional enough that the side light reveals the attitude; near the 3D model's brightness
 export const FIT = 0.66;             // model fits this fraction of the icon (leaves room for the soft shadow)
 const MODEL_RADIUS = 0.98;           // the current set is 1.5× the old size class (plane wingspan radius ≈ 0.95)
 // Light from the south (screen-down = −Z) + overhead (+Y): gives side shading so roll/pitch read.
@@ -106,7 +106,7 @@ export function renderUavTopDown(
   // tricopter — the model fits FIT of the icon, so silhouette × SH plus the blur must stay inside).
   const SH = 1.15, push = size, oy = size * 0.02;
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,1)';
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
   ctx.shadowBlur = size * 0.08;
   ctx.shadowOffsetX = push;
   ctx.shadowOffsetY = oy;
