@@ -180,7 +180,7 @@
   import { replayAgl, updateReplayAgl } from "$lib/stores/replayAgl";
   import { PLATFORM_GENERIC, type UavModelOverride } from "$lib/helpers/uavIcons";
   import { modeCategory } from "$lib/helpers/flightModeRegistry";
-  import { MAP_SWITCH_FADE_MS, type MapView2d } from "$lib/helpers/mapViewMatch";
+  import type { MapView2d } from "$lib/helpers/mapViewMatch";
 
   // ── Layout zone CSS custom properties (driven by layout store) ──
   const gridSideWidth = $derived(
@@ -301,7 +301,6 @@
   // Instant on mobile, in power saving, with reduced motion, and before the viewer exists.
   let mapSwitch = $state<null | '2d' | '3d'>(null); // target of the running switch
   let mapSwitchGen = 0;
-  let mapSwitchFade: Animation | null = null;
   let map3dLayerEl: HTMLDivElement | undefined = $state();
 
   function seamlessSwitchAllowed(): boolean {
@@ -310,18 +309,8 @@
     return !!map3dRef?.canSeamlessSwitch?.() && !!mapRef?.getView && !!map3dLayerEl;
   }
 
-  function fadeMap3dLayer(from: number, to: number): Animation | null {
-    mapSwitchFade?.cancel();
-    mapSwitchFade = map3dLayerEl?.animate([{ opacity: from }, { opacity: to }], {
-      duration: MAP_SWITCH_FADE_MS, easing: 'ease-in-out', fill: 'both',
-    }) ?? null;
-    return mapSwitchFade;
-  }
-
   function endMapSwitch() {
     mapSwitch = null;
-    mapSwitchFade?.cancel();
-    mapSwitchFade = null;
   }
 
   /** Cuts a running switch to its end state; for whatever is about to set `mapViewMode` directly. */
@@ -344,10 +333,8 @@
     const ready = await map3dRef.prepareEnter(view);
     if (gen !== mapSwitchGen) return;
     if (!ready) { cutMapSwitch(); return; }
-    const fade = fadeMap3dLayer(0, 1);
-    mapViewMode = '3d'; // Map3D leaves the camera to the switch while it runs
-    await fade?.finished.catch(() => {});
-    if (gen !== mapSwitchGen) return;
+    // No fade: the top-down 3D picture is the 2D one. Map3D leaves the camera to the switch while it runs.
+    mapViewMode = '3d';
     await map3dRef.runEnter?.();
     if (gen !== mapSwitchGen) return;
     endMapSwitch();
@@ -363,10 +350,7 @@
     const swung = await map3dRef?.runExit?.(view);
     if (gen !== mapSwitchGen) return;
     if (!swung) { cutMapSwitch(); return; }
-    const fade = fadeMap3dLayer(1, 0);
     mapViewMode = '2d';
-    await fade?.finished.catch(() => {});
-    if (gen !== mapSwitchGen) return;
     map3dRef?.finishExit?.();
     endMapSwitch();
   }
@@ -5481,12 +5465,16 @@
     position: absolute;
     inset: 0;
   }
+  /* Each a stacking context of its own, 3D above: Leaflet's panes carry z-indices of several hundred and
+     would otherwise cover the 3D layer whenever both show (the seamless switch). */
+  .map2d-layer { z-index: 0; }
+  .map3d-layer { z-index: 1; }
   .map2d-layer:not(.active),
   .map3d-layer:not(.active) {
     visibility: hidden;
     pointer-events: none;
   }
-  /* Seamless switch: the 3D layer renders unseen until its fade (both layers are inert meanwhile). */
+  /* Seamless switch: the 3D layer renders unseen until the globe has its tiles (both layers are inert meanwhile). */
   .map3d-layer.switch-preroll {
     opacity: 0;
   }

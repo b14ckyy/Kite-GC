@@ -4,10 +4,8 @@
 // Pure math of the seamless 2D ⇄ 3D switch: the 3D camera range that shows a Leaflet zoom at the same
 // scale, and the camera pose around a ground point in that point's local east-north-up frame.
 
-/** Longest wait for the hidden globe's tiles before the cross-fade starts anyway. */
+/** Longest wait for the hidden globe's tiles before the 3D layer shows anyway. */
 export const MAP_SWITCH_PREROLL_MAX_MS = 700;
-/** Cross-fade between the 2D and the 3D layer. */
-export const MAP_SWITCH_FADE_MS = 300;
 /** Camera tilt and terrain growth (3D side), and the swing back to top-down. */
 export const MAP_SWITCH_TILT_MS = 900;
 

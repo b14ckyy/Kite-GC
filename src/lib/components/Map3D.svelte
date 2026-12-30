@@ -83,7 +83,7 @@
   import { modeColor, guidedTargetOf } from "$lib/helpers/flightModeRegistry";
   import { requestFrame, cancelFrame } from "$lib/helpers/frameLimiter";
   import {
-    MAP_SWITCH_PREROLL_MAX_MS, MAP_SWITCH_FADE_MS, MAP_SWITCH_TILT_MS, rangeForZoom, zoomForRange, easeInOutCubic,
+    MAP_SWITCH_PREROLL_MAX_MS, MAP_SWITCH_TILT_MS, rangeForZoom, zoomForRange, easeInOutCubic,
     lerpAngleRad, orbitAxes, orbitAngles, type MapView2d,
   } from "$lib/helpers/mapViewMatch";
   import { isMobile } from "$lib/platform";
@@ -1409,7 +1409,7 @@
       v.scene.requestRender();
     };
     place();
-    recenterSuppressUntil = performance.now() + MAP_SWITCH_PREROLL_MAX_MS + MAP_SWITCH_FADE_MS + MAP_SWITCH_TILT_MS + 1500;
+    recenterSuppressUntil = performance.now() + MAP_SWITCH_PREROLL_MAX_MS + MAP_SWITCH_TILT_MS + 1500;
     // Plane and camera move together, so a late height changes nothing on screen until the tilt starts.
     void groundHeightAt(e.lat, e.lon).then((g) => {
       if (gen !== xfGen || xfEnter !== e || e.tilting) return;
