@@ -4,6 +4,7 @@
 // Tauri commands, one submodule per feature area.
 
 pub mod aero;
+pub mod catalog;
 pub mod connection;
 pub mod control;
 pub mod custom_maps;

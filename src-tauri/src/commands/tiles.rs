@@ -19,6 +19,8 @@ fn client() -> &'static reqwest::Client {
         reqwest::Client::builder()
             .user_agent(crate::user_agent::user_agent("tiles"))
             .timeout(Duration::from_secs(15))
+            // A redirect would hand the full tile URL, an API key in its query included, to the next host.
+            .referer(false)
             .build()
             .expect("failed to build tile HTTP client")
     })

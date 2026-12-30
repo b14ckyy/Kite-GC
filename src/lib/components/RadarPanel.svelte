@@ -18,8 +18,11 @@
   import { get } from 'svelte/store';
   import { radarVehicles, radarAdsbStatus, radarSelection, enrichList, type EnrichedVehicle } from '$lib/stores/radarTracking';
   import { focusWaypointOnMap } from '$lib/stores/mapCamera';
-  import { BUILTIN_ADSB_PROVIDERS } from '$lib/stores/settings';
+  import { BUILTIN_ADSB_PROVIDERS, settings } from '$lib/stores/settings';
   import { panelState } from '$lib/stores/panelState';
+  import { providerCatalog, catalogFeedEnabled, catalogFeedUse, patchCatalogChoice, type CatalogAdsbSpec } from '$lib/stores/providerCatalog';
+  import { requestNavTab } from '$lib/stores/navRequest';
+  import { openUrl } from '@tauri-apps/plugin-opener';
   import type { AppSettings, RadarSettings, InterfaceSettings } from '$lib/stores/settings';
   import type { PortInfo } from '$lib/stores/connection';
   import { convertSpeed, convertAltitude, convertDistance, formatConverted, speedDigits } from '$lib/utils/units';
@@ -79,6 +82,28 @@
   const addProvider = () =>
     patchAdsb({ online: [...radar.adsb.online, { name: '', url: 'https://example.org/v2/point/{lat}/{lon}/{dist}', enabled: false }] });
   const inputVal = (e: Event) => (e.target as HTMLInputElement).value;
+
+  // Catalog feeds: listed as the file has them, polled only when usable and switched on by the user.
+  const catalogFeeds = $derived($providerCatalog.adsb);
+  const feedOn = (f: CatalogAdsbSpec) => catalogFeedUse(f) === 'ok' && catalogFeedEnabled(f, $settings.catalog);
+  const openLink = (url: string) => void openUrl(url).catch((e) => console.warn('[radar] opening a link failed:', e));
+  /** ADS-B is on but nothing could deliver contacts — shown once the catalog has answered. */
+  const noAdsbSource = $derived(
+    radar.adsb.enabled && $providerCatalog.loaded
+      && !BUILTIN_ADSB_PROVIDERS.some((b) => radar.adsb.builtins[b.name] ?? true)
+      && !catalogFeeds.some(feedOn)
+      && !radar.adsb.online.some((p) => p.enabled && p.url.trim() !== '')
+      && !radar.adsb.local.some((l) => l.enabled)
+      && !(radar.adsb.mspFromFc && mspSupported),
+  );
+  function showAdsbSources() {
+    activeSys = 'adsb';
+    setCompact(false);
+  }
+  function openCatalogSettings() {
+    panelState.patch({ settingsTab: 'map' });
+    requestNavTab('settings');
+  }
 
   // Local hardware receivers (MAVLink over serial / TCP / UDP). Rows show — and edits apply on top of —
   // the effective link (iOS: a stored serial receiver is shown as TCP).
@@ -342,6 +367,26 @@
         </div>
       {/each}
 
+      <!-- Catalog feeds: toggle only; an offline or unsupported one is listed greyed with its note. -->
+      {#each catalogFeeds as f (f.id)}
+        {@const use = catalogFeedUse(f)}
+        {@const on = feedOn(f)}
+        {@const st = $radarAdsbStatus[f.name]}
+        {@const terms = f.terms}
+        <div class="src-row" class:src-off={use !== 'ok'}>
+          <span class="src-name">{f.name}<span class="src-sub"> · {$t('radar.fromCatalog')}</span></span>
+          {#if terms}<button type="button" class="src-link" onclick={() => openLink(terms)}>{$t('settings.catalog.terms')}</button>{/if}
+          {#if on && st}
+            {#if st.ok}<span class="src-stat ok" title={$t('radar.contacts')}>{st.count}</span>
+            {:else}<span class="src-stat err" title={$t(st.limited ? 'radar.sourceRateLimited' : 'radar.sourceError')}>✕</span>{/if}
+          {/if}
+          <Toggle checked={on} disabled={use !== 'ok'} onchange={(c) => patchCatalogChoice(f.id, { enabled: c })} />
+        </div>
+        {#if use !== 'ok'}
+          <p class="src-note">{use === 'offline' ? $t('settings.catalog.stateOffline') : $t('radar.feedUnsupported')}{f.note ? ` · ${f.note}` : ''}</p>
+        {/if}
+      {/each}
+
       <!-- Custom providers: editable + removable (same heading — all are online sources). Delete on
            the left, toggle on the right to match the built-in rows. -->
       {#each radar.adsb.online as p, i (i)}
@@ -503,7 +548,13 @@
             <span class="radar-group-name">{g.label}</span>
             <span class="radar-group-count">{g.list.length}</span>
           </div>
-          {#if g.list.length === 0}
+          {#if g.key === 'adsb' && g.list.length === 0 && noAdsbSource}
+            <p class="radar-empty">{$t('radar.noActiveSource')}</p>
+            <div class="radar-jump">
+              {#if compact}<Button variant="standard" size="sm" onclick={showAdsbSources}>{$t('radar.showSources')}</Button>{/if}
+              {#if catalogFeeds.length === 0}<Button variant="standard" size="sm" icon="settings" onclick={openCatalogSettings}>{$t('radar.openSettings')}</Button>{/if}
+            </div>
+          {:else if g.list.length === 0}
             <p class="radar-empty">{$t('radar.noContacts')}</p>
           {:else}
             <!-- Info view caps ADS-B to the nearest COMPACT_ADSB_MAX (sorted by distance). -->
@@ -604,6 +655,11 @@
   }
   .src-input-name { flex: 1; font-weight: 600; }
   .src-sub { color: #949494; font-weight: 400; }
+  .src-off .src-name { opacity: 0.45; }
+  .src-note { color: #949494; font-size: 11px; font-style: italic; margin: -2px 2px 2px; }
+  .src-link { background: none; border: none; padding: 0; color: #37a8db; font-size: 11px; cursor: pointer; font-family: inherit; }
+  .src-link:hover { text-decoration: underline; }
+  .radar-jump { display: flex; gap: 6px; margin: 0 4px 6px; }
 
   .radar-list { display: flex; flex-direction: column; gap: 10px; }
   .radar-group { display: flex; flex-direction: column; gap: 2px; }

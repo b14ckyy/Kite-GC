@@ -12,7 +12,8 @@
   import 'leaflet/dist/leaflet.css';
   import { get } from 'svelte/store';
   import { settings } from '$lib/stores/settings';
-  import { getProviderById, isCustomProviderId } from '$lib/config/mapProviders';
+  import { getProviderById, isCatalogProviderId, isCustomProviderId } from '$lib/config/mapProviders';
+  import { ensureProviderCatalogLoaded } from '$lib/stores/providerCatalog';
   import { cachedTileLayer, providerLayerOptions } from '$lib/cache/CachedTileLayer';
   import { ensureCustomMapsLoaded } from '$lib/stores/customMaps';
   import { toDeg, splitMultiMission, type Waypoint } from '$lib/stores/mission';
@@ -128,8 +129,9 @@
         maxZoom: 21,
       }).addTo(map);
     };
-    // A custom map resolves only once the custom-map folder is listed.
+    // A custom map resolves only once the custom-map folder is listed, a catalog map once the catalog is.
     if (isCustomProviderId(s.mapProvider)) void ensureCustomMapsLoaded().then(addBase);
+    else if (isCatalogProviderId(s.mapProvider)) void ensureProviderCatalogLoaded().then(addBase);
     else addBase();
     draw(waypointsJson, page);
     // The detail box lays out after mount (and the panel may still be animating its width

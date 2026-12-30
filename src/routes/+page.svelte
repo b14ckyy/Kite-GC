@@ -163,6 +163,7 @@
   import { arduEditMode, arduTempEditWp, parseArduMissionFile, arduMissionFlags, arduFcTransferBusy } from "$lib/stores/missionArdupilot";
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
+  import { catalogAdsbFeeds, providerCatalog, startProviderCatalog } from "$lib/stores/providerCatalog";
   import type { AppSettings, InterfaceSettings, PanelConfig, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel } from "$lib/stores/settings";
   import { layout, GRID_DEFAULTS } from '$lib/stores/layout';
   import {
@@ -1361,9 +1362,9 @@
       simCenter: [lat, lon],
       adsb: {
         enabled: radarSettings.adsb.enabled,
-        // Built-ins (url from code + persisted on/off) + the custom providers.
         online: [
           ...BUILTIN_ADSB_PROVIDERS.map((b) => ({ name: b.name, url: b.url, enabled: radarSettings.adsb.builtins[b.name] ?? true })),
+          ...get(catalogAdsbFeeds),
           ...radarSettings.adsb.online,
         ],
         // The links as the Radar panel shows them (iOS: a stored serial source as TCP), so what is shown runs.
@@ -1385,7 +1386,16 @@
     startBreachMonitor();
     startTelemetryLostNotice();
     startVideoRecording();
-    pushRadarConfig();
+    // First push once the catalog has answered (a push rebuilds every radar source), then only when
+    // its feeds really changed.
+    let catalogFeedsKey = '';
+    catalogAdsbFeeds.subscribe((feeds) => {
+      if (!get(providerCatalog).loaded) return;
+      const key = JSON.stringify(feeds);
+      if (key === catalogFeedsKey) return;
+      catalogFeedsKey = key;
+      pushRadarConfig();
+    });
     // Query centre follows the map view: 2D pans update settings.map.center (broad subscribe, gated by
     // the ~100 m key); 3D camera moves come via Map3D's onCamFocus; the mode flip via the effect below.
     settings.subscribe(() => updateRadarCenter());
@@ -4154,6 +4164,8 @@
   // CSS animation costs a large fraction of a core there (per-frame fixed cost, not per pixel).
   // No-op elsewhere.
   onMount(() => initPulseBlink());
+
+  onMount(() => { void startProviderCatalog(); });
 
   // Startup update check (GitHub releases). Deferred a few seconds so it never competes with launch work;
   // failures are swallowed inside the controller — it must never disrupt the app.

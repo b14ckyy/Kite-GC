@@ -13,6 +13,7 @@ import { hasCustomMaps } from '$lib/platform';
 import {
   customProvider,
   getProviderById,
+  isCatalogProviderId,
   isCustomProviderId,
   isUserProviderId,
   normalizeTileSize,
@@ -23,6 +24,8 @@ import {
 // Imported for its side effect too: it mirrors the persisted user online maps into the provider
 // registry at load, before any map view (all of which import this module) resolves an id.
 import { syncUserMapRegistry } from '$lib/stores/userMaps';
+import { ensureProviderCatalogLoaded, providerCatalog, syncCatalogRegistry, type ProviderCatalogState } from '$lib/stores/providerCatalog';
+import type { CatalogSettings } from '$lib/stores/settings';
 import { requestMapFocus } from '$lib/stores/mapFocus';
 
 /** `[west, south, east, north]` in degrees. */
@@ -195,20 +198,25 @@ export function ensureCustomMapsLoaded(): Promise<void> {
 }
 
 /** Change detection key of a resolved provider: a custom map is re-applied after every listing (its
- *  tiles may have changed on disk), a user online map whenever it is edited (same id, new template),
- *  a built-in one only when it changes. */
+ *  tiles may have changed on disk), a user online or catalog map whenever its template, key or layers
+ *  change (same id), a built-in one only when it changes. */
 function providerKey(p: MapProvider, revision: number): string {
   if (p.custom) return `${p.id}|${p.custom.minZoom}-${p.custom.maxZoom}|${p.custom.tileSize}|${revision}`;
+  if (isCatalogProviderId(p.id)) {
+    return `${p.id}|${p.maxZoom}|${p.tileSize}|${p.attribution}|${p.url}|${(p.overlays ?? []).map((o) => o.url).join('|')}`;
+  }
   return isUserProviderId(p.id) ? `${p.id}|${p.maxZoom}|${p.tileSize}|${p.attribution}|${p.url}` : p.id;
 }
 
-/** Follow the provider the map views should show (`settings.mapProvider`, resolved against the custom/user
- *  registries): `apply` runs immediately for a built-in and whenever the resolved provider changes. A persisted
- *  custom id waits for the first listing; a vanished custom/user map resolves to the built-in fallback. */
+/** Follow the provider the map views should show (`settings.mapProvider`, resolved against the custom/user/
+ *  catalog registries): `apply` runs immediately for a built-in and whenever the resolved provider changes. A
+ *  persisted custom or catalog id waits for the first listing; a vanished one resolves to the built-in fallback. */
 export function watchMapProvider(apply: (p: MapProvider) => void): () => void {
   let id: string | null = null;
   let userList: UserMapSpec[] | null = null;
+  let catalogChoices: CatalogSettings | null = null;
   let state = get(customMaps);
+  let catalog: ProviderCatalogState = get(providerCatalog);
   let lastKey = '';
   const check = () => {
     if (id === null) return;
@@ -216,6 +224,11 @@ export function watchMapProvider(apply: (p: MapProvider) => void): () => void {
       void ensureCustomMapsLoaded();
       return;
     }
+    if (isCatalogProviderId(id) && !catalog.loaded) {
+      void ensureProviderCatalogLoaded();
+      return;
+    }
+    if (catalogChoices) syncCatalogRegistry(catalog.maps, catalogChoices);
     const p = getProviderById(id);
     const key = providerKey(p, state.revision);
     if (key === lastKey) return;
@@ -223,14 +236,16 @@ export function watchMapProvider(apply: (p: MapProvider) => void): () => void {
     apply(p);
   };
   const unsubMaps = customMaps.subscribe((s) => { state = s; check(); });
+  const unsubCatalog = providerCatalog.subscribe((c) => { catalog = c; check(); });
   const unsubSettings = settings.subscribe((s) => {
-    if (s.mapProvider === id && s.userMapProviders === userList) return;
+    if (s.mapProvider === id && s.userMapProviders === userList && s.catalog === catalogChoices) return;
     id = s.mapProvider;
     userList = s.userMapProviders;
+    catalogChoices = s.catalog;
     syncUserMapRegistry(userList); // before resolving, whatever order the subscribers run in
     check();
   });
-  return () => { unsubMaps(); unsubSettings(); };
+  return () => { unsubMaps(); unsubCatalog(); unsubSettings(); };
 }
 
 /** The custom map behind a provider id, if it is one that is currently listed. */

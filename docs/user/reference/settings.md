@@ -20,7 +20,7 @@ The Settings panel on its **Interface** tab, in full length.
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Map Provider** | The map imagery source — used by **both the 2D map and the 3D globe**. After the built-in maps the list shows your custom online providers under **Custom online maps**; on the desktop it ends with your offline maps under **Custom offline maps**, each marked **▦**. Both are set up under **[Providers](#providers)** (Map tab). See **[Your own maps](../guides/custom-maps.md)**. | ESRI Hybrid |
+| **Map Provider** | The map imagery source — used by **both the 2D map and the 3D globe**. After the built-in maps (OpenStreetMap and four ESRI maps) the list shows your custom online providers under **Custom online maps**, then the maps of the downloaded provider list under **Online catalog** (one that cannot be used yet is greyed out, with its state in brackets); on the desktop it ends with your offline maps under **Custom offline maps**, each marked **▦**. Your own maps are set up under **[Providers](#providers)**, the catalog under **[Online provider catalog](#online-provider-catalog)** (Map tab). See **[Your own maps](../guides/custom-maps.md)**. | ESRI Hybrid |
 | **Night Mode** | Dim the 2D map at night — Off / Auto / On. **Auto** dims gradually with the height of the sun at your position (*Your Location*, else the aircraft's home position, else the last map centre); **On** dims fully. | Auto |
 | **Power Saving** | Saves battery and graphics load — Off / On / Auto (on while running on battery). While active the map draws the moving aircraft at 20 instead of 60 frames per second, in the 2D and the 3D view; panels, scrolling and the widgets keep their pace. It also drops the smooth bar animations in the speed and battery widgets, so those read the current value directly, and the frosted-glass blur behind panels and widgets. On phones and tablets the glass blur over the map is always off; only the panels keep it. | Auto |
 | **Your Location** | Your detected position (used as a fallback reference). **Detect** re-runs OS geolocation. | — |
@@ -138,6 +138,19 @@ See **[Missions](../guides/missions.md)**.
 | **Custom Online Provider** | How many online tile services you added (**None**, **1 provider**, …). **Manage** opens the list: **Add provider**, **Edit**, **Delete**, and in the form a **Test** that loads one tile. Each provider is given by its URL template (an API key is simply part of the URL), with a max zoom, a tile size (256 / 512 / 128 px) and an optional attribution. See **[Custom online providers](../guides/custom-maps.md#custom-online-providers)**. | None |
 | **Cesium Ion Token** | Your free Cesium Ion token, which enables real-world 3D terrain. See **[3D map](../guides/map-3d.md)**. | (none) |
 | **Airspace Manager** | Enable the aeronautical overlay, pick the **Data provider** (OpenAIP) and enter its **API key**. The [custom map layers](../guides/airspace.md#custom-map-layers) need it switched on as well. See **[Airspace Manager](../guides/airspace.md)**. | On, no provider set |
+
+### Online provider catalog
+
+A list of additional map and ADS-B services that Kite downloads from its documentation site. See
+**[Online provider catalog](../guides/custom-maps.md#online-provider-catalog)**.
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Fetch the provider list online** | Download the list at app start, at most once a day. Off stops the download; the services of the last copy stay available. Below it: where the list came from and its date, and **Refresh** (download it now; greyed out while the switch is off or a `providers.json` lies next to the program). | On |
+| One row per map | Name, region, **Terms** link and state (**Available**, **Key needed**, **Offline**, **Not usable**). A map that needs a key or has optional layers gets a gear button (**Key and layers**) with an **API key** field and a switch per layer. | — |
+
+The ADS-B services of the list are switched in the Radar panel, see
+**[Radar & ADS-B](../guides/radar-and-adsb.md#ads-b)**.
 
 ### Cache
 

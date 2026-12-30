@@ -51,12 +51,23 @@ source at once and merges them into **one list**: the same aircraft seen by two 
 | **Local receiver** | an ADS-B receiver that sends MAVLink `ADSB_VEHICLE` (message #246), e.g. ADSBee, PicoADSB | yes | you fly without internet |
 | **From your UAV** | an aircraft with its own ADS-B receiver on **INAV 8.0+**, connected over MSP | yes | the receiver is on board |
 
-**Online services.** **adsb.fi** is built in; switch it on and it works. **Add source** adds another
-service that answers in the same format: a name, a URL template with the placeholders `{lat}`,
-`{lon}` and `{dist}` (nautical miles), and an optional API key. Online sources are fetched **around the
-area you are looking at**, the 2D map centre or the 3D camera focus, so panning the map moves the
-query. **Web download radius** and **Online poll interval** under **Online service** apply to all of
-them.
+**Online services.** They come from two places, both listed under **Online sources**:
+
+- **From the [online provider catalog](custom-maps.md#online-provider-catalog)**, the list Kite
+  downloads from its documentation site. Each service is a row **name · catalog** with a **Terms** link
+  and its switch. **adsb.fi** is one of them and is on unless you switched it off; any other service
+  starts switched off. The rows appear once Kite has the list, so a fresh installation needs internet
+  at its first start (or a `providers.json` next to the program). A service the list marks as offline
+  stays greyed out with **Offline** and the list's note, one this Kite cannot read with **Not supported
+  by this Kite version**; neither can be switched on. Each service sets its own terms of use: see its
+  **Terms**.
+- **Your own**: **Add source** adds another service that answers in the same format: a name, a URL
+  template with the placeholders `{lat}`, `{lon}` and `{dist}` (nautical miles), and an optional API
+  key.
+
+Online sources are fetched **around the area you are looking at**, the 2D map centre or the 3D camera
+focus, so panning the map moves the query. **Web download radius** and **Online poll interval** under
+**Online service** apply to all of them.
 
 **Local receiver.** **Add receiver** under **Local sources**, then choose how it is connected: see
 [Connecting a local device](#connecting-a-local-device). MAVLink v1 and v2 are both accepted; Kite
@@ -75,7 +86,7 @@ service**, **Online sources** and **Local sources**.
 - **Every source has its own switch**, so you can mute one without deleting it.
 - **To edit a source, switch it off.** An enabled row is one line (name · count · switch); a disabled
   row shows its fields (URL and API key, or the connection) and a delete button. New rows start
-  disabled, so you can fill them in first.
+  disabled, so you can fill them in first. Catalog services have the switch only.
 - **The badge** next to the switch is the live contact count of that source (green), or a red ✕ when
   it failed.
 - **A failing source is retried less and less often**, down to once a minute, and returns to your poll
@@ -85,6 +96,14 @@ service**, **Online sources** and **Local sources**.
 
 !!! tip "Online ADS-B needs internet"
     In the field without a connection, a **local receiver** or the **UAV source** keep working.
+
+**No ADS-B source active.** While ADS-B is on but none of its sources is switched on, the ADS-B group
+of the [tracked-vehicle list](#the-tracked-vehicle-list) shows this line instead of **No contacts.**
+Two buttons lead to the sources:
+
+- **Show sources** — while the panel is folded down to the list: opens it again on the ADS-B tab.
+- **Open settings** — while Kite has no catalog services at all: opens Settings → Map, where
+  **[the catalog download](custom-maps.md#fetching-the-list)** is switched on.
 
 ## FormationFlight
 
@@ -224,6 +243,7 @@ everything else is set in the Radar panel.
 | **Web download radius** | ADS-B tab → Online service | 10, 25, 50, 75, 100 km | 25 km |
 | **Online poll interval** | ADS-B tab → Online service | 2, 5, 10, 30 s | 5 s |
 | **UAV Source** | ADS-B tab | on / off | off |
+| Catalog services (one switch each) | ADS-B tab → Online sources | on / off | adsb.fi on, every other off |
 | **Stage 1 — Caution**, **Stage 2 — Collision warning**, **Alert sound**, **Alert voice** | ADS-B tab → Alerts | on / off | on |
 | **Proximity radius** | ADS-B tab → Alerts | 100 m – 50 km | 5000 m |
 | **Vertical separation** | ADS-B tab → Alerts | 50 – 10000 m | 2000 m |

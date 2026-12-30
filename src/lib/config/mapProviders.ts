@@ -2,10 +2,10 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Map tile provider definitions for Leaflet
-// All providers listed here are free and require no API key; the user's own (keyed) sources are the
-// user online maps further down.
+// The built-ins are free and keyless; keyed sources come from the provider catalog or the user online
+// maps further down.
 
-import { customLayerZoom } from "$lib/helpers/tileTemplate";
+import { customLayerZoom, validateTileTemplate } from "$lib/helpers/tileTemplate";
 
 export interface MapProvider {
   id: string;
@@ -69,7 +69,7 @@ export const MAP_PROVIDERS: MapProvider[] = [
     attribution:
       '&copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, Maxar, Earthstar Geographics',
     maxZoom: 20,
-    // Raised from 17 → 20 now that placeholder detection falls back per-region.
+    // 3D may use all 20 levels: placeholder detection falls back per region.
     cesiumMaxZoom: 20,
     dark: true,
     detectPlaceholders: true,
@@ -81,7 +81,7 @@ export const MAP_PROVIDERS: MapProvider[] = [
     attribution:
       '&copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, Maxar, Earthstar Geographics',
     maxZoom: 20,
-    // Raised from 17 → 20 now that placeholder detection falls back per-region.
+    // 3D may use all 20 levels: placeholder detection falls back per region.
     cesiumMaxZoom: 20,
     dark: true,
     detectPlaceholders: true,
@@ -101,16 +101,7 @@ export const MAP_PROVIDERS: MapProvider[] = [
     ],
   },
   {
-    id: "opentopomap",
-    label: "OpenTopoMap",
-    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
-    attribution:
-      '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)',
-    maxZoom: 17,
-  },
-  {
-    // Replaces "CartoDB Dark Matter" (id cartodb-dark): CARTO's basemap servers answer every tile
-    // with an "API KEY REQUIRED" image since November 2026.
+    // Successor of the removed cartodb-dark (REPLACED_PROVIDER_IDS): CARTO's servers require an API key.
     id: "esri-dark",
     label: "ESRI Dark Gray",
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
@@ -136,6 +127,7 @@ export const MAP_PROVIDERS: MapProvider[] = [
 /** Provider ids of earlier versions that no longer exist → their replacement. */
 const REPLACED_PROVIDER_IDS: Record<string, string> = {
   "cartodb-dark": "esri-dark",
+  opentopomap: "catalog:opentopomap",
 };
 
 /** The id to use for a stored provider id (maps removed providers to their replacement). */
@@ -274,13 +266,115 @@ export function setUserProviders(list: MapProvider[]): void {
   userProviders = list;
 }
 
-/** Resolve a provider id — built-in, user online map or custom. An unknown id (e.g. a custom map whose
- *  folder is gone, or a deleted user map) falls back to the first built-in provider. */
+// ── Provider catalog (dynamic entries, all platforms) ── maps from the online catalog, mirrored here by
+// `stores/providerCatalog.ts`; only usable entries are registered, so an offline or keyless one falls back.
+
+/** Provider-id prefix of a catalog map: `catalog:<entry id>`. */
+export const CATALOG_PROVIDER_PREFIX = "catalog:";
+
+export interface CatalogLayerSpec {
+  id: string;
+  name: string;
+  url: string;
+  attribution: string;
+  default: boolean;
+}
+
+/** A catalog map entry as the backend validated it (https only, known placeholders, zoom ranges). */
+export interface CatalogMapSpec {
+  id: string;
+  name: string;
+  url: string;
+  /** Plain text, escaped before it reaches the attribution control. */
+  attribution: string;
+  terms: string | null;
+  region: string | null;
+  maxZoom: number;
+  maxNativeZoom: number | null;
+  cesiumMaxZoom: number | null;
+  tileSize: UserTileSize;
+  dark: boolean;
+  needsKey: boolean;
+  keyHelp: string | null;
+  layers: CatalogLayerSpec[];
+  status: "online" | "offline";
+  note: string | null;
+  replacedBy: string | null;
+}
+
+/** The user's stored state of one catalog map. The key ends up in tile URLs: never log it. */
+export interface CatalogMapChoice {
+  key?: string;
+  layers?: Record<string, boolean>;
+}
+
+export type CatalogMapUse = "ok" | "offline" | "needsKey" | "invalid";
+
+let catalogProviders: MapProvider[] = [];
+let catalogRedirects: Record<string, string> = {};
+
+export function isCatalogProviderId(id: string): boolean {
+  return id.startsWith(CATALOG_PROVIDER_PREFIX);
+}
+
+function fillKey(template: string, key: string): string {
+  return template.split("{key}").join(encodeURIComponent(key));
+}
+
+/** Whether an entry can be selected; `invalid` = its template with the key filled in would break the map. */
+export function catalogMapUse(spec: CatalogMapSpec, choice: CatalogMapChoice | undefined): CatalogMapUse {
+  if (spec.status !== "online") return "offline";
+  const key = choice?.key ?? "";
+  if (spec.needsKey && !key) return "needsKey";
+  return validateTileTemplate(fillKey(spec.url, key)) === null ? "ok" : "invalid";
+}
+
+export function catalogLayerOn(layer: CatalogLayerSpec, choice: CatalogMapChoice | undefined): boolean {
+  const stored = choice?.layers;
+  return stored && Object.hasOwn(stored, layer.id) ? stored[layer.id] : layer.default;
+}
+
+/** Provider entry of a usable catalog map: key filled in, the enabled layers as overlays. A tile size
+ *  other than 256 takes the user-map level shift (`providerLayerOptions`). */
+export function catalogProvider(spec: CatalogMapSpec, choice: CatalogMapChoice | undefined): MapProvider {
+  const key = choice?.key ?? "";
+  const zoom = {
+    maxZoom: spec.maxZoom,
+    maxNativeZoom: spec.maxNativeZoom ?? undefined,
+    cesiumMaxZoom: spec.cesiumMaxZoom ?? undefined,
+  };
+  const overlays = spec.layers
+    .filter((l) => catalogLayerOn(l, choice))
+    .map((l) => ({ url: fillKey(l.url, key), attribution: escapeHtml(l.attribution), ...zoom }))
+    .filter((o) => validateTileTemplate(o.url) === null);
+  return {
+    id: `${CATALOG_PROVIDER_PREFIX}${spec.id}`,
+    label: spec.name,
+    url: fillKey(spec.url, key),
+    attribution: escapeHtml(spec.attribution),
+    ...zoom,
+    dark: spec.dark || undefined,
+    overlays: overlays.length > 0 ? overlays : undefined,
+    tileSize: spec.tileSize !== 256 ? spec.tileSize : undefined,
+  };
+}
+
+/** Replace the registered catalog maps and the redirects of replaced entries (`catalog:<id>` → id). */
+export function setCatalogProviders(list: MapProvider[], redirects: Record<string, string>): void {
+  catalogProviders = list;
+  catalogRedirects = redirects;
+}
+
+/** Resolve a provider id — built-in, user online map, catalog or custom. An unknown id (e.g. a custom map
+ *  whose folder is gone, a deleted user map, an offline catalog entry) falls back to the first built-in. */
 export function getProviderById(id: string): MapProvider {
-  const current = currentProviderId(id);
+  let current = currentProviderId(id);
+  // Bounded: a replacedBy loop in the file must not hang the lookup.
+  for (let hop = 0; hop < 4 && Object.hasOwn(catalogRedirects, current); hop++) current = catalogRedirects[current];
   return (
     MAP_PROVIDERS.find((p) => p.id === current) ??
     userProviders.find((p) => p.id === current) ??
+    catalogProviders.find((p) => p.id === current) ??
     customProviders.find((p) => p.id === current) ??
     MAP_PROVIDERS[0]
   );

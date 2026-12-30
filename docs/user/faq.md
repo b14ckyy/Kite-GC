@@ -4,7 +4,7 @@
 
 ### Which map providers can I use?
 
-Six free map sources are built in, with no account or API key. Pick one under
+Five free map sources are built in, with no account or API key. Pick one under
 **[Settings → Interface → Display → Map Provider](reference/settings.md#display)**; the choice applies
 to **both the 2D map and the 3D globe**.
 
@@ -12,8 +12,11 @@ to **both the 2D map and the 3D globe**.
 - **ESRI World Street Map** — an alternative street map.
 - **ESRI World Imagery** — satellite / aerial imagery.
 - **ESRI Hybrid** — satellite imagery with street and place labels on top (the default).
-- **OpenTopoMap** — topographic map with contour lines.
 - **ESRI Dark Gray** — a dark, low-contrast basemap.
+
+More maps, such as the topographic **OpenTopoMap**, come from the
+**[online provider catalog](guides/custom-maps.md#online-provider-catalog)**, a list Kite downloads
+from its documentation site; they appear in the same selector under **Online catalog**.
 
 All of them work **offline** once the tiles have been cached — see below. You can also bring your own
 maps: **custom online providers** (any tile service by its URL template, with your own API key in the
