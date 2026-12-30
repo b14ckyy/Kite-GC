@@ -74,6 +74,15 @@ choice is kept: once the entry is available again, the map returns.
     **Terms** opens the terms of use of the service behind an entry. Whether your use is allowed by
     them, and with a key what your plan allows, is yours to check.
 
+### Services in the catalog
+
+The services the list carries today, with the credit each of them asks for:
+
+| Service | Kind | Coverage | Credit | Terms |
+|---|---|---|---|---|
+| [OpenTopoMap](https://opentopomap.org) | Map (topographic, contour lines) | World | Map data: © OpenStreetMap contributors, SRTM. Map style: © OpenTopoMap (CC-BY-SA) | [About / terms](https://opentopomap.org/about) |
+| [adsb.fi](https://adsb.fi) | ADS-B traffic | World | Air traffic data by [adsb.fi](https://adsb.fi), a community-driven flight tracker | [Open data terms](https://github.com/adsbfi/opendata) |
+
 ### A computer without internet
 
 On Windows, Linux and macOS a file named **`providers.json` next to the program** replaces the online
