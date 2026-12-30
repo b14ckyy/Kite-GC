@@ -740,6 +740,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       the screen stayed black for a second or more before anything appeared. [#523]
     - **3D map: the jump to the aircraft on connect and the mission fit no longer end on the ground** — in terrain several
       hundred metres above sea level the camera aimed below the surface and stopped right on it. [#526]
+    - **Missions: no invented climb across altitude references.** Climb, descent and the altitude difference of
+      newly saved library missions are left out when the waypoints mix relative, sea-level or terrain heights, and so is
+      the library's altitude range. An INAV *Set POI* no longer counts as a flown point in distance and climb. [#527]
     - **PX4: no more waypoints in the terrain frame.** PX4 does not take them and refused the whole upload.
       The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
       patterns do not offer "Ground". [#491]
@@ -1437,3 +1440,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#517]: https://github.com/b14ckyy/Kite-GC/pull/517
 [#523]: https://github.com/b14ckyy/Kite-GC/pull/523
 [#526]: https://github.com/b14ckyy/Kite-GC/pull/526
+[#527]: https://github.com/b14ckyy/Kite-GC/pull/527

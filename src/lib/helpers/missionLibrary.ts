@@ -6,10 +6,10 @@
 
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { hashWaypoints, hasLocation, toDeg, altToM, fliesOverHome, WpAction, WP_FLAG_LAST, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
+import { hashWaypoints, hasLocation, toDeg, altToM, fliesOverHome, WpAction, WP_FLAG_LAST, ALT_MODE_AMSL, ALT_MODE_AGL, launchPoint, type Waypoint } from '$lib/stores/mission';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import { missionDbFindByHash, missionDbList, missionDbSetHash } from '$lib/stores/flightlog';
-import { computeRouteStats, simulateRoute, type RouteCommand } from '$lib/helpers/missionStats';
+import { altDeltasKnown, sameAltRef, computeRouteStats, simulateRoute, type AltRef, type RouteCommand } from '$lib/helpers/missionStats';
 import { arduMissionKey, arduPlannerKey } from '$lib/helpers/arduStoredForm';
 import type { ArduWaypoint } from '$lib/stores/missionArdupilot';
 
@@ -34,6 +34,14 @@ export async function sha256Hex(s: string): Promise<string> {
 }
 
 const hasAgl = (wps: Waypoint[]) => wps.some((w) => (w.alt_mode ?? 0) === ALT_MODE_AGL);
+
+/** An AGL fly-by-home is flown as REL (backend `agl_over_home`). */
+function inavAltRef(w: Waypoint): AltRef {
+  const mode = w.alt_mode ?? ((w.p3 & 1) ? ALT_MODE_AMSL : 0);
+  if (mode === ALT_MODE_AMSL) return 'amsl';
+  if (mode === ALT_MODE_AGL) return fliesOverHome(w) ? 'rel' : 'trn';
+  return 'rel';
+}
 
 /** SHA-256 over the FC form (AGL resolved). Without terrain the AGL form is hashed; `rehashLibraryMissions`
  *  fixes it later. */
@@ -128,14 +136,18 @@ export interface MissionMetadata {
   };
 }
 
-/** Geometry metadata over the geo-waypoints (legs only; launch→WP1 not included). */
+/** A waypoint the aircraft flies to: a POI is looked at, not flown; 0 / 0 is "no position". */
+const isFlown = (w: Waypoint): boolean => hasLocation(w.action) && w.action !== WpAction.SetPoi && !(w.lat === 0 && w.lon === 0);
+
+/** Geometry metadata over the flown waypoints (legs only; launch→WP1 not included). */
 export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
-  const geo = wps.filter((w) => hasLocation(w.action) && !(w.lat === 0 && w.lon === 0));
+  const geo = wps.filter(isFlown);
 
   let totalDistanceM: number | null = null;
   let maxAltM: number | null = null;
   let minAltM: number | null = null;
   const bndbox = { minLat: null, minLon: null, maxLat: null, maxLon: null } as MissionMetadata['bndbox'];
+  const altKnown = altDeltasKnown(geo.map(inavAltRef));
 
   if (geo.length > 0) {
     let dist = 0;
@@ -151,7 +163,7 @@ export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
     for (const w of wps) {
       // A mission set: no leg from the end of one mission to the start of the next.
       const ends = w.flag === WP_FLAG_LAST;
-      if (!hasLocation(w.action) || (w.lat === 0 && w.lon === 0)) {
+      if (!isFlown(w)) {
         if (ends) prevLat = prevLon = null;
         continue;
       }
@@ -179,20 +191,20 @@ export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
     bndbox.maxLon = maxLon;
   }
 
-  const altDiffM = maxAltM !== null && minAltM !== null ? maxAltM - minAltM : null;
+  const altDiffM = altKnown && maxAltM !== null && minAltM !== null ? maxAltM - minAltM : null;
 
-  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
+  const oneRef = sameAltRef(geo.map(inavAltRef));
+  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM: oneRef ? maxAltM : null, minAltM: oneRef ? minAltM : null, bndbox };
 }
 
 export interface MissionStats {
-  /** Number of geographic waypoints in the active mission part (up to the first Land/RTH). */
+  /** Flown route nodes of the active part (up to the first Land/RTH), jump repeats included. */
   geoCount: number;
   /** Sum of straight-line leg distances between geo-WPs (launch→WP1 not included). */
   legDistanceM: number;
-  /** Sum of positive altitude changes across the legs. */
-  climbM: number;
-  /** Sum of altitude losses across the legs (positive number). */
-  descentM: number;
+  /** Positive totals; null when the waypoints' altitude references do not allow a difference. */
+  climbM: number | null;
+  descentM: number | null;
   /** Flight time in seconds, or null when not every leg has an explicitly-set WP speed (we don't
    *  guess a cruise speed). With <2 geo-WPs it's also null. */
   estTimeS: number | null;
@@ -202,19 +214,14 @@ export interface MissionStats {
   hasInfiniteJump: boolean;
 }
 
-/** Editor-facing mission stats: distance, climb/descent totals and (when known) the flight time.
- *  Only the active mission part counts (everything up to and including the first Land/RTH). JUMPs are
- *  fully simulated (cross-jumps + repeat counts expanded, see `simulateRoute`), so the distance is the
- *  real flown length; an infinite JUMP loop counts one full pass and sets `hasInfiniteJump`. The time is
- *  reported only when waypoints set an explicit cruise speed (INAV `p1`, cm/s) — see `computeRouteStats`. */
+/** Editor-facing stats over the active mission part (up to and including the first Land/RTH), JUMPs
+ *  expanded by `simulateRoute`. Time only when waypoints set a speed (INAV `p1`, cm/s). */
 export function computeMissionStats(wps: Waypoint[]): MissionStats {
   const endIdx = wps.findIndex((w) => w.action === WpAction.Land || w.action === WpAction.Rth);
   const active = endIdx >= 0 ? wps.slice(0, endIdx + 1) : wps;
 
-  // Executable command list in INAV WP order: geo nodes carry the forward cruise speed (a Waypoint/Land
-  // with explicit p1 (>0, cm/s) sets the leg speed from there on); a Jump is a redirect (p1 = target WP
-  // number 1-based → index p1-1, p2 = repeats, -1 = infinite). simulateRoute then expands it to the real
-  // flown path so loops and cross-jumps are counted.
+  // A Waypoint/Land p1 > 0 sets the leg speed from there on; a Jump's p1 is the 1-based target WP,
+  // p2 the repeats (-1 = infinite).
   let curSpeedMs: number | null = null;
   const cmds: RouteCommand[] = active.map((w) => {
     if ((w.action === WpAction.Waypoint || w.action === WpAction.Land) && w.p1 > 0) {
@@ -223,9 +230,9 @@ export function computeMissionStats(wps: Waypoint[]): MissionStats {
     if (w.action === WpAction.Jump) {
       return { point: null, jump: { targetIndex: Math.round(w.p1) - 1, repeats: Math.round(w.p2) } };
     }
-    if (hasLocation(w.action) && !(w.lat === 0 && w.lon === 0)) {
+    if (isFlown(w)) {
       return {
-        point: { lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude), legSpeedMs: curSpeedMs },
+        point: { lat: toDeg(w.lat), lon: toDeg(w.lon), altM: altToM(w.altitude), altRef: inavAltRef(w), legSpeedMs: curSpeedMs },
         jump: null,
       };
     }

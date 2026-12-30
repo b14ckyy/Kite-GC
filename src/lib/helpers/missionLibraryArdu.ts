@@ -8,13 +8,14 @@ import { get } from 'svelte/store';
 import { connection } from '$lib/stores/connection';
 import type { LibraryMissionInput } from '$lib/stores/flightlogTypes';
 import {
+  arduFrameRef,
   arduVehicleClass,
   MAV_CMD_DO_CHANGE_SPEED,
   MAV_CMD_NAV_LOITER_UNLIM,
   type ArduWaypoint,
 } from '$lib/stores/missionArdupilot';
 import { sha256Hex, type MissionStats } from './missionLibrary';
-import { computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
+import { altDeltasKnown, sameAltRef, computeRouteStats, simulateRoute, type RouteCommand } from './missionStats';
 import { CMD, cmdHasLocation } from '$lib/helpers/arduCommandCatalog';
 import { arduMissionKey } from './arduStoredForm';
 import { missionDbFindByHash } from '$lib/stores/flightlog';
@@ -108,9 +109,11 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[]): ArduMissionMeta
     bndbox.maxLon = maxLon;
   }
 
-  const altDiffM = maxAltM !== null && minAltM !== null ? maxAltM - minAltM : null;
+  const altKnown = altDeltasKnown(geo.map((w) => arduFrameRef(w.frame)));
+  const altDiffM = altKnown && maxAltM !== null && minAltM !== null ? maxAltM - minAltM : null;
 
-  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM, minAltM, bndbox };
+  const oneRef = sameAltRef(geo.map((w) => arduFrameRef(w.frame)));
+  return { wpCount: wps.length, totalDistanceM, altDiffM, maxAltM: oneRef ? maxAltM : null, minAltM: oneRef ? minAltM : null, bndbox };
 }
 
 /** Same shape as INAV's `computeMissionStats`. Time needs a `DO_CHANGE_SPEED` (else `null`); a
@@ -120,9 +123,7 @@ export function computeArduMissionStats(wps: ArduWaypoint[]): MissionStats {
   const tagIndex = new Map<number, number>();
   wps.forEach((w, i) => { if (w.command === CMD.JUMP_TAG) tagIndex.set(Math.round(w.param1), i); });
 
-  // Geo nodes carry the forward cruise speed (DO_CHANGE_SPEED air/groundspeed). DO_JUMP (param1 = target seq,
-  // 1-based) and DO_JUMP_TAG (param1 = tag id) become redirects (param2 = num_times, -1 = infinite), which
-  // simulateRoute expands into the flown path.
+  // DO_JUMP param1 = target seq (1-based), DO_JUMP_TAG param1 = tag id; param2 = repeats (-1 = infinite).
   let curSpeedMs: number | null = null;
   let hasUnlimitedHold = false;
   const cmds: RouteCommand[] = wps.map((w) => {
@@ -139,7 +140,7 @@ export function computeArduMissionStats(wps: ArduWaypoint[]): MissionStats {
       return { point: null, jump: { targetIndex: tagIndex.get(Math.round(w.param1)) ?? -1, repeats: Math.round(w.param2) } };
     }
     if (cmdHasLocation(w.command) && (w.lat !== 0 || w.lon !== 0)) {
-      return { point: { lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt, legSpeedMs: curSpeedMs }, jump: null };
+      return { point: { lat: w.lat / 1e7, lon: w.lon / 1e7, altM: w.alt, altRef: arduFrameRef(w.frame), legSpeedMs: curSpeedMs }, jump: null };
     }
     return { point: null, jump: null };
   });
