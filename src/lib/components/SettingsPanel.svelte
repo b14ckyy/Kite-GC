@@ -25,7 +25,7 @@
     focusCustomMap, customMapName,
   } from '$lib/stores/customMaps';
   import { WIDGET_DEFS } from '$lib/config/widgetRegistry';
-  import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API } from '$lib/stores/settings';
+  import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API, DEFAULT_DETAIL_3D } from '$lib/stores/settings';
   import { panelState, type SettingsTab } from '$lib/stores/panelState';
   import { resetGcsManual, gcsManuallySet } from '$lib/stores/gcsLocation';
   import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, Detail3D, AirspaceSettings, AirspaceProvider, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol } from '$lib/stores/settings';
@@ -59,7 +59,7 @@
     logReplayTime = false,
     nightMode2D = 'off',
     lowPower3D = 'auto',
-    detail3D = 'medium',
+    detail3D = DEFAULT_DETAIL_3D,
     gcsMode = 'manual',
     userLocation = null,
     defaultProtocol = 'last',

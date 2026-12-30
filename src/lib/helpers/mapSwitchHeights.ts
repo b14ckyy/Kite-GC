@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Drawn heights during the 2D ⇄ 3D switch: everything at an absolute height sinks onto the flattened terrain's
-// plane and grows back with it (one matrix, `heightSquashMatrix`). Only drawing changes; app reads stay raw.
+// plane and grows back with it (one matrix, `heightSquashMatrix`). Every `getValue` of a `SwitchPosition` gets the
+// lowered value meanwhile; code that needs the real position reads `rawPosition`.
 
 import * as Cesium from 'cesium';
 import { heightSquashMatrix } from '$lib/helpers/mapViewMatch';

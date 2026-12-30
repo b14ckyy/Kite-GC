@@ -52,7 +52,7 @@
   import { vehicleSystem } from "$lib/helpers/fleetStatus";
   import { vehicleColor } from "$lib/helpers/vehicleColors";
   import { connection, type ConnectionStatus } from "$lib/stores/connection";
-  import { settings } from "$lib/stores/settings";
+  import { settings, DEFAULT_DETAIL_3D } from "$lib/stores/settings";
   import { gcsLocation } from "$lib/stores/gcsLocation";
   import { getProviderById, isCatalogProviderId, isCustomProviderId, isCustomTileUrl } from "$lib/config/mapProviders";
   import { ensureProviderCatalogLoaded } from "$lib/stores/providerCatalog";
@@ -265,7 +265,7 @@
   // A 60fps baseline always applies (else Cesium renders at 120/144 Hz for nothing). Low power = 20fps:
   // off = 60 · on = always 20 · auto = 20 only while on battery (queried from the backend).
   let lowPower3DSetting: 'off' | 'on' | 'auto' = 'off';
-  let detail3DSetting: Detail3D = 'low';
+  let detail3DSetting: Detail3D = DEFAULT_DETAIL_3D;
   let onBattery = false;
   let batteryPollId: ReturnType<typeof setInterval> | undefined;
   const BASE_FPS = 60;
@@ -814,8 +814,8 @@
       url: cesiumUrl,
       subdomains: hasSubdomains ? subdomains : undefined,
       maximumLevel: provider.cesiumMaxZoom ?? provider.maxZoom,
-      // The source's real tile pixel size: Cesium picks the imagery level from texel spacing, so a 512 px
-      // source is drawn one level lower — its native density. Levels stay file levels.
+      // Cesium picks the imagery level from this claimed texel size, not from the image: the source's tile size
+      // times widthFactor. Levels stay file levels.
       tileWidth: texelPx,
       tileHeight: texelPx,
       credit: new Cesium.Credit(provider.attribution, false),
@@ -884,13 +884,11 @@
     viewer.scene.requestRender();
   }
 
-  /** Recenter the camera on the current content once, deferred until the canvas has a real size (the first
-   *  2D→3D switch can run before layout). Targets the UAV (replay / live), else the track-start anchor. */
+  /** Fly to the current content (the UAV, replay or live, else the track-start anchor) once the canvas has a
+   *  real size. Only while 3D shows: a `viewer.flyTo` queued on the hidden viewer would run on the next switch. */
   function recenter3D() {
-    if (!viewer) return;
-    // Suppressed right after a 2D→3D switch: the camera was just synced to the 2D viewport
-    // (setCameraFromMapView) and must not be yanked away by a content fly-to from the mount's track
-    // effect. A genuine later log-load (well after the switch) is past the window and still frames it.
+    if (!viewer || !active) return;
+    // Not right after the camera was synced to the 2D view (setCameraFromMapView, a seamless switch).
     if (performance.now() < recenterSuppressUntil) return;
     const tryFly = (attempt: number) => {
       if (!viewer) return;
@@ -1016,7 +1014,6 @@
     return Cesium.Math.toRadians(45);
   }
 
-  /** Heading and pitch of the free camera when it was last left, else north and SYNC_PITCH. */
   function freeLookAngles(): { heading: number; pitch: number } {
     return cam3dSnapshot ?? { heading: 0, pitch: SYNC_PITCH };
   }
@@ -1048,7 +1045,6 @@
     });
   }
 
-  /** The camera on entering 3D in the remembered mode: FPV, a lock onto the UAV, else the 2D-linked free view. */
   function placeCameraForMode() {
     if (cameraMode === 'fpv') enterFpv();
     else if (cameraMode !== 'free' && pHas) reanchorLockCamera();
@@ -1071,6 +1067,36 @@
 
   // Heading and pitch of the free camera when 3D was last left; position and range come from the 2D map.
   let cam3dSnapshot: { heading: number; pitch: number } | null = null;
+
+  /** Taken around the ground point looked at, the frame `lookAtGround` applies them in: the camera's own
+   *  heading / pitch differ from those by the earth's curvature, which shows at a far zoom. */
+  function rememberFreeAngles(f = getCamFocus()) {
+    if (!f) return;
+    const { heading, pitch } = poseAroundPivot(Cesium.Cartesian3.fromDegrees(f.lon, f.lat, f.height));
+    cam3dSnapshot = { heading, pitch };
+  }
+
+  /** 3D → 2D: the ground point the camera looks at and the whole 2D zoom that fits its range; null when it
+   *  looks at the sky. Changes nothing. */
+  export function exitPlan(): { lat: number; lon: number; zoom: number } | null {
+    if (!viewer || viewer.isDestroyed()) return null;
+    const f = getCamFocus();
+    return f ? { lat: f.lat, lon: f.lon, zoom: zoomFittingRange(f.lat, f.range) } : null;
+  }
+
+  function zoomFittingRange(lat: number, range: number): number {
+    const z = Math.round(zoomForRange(lat, range, viewer?.canvas.clientHeight || 600, restingFovy()));
+    return Number.isFinite(z) ? Math.max(0, Math.min(24, z)) : get(settings).map.zoom ?? 14;
+  }
+
+  /** The vertical field of view outside FPV, whose lens goes back to 60° when 3D is left (restoreFov). */
+  function restingFovy(): number {
+    if (cameraMode !== 'fpv') return cameraFovy();
+    const aspect = (viewer?.camera.frustum as Cesium.PerspectiveFrustum | undefined)?.aspectRatio;
+    if (!aspect || !isFinite(aspect)) return cameraFovy();
+    const fov = Cesium.Math.toRadians(60);
+    return aspect <= 1 ? fov : 2 * Math.atan(Math.tan(fov / 2) / aspect);
+  }
 
   /** Cap (or un-cap) the 3D render frame rate per the low-power setting + battery state. With
    *  requestRenderMode the view is idle-cheap already; this bounds the rate during animation/interaction. */
@@ -1099,6 +1125,7 @@
   export function applyIonToken(token: string) {
     const t = token.trim();
     if (!t || !viewer) return;
+    if (t === Cesium.Ion.defaultAccessToken && worldTerrainRequested) return; // already loading or loaded with it
     Cesium.Ion.defaultAccessToken = t;
     try {
       viewer.scene.setTerrain(worldTerrain());
@@ -1157,9 +1184,6 @@
     };
   }
 
-  /** Shift the projection so the camera axis lands in the middle of the uncovered area (the screen minus
-   *  `centerInsetRight`): a frustum `xOffset` of `right · inset / W` moves the WINDOW, not the camera.
-   *  Cesium's projection and culling honour it, its screen→ray helpers (getPickRay) do NOT. */
   /** settings.detail3D: half the pixel density on low, native otherwise (Cesium's default is CSS pixels). */
   function applyRenderResolution() {
     if (!viewer) return;
@@ -1186,6 +1210,9 @@
     proto.__kiteOffsetClone = true;
   }
 
+  /** Shift the projection so the camera axis lands in the middle of the uncovered area (the screen minus
+   *  `centerInsetRight`): a frustum `xOffset` of `right · inset / W` moves the WINDOW, not the camera.
+   *  Cesium's projection and culling honour it, its screen→ray helpers (getPickRay) do NOT. */
   function applyCenterInset() {
     if (!viewer) return;
     const f = viewer.camera.frustum;
@@ -1219,9 +1246,8 @@
     return cameraMode === 'free';
   }
 
-  // Activate/deactivate on `active`. Inactive → snapshot the free camera and pause rendering (the viewer stays,
-  // entities keep updating). Active → resume, resize, and re-anchor onto the UAV (follow/orbit) or target the
-  // 2D spot keeping 3D's own heading/pitch (free). A seamless switch places the camera itself.
+  // `active` pauses rendering while hidden and remembers the free camera's angles; a seamless switch places
+  // the camera itself.
   $effect(() => {
     const on = active; // the only tracked dependency — this effect reacts to the 2D/3D toggle
     const v = viewer;
@@ -1234,7 +1260,14 @@
         v.useDefaultRenderLoop = true;
         v.resize();
         resumeSmoothing();
-        if (!xfEnter) placeCameraForMode();
+        // The recenter held back while hidden: before the placement, whose sync window would swallow it. Inside a
+        // switch it is dropped, and a locked camera keeps the aircraft anyway (a fly-to would fight its loop).
+        const recenter = needsInitialRecenter && !!uavEntity;
+        if (recenter) needsInitialRecenter = false;
+        if (!xfEnter) {
+          if (recenter && isFreeLook()) recenter3D();
+          placeCameraForMode();
+        }
         v.scene.requestRender();
         updateObstacles3D();  // (re)build obstacle columns for the now-visible 3D view
         updateAirspaces3D();  // (re)build airspace volumes for the now-visible 3D view
@@ -1252,21 +1285,19 @@
         v.camera.completeFlight();
         // Remember 3D's own angles (free mode only, and only while it looks at the ground). A seamless switch
         // took them before its swing to top-down.
-        if (cameraMode === 'free' && !exitSnapshotHeld && getCamFocus()) {
-          cam3dSnapshot = { heading: v.camera.heading, pitch: v.camera.pitch };
-        }
+        if (cameraMode === 'free' && !exitSnapshotHeld) rememberFreeAngles();
         exitSnapshotHeld = false;
         v.useDefaultRenderLoop = false;
       }
     });
   });
 
-  // ── Seamless 2D ⇄ 3D switch ──
-  // +page runs the layers. Here: the camera top-down over the 2D view on flattened terrain (drawn heights on the
-  // same plane, mapSwitchHeights), then the tilt while both grow (enter), or the swing back to top-down (exit).
+  // ── Seamless 2D ⇄ 3D switch ── camera, flattened terrain and drawn heights (mapSwitchHeights); +page owns the layers.
   let xfGen = 0; // bumped by every switch and cut; a stale animation frame or wait ends on it
   let xfRaf = 0;
+  let xfAnimSettle: ((ok: boolean) => void) | null = null; // a cut cancels the frame: this ends the waiting promise
   let xfFrames = 0; // frames rendered since the hidden pre-roll camera was placed
+  let xfPreroll = { ms: 0, loaded: false }; // how the last pre-roll ended, for the debug line
   // The lock loops, the fleet fit and the late ground correction keep their hands off the camera meanwhile.
   let camXfade = false;
   let xfEnter: { lat: number; lon: number; ground: number; sampled: boolean; range: number; heading: number; tilting: boolean } | null = null;
@@ -1343,7 +1374,9 @@
 
   /** `step(eased k)` once per frame over `ms`, each frame rendered (requestRenderMode draws nothing on its own). */
   function xfAnimate(gen: number, ms: number, step: (k: number) => void): Promise<boolean> {
-    return new Promise((resolve) => {
+    return new Promise((settle) => {
+      const resolve = (ok: boolean) => { if (xfAnimSettle === resolve) xfAnimSettle = null; settle(ok); };
+      xfAnimSettle = resolve;
       // The clock starts with the first frame: work queued before it (the activation builds) must not eat
       // the start of the move.
       let t0 = 0;
@@ -1369,14 +1402,17 @@
     return new Promise((resolve) => {
       let done = false;
       let kick = 0;
-      const finish = () => {
+      const t0 = performance.now();
+      const finish = (loaded = false) => {
         if (done) return;
         done = true; off(); clearTimeout(timer); cancelAnimationFrame(kick);
+        xfPreroll = { ms: Math.round(performance.now() - t0), loaded };
         resolve(gen === xfGen && !v.isDestroyed());
       };
       const off = v.scene.postRender.addEventListener(() => {
         xfFrames++;
-        if (gen !== xfGen || (xfFrames >= XF_MIN_PREROLL_FRAMES && v.scene.globe.tilesLoaded && xfEnter?.sampled)) finish();
+        if (gen !== xfGen) finish();
+        else if (xfFrames >= XF_MIN_PREROLL_FRAMES && v.scene.globe.tilesLoaded && xfEnter?.sampled) finish(true);
       });
       const pump = () => {
         if (done) return;
@@ -1384,7 +1420,7 @@
         v.scene.requestRender();
         kick = requestAnimationFrame(pump);
       };
-      const timer = setTimeout(finish, MAP_SWITCH_PREROLL_MAX_MS);
+      const timer = setTimeout(() => finish(), MAP_SWITCH_PREROLL_MAX_MS);
       pump();
     });
   }
@@ -1404,6 +1440,12 @@
     stopEntityTracking();
     camXfade = true;
     chaseLerpActive = false; orbitLerpActive = false;
+    // The aircraft where it is now, not where 3D was left (camXfade keeps the camera out of it).
+    if (smEntity && pHas && aTo) {
+      pFromLat = pToLat; pFromLon = pToLon; pFromAlt = pToAlt;
+      aFrom = aTo; aFromHead = aToHead;
+      applySmoothed(cart(pToLat, pToLon, pToAlt), aTo, pToLat, pToLon, pToAlt, aToHead);
+    }
     v.useDefaultRenderLoop = true;
     v.resize();
     const loaded = v.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(view.lon, view.lat));
@@ -1455,7 +1497,7 @@
     if (free && !e.sampled) lookAtGround(e.lat, e.lon, new Cesium.HeadingPitchRange(to.heading, to.pitch, e.range));
     recenterSuppressUntil = performance.now() + 1500;
     v.scene.requestRender();
-    log3d('debug', `seamless switch to 3D: zoom-matched range ${Math.round(e.range)} m, ${free ? 'free tilt' : cameraMode}, ground ${e.sampled ? 'sampled' : 'not sampled'}`);
+    log3d('debug', `seamless switch to 3D: zoom-matched range ${Math.round(e.range)} m, ${free ? 'free tilt' : cameraMode}, ground ${e.sampled ? 'sampled' : 'not sampled'}, pre-roll ${xfPreroll.loaded ? 'ended on loaded tiles' : 'hit the limit'} after ${xfPreroll.ms} ms`);
   }
 
   /** 3D → 2D, step 1: the ground point the camera looks at and the integer 2D zoom that fits its range, or
@@ -1466,20 +1508,20 @@
     cutTransition();
     v.camera.completeFlight();
     stopEntityTracking();
-    if (cameraMode === 'fpv') restoreFromFpv(); // its lens would change the scale under the fade
+    if (cameraMode === 'fpv') restoreFromFpv(); // its lens would change the scale during the swing
     v.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
     const f = getCamFocus();
     if (!f) return null;
     xfGen++;
     camXfade = true;
     chaseLerpActive = false; orbitLerpActive = false;
+    const pose = poseAroundPivot(Cesium.Cartesian3.fromDegrees(f.lon, f.lat, f.height));
     if (cameraMode === 'free') {
-      cam3dSnapshot = { heading: v.camera.heading, pitch: v.camera.pitch };
+      cam3dSnapshot = { heading: pose.heading, pitch: pose.pitch };
       exitSnapshotHeld = true;
     }
-    xfExit = { lat: f.lat, lon: f.lon, height: f.height, ...poseAroundPivot(Cesium.Cartesian3.fromDegrees(f.lon, f.lat, f.height)) };
-    const z = Math.round(zoomForRange(f.lat, xfExit.range, v.canvas.clientHeight || 600, cameraFovy()));
-    return { lat: f.lat, lon: f.lon, zoom: Number.isFinite(z) ? Math.max(0, Math.min(24, z)) : get(settings).map.zoom ?? 14 };
+    xfExit = { lat: f.lat, lon: f.lon, height: f.height, ...pose };
+    return { lat: f.lat, lon: f.lon, zoom: zoomFittingRange(f.lat, pose.range) };
   }
 
   /** 3D → 2D, step 2: swing to straight down over the view the 2D map now shows while the terrain sinks flat. */
@@ -1496,7 +1538,7 @@
     });
   }
 
-  /** 3D → 2D, step 3, after the fade (3D hidden): the terrain gets its own exaggeration back. */
+  /** 3D → 2D, step 3, once 2D shows (3D hidden): the terrain gets its own exaggeration back. */
   export function finishExit() {
     if (!xfExit) return;
     xfGen++;
@@ -1512,6 +1554,7 @@
     const entering = xfEnter !== null;
     xfGen++;
     if (xfRaf) { cancelAnimationFrame(xfRaf); xfRaf = 0; }
+    xfAnimSettle?.(false);
     restoreTerrain();
     camXfade = false;
     xfEnter = null;
@@ -1541,7 +1584,7 @@
       hudSpeedUnit = s.interface?.speedUnit ?? 'kmh';
       hudAltUnit = s.interface?.altitudeUnit ?? 'm';
       lowPower3DSetting = s.lowPower3D ?? 'off';
-      detail3DSetting = s.detail3D ?? 'low';
+      detail3DSetting = s.detail3D ?? DEFAULT_DETAIL_3D;
     });
     unsubSettings();
 
@@ -1855,8 +1898,8 @@
         hud.fpmGamma = fv.gamma; hud.fpmCrab = fv.crab; hud.fpmShown = fv.shown;
       }
       if (!armed) updatePreArmTrail3D(telem.lat, telem.lon);
-      // Live: recenter once after the UAV exists (every 2D→3D switch remounts us).
-      if (needsInitialRecenter && uavEntity) { needsInitialRecenter = false; recenter3D(); }
+      // Live: recenter once after the UAV exists; while 3D is hidden this waits for the activation.
+      if (needsInitialRecenter && uavEntity && active) { needsInitialRecenter = false; recenter3D(); }
       // Follow/orbit camera is driven from the smoothed state inside the motion smoother.
 
       // On arm: drop the pre-arm black line. The coloured flight trail resets via clearLiveTrack()
@@ -1968,7 +2011,7 @@
         applyFrameRateCap();
         void refreshBattery(); // auto mode → fetch battery state + re-apply
       }
-      const detail = next.detail3D ?? 'low';
+      const detail = next.detail3D ?? DEFAULT_DETAIL_3D;
       if (detail !== detail3DSetting) {
         detail3DSetting = detail;
         applyRenderResolution();
