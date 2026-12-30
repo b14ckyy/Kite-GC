@@ -271,6 +271,15 @@ fn link(s: Option<String>, what: &str) -> Result<Option<String>, String> {
     s.map(|s| https_url(&s, &[], what)).transpose()
 }
 
+/// The last two host labels of a validated tile template: `{s}` variants and sibling hosts of one
+/// service compare equal. Coarse for suffixes like `co.uk`; the list is curated.
+fn site(template: &str) -> String {
+    let sample = MAP_PLACEHOLDERS.iter().fold(template.to_string(), |acc, p| acc.replace(&format!("{{{p}}}"), "a"));
+    let host = reqwest::Url::parse(&sample).ok().and_then(|u| u.host_str().map(str::to_ascii_lowercase)).unwrap_or_default();
+    let labels: Vec<&str> = host.rsplit('.').take(2).collect();
+    labels.into_iter().rev().collect::<Vec<_>>().join(".")
+}
+
 fn tile_template(s: &str, what: &str) -> Result<String, String> {
     let url = https_url(s, &MAP_PLACEHOLDERS, what)?;
     let has = |p: &str| url.contains(p);
@@ -326,6 +335,10 @@ fn validate_map(r: RawMap) -> Result<MapEntry, String> {
         let lurl = tile_template(&l.url, &format!("layer '{lid}' url"))?;
         if lurl.contains("{key}") && !r.needs_key {
             return Err(format!("layer '{lid}' uses {{key}} without needsKey"));
+        }
+        // The user's key goes to the service it was issued by, never to another one.
+        if lurl.contains("{key}") && site(&lurl) != site(&url) {
+            return Err(format!("layer '{lid}' sends the key to another host than the base map"));
         }
         layers.push(MapLayer {
             name: required_text(&l.name, "layer name")?,
@@ -524,6 +537,21 @@ mod tests {
         assert_eq!(fi.id, "adsb.fi");
         assert_eq!(fi.url, "https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{dist}");
         assert!(fi.supported);
+    }
+
+    #[test]
+    fn a_keyed_layer_on_another_site_drops_the_entry() {
+        let entry = |layer_url: &str| {
+            json!([{
+                "id": "k", "name": "K", "url": "https://{s}.tiles.example.com/{z}/{x}/{y}.png?key={key}",
+                "attribution": "x", "maxZoom": 18, "needsKey": true, "status": "online",
+                "layers": [{ "id": "l", "name": "L", "url": layer_url, "default": true }]
+            }])
+        };
+        let maps = |layer_url: &str| parse(&file(entry(layer_url), json!([]))).expect("parses").maps.len();
+        assert_eq!(maps("https://labels.example.com/{z}/{x}/{y}.png?key={key}"), 1);
+        assert_eq!(maps("https://tiles.other.net/{z}/{x}/{y}.png?key={key}"), 0);
+        assert_eq!(maps("https://tiles.other.net/{z}/{x}/{y}.png"), 1);
     }
 
     #[test]
