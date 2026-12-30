@@ -2586,7 +2586,12 @@ version.</p>
 platform-specific variants (via just's <code>[windows]</code> / <code>[unix]</code> attributes) and pick the right one
 automatically. CI runs the same checks on Windows, Linux and macOS on every push and pull request,
 plus clippy (informational), <code>cargo test</code>, a <code>cargo check</code> for iOS (<code>aarch64-apple-ios</code>, on the macOS
-runner) and one for Android (<code>aarch64-linux-android</code>); full release builds are not run in CI.</p>
+runner) and one for Android (<code>aarch64-linux-android</code>). Full release builds are not part of these
+checks: the <strong>Release build</strong> workflow builds the packages on demand.</p>
+<p><strong>Nightly builds.</strong> The <code>development</code> branch is built once per night when it has new commits, through
+the same workflow, and published as portable downloads for Windows and Linux in a repository of its
+own: <a href="https://github.com/b14ckyy/Kite-GC-nightly/releases">b14ckyy/Kite-GC-nightly</a>. They are
+untested builds for trying what is coming, not for flying.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">¶</a></h2>
 <details class="question">
 <summary><code>just</code> is not recognized</summary>
