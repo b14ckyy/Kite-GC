@@ -103,14 +103,13 @@ left side, green the right, the yellow spike the nose; the same model draws the 
 
 ## Switching between 2D and 3D
 
-On the desktop the two maps are one view. Switching to 3D tilts the map you are looking at into the
+The two maps are one view. Switching to 3D tilts the map you are looking at into the
 third dimension, with the terrain and everything on it rising out of the flat map; switching back lays
 it flat again. In the **Free** camera both show the same place at the same scale, and the 3D view
 keeps the heading and tilt you left it with. In a camera mode that follows the aircraft, the camera
 moves from the flat map to its place at the aircraft, and each map keeps its own zoom.
 
-On phones and tablets, while **[Power Saving](../reference/settings.md#display)** is active, and when
-the operating system is set to reduce motion, the switch is instant instead.
+When the operating system is set to reduce motion, the switch is instant instead.
 
 ## Camera modes
 
