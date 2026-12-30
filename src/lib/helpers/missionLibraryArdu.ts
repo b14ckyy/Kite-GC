@@ -122,9 +122,7 @@ export function computeArduMissionStats(wps: ArduWaypoint[]): MissionStats {
   const tagIndex = new Map<number, number>();
   wps.forEach((w, i) => { if (w.command === CMD.JUMP_TAG) tagIndex.set(Math.round(w.param1), i); });
 
-  // Geo nodes carry the forward cruise speed (DO_CHANGE_SPEED air/groundspeed). DO_JUMP (param1 = target seq,
-  // 1-based) and DO_JUMP_TAG (param1 = tag id) become redirects (param2 = num_times, -1 = infinite), which
-  // simulateRoute expands into the flown path.
+  // DO_JUMP param1 = target seq (1-based), DO_JUMP_TAG param1 = tag id; param2 = repeats (-1 = infinite).
   let curSpeedMs: number | null = null;
   let hasUnlimitedHold = false;
   const cmds: RouteCommand[] = wps.map((w) => {

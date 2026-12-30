@@ -194,7 +194,7 @@ export function computeMissionMetadata(wps: Waypoint[]): MissionMetadata {
 }
 
 export interface MissionStats {
-  /** Number of geographic waypoints in the active mission part (up to the first Land/RTH). */
+  /** Flown route nodes of the active part (up to the first Land/RTH), jump repeats included. */
   geoCount: number;
   /** Sum of straight-line leg distances between geo-WPs (launch→WP1 not included). */
   legDistanceM: number;

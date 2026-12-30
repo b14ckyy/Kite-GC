@@ -29,7 +29,7 @@ export type AltRef = 'rel' | 'amsl' | 'trn';
 export function altDeltasKnown(refs: Iterable<AltRef>): boolean {
   let first: AltRef | null = null;
   for (const r of refs) {
-    if (r === 'trn' || (first !== null && r !== first)) return false;
+    if (first !== null && (r === 'trn' || r !== first)) return false;
     first = r;
   }
   return true;
@@ -107,11 +107,7 @@ export interface RouteStats {
   timeS: number | null;
 }
 
-/**
- * Distance / climb / descent / time over an ordered list of flight-path nodes. `extraHoldS` is added
- * to the time (e.g. INAV timed PosHolds) — but only when the travel time itself is known, since a total
- * is meaningless without it.
- */
+/** `extraHoldS` (e.g. INAV timed PosHolds) is added only when the travel time itself is known. */
 export function computeRouteStats(points: RoutePoint[], extraHoldS = 0): RouteStats {
   let legDistanceM = 0;
   let climbM = 0;
