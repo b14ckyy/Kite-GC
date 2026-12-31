@@ -5,7 +5,8 @@ import { writable, derived, get } from 'svelte/store';
 import { listen } from '@tauri-apps/api/event';
 
 export interface MissionTransfer {
-  kind: 'download' | 'upload';
+  /** `terrain`: the ArduPilot terrain pre-sync (controllers/terrainSync.ts), counted in blocks. */
+  kind: 'download' | 'upload' | 'terrain';
   /** A clear runs as an upload; only its label differs. */
   clearing?: boolean;
   current: number;

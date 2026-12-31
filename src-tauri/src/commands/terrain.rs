@@ -1,11 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Terrain elevation Tauri commands (Copernicus GLO-30, ≈ MSL).
+// Terrain elevation Tauri commands (Copernicus GLO-30, ≈ MSL) and the ArduPilot terrain pre-sync.
 
+use crate::mavlink_proto::ap_terrain::presync::{self, PresyncResult};
+use crate::state::AppState;
 use crate::terrain::{ProfileSample, TerrainFan, TerrainProvider};
+use crate::vehicle_registry::emitter::{FIELD_LINK, FIELD_VEHICLE};
 use serde::Serialize;
-use tauri::State;
+use tauri::{Emitter, State};
+
+/// Pre-sync progress, the mission transfers' shape (`{ current, total }` + ids) and `onCard` for the Debug Monitor.
+const TERRAIN_SYNC_PROGRESS: &str = "mission-terrain-progress";
+
+/// Make the ArduPilot FC load the terrain blocks along `paths` (`[lat, lon]` polylines) before take-off; resolves
+/// when it ends. Kite answers the FC's requests meanwhile (handler terrain supply).
+#[tauri::command]
+pub async fn terrain_presync_start(
+    vehicle_id: Option<String>,
+    paths: Vec<Vec<(f64, f64)>>,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<PresyncResult, String> {
+    let t = state.mav_target(vehicle_id.as_deref())?;
+    let vehicle = t.vehicle_id();
+    tauri::async_runtime::spawn_blocking(move || {
+        presync::run(&t, &paths, |current, total, on_card| {
+            let mut v = serde_json::json!({ "current": current, "total": total, "onCard": on_card });
+            v[FIELD_VEHICLE] = vehicle.to_key().into();
+            v[FIELD_LINK] = vehicle.link.into();
+            let _ = app.emit(TERRAIN_SYNC_PROGRESS, v);
+        })
+    })
+    .await
+    .map_err(|e| format!("Terrain sync worker failed: {e}"))?
+}
+
+/// Stop a running pre-sync after the message in flight.
+#[tauri::command]
+pub fn terrain_presync_cancel() {
+    presync::cancel();
+}
 
 /// On-disk terrain tile cache size for the settings readout.
 #[derive(Serialize)]

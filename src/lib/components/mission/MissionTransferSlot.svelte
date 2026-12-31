@@ -17,7 +17,8 @@
   // and the transfer bar: banner and bar cover the stats instead of adding a row.
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { missionTransfer } from '$lib/stores/missionTransfer';
+  import { missionTransfer, type MissionTransfer } from '$lib/stores/missionTransfer';
+  import { cancelTerrainSync } from '$lib/controllers/terrainSync';
   import { settings, type InterfaceSettings } from '$lib/stores/settings';
   import { convertAltitude, convertDistance, formatConverted } from '$lib/utils/units';
   import type { MissionStats } from '$lib/helpers/missionLibrary';
@@ -41,6 +42,10 @@
   const IFACE_FALLBACK: InterfaceSettings = {
     speedUnit: 'kmh', altitudeUnit: 'm', distanceUnit: 'metric', verticalSpeedUnit: 'ms', temperatureUnit: 'c',
   };
+  const LABEL_KEY: Record<MissionTransfer['kind'] | 'clear', string> = {
+    download: 'mission.downloading', upload: 'mission.uploading', clear: 'mission.clearing', terrain: 'mission.terrainSyncing',
+  };
+
   const iface = $derived($settings.interface ?? IFACE_FALLBACK);
   const showStats = $derived(!!stats && stats.geoCount >= 2);
 
@@ -94,11 +99,16 @@
     {#if status && !$missionTransfer}<div class="mission-status" class:ok={statusOk}>{status}</div>{/if}
     {#if $missionTransfer}
       <div class="mission-progress">
-        <ProgressBar
-          value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
-          label={$t($missionTransfer.clearing ? 'mission.clearing' : $missionTransfer.kind === 'download' ? 'mission.downloading' : 'mission.uploading')}
-          counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
-        />
+        <div class="bar">
+          <ProgressBar
+            value={$missionTransfer.total > 0 ? ($missionTransfer.current / $missionTransfer.total) * 100 : null}
+            label={$t(LABEL_KEY[$missionTransfer.clearing ? 'clear' : $missionTransfer.kind])}
+            counter={$missionTransfer.total > 0 ? `${$missionTransfer.current} / ${$missionTransfer.total}` : ''}
+          />
+        </div>
+        {#if $missionTransfer.kind === 'terrain'}
+          <span class="sq-btn"><Button variant="standard" icon="close" title={$t('dialog.cancel')} onclick={cancelTerrainSync} /></span>
+        {/if}
       </div>
     {/if}
   </div>
@@ -118,7 +128,8 @@
   .mission-slot { display: grid; align-items: center; min-height: 26px; }
   .mission-slot > .mission-stats, .mission-slot > .mission-progress, .mission-slot > .mission-status { grid-area: 1 / 1; }
   .mission-stats.covered { visibility: hidden; }
-  .mission-progress { padding: 0 6px; }
+  .mission-progress { padding: 0 6px; display: flex; align-items: center; gap: 4px; }
+  .mission-progress .bar { flex: 1; min-width: 0; }
   .mission-stats { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 3px 0; font-size: 12px; color: #9ad0e8; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
   .mission-stats .stat { white-space: nowrap; cursor: default; }
 </style>

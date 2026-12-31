@@ -49,6 +49,7 @@
   import { arduRefLabel, isArduTerrainFrame } from '$lib/helpers/arduAltRef';
   import { resolveArduAgl } from '$lib/helpers/arduAglResolve';
   import { arduAglTerrainGaps } from '$lib/stores/arduMissionTerrain';
+  import { offerTerrainSync } from '$lib/controllers/terrainSync';
 
   let currentMission  = $state<ArduWaypoint[]>(get(arduMission));
   let currentSelIdx   = $state<number>(get(arduSelectedWpIndex));
@@ -127,7 +128,7 @@
   const terrainLockText = $derived(terrainLocked
     ? `${$t('mission.noTerrainWp', { values: { number: String($arduAglTerrainGaps[0]) } })}\n${$t('mission.noTerrainLockMav')}`
     : '');
-  // The firmware's terrain frame: Kite serves no terrain data to the FC.
+  // The firmware's terrain frame: flown from the FC's terrain data, which Kite supplies on request.
   const terrainFrameUsed = $derived(currentMission.some(isArduTerrainFrame));
   const terrainFrameText = $derived(currentSystem === 'px4'
     ? $t('arduMission.terrainFramePx4')
@@ -234,7 +235,9 @@
       await uploadArduMissionToFc(wps, vehicleId, ctx);
     } catch (e) {
       setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
+      return;
     }
+    await offerTerrainSync({ wps, vehicleId, ctx, vehicle: currentVehicle, confirm: (o) => frame.confirm(o), setStatus });
   }
 
   async function handleFcClear() {

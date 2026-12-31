@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Cursor;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tiff::decoder::{Decoder, DecodingResult};
@@ -17,6 +17,22 @@ use tiff::tags::Tag;
 const BASE_URL: &str = "https://copernicus-dem-30m.s3.amazonaws.com";
 /// Max decoded tiles kept in memory. Each GLO-30 tile is ~3600×3600 f32 ≈ 52 MB.
 const MAX_CACHED_TILES: usize = 4;
+/// `sample` tries a tile whose fetch or decode failed again after this long (a 404 counts as sea for the session).
+const FAILED_RETRY_AFTER: Duration = Duration::from_secs(30);
+/// Below this a sample is a no-data value, not a height.
+const NODATA_BELOW_M: f32 = -1000.0;
+
+/// One DEM lookup, told apart for a consumer that must not guess (the ArduPilot terrain supply).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TerrainSample {
+    Height(f32),
+    /// The tile exists, the sample is a no-data value.
+    Void,
+    /// No tile for this degree: sea.
+    NoTile,
+    /// The tile could not be fetched or decoded (offline, server error).
+    Unavailable,
+}
 
 /// A decoded DEM tile: full-resolution Float32 grid + geographic transform.
 struct TileData {
@@ -37,6 +53,23 @@ impl TileData {
     /// sample is one pixel short of the next tile's first) — in that strip both indices clamp to the edge
     /// sample, well within the DEM's own error.
     fn sample(&self, lat: f64, lon: f64) -> Option<f32> {
+        let (q, fc, fr) = self.corners(lat, lon)?;
+        let top = q[0] * (1.0 - fc) + q[1] * fc;
+        let bot = q[2] * (1.0 - fc) + q[3] * fc;
+        Some((top * (1.0 - fr) + bot * fr) as f32)
+    }
+
+    /// `sample`, with a no-data value at any of the four corners reported as a void.
+    fn sample_checked(&self, lat: f64, lon: f64) -> Option<TerrainSample> {
+        let (q, ..) = self.corners(lat, lon)?;
+        if q.iter().any(|v| !v.is_finite() || *v < NODATA_BELOW_M as f64) {
+            return Some(TerrainSample::Void);
+        }
+        self.sample(lat, lon).map(TerrainSample::Height)
+    }
+
+    /// The four samples around lat/lon (top-left, top-right, bottom-left, bottom-right) and the fractions.
+    fn corners(&self, lat: f64, lon: f64) -> Option<([f64; 4], f64, f64)> {
         let col = (lon - self.origin_lon) / self.px_lon;
         let row = (self.origin_lat - lat) / self.px_lat;
         if col < 0.0 || row < 0.0 || col >= self.width as f64 || row >= self.height as f64 {
@@ -46,14 +79,17 @@ impl TileData {
         let r0 = (row.floor() as usize).min(self.height - 1);
         let c1 = (c0 + 1).min(self.width - 1);
         let r1 = (r0 + 1).min(self.height - 1);
-        let fc = col - c0 as f64;
-        let fr = row - r0 as f64;
-
         let v = |r: usize, c: usize| self.grid[r * self.width + c] as f64;
-        let top = v(r0, c0) * (1.0 - fc) + v(r0, c1) * fc;
-        let bot = v(r1, c0) * (1.0 - fc) + v(r1, c1) * fc;
-        Some((top * (1.0 - fr) + bot * fr) as f32)
+        Some(([v(r0, c0), v(r0, c1), v(r1, c0), v(r1, c1)], col - c0 as f64, row - r0 as f64))
     }
+}
+
+/// Why a tile load gave no tile.
+enum TileMiss {
+    /// 403 / 404: the degree has no tile (sea).
+    NoTile,
+    /// Network, server or decode failure.
+    Failed,
 }
 
 #[derive(Serialize, Clone)]
@@ -80,6 +116,7 @@ pub struct TerrainFan {
 struct CacheState {
     tiles: HashMap<String, Arc<TileData>>,
     missing: HashSet<String>, // tiles known to not exist (ocean)
+    failed: HashMap<String, Instant>, // last failed fetch / decode, see FAILED_RETRY_AFTER
     order: VecDeque<String>,  // insertion order for simple eviction
 }
 
@@ -110,6 +147,7 @@ impl TerrainProvider {
             state: Mutex::new(CacheState {
                 tiles: HashMap::new(),
                 missing: HashSet::new(),
+                failed: HashMap::new(),
                 order: VecDeque::new(),
             }),
             load_lock: tokio::sync::Mutex::new(()),
@@ -120,8 +158,13 @@ impl TerrainProvider {
         self.state.lock().unwrap().tiles.get(key).cloned()
     }
 
-    fn is_missing(&self, key: &str) -> bool {
-        self.state.lock().unwrap().missing.contains(key)
+    /// Known sea, or a failed tile (`retry`: only inside its retry window).
+    fn known_miss(&self, key: &str, retry: bool) -> Option<TileMiss> {
+        let st = self.state.lock().unwrap();
+        if st.missing.contains(key) {
+            return Some(TileMiss::NoTile);
+        }
+        st.failed.get(key).filter(|t| !retry || t.elapsed() < FAILED_RETRY_AFTER).map(|_| TileMiss::Failed)
     }
 
     fn insert_tile(&self, key: String, tile: Arc<TileData>) {
@@ -135,37 +178,57 @@ impl TerrainProvider {
         }
     }
 
-    /// Elevation (metres ≈ MSL) at lat/lon, or None if unavailable.
+    /// Elevation (metres ≈ MSL) at lat/lon, or None if unavailable. A tile that failed is not tried again here.
     pub async fn elevation(&self, lat: f64, lon: f64) -> Option<f32> {
-        let key = tile_name(lat, lon);
+        self.tile(&tile_name(lat, lon), false).await.ok()?.sample(lat, lon)
+    }
 
-        // Fast path: already cached or known-missing (no blocking, no await)
-        if let Some(t) = self.cached(&key) {
-            return t.sample(lat, lon);
+    /// Like `elevation`, telling sea, a void and a failed fetch apart; a failed tile is tried again after
+    /// `FAILED_RETRY_AFTER`.
+    pub async fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+        match self.tile(&tile_name(lat, lon), true).await {
+            // A point past the extent of the tile named after it counts as a void (the consumer fills it).
+            Ok(t) => t.sample_checked(lat, lon).unwrap_or(TerrainSample::Void),
+            Err(TileMiss::NoTile) => TerrainSample::NoTile,
+            Err(TileMiss::Failed) => TerrainSample::Unavailable,
         }
-        if self.is_missing(&key) {
-            return None;
+    }
+
+    async fn tile(&self, key: &str, retry: bool) -> Result<Arc<TileData>, TileMiss> {
+        // Fast path: already cached or known-missing (no blocking, no await)
+        if let Some(t) = self.cached(key) {
+            return Ok(t);
+        }
+        if let Some(miss) = self.known_miss(key, retry) {
+            return Err(miss);
         }
 
         // Slow path: serialize loads so concurrent callers coalesce.
         let _guard = self.load_lock.lock().await;
         // Re-check — another task may have loaded it while we waited for the lock.
-        if let Some(t) = self.cached(&key) {
-            return t.sample(lat, lon);
+        if let Some(t) = self.cached(key) {
+            return Ok(t);
         }
-        if self.is_missing(&key) {
-            return None;
+        if let Some(miss) = self.known_miss(key, retry) {
+            return Err(miss);
         }
 
-        match self.load_tile(&key).await {
-            Some(tile) => {
-                let sample = tile.sample(lat, lon);
-                self.insert_tile(key, tile);
-                sample
+        let loaded = self.load_tile(key).await;
+        let mut st = self.state.lock().unwrap();
+        match loaded {
+            Ok(tile) => {
+                st.failed.remove(key);
+                drop(st);
+                self.insert_tile(key.to_string(), tile.clone());
+                Ok(tile)
             }
-            None => {
-                self.state.lock().unwrap().missing.insert(key);
-                None
+            Err(TileMiss::NoTile) => {
+                st.missing.insert(key.to_string());
+                Err(TileMiss::NoTile)
+            }
+            Err(TileMiss::Failed) => {
+                st.failed.insert(key.to_string(), Instant::now());
+                Err(TileMiss::Failed)
             }
         }
     }
@@ -205,6 +268,7 @@ impl TerrainProvider {
         if let Ok(mut st) = self.state.lock() {
             st.tiles.clear();
             st.missing.clear();
+            st.failed.clear();
             st.order.clear();
         }
         removed
@@ -299,46 +363,49 @@ impl TerrainProvider {
         TerrainFan { ang_cells: ang, rad_cells: rad, range_m: range, elev }
     }
 
-    /// Fetch (disk-cached) + decode a tile. None if the tile doesn't exist.
-    /// The CPU-bound decode runs on the blocking thread pool so it never stalls
-    /// the async runtime's worker threads.
-    async fn load_tile(&self, key: &str) -> Option<Arc<TileData>> {
+    /// Fetch (disk-cached) + decode a tile. The CPU-bound decode runs on the blocking thread pool so it never
+    /// stalls the async runtime's worker threads.
+    async fn load_tile(&self, key: &str) -> Result<Arc<TileData>, TileMiss> {
         let bytes = self.tile_bytes(key).await?;
         let key_owned = key.to_string();
         let decoded = tauri::async_runtime::spawn_blocking(move || decode_tile(&bytes)).await;
         match decoded {
-            Ok(Ok(t)) => Some(Arc::new(t)),
+            Ok(Ok(t)) => Ok(Arc::new(t)),
             Ok(Err(e)) => {
                 eprintln!("[terrain] decode failed for {key_owned}: {e}");
-                None
+                Err(TileMiss::Failed)
             }
             Err(e) => {
                 eprintln!("[terrain] decode task failed for {key_owned}: {e}");
-                None
+                Err(TileMiss::Failed)
             }
         }
     }
 
     /// Raw .tif bytes for a tile: disk cache → else HTTP GET (and cache to disk).
     /// Blocking disk I/O (≈42 MB) is offloaded to the blocking thread pool.
-    async fn tile_bytes(&self, key: &str) -> Option<Vec<u8>> {
+    async fn tile_bytes(&self, key: &str) -> Result<Vec<u8>, TileMiss> {
         let path = self.cache_dir.join(format!("{key}.tif"));
 
         let read_path = path.clone();
         if let Ok(Ok(b)) =
             tauri::async_runtime::spawn_blocking(move || std::fs::read(&read_path)).await
         {
-            return Some(b);
+            return Ok(b);
         }
 
         let url = format!("{BASE_URL}/{key}/{key}.tif");
         eprintln!("[terrain] fetching {url}");
-        let resp = self.client.get(&url).send().await.ok()?;
-        if !resp.status().is_success() {
-            // 403/404 → tile doesn't exist (ocean)
-            return None;
+        let resp = self.client.get(&url).send().await.map_err(|_| TileMiss::Failed)?;
+        let status = resp.status();
+        if !status.is_success() {
+            // The bucket answers 403 / 404 for a degree without a tile (ocean).
+            if status == reqwest::StatusCode::NOT_FOUND || status == reqwest::StatusCode::FORBIDDEN {
+                return Err(TileMiss::NoTile);
+            }
+            return Err(TileMiss::Failed);
         }
-        let bytes = resp.bytes().await.ok()?.to_vec();
+        let bytes = resp.bytes().await.map_err(|_| TileMiss::Failed)?.to_vec();
 
         let write_path = path.clone();
         let write_bytes = bytes.clone();
@@ -348,7 +415,7 @@ impl TerrainProvider {
         .await
         .ok();
 
-        Some(bytes)
+        Ok(bytes)
     }
 }
 
@@ -534,6 +601,17 @@ mod tests {
         assert_eq!(t.sample(48.1, 11.5), None);
         // Ordinary interior point still interpolates.
         assert_eq!(t.sample(47.875, 11.125), Some(102.5));
+    }
+
+    #[test]
+    fn a_nodata_corner_makes_a_void() {
+        let mut t = quarter_degree_tile();
+        t.grid[5] = -32767.0; // row 1, column 1
+        assert_eq!(t.sample_checked(47.7, 11.3), Some(TerrainSample::Void), "(5) is a corner of this cell");
+        assert_eq!(t.sample_checked(47.1, 11.8), Some(TerrainSample::Height(t.sample(47.1, 11.8).unwrap())));
+        t.grid[5] = f32::NAN;
+        assert_eq!(t.sample_checked(47.7, 11.3), Some(TerrainSample::Void));
+        assert_eq!(t.sample_checked(46.5, 11.3), None, "outside the tile");
     }
 
     #[test]

@@ -1913,6 +1913,7 @@
     "fcEmpty": "Der Flugcontroller hat keine Mission",
     "uploading": "Mission wird zum FC hochgeladen…",
     "clearing": "FC-Mission wird gelöscht…",
+    "terrainSyncing": "Geländedaten-Sync",
     "uploadFailed": "Upload fehlgeschlagen: {error}",
     "eepromSaveArmedMsg": "EEPROM kann nicht im Scharf-Zustand gespeichert werden",
     "eepromSaveFailed": "EEPROM speichern fehlgeschlagen: {error}",
@@ -2378,7 +2379,7 @@
     "cmdInvalidForVehicle": "Befehl für den gewählten Fahrzeugtyp nicht verfügbar",
     "cmdInvalidCount": "{count, plural, one {# Befehl nicht gültig für diesen Fahrzeugtyp: Der FC kann ihn ablehnen oder ignorieren} other {# Befehle nicht gültig für diesen Fahrzeugtyp: Der FC kann sie ablehnen oder ignorieren}}",
     "itemAtZero": "Missionspunkt auf 0°/0°: PX4 fliegt dorthin. Position setzen.",
-    "terrainFrameArdu": "TRN-Wegpunkte fliegt der Flugcontroller mit seinen eigenen Geländedaten (auf seiner SD-Karte; Kite liefert sie nicht). Ohne sie lässt er sich nicht scharf schalten.",
+    "terrainFrameArdu": "TRN-Wegpunkte fliegt der Flugcontroller mit den Geländedaten auf seiner SD-Karte. Kite sendet sie, wenn der Flugcontroller sie anfragt, und kann sie nach einem Upload schon vor dem Flug laden. Ohne sie lässt er sich nicht scharf schalten.",
     "terrainFramePlane": "Ein Flächenflugzeug fliegt einen solchen Wegpunkt ohne die Daten als Höhe über Home.",
     "terrainFramePx4": "TRN-Wegpunkte: PX4 nimmt den Gelände-Frame nicht an und lehnt den Upload ab. Stelle sie auf AGL, REL oder AMSL um.",
     "px4NeedsTakeoff": "Dieses PX4 verlangt ein Start-Item (MIS_TKO_LAND_REQ): mit dieser Mission armt es nicht.",
@@ -2475,6 +2476,21 @@
     "rthLineTooltip": "RTH",
     "lat": "Lat",
     "lon": "Lon"
+  },
+  "terrainSync": {
+    "title": "Geländedaten für den Flugcontroller",
+    "message": "Diese Mission fliegt Strecken über Grund (TRN). Pre-Sync lädt ihre Geländedaten jetzt, vor dem Start, auf die SD-Karte des Flugcontrollers. Bei Streamen fragt der Flugcontroller fehlende Geländedaten im Flug an, und Kite sendet sie, solange die Verbindung steht.",
+    "presync": "Pre-Sync",
+    "stream": "Streamen",
+    "done": "Geländedaten auf dem Flugcontroller: {count} Blöcke",
+    "cancelled": "Geländedaten-Sync abgebrochen: der Rest wird im Flug gestreamt",
+    "failed": "Geländedaten-Sync fehlgeschlagen: {error}",
+    "errNotArdupilot": "Geländedaten-Sync: nur ein ArduPilot-Flugcontroller nimmt Geländedaten von Kite",
+    "errParams": "Geländedaten-Sync: der Flugcontroller hat TERRAIN_ENABLE / TERRAIN_SPACING nicht gemeldet",
+    "errDisabled": "Geländedaten-Sync: Gelände ist auf dem Flugcontroller ausgeschaltet (TERRAIN_ENABLE)",
+    "errNoReply": "Geländedaten-Sync: der Flugcontroller beantwortet keine Gelände-Abfragen",
+    "errNoStorage": "Geländedaten-Sync: keine SD-Karte, oder der Flugcontroller kann keine Geländedaten speichern",
+    "errNoTerrain": "Geländedaten-Sync: keine Geländedaten für dieses Gebiet (offline?)"
   },
   "debug": {
     "tabCustomMaps": "Eigene Karten",

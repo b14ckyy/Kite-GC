@@ -1913,6 +1913,7 @@
     "fcEmpty": "The flight controller holds no mission",
     "uploading": "Uploading mission to FC…",
     "clearing": "Clearing FC mission…",
+    "terrainSyncing": "Terrain sync",
     "uploadFailed": "Upload failed: {error}",
     "eepromSaveArmedMsg": "Cannot save EEPROM while armed",
     "eepromSaveFailed": "EEPROM save failed: {error}",
@@ -2378,7 +2379,7 @@
     "cmdInvalidForVehicle": "Command not available for the selected vehicle type",
     "cmdInvalidCount": "{count, plural, one {# command not valid for this vehicle type: the FC may reject or ignore it} other {# commands not valid for this vehicle type: the FC may reject or ignore them}}",
     "itemAtZero": "Item at 0°/0°: PX4 flies there. Give it a position.",
-    "terrainFrameArdu": "TRN waypoints are flown from the flight controller's own terrain data (its SD card; Kite does not provide it). Without it the flight controller will not arm.",
+    "terrainFrameArdu": "TRN waypoints are flown from the flight controller's terrain data on its SD card. Kite sends it when the flight controller asks, and after an upload it can load it ahead of the flight. Without it the flight controller will not arm.",
     "terrainFramePlane": "A plane flies such a waypoint as height above home when the data is missing.",
     "terrainFramePx4": "TRN waypoints: PX4 does not take the terrain frame and refuses the upload. Switch them to AGL, REL or AMSL.",
     "px4NeedsTakeoff": "This PX4 requires a take-off item (MIS_TKO_LAND_REQ): it will not arm for this mission.",
@@ -2475,6 +2476,21 @@
     "rthLineTooltip": "RTH",
     "lat": "Lat",
     "lon": "Lon"
+  },
+  "terrainSync": {
+    "title": "Terrain data for the flight controller",
+    "message": "This mission flies legs along the ground (TRN). Pre-sync loads their terrain data onto the flight controller's SD card now, before take-off. With Stream the flight controller asks for missing terrain data in flight, and Kite sends it as long as the link holds.",
+    "presync": "Pre-sync",
+    "stream": "Stream",
+    "done": "Terrain data on the flight controller: {count} blocks",
+    "cancelled": "Terrain sync cancelled: the rest is streamed in flight",
+    "failed": "Terrain sync failed: {error}",
+    "errNotArdupilot": "Terrain sync: only an ArduPilot flight controller takes terrain data from Kite",
+    "errParams": "Terrain sync: the flight controller did not report TERRAIN_ENABLE / TERRAIN_SPACING",
+    "errDisabled": "Terrain sync: terrain is disabled on the flight controller (TERRAIN_ENABLE)",
+    "errNoReply": "Terrain sync: the flight controller does not answer terrain checks",
+    "errNoStorage": "Terrain sync: no SD card, or the flight controller cannot store terrain data",
+    "errNoTerrain": "Terrain sync: no terrain data for this area (offline?)"
   },
   "debug": {
     "tabCustomMaps": "Custom maps",

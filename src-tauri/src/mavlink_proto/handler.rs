@@ -23,6 +23,7 @@ use crate::scheduler::telemetry::{
 };
 use crate::transport::ByteTransport;
 
+use super::ap_terrain::{supply::{self, SupplyOut, TerrainSupply}, TerrainEvent, TerrainSlot};
 use super::codec::{self, MavSequence};
 use super::parser::{MavParser, Parsed};
 
@@ -94,6 +95,13 @@ pub enum MavlinkCommand {
     StartModeList,
     /// Send the handshake vehicle's connect requests (`configure_primary`) — a tunnel candidate's after the probe.
     ConfigurePrimary,
+    /// The handshake vehicle is ArduPilot (INAV ruled out): answer its terrain requests and ask for the terrain
+    /// streams. Ignored for a non-ArduPilot vehicle.
+    EnableTerrain,
+    /// Register the pre-sync's receiver for `sysid`'s terrain messages; answered first with `TerrainEvent::Capable`.
+    RegisterTerrainReceiver { sysid: u8, token: u64, tx: mpsc::Sender<TerrainEvent> },
+    /// Clear the pre-sync receiver if `token` still owns it.
+    UnregisterTerrainReceiver { token: u64 },
 }
 
 /// Handle for interacting with the running MAVLink handler
@@ -146,6 +154,11 @@ impl MavlinkHandle {
     /// Start reading the handshake vehicle's mode list (ArduPilot only — see `MavlinkCommand::StartModeList`).
     pub fn start_mode_list(&self) {
         let _ = self.cmd_tx.send(MavlinkCommand::StartModeList);
+    }
+
+    /// Terrain service for the handshake vehicle (ArduPilot only — see `MavlinkCommand::EnableTerrain`).
+    pub fn enable_terrain(&self) {
+        let _ = self.cmd_tx.send(MavlinkCommand::EnableTerrain);
     }
 
     /// Stop the handler and return the transport for cleanup. A tunnel-mode MSP scheduler is stopped
@@ -215,6 +228,8 @@ struct VehicleCtx {
     /// Reader of this vehicle's own mode list (AVAILABLE_MODES) — ArduPilot vehicles only; `None` for
     /// PX4 / INAV / anything else, and for the primary until the connect path sends `StartModeList`.
     modes: Option<super::modes::ModeEnumerator>,
+    /// An ArduPilot vehicle whose TERRAIN_REQUEST Kite answers; the primary's is set by `EnableTerrain`.
+    terrain: bool,
 }
 
 impl VehicleCtx {
@@ -237,6 +252,7 @@ impl VehicleCtx {
             last_identity_request: None,
             identity_done: false,
             modes: None,
+            terrain: false,
         }
     }
 
@@ -435,6 +451,8 @@ fn handler_loop(
     // their own unattended recorder, so their arm/disarm never drives the primary's End-Flight dialog.
 
     let mut mission_slot = MissionSlot::default();
+    let mut terrain_supply = TerrainSupply::new(app_handle.clone());
+    let mut terrain_slot = TerrainSlot::default();
 
     // Active command operation receiver — when set, that vehicle's COMMAND_ACK is forwarded here so
     // the blocking command helper (control.rs) can match the ACK to the command it sent.
@@ -577,6 +595,29 @@ fn handler_loop(
                 }
                 continue;
             }
+            Ok(MavlinkCommand::EnableTerrain) => {
+                if let Some(ctx) = vehicles.get_mut(&fc_sysid) {
+                    if ctx.fc_variant.starts_with("Ardu") && !ctx.terrain {
+                        ctx.terrain = true;
+                        // After the stream setup, whose ballast list switches TERRAIN_REPORT off.
+                        for m in supply::stream_requests(fc_sysid) {
+                            send_mav_frame(&mut *transport, &gcs_header, &mut seq, &m, &mut debug_tracker, &mut link_stats, &recorder);
+                        }
+                    }
+                }
+                continue;
+            }
+            Ok(MavlinkCommand::RegisterTerrainReceiver { sysid, token, tx }) => {
+                let capable = vehicles.get(&sysid).is_some_and(|c| c.terrain);
+                if tx.send(TerrainEvent::Capable(capable)).is_ok() {
+                    terrain_slot.register(sysid, token, tx);
+                }
+                continue;
+            }
+            Ok(MavlinkCommand::UnregisterTerrainReceiver { token }) => {
+                terrain_slot.unregister(token);
+                continue;
+            }
             Err(mpsc::TryRecvError::Empty) => {}
             Err(mpsc::TryRecvError::Disconnected) => {
                 log::warn!("MAVLink handler command channel disconnected");
@@ -708,6 +749,14 @@ fn handler_loop(
             }
         }
 
+        // 2c'. TERRAIN_DATA the supply task has paced out, and its "no terrain here" notes for a pre-sync.
+        for out in terrain_supply.drain() {
+            match out {
+                SupplyOut::Send(m) => send_mav_frame(&mut *transport, &gcs_header, &mut seq, &m, &mut debug_tracker, &mut link_stats, &recorder),
+                SupplyOut::Unavailable((lat, lon, s)) => terrain_slot.forward(None, TerrainEvent::Unavailable(lat, lon, s)),
+            }
+        }
+
         // 2d. Read each ArduPilot vehicle's own mode list (AVAILABLE_MODES), one index per request and
         //     at most one in flight per vehicle — see modes.rs. Paused while a mission transfer runs on
         //     this link (its request/response exchange must not compete with extra traffic).
@@ -812,6 +861,12 @@ fn handler_loop(
                             ctx.modes = Some(super::modes::ModeEnumerator::new(sysid, Instant::now()));
                         }
                         configure_new_vehicle(&mut *transport, sysid, &ctx.fc_variant, &rates);
+                        if ctx.fc_variant.starts_with("Ardu") {
+                            ctx.terrain = true;
+                            for m in supply::stream_requests(sysid) {
+                                send_mav_frame(&mut *transport, &gcs_header, &mut seq, &m, &mut debug_tracker, &mut link_stats, &recorder);
+                            }
+                        }
                         let _ = ctx.emitter.emit("vehicle-discovered", ctx.info(sysid, false));
                         vehicles.insert(sysid, ctx);
                     }
@@ -904,6 +959,26 @@ fn handler_loop(
                                 if let Some(e) = ctx.modes.as_mut() { e.on_monitor(m.seq); }
                             }
                             continue;
+                        }
+                        // ArduPilot terrain (ap_terrain/): answered for an ArduPilot vehicle's autopilot only.
+                        MavMessage::TERRAIN_REQUEST(ref r)
+                            if ctx.terrain && super::modes::from_autopilot(&frame.header, sysid, ctx.compid) =>
+                        {
+                            terrain_supply.on_request(r);
+                            terrain_slot.forward(Some(sysid), TerrainEvent::Request(r.clone()));
+                            continue;
+                        }
+                        MavMessage::TERRAIN_REPORT(ref r)
+                            if ctx.terrain && super::modes::from_autopilot(&frame.header, sysid, ctx.compid) =>
+                        {
+                            terrain_slot.forward(Some(sysid), TerrainEvent::Report(r.clone()));
+                            continue;
+                        }
+                        MavMessage::HEARTBEAT(ref hb)
+                            if terrain_slot.sysid() == Some(sysid) && frame.header.component_id == ctx.compid =>
+                        {
+                            let armed = hb.base_mode.contains(::mavlink::ardupilotmega::MavModeFlag::MAV_MODE_FLAG_SAFETY_ARMED);
+                            terrain_slot.forward(Some(sysid), TerrainEvent::Armed(armed));
                         }
                         _ => {}
                     }

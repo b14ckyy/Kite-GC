@@ -135,7 +135,7 @@ use commands::map_search::map_search_places;
 use commands::radar::{radar_configure, radar_set_center, radar_set_node_pos, radar_snapshot};
 use commands::terrain::{
     terrain_cache_clear, terrain_cache_stats, terrain_elevation, terrain_elevations, terrain_fan,
-    terrain_profile,
+    terrain_presync_cancel, terrain_presync_start, terrain_profile,
 };
 use terrain::TerrainProvider;
 use commands::weather::{flightlog_set_lookups, weather_set_reference, weather_watch};
@@ -823,6 +823,8 @@ pub fn run() {
             terrain_elevations,
             terrain_profile,
             terrain_fan,
+            terrain_presync_start,
+            terrain_presync_cancel,
             weather_watch,
             weather_set_reference,
             flightlog_set_lookups,
