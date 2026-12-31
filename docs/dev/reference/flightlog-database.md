@@ -56,9 +56,9 @@ Migration history (tracked via `PRAGMA user_version`):
       (`instance` 0 = `GPS_RAW_INT`, 1 = `GPS2_RAW`; unified and raw fix type, satellites, HDOP / VDOP,
       position, MSL altitude, accuracies, speed, course, yaw). Written by the recorder, one row per
       `GPS_RAW_INT` / `GPS2_RAW` of a listed receiver while a flight is recorded (Kite asks for 1 Hz;
-      with Full MAVLink Telemetry the FC's own rate), buffered and written with the telemetry batch;
+      at the Full telemetry level the FC's own rate, at Low Bandwidth every 2.6 s and no `GPS2_RAW`), buffered and written with the telemetry batch;
       `timestamp_ms` is the session time the message arrived. The replay attaches to each track record
-      the newest row per receiver at or before it (older than 5 s = lost, as live). The DataFlash and
+      the newest row per receiver at or before it (older than 8 s = lost, as live). The DataFlash and
       ULog imports fill it too (`flightlog/gps_rows.rs`): at every kept track row (100 ms grid) the
       newest sample of each receiver, stored once and at its own log time — DataFlash from `GPS`
       instance 0 / 1 plus `GPA` (VDOP, accuracies), ULog from `sensor_gps` instance 0 / 1. INAV

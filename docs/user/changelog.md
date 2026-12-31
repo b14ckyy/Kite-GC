@@ -46,7 +46,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Clear FC mission** — a small red button next to **FC Upload** removes the mission the flight controller
       holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. [#500]
     - **MAVLink telemetry levels** — Full, Standard or Low Bandwidth for very slow links; at Standard, Kite switches to
-      Low Bandwidth by itself while the link cannot keep up, and back once it can. [#PRNUM]
+      Low Bandwidth by itself while the link cannot keep up, and back once it can. [#538]
 
     **Improved**
 
@@ -1608,3 +1608,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#533]: https://github.com/b14ckyy/Kite-GC/pull/533
 [#534]: https://github.com/b14ckyy/Kite-GC/pull/534
 [#535]: https://github.com/b14ckyy/Kite-GC/pull/535
+[#538]: https://github.com/b14ckyy/Kite-GC/pull/538
