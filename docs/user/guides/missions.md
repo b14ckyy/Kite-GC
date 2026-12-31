@@ -154,6 +154,13 @@ its own terrain data on its SD card, which Kite does not provide. Without that d
 default setup, and a plane flies such a waypoint as a height above home. PX4 does not take the terrain frame and refuses the
 upload. While a mission holds a TRN waypoint, the panel shows a warning; nothing is blocked.
 
+A leg that **ends at a TRN waypoint** is flown along the ground, not as a straight line, and Kite draws the
+estimated path: on the map in alternating 150 m sections of two shades, in 3D with a thin line down to the
+ground at each section, and in the [terrain profile](terrain-analysis.md) with the clearance taken from it.
+A plane climbs early before rising ground and is held by its climb and sink rate; a copter follows the ground
+directly. Offline the path uses ArduPilot's default settings, and after a mission upload or download with a plane
+connected the flight controller's own. It is an estimate without wind; ArduPlane 4.5 and older fly such legs differently.
+
 A **take-off** item is never AGL or TRN: its altitude-mode button switches between REL and AMSL only. An
 altitude may be **negative** (a waypoint below home, after a launch from a hill); on ArduPilot / PX4 a
 take-off keeps a height above 0.
