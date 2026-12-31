@@ -1,20 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// MAVLink stream-rate configuration (ADR-043).
-//
-// ArduPilot is push-based: it streams per the port's SRn_* params as soon as it sees a GCS
-// heartbeat. To get MSP-parity (two knobs: attitude + position rate, everything else 1 Hz) and to
-// fit real RC links (ELRS/CRSF/mLRS ≈ 0.5–1.5 KB/s), we request explicit per-message rates via
-// MAV_CMD_SET_MESSAGE_INTERVAL, and disable the high-rate "ballast" no widget consumes.
-//
-// SET_MESSAGE_INTERVAL is sticky FC-side per channel — it survives reconnects until the FC reboots.
-// So the two modes are NOT "configure vs. do nothing":
-//   • reduced  → apply_stream_rates(): wanted msgs at the two knobs, ballast disabled (-1)
-//   • full     → reset_stream_rates(): every message we ever touch reset to its SRn default (0),
-//                so a link previously narrowed by Kite returns to the operator's full FC stream.
-// Applied ONCE on connect (after the handshake, before the handler thread starts), scoped FC-side to
-// our channel — we never touch the persistent SRn_* parameters.
+// MAVLink stream rates on connect (ADR-043); the handler's `stream_listener` switches off the rest.
+// SET_MESSAGE_INTERVAL lives in the FC's RAM per link and outlasts a reconnect until the FC reboots, so
+// full mode must reset what an earlier reduced session changed.
 
 use ::mavlink::ardupilotmega::{MavCmd, MavMessage, COMMAND_LONG_DATA};
 
@@ -75,33 +64,31 @@ const WANTED: &[(f32, u8)] = &[
     (ID_EXTENDED_SYS_STATE, R_FIXED_1HZ),
 ];
 
-// ── Ballast: high-rate messages no widget consumes — disabled (interval = -1) ────────────────
-const BALLAST_IDS: &[f32] = &[
-    2.0,   // SYSTEM_TIME
-    27.0,  // RAW_IMU
-    29.0,  // SCALED_PRESSURE
-    36.0,  // SERVO_OUTPUT_RAW
-    // 65 (RC_CHANNELS) is now WANTED at 1 Hz — it is our RSSI source.
-    116.0, // SCALED_IMU2
-    125.0, // POWER_STATUS
-    129.0, // SCALED_IMU3
-    136.0, // TERRAIN_REPORT
-    137.0, // SCALED_PRESSURE2
-    143.0, // SCALED_PRESSURE3
-    152.0, // MEMINFO
-    163.0, // AHRS
-    165.0, // HWSTATUS
-    178.0, // AHRS2
-    // 182 (AHRS3) intentionally omitted: obsolete in modern ArduPilot (no longer produced), so a
-    // SET_MESSAGE_INTERVAL for it makes the FC emit "No ap_message for mavlink id (182)" on connect.
-    // 193 (EKF_STATUS_REPORT) is now WANTED at 1 Hz — it drives the header EKF indicator.
-    241.0, // VIBRATION
+/// Full mode's reset on ArduPilot beside WANTED: only ids every 4.5 build with a GPS maps, as 4.5 answers an
+/// unknown id with a STATUSTEXT on all links. Build options (SIMSTATE, ESC, EFI, RPM, ADS-B, …), TERRAIN_REPORT
+/// and AIRSPEED keep what an earlier reduced session set until the FC reboots.
+const RESET_ARDUPILOT: &[f32] = &[
+    2.0, 27.0, 29.0, 32.0, 36.0, 62.0, 116.0, 125.0, 127.0, 128.0, 129.0, 132.0, 133.0, 137.0, 143.0,
+    152.0, 163.0, 165.0, 178.0, 194.0, 241.0, 11020.0,
 ];
 
-/// The wind estimate arrives as WIND (168) on ArduPilot and as WIND_COV (231) on PX4 — neither
-/// firmware implements the other's message. Asking an FC for one it does not have earns a "No
-/// ap_message for mavlink id" complaint back on connect (the same reason AHRS3 is kept out of the
-/// ballast list), so the foreign id is skipped outright rather than sent as a disable.
+/// Full mode's reset on PX4 beside WANTED: every stream of PX4's link modes (1.15, 1.18) and the former
+/// ballast list. PX4 takes 0 as the mode's default and removes a stream its mode does not carry.
+const RESET_PX4: &[f32] = &[
+    2.0, 4.0, 8.0, 25.0, 26.0, 27.0, 29.0, 31.0, 32.0, 36.0, 49.0, 62.0, 69.0, 83.0, 85.0, 105.0, 106.0,
+    112.0, 116.0, 125.0, 129.0, 132.0, 136.0, 137.0, 141.0, 143.0, 152.0, 163.0, 165.0, 178.0, 192.0,
+    225.0, 230.0, 235.0, 241.0, 246.0, 247.0, 250.0, 251.0, 254.0, 263.0, 265.0, 281.0, 284.0, 285.0,
+    286.0, 290.0, 291.0, 296.0, 330.0, 331.0, 332.0, 339.0, 350.0, 360.0, 371.0, 380.0, 436.0, 441.0,
+    10001.0, 10002.0, 12901.0, 12904.0, 12918.0, 12920.0,
+];
+
+/// Whether `msg_id` is one the connect plan sets (a gated one included): the listener leaves it alone.
+pub(crate) fn is_wanted(msg_id: u32) -> bool {
+    WANTED.iter().any(|&(id, _)| id as u32 == msg_id)
+}
+
+/// WIND (168) is ArduPilot's, WIND_COV (231) PX4's: the foreign id is never sent, an unknown id earns a
+/// "No ap_message for mavlink id" STATUSTEXT on ArduPilot.
 fn skip_foreign_wind(msg_id: f32, is_px4: bool) -> bool {
     (msg_id == ID_WIND && is_px4) || (msg_id == ID_WIND_COV && !is_px4)
 }
@@ -126,8 +113,7 @@ fn hz_to_interval_us(hz: f32) -> f32 {
     }
 }
 
-/// Apply the reduced GCS-requested stream rates (default mode): wanted messages at the two knobs,
-/// ballast disabled. Fire-and-forget over the (pre-handler) byte transport.
+/// Reduced mode (the default): the wanted messages at the two knobs, fire-and-forget.
 pub fn apply_stream_rates(
     transport: &mut dyn ByteTransport,
     fc_sysid: u8,
@@ -159,21 +145,21 @@ pub fn apply_stream_rates(
             sent += 1;
         }
     }
-    for &msg_id in BALLAST_IDS {
-        if send_set_interval(transport, &header, &mut seq, fc_sysid, msg_id, -1.0) {
-            sent += 1;
-        }
-    }
 
-    eprintln!(
-        "[MAVLINK-RATES] reduced stream config: attitude={:.0}Hz, position={:.0}Hz, airspeed={}, {} SET_MESSAGE_INTERVAL sent ({} disabled)",
-        attitude_hz, position_hz, airspeed_enabled, sent, BALLAST_IDS.len()
+    log::info!(
+        "MAVLink stream rates (reduced) for sysid={}: attitude={:.0}Hz, position={:.0}Hz, airspeed={}, wind={}, {} SET_MESSAGE_INTERVAL sent",
+        fc_sysid, attitude_hz, position_hz, airspeed_enabled, wind_enabled, sent
     );
 }
 
-/// Reset every managed message back to its FC SRn default (interval = 0) — used for Full-telemetry
-/// mode. Because SET_MESSAGE_INTERVAL is sticky on the FC, a link previously narrowed by Kite would
-/// otherwise stay narrow until the FC reboots; this undoes it so the operator's full stream returns.
+/// The ids full mode resets beside WANTED; the handler sends them paced (`stream_listener`).
+pub(crate) fn reset_extra_ids(is_px4: bool) -> impl Iterator<Item = u32> {
+    let ids = if is_px4 { RESET_PX4 } else { RESET_ARDUPILOT };
+    ids.iter().map(|&id| id as u32)
+}
+
+/// Full mode: WANTED back to the FC default (interval 0) in one burst, so the operator's own stream returns;
+/// `reset_extra_ids` follows paced.
 pub fn reset_stream_rates(transport: &mut dyn ByteTransport, fc_sysid: u8, is_px4: bool) {
     let header = codec::gcs_header();
     let mut seq = MavSequence::new();
@@ -187,28 +173,17 @@ pub fn reset_stream_rates(transport: &mut dyn ByteTransport, fc_sysid: u8, is_px
             sent += 1;
         }
     }
-    for &msg_id in BALLAST_IDS {
-        if send_set_interval(transport, &header, &mut seq, fc_sysid, msg_id, 0.0) {
-            sent += 1;
-        }
-    }
 
-    eprintln!(
-        "[MAVLINK-RATES] Full MAVLink Telemetry — reset {} messages to FC default rates (interval=0)",
-        sent
+    log::info!(
+        "MAVLink stream rates (full telemetry) for sysid={}: {} messages reset to the FC default (interval 0), {} more follow paced",
+        fc_sysid, sent, reset_extra_ids(is_px4).count()
     );
 }
 
-/// Build + write one MAV_CMD_SET_MESSAGE_INTERVAL (511). Returns true on a successful write.
-fn send_set_interval(
-    transport: &mut dyn ByteTransport,
-    header: &::mavlink::MavHeader,
-    seq: &mut MavSequence,
-    fc_sysid: u8,
-    msg_id: f32,
-    interval_us: f32,
-) -> bool {
-    let cmd = MavMessage::COMMAND_LONG(COMMAND_LONG_DATA {
+/// MAV_CMD_SET_MESSAGE_INTERVAL (511) to the autopilot. param3..7 stay 0: PX4 1.15 takes param3 as a
+/// data rate, ArduPilot 4.6+ denies a non-zero one.
+pub(crate) fn set_interval_msg(fc_sysid: u8, msg_id: f32, interval_us: f32) -> MavMessage {
+    MavMessage::COMMAND_LONG(COMMAND_LONG_DATA {
         target_system: fc_sysid,
         target_component: 1, // MAV_COMP_ID_AUTOPILOT1
         command: MavCmd::MAV_CMD_SET_MESSAGE_INTERVAL,
@@ -220,7 +195,19 @@ fn send_set_interval(
         param5: 0.0,
         param6: 0.0,
         param7: 0.0,
-    });
+    })
+}
+
+/// Build + write one MAV_CMD_SET_MESSAGE_INTERVAL. Returns true on a successful write.
+fn send_set_interval(
+    transport: &mut dyn ByteTransport,
+    header: &::mavlink::MavHeader,
+    seq: &mut MavSequence,
+    fc_sysid: u8,
+    msg_id: f32,
+    interval_us: f32,
+) -> bool {
+    let cmd = set_interval_msg(fc_sysid, msg_id, interval_us);
     let frame = codec::serialize_v2(header, &cmd, seq);
     match transport.write_bytes(&frame) {
         Ok(()) => true,
@@ -228,5 +215,57 @@ fn send_set_interval(
             log::warn!("Failed to send SET_MESSAGE_INTERVAL for msg {}: {}", msg_id as u32, e);
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// ArduPilot 4.6 stream members (Dev-Docs active/MAVLINK_STREAM_RATES.md) plus HWSTATUS, which
+    /// earlier Kite versions switched off.
+    const DOCUMENTED: &[u32] = &[
+        27, 116, 129, 29, 137, 143, 295, 1, 125, 11039, 152, 42, 24, 127, 124, 128, 62, 162, 87, 33, 32,
+        36, 65, 30, 164, 178, 226, 11020, 194, 195, 11030, 225, 74, 163, 168, 173, 132, 2, 136, 133, 147,
+        285, 100, 192, 191, 193, 241, 373, 9005, 246, 301, 165,
+    ];
+
+    #[test]
+    fn ardupilot_reset_stays_inside_the_documented_tables() {
+        for &id in RESET_ARDUPILOT {
+            assert!(DOCUMENTED.contains(&(id as u32)), "{} is not in the documented stream tables", id);
+            assert!(!is_wanted(id as u32), "{} is reset through WANTED already", id);
+        }
+        // Unknown to 4.5 or a build option there: each would raise a STATUSTEXT on 4.5.
+        for id in [136.0, 295.0, 164.0, 11030.0, 225.0, 226.0, 246.0, 11039.0] {
+            assert!(!RESET_ARDUPILOT.contains(&id), "{} must not be reset on ArduPilot", id);
+        }
+    }
+
+    #[test]
+    fn px4_reset_covers_the_former_ballast_and_spares_protected_ids() {
+        for id in [2.0, 27.0, 29.0, 36.0, 116.0, 125.0, 129.0, 136.0, 137.0, 143.0, 152.0, 163.0, 165.0, 178.0, 241.0] {
+            assert!(RESET_PX4.contains(&id), "{}", id);
+        }
+        for id in reset_extra_ids(true).chain(reset_extra_ids(false)) {
+            assert!(super::super::stream_listener::may_disable(id), "{} is protected or wanted", id);
+        }
+    }
+
+    #[test]
+    fn set_interval_leaves_param3_to_7_zero() {
+        let MavMessage::COMMAND_LONG(c) = set_interval_msg(7, 164.0, -1.0) else { panic!("COMMAND_LONG") };
+        assert_eq!((c.target_system, c.target_component), (7, 1));
+        assert_eq!(c.command, MavCmd::MAV_CMD_SET_MESSAGE_INTERVAL);
+        assert_eq!((c.param1, c.param2), (164.0, -1.0));
+        assert_eq!([c.param3, c.param4, c.param5, c.param6, c.param7], [0.0; 5]);
+    }
+
+    #[test]
+    fn wanted_covers_the_gated_ids() {
+        for id in [30, 33, 74, 168, 231, 245, 242, 87] {
+            assert!(is_wanted(id), "{} must be the plan's", id);
+        }
+        assert!(!is_wanted(164) && !is_wanted(11030) && !is_wanted(253));
     }
 }

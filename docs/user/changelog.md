@@ -879,6 +879,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
+    - **ArduPilot / PX4: less traffic on slow radio links.** Unless Full MAVLink Telemetry is on, Kite switches
+      off the flight controller's streams it does not use, not just a fixed list. [#535]
     - **3D map: the first switch to 3D no longer waits on the tile cache.** With a well-filled map cache
       the screen stayed black for a second or more before anything appeared. [#523]
     - **3D map: the jump to the aircraft on connect and the mission fit no longer end on the ground** — in terrain several
@@ -886,6 +888,10 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Missions: no invented climb across altitude references.** Climb, descent and the altitude difference of
       newly saved library missions are left out when the waypoints mix relative, sea-level or terrain heights, and so is
       the library's altitude range. An INAV *Set POI* no longer counts as a flown point in distance and climb. [#527]
+    - **Android: importing a vehicle (`.kvehicle`) or a battery pack (`.kbatt`) failed** with a read error:
+      the file picked on the device could not be opened. [#530]
+    - **Vehicle library: "Blackbox / Dataflash" is right for a vehicle saved from a connection.** It was always
+      "No" for INAV and always "Yes" for PX4, whatever the flight controller logged. [#534]
     - **PX4: no more waypoints in the terrain frame.** PX4 does not take them and refused the whole upload.
       The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
       patterns do not offer "Ground". [#491]
@@ -1594,6 +1600,9 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#526]: https://github.com/b14ckyy/Kite-GC/pull/526
 [#527]: https://github.com/b14ckyy/Kite-GC/pull/527
 [#528]: https://github.com/b14ckyy/Kite-GC/pull/528
+[#530]: https://github.com/b14ckyy/Kite-GC/pull/530
 [#531]: https://github.com/b14ckyy/Kite-GC/pull/531
 [#532]: https://github.com/b14ckyy/Kite-GC/pull/532
 [#533]: https://github.com/b14ckyy/Kite-GC/pull/533
+[#534]: https://github.com/b14ckyy/Kite-GC/pull/534
+[#535]: https://github.com/b14ckyy/Kite-GC/pull/535
