@@ -641,17 +641,34 @@ pub fn battery_db_set_baseline(
         .map_err(|e| format!("Update error: {}", e))
 }
 
-/// Write a battery pack to a `.kbatt` file (one pack per file).
+/// The Android picker has no type filter for Kite's own formats and also offers videos: a document with
+/// another extension is refused before it is copied and read.
+fn refuse_foreign_document(src: &str, ext: &str, what: &str) -> Result<(), String> {
+    if !src.starts_with("content://") {
+        return Ok(());
+    }
+    let name = crate::user_file::picked_name(src);
+    match std::path::Path::new(&name).extension() {
+        Some(e) if !e.eq_ignore_ascii_case(ext) => Err(format!("Not a {what} file: {name}")),
+        _ => Ok(()),
+    }
+}
+
 #[tauri::command]
 pub fn battery_file_write(path: String, file: BatteryFile) -> Result<(), String> {
     let json = serde_json::to_string_pretty(&file).map_err(|e| format!("Serialize error: {}", e))?;
-    std::fs::write(&path, json).map_err(|e| format!("Write error: {}", e))
+    crate::user_file::with_write_path(&path, |p| {
+        std::fs::write(p, &json).map_err(|e| format!("Write error: {}", e))
+    })
 }
 
-/// Read + validate a `.kbatt` file (for the import preview).
 #[tauri::command]
 pub fn battery_file_read(path: String) -> Result<BatteryFile, String> {
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("Read error: {}", e))?;
+    refuse_foreign_document(&path, "kbatt", "battery")?;
+    let text = crate::user_file::with_read_path(&path, |p| {
+        std::fs::read_to_string(p).map_err(|e| format!("Read error: {}", e))
+    })
+    .inspect_err(|e| log::warn!("[logbook] {} not read: {e}", crate::user_file::picked_name(&path)))?;
     let file: BatteryFile =
         serde_json::from_str(&text).map_err(|e| format!("Parse error: {}", e))?;
     if file.format != "kbatt" {
@@ -802,11 +819,12 @@ pub fn flight_set_vehicle(flight_id: i64, vehicle_id: Option<i64>, db_path: Opti
     }
 }
 
-/// Write a vehicle to a `.kvehicle` file (one vehicle per file; self-contained incl. image).
 #[tauri::command]
 pub fn vehicle_file_write(path: String, file: VehicleFile) -> Result<(), String> {
     let json = serde_json::to_string_pretty(&file).map_err(|e| format!("Serialize error: {}", e))?;
-    std::fs::write(&path, json).map_err(|e| format!("Write error: {}", e))
+    crate::user_file::with_write_path(&path, |p| {
+        std::fs::write(p, &json).map_err(|e| format!("Write error: {}", e))
+    })
 }
 
 /// Set a vehicle's lifetime baseline to absolute values (adopt FC `stats` totals / `.kvehicle` import).
@@ -824,10 +842,13 @@ pub fn vehicle_db_set_baseline(
         .map_err(|e| format!("Update error: {}", e))
 }
 
-/// Read + validate a `.kvehicle` file (for the import preview).
 #[tauri::command]
 pub fn vehicle_file_read(path: String) -> Result<VehicleFile, String> {
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("Read error: {}", e))?;
+    refuse_foreign_document(&path, "kvehicle", "vehicle")?;
+    let text = crate::user_file::with_read_path(&path, |p| {
+        std::fs::read_to_string(p).map_err(|e| format!("Read error: {}", e))
+    })
+    .inspect_err(|e| log::warn!("[logbook] {} not read: {e}", crate::user_file::picked_name(&path)))?;
     let file: VehicleFile =
         serde_json::from_str(&text).map_err(|e| format!("Parse error: {}", e))?;
     if file.format != "kvehicle" {
