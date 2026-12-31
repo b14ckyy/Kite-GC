@@ -2425,11 +2425,17 @@ volts, the FC's own RSSI scale), updating live. Use it to check a figure without
 Position</strong> rate (map, speed, altitude) in
 <strong><a href="../../reference/settings/#telemetry">Settings → Data → Telemetry</a></strong>. Higher rates look smoother but
 use more link bandwidth; the defaults are safe on a slow radio link.</p>
-<p>On <strong>MAVLink</strong>, Kite requests only the messages it needs at those rates and turns the firmware's other
-high-rate streams down, so a narrow telemetry radio is not flooded. <strong>Full MAVLink Telemetry</strong> hands
-rate control back to the <strong>flight controller</strong>, which then streams what it is configured for. Use it
-on a fast link (USB, Wi-Fi, a high-bandwidth radio) or for a complete <code>.tlog</code> recording. The rate
-requests stay on the flight controller until it reboots.</p>
+<p>On <strong>MAVLink</strong>, Kite requests only the messages it needs at those rates and switches off the other
+streams the flight controller sends, so a narrow telemetry radio is not flooded. <strong>Full MAVLink
+Telemetry</strong> hands rate control back to the <strong>flight controller</strong>, which then streams what it is
+configured for. Use it on a fast link (USB, Wi-Fi, a high-bandwidth radio) or for a complete <code>.tlog</code>
+recording.</p>
+<ul>
+<li>The rate requests stay on the flight controller until it reboots. If it reboots while Kite is
+  connected, reconnect so Kite sets the rates again.</li>
+<li>Kite is built to be the primary ground station. A second ground station on the <strong>same</strong> telemetry
+  port gets the reduced streams too; turn <strong>Full MAVLink Telemetry</strong> on if it needs the full set.</li>
+</ul>
 <h2 id="uav-info-panel">UAV Info panel<a class="headerlink" href="#uav-info-panel" title="Permanent link">¶</a></h2>
 <p>The <strong>UAV Info</strong> tool on the navigation rail shows <em>what you are connected to</em>:</p>
 <ul>
