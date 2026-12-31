@@ -60,32 +60,53 @@ const SENSOR_TYPES: Record<FcSystem, Partial<Record<StatusSensorKey, string[]>>>
   px4: { gps: ['GPS_1_PROTOCOL'] },
 };
 
-const ARDU_SERIALS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const ARDU_SERIALS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+/** Board-specific on PX4: absent from the SITL metadata, so only asked when the list or metadata has them. */
 const PX4_PORT_PARAMS = ['MAV_0_CONFIG', 'MAV_1_CONFIG', 'MAV_2_CONFIG', 'GPS_1_CONFIG', 'GPS_2_CONFIG', 'RC_PORT_CONFIG'];
 
-/** What the read when the tab opens asks for by name (about 30 at most). */
-export function staticParamNames(system: FcSystem, cls: VehicleClass | null): string[] {
-  const sensors = Object.values(SENSOR_TYPES[system]).flat();
-  if (system === 'inav') return sensors;
-  if (system === 'px4') return ['RC_MAP_FLTMODE', ...six('COM_FLTMODE'), ...PX4_PORT_PARAMS, ...sensors];
-  const modes = isRover(cls) ? ['MODE_CH', ...six('MODE')] : ['FLTMODE_CH', ...six('FLTMODE')];
-  return [...ARDU_SERIALS.flatMap((n) => [`SERIAL${n}_PROTOCOL`, `SERIAL${n}_BAUD`]), ...modes, ...sensors];
+const serialNames = (ports: number[]) => ports.flatMap((n) => [`SERIAL${n}_PROTOCOL`, `SERIAL${n}_BAUD`]);
+
+function versionAtLeast(version: string, major: number, minor: number): boolean {
+  const m = /(\d+)\.(\d+)/.exec(version);
+  if (!m) return false;
+  const a = Number(m[1]), b = Number(m[2]);
+  return a > major || (a === major && b >= minor);
 }
 
-/** The FC's lookup name (INAV), the metadata's label, else the number. */
-export function paramLabel(e: ParamEntry, meta: ParamMeta | undefined): string {
+/** The names of the read when the tab opens. `certain` exist on every FC of the family and may be asked blind; the
+ *  others only when the loaded list or metadata shows them (a missing MAVLink name costs a timeout). */
+export function staticParamNames(system: FcSystem, cls: VehicleClass | null, version: string): { certain: string[]; optional: string[] } {
+  if (system === 'inav') return { certain: Object.values(SENSOR_TYPES.inav).flat(), optional: [] };
+  if (system === 'px4') {
+    return { certain: ['RC_MAP_FLTMODE', ...six('COM_FLTMODE'), 'GPS_1_PROTOCOL'], optional: PX4_PORT_PARAMS };
+  }
+  const modes = isRover(cls) ? ['MODE_CH', ...six('MODE')] : ['FLTMODE_CH', ...six('FLTMODE')];
+  const gps = versionAtLeast(version, 4, 6) ? 'GPS1_TYPE' : 'GPS_TYPE';
+  return {
+    certain: [...serialNames([0, 1, 2, 3]), ...modes, gps, 'RNGFND1_TYPE'],
+    optional: [...serialNames(ARDU_SERIALS.slice(4)), gps === 'GPS1_TYPE' ? 'GPS_TYPE' : 'GPS1_TYPE', 'ARSPD_TYPE', 'FLOW_TYPE'],
+  };
+}
+
+/** The FC's lookup name (INAV) or the metadata's label; null without one. */
+function labelOf(e: ParamEntry, meta: ParamMeta | undefined): string | null {
   const v = numOf(e.value);
-  if (v === null) return e.value.type === 'text' ? e.value.value : '';
-  const option = e.options?.[v - (e.min ?? 0)];
-  if (option) return option;
-  return meta?.values?.find((x) => x.value === v)?.label ?? String(v);
+  if (v === null) return e.value.type === 'text' ? e.value.value : null;
+  return e.options?.[v - (e.min ?? 0)] ?? meta?.values?.find((x) => x.value === v)?.label ?? null;
+}
+
+/** As `labelOf`, else the number. */
+export function paramLabel(e: ParamEntry, meta: ParamMeta | undefined): string {
+  return labelOf(e, meta) ?? String(numOf(e.value) ?? '');
 }
 
 export function sensorTypes(i: ConfigInputs): Partial<Record<StatusSensorKey, string>> {
   const out: Partial<Record<StatusSensorKey, string>> = {};
   for (const [key, names] of Object.entries(SENSOR_TYPES[i.system]) as [StatusSensorKey, string[]][]) {
     const e = names.map((n) => i.params.get(n)).find((x) => x !== undefined);
-    if (e) out[key] = paramLabel(e, i.meta.get(e.name));
+    // A bare type number says nothing: shown only with its name.
+    const label = e ? labelOf(e, i.meta.get(e.name)) : null;
+    if (label) out[key] = label;
   }
   return out;
 }

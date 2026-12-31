@@ -15,6 +15,7 @@ import {
   emptyParams,
   emptySession,
   fcConfigSystem,
+  fcMetaNoticeDismissed,
   fcParamEdits,
   fcParamMeta,
   fcParamRows,
@@ -522,7 +523,18 @@ async function writeOne(name: string): Promise<WriteResult> {
 
 export function sendOne(name: string): void {
   if (get(fcWriteSession).setAll) return;
+  fcWriteSession.update((s) => ({ ...s, summary: null, saveResult: null }));
   void writeOne(name);
+}
+
+/** Closes the Set All summary or the save result banner. */
+export function dismissWriteResult(kind: 'summary' | 'save'): void {
+  fcWriteSession.update((s) => (kind === 'summary' ? { ...s, summary: null } : { ...s, saveResult: null }));
+}
+
+/** Hides the neighbouring-version notice for this vehicle and version until the app restarts. */
+export function dismissNeighbourNotice(key: string): void {
+  fcMetaNoticeDismissed.update((d) => new Set(d).add(key));
 }
 
 /** Every edit in list order, one after the other; a failed row keeps its error and the run goes on. */
@@ -536,7 +548,7 @@ export async function sendAll(): Promise<void> {
   const g = gen;
   let ok = 0;
   let failed = 0;
-  fcWriteSession.update((s) => ({ ...s, setAll: { done: 0, total: order.length }, summary: null }));
+  fcWriteSession.update((s) => ({ ...s, setAll: { done: 0, total: order.length }, summary: null, saveResult: null }));
   for (let i = 0; i < order.length; i++) {
     if (my !== setAllGen || g !== gen) break;
     const r = await writeOne(order[i]);
@@ -555,7 +567,7 @@ export async function saveEeprom(): Promise<void> {
   const vid = get(fcParams).vehicleId;
   if (!vid || get(fcParamsLock) || get(fcWriteSession).saving) return;
   const g = gen;
-  fcWriteSession.update((s) => ({ ...s, saving: true, saveResult: null }));
+  fcWriteSession.update((s) => ({ ...s, saving: true, saveResult: null, summary: null }));
   try {
     await invoke('fc_params_save', { vehicleId: vid });
     if (g !== gen) return;

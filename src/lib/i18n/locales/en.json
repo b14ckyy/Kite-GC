@@ -3024,9 +3024,10 @@
     "params": {
       "search": "Search parameters",
       "searchClear": "Clear search",
-      "modifiedOnly": "Modified only",
-      "nonDefaultOnly": "Non-default only",
-      "count": "{shown} of {total}",
+      "unsent": "Unsent",
+      "unsentTitle": "Show only values changed here and not sent yet",
+      "nonDefault": "Non-default",
+      "nonDefaultTitle": "Show only values that differ from their default",
       "reload": "Reload",
       "loadAll": "Load all",
       "loadStart": "Load parameters",
@@ -3097,6 +3098,7 @@
       "metaUnavailable": "No descriptions are available.",
       "metaNeighbour": "Descriptions are from a neighbouring firmware version",
       "retry": "Retry",
+      "dismiss": "Dismiss",
       "refresh": "Refresh",
       "lazyStart": "The list comes from the descriptions. Values are read from the FC once you start loading; after that the rows on screen load as you scroll.",
       "nonDefaultPartial": "Only loaded values are filtered. Load all to include every parameter."

@@ -5,7 +5,7 @@
 
 <script lang="ts">
   // One-line notice of the panel kit inside a panel's field (state of the data, a lock, a pending step), with
-  // an optional action button on the right.
+  // an optional action button and an optional close button on the right.
   import type { Snippet } from 'svelte';
   import Button, { iconSvg } from './Button.svelte';
 
@@ -15,6 +15,8 @@
     actionLabel = '',
     actionDisabled = false,
     onaction = undefined,
+    ondismiss = undefined,
+    dismissLabel = '',
     children = undefined,
   }: {
     variant?: 'info' | 'warn' | 'ok';
@@ -22,6 +24,9 @@
     actionLabel?: string;
     actionDisabled?: boolean;
     onaction?: () => void;
+    ondismiss?: () => void;
+    /** Title and aria-label of the close button. */
+    dismissLabel?: string;
     /** Replaces `text`. */
     children?: Snippet;
   } = $props();
@@ -31,9 +36,12 @@
 
 <div class="kbn kbn-{variant}" role="status">
   <span class="kbn-icon">{@html iconSvg(icon)}</span>
-  <span class="kbn-text">{#if children}{@render children()}{:else}{text}{/if}</span>
+  <span class="kbn-text" title={text || undefined}>{#if children}{@render children()}{:else}{text}{/if}</span>
   {#if actionLabel && onaction}
     <Button size="sm" variant={variant === 'warn' ? 'warning' : 'standard'} disabled={actionDisabled} onclick={onaction}>{actionLabel}</Button>
+  {/if}
+  {#if ondismiss}
+    <button type="button" class="kbn-close" title={dismissLabel} aria-label={dismissLabel} onclick={ondismiss}>{@html iconSvg('close')}</button>
   {/if}
 </div>
 
@@ -52,6 +60,23 @@
   .kbn-icon { display: inline-flex; flex-shrink: 0; }
   .kbn-icon :global(svg) { width: 15px; height: 15px; display: block; }
   .kbn-text { flex: 1; min-width: 0; }
+  .kbn-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    opacity: 0.7;
+    cursor: pointer;
+  }
+  .kbn-close:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+  .kbn-close :global(svg) { width: 14px; height: 14px; display: block; }
 
   .kbn-info {
     background: rgba(55, 168, 219, 0.1);

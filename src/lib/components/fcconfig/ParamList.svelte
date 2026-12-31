@@ -157,4 +157,14 @@
     left: 0;
     right: 0;
   }
+  /* Narrow tab (container `ptab`): name · value · action; range and description move into the expanded row.
+     The value column is fixed so the editors line up; the collapsed row height stays `--pr-h`. */
+  @container ptab (max-width: 759px) {
+    .pl {
+      --pr-cols: minmax(0, 1fr) 164px 88px;
+      --pr-detail-indent: 8px;
+    }
+    .pl-head { column-gap: 6px; }
+    .pl-head > span:nth-child(n + 4) { display: none; }
+  }
 </style>

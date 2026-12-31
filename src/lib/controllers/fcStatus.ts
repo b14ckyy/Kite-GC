@@ -8,8 +8,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { get } from 'svelte/store';
-import { activeVehicleId, isActive } from '$lib/stores/vehicles';
-import { fcParams, fcParamsLock } from '$lib/stores/fcConfig';
+import { activeVehicle, activeVehicleId, isActive } from '$lib/stores/vehicles';
+import { connection } from '$lib/stores/connection';
+import { fcParamMeta, fcParams, fcParamsLock } from '$lib/stores/fcConfig';
 import { emptyStatus, fcStatusLive, type InavConfig } from '$lib/stores/fcStatus';
 import type { FcSystem } from '$lib/helpers/fcconfig/system';
 import type { VehicleClass } from '$lib/helpers/arduCommandCatalog';
@@ -193,7 +194,14 @@ async function loadStatic(g: number): Promise<void> {
       console.warn(`[fc-status] INAV configuration read failed: ${errorCode(e)}`);
     }
   }
-  const { have, missing } = cachedParams(staticParamNames(run.system, run.cls), vid);
+  const names = staticParamNames(run.system, run.cls, get(activeVehicle)?.fcVersion ?? get(connection).fcInfo?.fc_version ?? '');
+  const cached = cachedParams([...names.certain, ...names.optional], vid);
+  const { have } = cached;
+  // Never a name the metadata shows not to exist; without metadata only the certain ones.
+  const meta = get(fcParamMeta);
+  const known = meta.set?.system === run.system && meta.byName.size ? meta.byName : null;
+  const certain = new Set(names.certain);
+  const missing = cached.missing.filter((n) => (known ? known.has(n) : certain.has(n)));
   let read: ParamEntry[] = [];
   // A lock that came up meanwhile leaves the names for the refresh button.
   if (missing.length && get(fcParamsLock) !== null) failed = true;

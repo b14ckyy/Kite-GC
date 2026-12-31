@@ -76,6 +76,8 @@
     width: 100%;
     min-height: 220px;
   }
+  /* The view takes no input: a touch pan over it scrolls the panel instead of landing on Cesium's canvas. */
+  .sat-view :global(canvas) { pointer-events: none; }
   .sat-compass {
     position: absolute;
     top: 8px;

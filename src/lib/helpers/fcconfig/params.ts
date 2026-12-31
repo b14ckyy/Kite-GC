@@ -141,14 +141,15 @@ export function valueLabel(v: ParamValue, spec: EditorSpec | null): string {
   return fmtNum(v.value);
 }
 
-/** `min … max` for plain numbers; null for text, enums, switches and bitmasks. */
+/** `min … max`, `≥ min` or `≤ max` for plain numbers; null for text, enums, switches and bitmasks. */
 export function rangeText(entry: ParamEntry | null, meta: ParamMeta | null, spec: EditorSpec | null): string | null {
   if (spec && spec.type !== 'int' && spec.type !== 'float') return null;
   if (entry?.kind === 'text') return null;
   const min = entry?.min ?? meta?.min ?? null;
   const max = entry?.max ?? meta?.max ?? null;
-  if (min == null && max == null) return null;
-  return `${min != null ? fmtNum(min) : ''} … ${max != null ? fmtNum(max) : ''}`;
+  if (min == null) return max == null ? null : `≤ ${fmtNum(max)}`;
+  if (max == null) return `≥ ${fmtNum(min)}`;
+  return `${fmtNum(min)} … ${fmtNum(max)}`;
 }
 
 /** A number outside the min / max of the entry (metadata as fallback). */

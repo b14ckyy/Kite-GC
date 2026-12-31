@@ -14,18 +14,27 @@
 
 <script lang="ts">
   // Vertical category tabs of the panel kit, made for the fullscreen shell's left column (`params` slot).
+  // `compact`: icons only (the label stays as title / aria-label), so every item needs an icon. `footer` is pinned
+  // to the column's bottom (panel-wide actions).
+  import type { Snippet } from 'svelte';
+
   let {
     items,
     value,
+    compact = false,
     onchange,
+    footer = undefined,
   }: {
     items: TabColumnItem[];
     value: string;
+    compact?: boolean;
     onchange: (id: string) => void;
+    footer?: Snippet;
   } = $props();
 </script>
 
-<div class="ktc" role="tablist" aria-orientation="vertical">
+<div class="ktc-col">
+<div class="ktc" class:compact role="tablist" aria-orientation="vertical">
   {#each items as it (it.id)}
     <button
       type="button"
@@ -34,15 +43,30 @@
       class:active={it.id === value}
       aria-selected={it.id === value}
       title={it.label}
+      aria-label={it.label}
       onclick={() => { if (it.id !== value) onchange(it.id); }}
     >
       {#if it.icon}<span class="ktc-icon">{@html it.icon}</span>{/if}
-      <span class="ktc-label">{it.label}</span>
+      {#if !compact}<span class="ktc-label">{it.label}</span>{/if}
     </button>
   {/each}
 </div>
+{#if footer}<div class="ktc-foot">{@render footer()}</div>{/if}
+</div>
 
 <style>
+  .ktc-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 100%;
+  }
+  .ktc-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: auto;
+  }
   .ktc {
     display: flex;
     flex-direction: column;
@@ -87,6 +111,14 @@
     background: #37a8db;
   }
   .ktc-icon { display: inline-flex; flex-shrink: 0; }
+  /* A square touch target the size of the map's glass buttons; the accent bar stays on the column side. */
+  .ktc.compact .ktc-item {
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+  .ktc.compact .ktc-icon :global(svg) { width: 20px; height: 20px; }
   .ktc-icon :global(svg) { width: 16px; height: 16px; display: block; }
   .ktc-label {
     flex: 1;

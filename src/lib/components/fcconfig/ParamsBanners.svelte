@@ -4,14 +4,15 @@
 -->
 
 <script lang="ts">
-  // State banners above the parameter list: access lock, armed, reboot, metadata, a pending first load.
+  // State banners above the parameter list: access lock, armed, reboot, write results, metadata, a pending first load.
   import { t } from 'svelte-i18n';
   import Banner from '$lib/components/panel/Banner.svelte';
-  import { fcParamMeta, fcParams, fcParamsLock, fcParamsView, fcWriteSession } from '$lib/stores/fcConfig';
+  import WriteResultBanners from './WriteResultBanners.svelte';
+  import { fcMetaNoticeDismissed, fcParamMeta, fcParams, fcParamsLock, fcParamsView, fcWriteSession } from '$lib/stores/fcConfig';
   import { telemetry } from '$lib/stores/telemetry';
   import { isArmed } from '$lib/helpers/arming';
   import { helperFor } from '$lib/helpers/fcconfig/system';
-  import { reload, retryMeta, startLoad } from '$lib/controllers/fcConfig';
+  import { dismissNeighbourNotice, reload, retryMeta, startLoad } from '$lib/controllers/fcConfig';
 
   const st = $derived($fcParams);
   const helper = $derived(st.system ? helperFor(st.system) : null);
@@ -23,6 +24,7 @@
       : 'fcConfig.banner.metaUnavailable',
   );
   const busy = $derived(st.load != null || $fcParamsLock != null);
+  const neighbourKey = $derived(`${st.vehicleId ?? ''}|${meta.set?.version ?? ''}`);
 </script>
 
 <div class="pbn">
@@ -40,10 +42,19 @@
   {#if $fcWriteSession.rebootNeeded}
     <Banner variant="warn" text={$t('fcConfig.banner.reboot')} />
   {/if}
+  <WriteResultBanners />
   {#if meta.status === 'error'}
     <Banner variant="info" text={$t(metaErrorKey)} actionLabel={$t('fcConfig.banner.retry')} actionDisabled={$fcParamsLock != null} onaction={() => retryMeta(true)} />
-  {:else if meta.status === 'ok' && meta.set && !meta.set.exact}
-    <Banner variant="warn" text={$t('fcConfig.banner.metaNeighbour')} actionLabel={$t('fcConfig.banner.refresh')} actionDisabled={$fcParamsLock != null} onaction={() => retryMeta(true)} />
+  {:else if meta.status === 'ok' && meta.set && !meta.set.exact && !$fcMetaNoticeDismissed.has(neighbourKey)}
+    <Banner
+      variant="warn"
+      text={$t('fcConfig.banner.metaNeighbour')}
+      actionLabel={$t('fcConfig.banner.refresh')}
+      actionDisabled={$fcParamsLock != null}
+      onaction={() => retryMeta(true)}
+      dismissLabel={$t('fcConfig.banner.dismiss')}
+      ondismiss={() => dismissNeighbourNotice(neighbourKey)}
+    />
   {/if}
   {#if st.source === 'meta' && !st.started}
     <Banner variant="info" text={$t('fcConfig.banner.lazyStart')} actionLabel={$t('fcConfig.params.loadStart')} actionDisabled={busy} onaction={startLoad} />
@@ -60,4 +71,12 @@
     flex-shrink: 0;
   }
   .pbn:empty { display: none; }
+  /* Narrow tab: one line per banner, the action stays; the full text is the title. */
+  @container ptab (max-width: 759px) {
+    .pbn :global(.kbn-text) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
 </style>

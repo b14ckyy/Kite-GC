@@ -57,6 +57,7 @@
     size = 'md',
     icon = undefined,
     active = false,
+    pressed = undefined,
     disabled = false,
     full = false,
     title = '',
@@ -67,6 +68,8 @@
     size?: ButtonSize;
     /** Toggled state for `mode` (view switch) buttons. */
     active?: boolean;
+    /** An on/off toggle button: sets `aria-pressed` (pair it with `active`). */
+    pressed?: boolean;
     /** Flat SVG icon name (registry in this file's module script). */
     icon?: ButtonIcon;
     disabled?: boolean;
@@ -83,6 +86,7 @@
   class="kbtn kbtn-{variant} kbtn-{size}"
   class:active
   class:full
+  aria-pressed={pressed}
   {disabled}
   {title}
   {onclick}
@@ -112,6 +116,8 @@
   .kbtn.full { flex: 1; width: 100%; }
   .kbtn:disabled { opacity: 0.45; cursor: default; }
   .kbtn-icon { display: inline-flex; flex-shrink: 0; }
+  /* An icon-only button still gets the label span: without content it must not take the gap. */
+  .kbtn-label:empty { display: none; }
   .kbtn-icon :global(svg) { width: 1.2em; height: 1.2em; display: block; }
 
   /* Fixed height so buttons align regardless of icon / label. min-height too: a `full` button in a

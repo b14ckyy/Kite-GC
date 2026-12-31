@@ -8,7 +8,8 @@ import { derived, writable } from 'svelte/store';
 import { connection, connectProgress } from './connection';
 import { activeVehicle } from './vehicles';
 import { rcEngaged } from './rcEngage';
-import { systemOf, type FcSystem } from '$lib/helpers/fcconfig/system';
+import { systemOf, type FcSystem } from '$lib/helpers/fcconfig/system';
+import { isNonDefault } from '$lib/helpers/fcconfig/params';
 import type { ParamEntry, ParamMeta, ParamMetaSet, ParamValue } from '$lib/types/fcParams';
 
 export const fcConfigSystem = derived([connection, activeVehicle], ([c, v]) => systemOf(c, v));
@@ -94,3 +95,35 @@ export interface FcParamsView {
 }
 
 export const fcParamsView = writable<FcParamsView>({ search: '', modifiedOnly: false, nonDefaultOnly: false });
+
+/** The list after search and filters (the header shows its count). The lower-case search text per name is rebuilt
+ *  only when the list or the metadata changes, not with every loaded value. */
+export const fcParamsFiltered = (() => {
+  let hayNames: string[] | null = null;
+  let hayMeta: Map<string, ParamMeta> | null = null;
+  let hay = new Map<string, string>();
+  return derived([fcParams, fcParamMeta, fcParamEdits, fcParamsView], ([st, meta, edits, v]) => {
+    const byName = meta.byName;
+    if (st.names !== hayNames || byName !== hayMeta) {
+      hay = new Map();
+      for (const n of st.names) {
+        const m = byName.get(n);
+        hay.set(n, `${n} ${m?.displayName ?? ''} ${m?.description ?? ''}`.toLowerCase());
+      }
+      hayNames = st.names;
+      hayMeta = byName;
+    }
+    const defaultsKnown = st.names.some((n) => st.entries.get(n)?.default != null || byName.get(n)?.default != null);
+    const q = v.search.trim().toLowerCase();
+    const nonDefault = v.nonDefaultOnly && defaultsKnown;
+    const names = !q && !v.modifiedOnly && !nonDefault ? st.names : st.names.filter((n) => {
+      if (v.modifiedOnly && !edits.has(n)) return false;
+      if (nonDefault && isNonDefault(st.entries.get(n) ?? null, byName.get(n) ?? null) !== true) return false;
+      return !q || (hay.get(n) ?? n.toLowerCase()).includes(q);
+    });
+    return { names, defaultsKnown };
+  });
+})();
+
+/** Neighbouring-version notices the user dismissed, by vehicle and version; for the app session only. */
+export const fcMetaNoticeDismissed = writable<Set<string>>(new Set());

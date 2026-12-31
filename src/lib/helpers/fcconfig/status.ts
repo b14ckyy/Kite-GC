@@ -346,9 +346,9 @@ function mavView(i: StatusInputs, spec: FcStatusSpec, t: Translate): FcStatusVie
     logDropped: m && m.errors_count[2] !== 0xffff ? count(m.errors_count[2]) : undefined,
   }, STORAGE_LABELS, t);
 
-  // u16 max = not sent; 0 = no monitor configured. Current -1 = not measured.
+  // u16 max = not sent; 0 = no monitor configured. Negative current = not measured (ArduPilot -1 cA, PX4 -100 cA).
   const voltage = m && m.voltage_mv !== 0 && m.voltage_mv !== 0xffff ? m.voltage_mv / 1000 : null;
-  const current = m && m.current_ca !== -1 ? m.current_ca / 100 : null;
+  const current = m && m.current_ca >= 0 ? m.current_ca / 100 : null;
 
   return { arming, sensors, system, battery: batteryRows(voltage, current, t), storage, gps: mavGps(telem, t), ports, modes };
 }

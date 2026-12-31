@@ -10,13 +10,11 @@
   import { t } from 'svelte-i18n';
   import Button from '$lib/components/panel/Button.svelte';
   import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
-  import ParamsToolbar from './ParamsToolbar.svelte';
   import ParamsBanners from './ParamsBanners.svelte';
   import ParamList from './ParamList.svelte';
-  import { fcConfigSystem, fcParamEdits, fcParamMeta, fcParams, fcParamsLock, fcParamsView } from '$lib/stores/fcConfig';
+  import { fcConfigSystem, fcParamMeta, fcParams, fcParamsFiltered, fcParamsLock, fcParamsView } from '$lib/stores/fcConfig';
   import { activeVehicleId } from '$lib/stores/vehicles';
   import { initFcParams, startLoad } from '$lib/controllers/fcConfig';
-  import { isNonDefault } from '$lib/helpers/fcconfig/params';
 
   $effect(() => {
     void $activeVehicleId;
@@ -25,38 +23,12 @@
   });
 
   const st = $derived($fcParams);
-  const byName = $derived($fcParamMeta.byName);
-
-  /** Lower-case search text per name; rebuilt with the list or the metadata only. */
-  const haystack = $derived.by(() => {
-    const m = new Map<string, string>();
-    for (const n of st.names) {
-      const meta = byName.get(n);
-      m.set(n, `${n} ${meta?.displayName ?? ''} ${meta?.description ?? ''}`.toLowerCase());
-    }
-    return m;
-  });
-
-  const defaultsKnown = $derived(st.names.some((n) => st.entries.get(n)?.default != null || byName.get(n)?.default != null));
-
-  const filtered = $derived.by(() => {
-    const v = $fcParamsView;
-    const edits = $fcParamEdits;
-    const q = v.search.trim().toLowerCase();
-    const nonDefault = v.nonDefaultOnly && defaultsKnown;
-    if (!q && !v.modifiedOnly && !nonDefault) return st.names;
-    return st.names.filter((n) => {
-      if (v.modifiedOnly && !edits.has(n)) return false;
-      if (nonDefault && isNonDefault(st.entries.get(n) ?? null, byName.get(n) ?? null) !== true) return false;
-      return !q || (haystack.get(n) ?? n.toLowerCase()).includes(q);
-    });
-  });
+  const filtered = $derived($fcParamsFiltered.names);
 
   const waitingForMeta = $derived(st.system === 'inav' && !st.source && $fcParamMeta.status === 'loading');
 </script>
 
 <div class="ptab">
-  <ParamsToolbar shown={filtered.length} {defaultsKnown} />
   <ParamsBanners />
 
   {#if st.names.length > 0}
@@ -80,12 +52,14 @@
 </div>
 
 <style>
+  /* The width container the banners, list and rows query (`ptab`): the tab's width decides, not the device. */
   .ptab {
     display: flex;
     flex-direction: column;
     gap: 8px;
     height: 100%;
     min-height: 0;
+    container: ptab / inline-size;
   }
   .ptab-state {
     display: flex;

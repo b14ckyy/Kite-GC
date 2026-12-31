@@ -9,7 +9,6 @@
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import Banner from '$lib/components/panel/Banner.svelte';
-  import Button from '$lib/components/panel/Button.svelte';
   import StatusCard from './StatusCard.svelte';
   import StatusHead from './StatusHead.svelte';
   import StatusArming from './StatusArming.svelte';
@@ -17,6 +16,7 @@
   import StatusPorts from './StatusPorts.svelte';
   import StatusModes from './StatusModes.svelte';
   import StatusAttitude from './StatusAttitude.svelte';
+  import WriteResultBanners from './WriteResultBanners.svelte';
   import { connection } from '$lib/stores/connection';
   import { telemetry } from '$lib/stores/telemetry';
   import { prearmReason } from '$lib/stores/statusText';
@@ -25,7 +25,7 @@
   import { fcConfigSystem, fcParamMeta, fcParamsLock } from '$lib/stores/fcConfig';
   import { fcStatusLive } from '$lib/stores/fcStatus';
   import { inavLiveDirect, inavLiveTunnel, statusView } from '$lib/helpers/fcconfig/status';
-  import { refreshFcStatus, startFcStatus, type StatusFeed } from '$lib/controllers/fcStatus';
+  import { startFcStatus, type StatusFeed } from '$lib/controllers/fcStatus';
 
   const sys = $derived($fcConfigSystem);
   const feed = $derived<StatusFeed | null>(!sys ? null : sys !== 'inav' ? 'mav' : $connection.mspTunnel ? 'poll' : 'direct');
@@ -61,19 +61,10 @@
     return statusView({ ...base, inav: null, telem: $telemetry, prearm: $prearmReason, fcInfo: $connection.fcInfo }, $t);
   });
 
-  const staticBusy = $derived($fcStatusLive.staticState === 'waiting' || $fcStatusLive.staticState === 'loading');
   const waiting = $derived(feed === 'poll' && !$fcStatusLive.inavPoll && !$fcStatusLive.error && $fcParamsLock === null);
 </script>
 
 <div class="fst">
-  <div class="fst-bar">
-    {#if staticBusy}<span class="fst-note">{$t('fcConfig.status.readingConfig')}</span>{/if}
-    {#if $fcStatusLive.staticState === 'error'}<span class="fst-note fst-warn">{$t('fcConfig.status.configFailed')}</span>{/if}
-    <Button size="sm" icon="refresh" disabled={staticBusy || $fcParamsLock !== null} title={$t('fcConfig.status.refreshHint')} onclick={refreshFcStatus}>
-      {$t('fcConfig.status.refresh')}
-    </Button>
-  </div>
-
   {#if $fcParamsLock === 'connecting'}
     <Banner variant="info" text={$t('fcConfig.status.lockConnecting')} />
   {:else if $fcParamsLock === 'rc'}
@@ -83,23 +74,25 @@
   {:else if waiting}
     <Banner variant="info" text={$t('fcConfig.status.reading')} />
   {/if}
+  <WriteResultBanners />
 
+  <!-- `order` places each card in the single-column layout; in the column layouts it follows the markup. -->
   <div class="fst-main">
     <!-- Two independent stacks, no shared rows; the long Flight modes card sets the split. -->
-    <div class="fst-col">
-      <StatusHead conn={$connection} vehicle={$activeVehicle} />
-      {#if view?.sensors}<StatusSensors sensors={view.sensors} />{/if}
-      {#if view?.system}<StatusCard title={$t('fcConfig.status.system.title')} rows={view.system} />{/if}
-      {#if view?.battery}<StatusCard title={$t('fcConfig.status.battery.title')} rows={view.battery} />{/if}
-      {#if view?.gps}<StatusCard title={$t('fcConfig.status.gps.title')} rows={view.gps} />{/if}
-      {#if view?.storage}<StatusCard title={$t('fcConfig.status.storage.title')} rows={view.storage} />{/if}
+    <div class="fst-col fst-col1">
+      <div style:order="1"><StatusHead conn={$connection} vehicle={$activeVehicle} /></div>
+      {#if view?.sensors}<div style:order="4"><StatusSensors sensors={view.sensors} /></div>{/if}
+      {#if view?.system}<div style:order="5"><StatusCard title={$t('fcConfig.status.system.title')} rows={view.system} /></div>{/if}
+      {#if view?.battery}<div style:order="6"><StatusCard title={$t('fcConfig.status.battery.title')} rows={view.battery} /></div>{/if}
+      {#if view?.gps}<div style:order="7"><StatusCard title={$t('fcConfig.status.gps.title')} rows={view.gps} /></div>{/if}
+      {#if view?.storage}<div style:order="8"><StatusCard title={$t('fcConfig.status.storage.title')} rows={view.storage} /></div>{/if}
     </div>
-    <div class="fst-col">
-      {#if view?.arming}<StatusArming arming={view.arming} />{/if}
-      {#if view?.modes}<StatusModes modes={view.modes} />{/if}
-      {#if view?.ports}<StatusPorts ports={view.ports} />{/if}
+    <div class="fst-col fst-col2">
+      {#if view?.arming}<div style:order="2"><StatusArming arming={view.arming} /></div>{/if}
+      {#if view?.modes}<div style:order="9"><StatusModes modes={view.modes} /></div>{/if}
+      {#if view?.ports}<div style:order="10"><StatusPorts ports={view.ports} /></div>{/if}
     </div>
-    <div class="fst-side">
+    <div class="fst-side" style:order="3">
       <StatusAttitude
         platformType={$connection.fcInfo?.platform_type ?? 255}
         roll={$telemetry.roll}
@@ -111,21 +104,15 @@
 </div>
 
 <style>
+  /* The layout follows the tab's own width, not the device: wide = two card columns + the attitude column,
+     medium = the attitude card on top of the second column, narrow = one column. */
   .fst {
     display: flex;
     flex-direction: column;
     gap: 10px;
     min-height: 0;
+    container: fst / inline-size;
   }
-  .fst-bar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
-    font-size: 12px;
-  }
-  .fst-note { color: #949494; }
-  .fst-warn { color: #f5c77a; }
   .fst-main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(300px, 1.1fr);
@@ -141,5 +128,28 @@
   .fst-side {
     position: sticky;
     top: 0;
+    min-width: 0;
+  }
+
+  @container fst (max-width: 799px) {
+    .fst-main {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .fst-col1 { grid-column: 1; grid-row: 1 / span 2; }
+    .fst-side { grid-column: 2; grid-row: 1; position: static; }
+    .fst-col2 { grid-column: 2; grid-row: 2; }
+    /* A moderate view instead of a square the column's width. */
+    .fst-side :global(.sat-view) { aspect-ratio: auto; height: 200px; min-height: 0; }
+  }
+
+  @container fst (max-width: 559px) {
+    .fst-main {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .fst-col { display: contents; }
+    .fst-side :global(.sat-view) { height: 170px; }
   }
 </style>

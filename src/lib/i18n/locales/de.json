@@ -3024,9 +3024,10 @@
     "params": {
       "search": "Parameter suchen",
       "searchClear": "Suche leeren",
-      "modifiedOnly": "Nur geänderte",
-      "nonDefaultOnly": "Nur abweichend vom Standard",
-      "count": "{shown} von {total}",
+      "unsent": "Ungesendet",
+      "unsentTitle": "Nur hier geänderte, noch nicht gesendete Werte zeigen",
+      "nonDefault": "Abweichend",
+      "nonDefaultTitle": "Nur Werte zeigen, die vom Standardwert abweichen",
       "reload": "Neu laden",
       "loadAll": "Alle laden",
       "loadStart": "Parameter laden",
@@ -3097,6 +3098,7 @@
       "metaUnavailable": "Keine Beschreibungen verfügbar.",
       "metaNeighbour": "Die Beschreibungen stammen von einer benachbarten Firmware-Version",
       "retry": "Erneut versuchen",
+      "dismiss": "Ausblenden",
       "refresh": "Aktualisieren",
       "lazyStart": "Die Liste stammt aus den Beschreibungen. Werte liest Kite vom FC, sobald du das Laden startest; danach laden die sichtbaren Zeilen beim Scrollen.",
       "nonDefaultPartial": "Gefiltert werden nur geladene Werte. Mit „Alle laden“ werden alle Parameter einbezogen."

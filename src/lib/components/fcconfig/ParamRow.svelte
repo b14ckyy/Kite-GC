@@ -135,6 +135,12 @@
 
   {#if expanded}
     <div class="pr-details">
+      {#if range || defText != null}
+        <p class="pr-details-range">
+          {#if range}<span>{range}{#if units}&nbsp;{units}{/if}</span>{/if}
+          {#if defText != null}<span>{$t('fcConfig.params.default', { values: { value: defText } })}</span>{/if}
+        </p>
+      {/if}
       {#if errorDetail}<p class="pr-detail-err">{errorDetail}</p>{/if}
       {#if outsideDetail}<p class="pr-detail-err">{outsideDetail}</p>{/if}
       <p class="pr-full">{desc || $t('fcConfig.params.noDescription')}</p>
@@ -179,6 +185,7 @@
     flex-direction: column;
     justify-content: center;
     min-width: 0;
+    overflow: hidden;
     height: 100%;
     padding: 0;
     border: none;
@@ -191,6 +198,7 @@
   .pr-name:focus-visible { outline: 1px solid #37a8db; outline-offset: -1px; }
   .pr-raw,
   .pr-display {
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -332,4 +340,28 @@
   }
   .pr-lk { color: #949494; text-align: right; font-variant-numeric: tabular-nums; }
   .pr-lv { color: #d0d0d0; }
+  .pr-details-range { display: none; }
+
+  /* Narrow tab (container `ptab`, columns from ParamList): range and description only in the expanded row. */
+  @container ptab (max-width: 759px) {
+    .pr-line { column-gap: 6px; }
+    .pr-range,
+    .pr-desc { display: none; }
+    .pr-editor { overflow: hidden; }
+    .pr-editor :global(.pe-select),
+    .pr-editor :global(.pe-text) { max-width: 100%; }
+    .pr-unit { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    /* The hint text has no room next to the editor: a marker, the text stays the title and the expanded row's. */
+    .pr-range-warn { flex-shrink: 0; font-size: 0; }
+    .pr-range-warn::before { content: '!'; font-size: 12px; font-weight: 700; }
+    .pr-details-range {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+      margin: 0 0 6px;
+      color: #949494;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
 </style>
