@@ -2465,6 +2465,8 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Missions: no invented climb across altitude references.</strong> Climb, descent and the altitude difference of
   newly saved library missions are left out when the waypoints mix relative, sea-level or terrain heights, and so is
   the library's altitude range. An INAV <em>Set POI</em> no longer counts as a flown point in distance and climb. <a href="https://github.com/b14ckyy/Kite-GC/pull/527">#527</a></li>
+<li><strong>Android: importing a vehicle (<code>.kvehicle</code>) or a battery pack (<code>.kbatt</code>) failed</strong> with a read error:
+  the file picked on the device could not be opened. <a href="https://github.com/b14ckyy/Kite-GC/pull/530">#530</a></li>
 <li><strong>PX4: no more waypoints in the terrain frame.</strong> PX4 does not take them and refused the whole upload.
   The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
   patterns do not offer "Ground". <a href="https://github.com/b14ckyy/Kite-GC/pull/491">#491</a></li>
