@@ -465,7 +465,8 @@
             const srcIdx = map[ch.index];
             const wp = before[srcIdx];
             if (!wp) continue;
-            if (!cmdIsTakeoff(wp.command)) { edits.push({ i: srcIdx, wp: withArduRef(wp, 'agl', ch.aglValue) }); continue; }
+            // A terrain-frame item stays one: the FC keeps following the ground, only the height changes.
+            if (!cmdIsTakeoff(wp.command)) { edits.push({ i: srcIdx, wp: withArduRef(wp, arduAltRef(wp) === 'trn' ? 'trn' : 'agl', ch.aglValue) }); continue; }
             const ref = arduAltRef(wp) === 'amsl' ? 'amsl' : 'rel';
             const probe = before.map((w, k) => (k === srcIdx ? withArduRef(w, 'agl', ch.aglValue) : w));
             const alt = await convertArduAltM(probe, srcIdx, ref, ctx);

@@ -236,8 +236,7 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
     let cell = cells.get(m.index);
     if (!cell) {
       const inRange = m.number >= lo && m.number <= hi;
-      const correctable = isCorrectableAction(m.action) && (params.correctable?.[m.index] ?? true) && inRange && m.ground != null
-        && !m.followsTerrain;
+      const correctable = isCorrectableAction(m.action) && (params.correctable?.[m.index] ?? true) && inRange && m.ground != null;
       cell = {
         index: m.index,
         number: m.number,
