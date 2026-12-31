@@ -2965,6 +2965,55 @@
         "sdNotPresent": "No card",
         "sdFault": "Card error",
         "sdInit": "Initialising"
+      },
+      "readingConfig": "Reading the configuration",
+      "configFailed": "Parts of the configuration could not be read",
+      "refresh": "Reload configuration",
+      "refreshHint": "Read ports, flight modes, sensor types and storage from the FC again",
+      "attitude": {
+        "title": "Attitude",
+        "roll": "Roll",
+        "pitch": "Pitch",
+        "heading": "Heading"
+      },
+      "ports": {
+        "title": "Ports",
+        "auto": "auto",
+        "unused": "Not used",
+        "fn": {
+          "msp": "MSP",
+          "gps": "GPS",
+          "hott": "HoTT",
+          "ltm": "LTM",
+          "smartport": "SmartPort",
+          "rxSerial": "Serial RX",
+          "blackbox": "Blackbox",
+          "mavlink": "MAVLink",
+          "ibus": "IBUS",
+          "runcam": "RunCam device",
+          "smartaudio": "SmartAudio",
+          "tramp": "Tramp",
+          "opflow": "Optical flow",
+          "log": "Debug log",
+          "rangefinder": "Rangefinder",
+          "ffpv": "FFPV",
+          "esc": "ESC telemetry",
+          "sim": "SIM",
+          "frskyOsd": "FrSky OSD",
+          "djiOsd": "DJI HD OSD",
+          "servo": "Servo serial",
+          "smartportMaster": "SmartPort master",
+          "mspOsd": "MSP DisplayPort",
+          "gimbal": "Gimbal",
+          "headtracker": "Head tracker"
+        }
+      },
+      "modes": {
+        "title": "Flight modes",
+        "channel": "Mode channel CH{ch}",
+        "slot": "{n}: {mode}",
+        "inavRange": "CH{ch} · {min}–{max} µs",
+        "unassigned": "Not assigned"
       }
     },
     "system": {

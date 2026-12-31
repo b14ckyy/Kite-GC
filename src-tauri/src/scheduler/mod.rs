@@ -1241,6 +1241,9 @@ fn dispatch_telemetry(
     if let Err(e) = app_handle.emit(&event_name, &payload) {
         log::warn!("Failed to emit {}: {}", event_name, e);
     }
+    if code == crate::msp::MSPV2_INAV_STATUS {
+        let _ = app_handle.emit("telemetry-system", telemetry::decode_inav_system(payload_bytes, box_ids));
+    }
     // The OS-facing link status (notification + track backfill) — independent of the recorder.
     match payload {
         telemetry::TelemetryPayload::Gps(ref d) => crate::link_status::on_gps(d),

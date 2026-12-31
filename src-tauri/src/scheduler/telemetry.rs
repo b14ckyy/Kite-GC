@@ -584,6 +584,39 @@ fn decode_status(payload: &[u8], box_ids: &[u8]) -> TelemetryPayload {
     })
 }
 
+/// What the FC Config Status tab needs from MSPV2_INAV_STATUS beyond `telemetry-status` (event `telemetry-system`).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct InavSystemData {
+    pub cycle_time_us: u16,
+    pub i2c_errors: u16,
+    /// Permanent box ids of every active mode; empty until MSP_BOXIDS has answered.
+    pub active_boxes: Vec<u8>,
+}
+
+/// Permanent ids of the boxes set in an activeModes bitset (indexed in MSP_BOXIDS order).
+pub fn active_box_ids(modes: &[u8], box_ids: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (byte_idx, &byte) in modes.iter().enumerate() {
+        for bit in 0..8usize {
+            if byte & (1 << bit) != 0 {
+                if let Some(&id) = box_ids.get(byte_idx * 8 + bit) {
+                    out.push(id);
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn decode_inav_system(payload: &[u8], box_ids: &[u8]) -> InavSystemData {
+    let modes = if payload.len() >= 15 { &payload[13..payload.len() - 1] } else { &[][..] };
+    InavSystemData {
+        cycle_time_us: read_u16(payload, 0),
+        i2c_errors: read_u16(payload, 2),
+        active_boxes: active_box_ids(modes, box_ids),
+    }
+}
+
 /// MSP_SENSOR_STATUS (151): per-sensor hardware health
 /// Layout: [overallHealth:u8, gyro:u8, acc:u8, mag:u8, baro:u8,
 ///          gps:u8, rangefinder:u8, pitot:u8, opflow:u8]
@@ -973,6 +1006,19 @@ mod tests {
         // With the mapping: index 1 → box 1 (ANGLE), index 3 → box 10 (NAV RTH).
         let box_ids = [0u8, 1, 2, 10];
         assert_eq!(parse_active_modes(&payload, &box_ids), (1 << 0) | (1 << 4));
+    }
+
+    #[test]
+    fn inav_system_reads_timing_and_active_boxes() {
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&1000u16.to_le_bytes()); // cycle time
+        payload.extend_from_slice(&3u16.to_le_bytes()); // i2c errors
+        payload.extend_from_slice(&[0; 9]); // sensors, load, profiles, arming flags
+        payload.push(0b0000_0101); // box index 0 + 2
+        payload.push(0); // mixer profile
+        let s = decode_inav_system(&payload, &[0, 1, 50]);
+        assert_eq!(s, InavSystemData { cycle_time_us: 1000, i2c_errors: 3, active_boxes: vec![0, 50] });
+        assert!(decode_inav_system(&payload, &[]).active_boxes.is_empty());
     }
 
     #[test]

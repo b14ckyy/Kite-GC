@@ -2965,6 +2965,55 @@
         "sdNotPresent": "Keine Karte",
         "sdFault": "Kartenfehler",
         "sdInit": "Wird initialisiert"
+      },
+      "readingConfig": "Konfiguration wird gelesen",
+      "configFailed": "Teile der Konfiguration konnten nicht gelesen werden",
+      "refresh": "Konfiguration neu lesen",
+      "refreshHint": "Ports, Flugmodi, Sensortypen und Speicher erneut von der FC lesen",
+      "attitude": {
+        "title": "Lage",
+        "roll": "Rollen",
+        "pitch": "Nicken",
+        "heading": "Kurs"
+      },
+      "ports": {
+        "title": "Ports",
+        "auto": "auto",
+        "unused": "Nicht belegt",
+        "fn": {
+          "msp": "MSP",
+          "gps": "GPS",
+          "hott": "HoTT",
+          "ltm": "LTM",
+          "smartport": "SmartPort",
+          "rxSerial": "Serieller Empfänger",
+          "blackbox": "Blackbox",
+          "mavlink": "MAVLink",
+          "ibus": "IBUS",
+          "runcam": "RunCam-Gerät",
+          "smartaudio": "SmartAudio",
+          "tramp": "Tramp",
+          "opflow": "Optischer Fluss",
+          "log": "Debug-Log",
+          "rangefinder": "Entfernungsmesser",
+          "ffpv": "FFPV",
+          "esc": "ESC-Telemetrie",
+          "sim": "SIM",
+          "frskyOsd": "FrSky OSD",
+          "djiOsd": "DJI HD OSD",
+          "servo": "Serielle Servos",
+          "smartportMaster": "SmartPort master",
+          "mspOsd": "MSP DisplayPort",
+          "gimbal": "Gimbal",
+          "headtracker": "Head-Tracker"
+        }
+      },
+      "modes": {
+        "title": "Flugmodi",
+        "channel": "Modus-Kanal CH{ch}",
+        "slot": "{n}: {mode}",
+        "inavRange": "CH{ch} · {min}–{max} µs",
+        "unassigned": "Nicht belegt"
       }
     },
     "system": {

@@ -104,7 +104,7 @@ use commands::turn_preview::inav_turn_settings;
 use commands::geozone::{geozone_read_all, geozone_write_all};
 use commands::fence::{fence_read_all, fence_write_all};
 use commands::fc_params::{fc_params_blocks, fc_params_cancel, fc_params_meta, fc_params_read, fc_params_read_names, fc_params_read_range, fc_params_save, fc_params_write};
-use commands::fc_status::fc_status_inav;
+use commands::fc_status::{fc_status_inav, fc_status_inav_config};
 use commands::rally::{rally_read_all, rally_write_all};
 use commands::info::{get_app_version, is_debug_mode, is_fleet_mode, is_fleet_group_recording};
 use commands::system::{system_active_net_is_wifi, system_on_battery, system_open_folder};
@@ -837,6 +837,7 @@ pub fn run() {
             fc_params_save,
             fc_params_meta,
             fc_status_inav,
+            fc_status_inav_config,
             weather_watch,
             weather_set_reference,
             flightlog_set_lookups,

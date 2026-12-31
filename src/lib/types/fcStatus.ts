@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Mirror of `fc_status_inav` (src-tauri/src/commands/fc_status.rs) and the MAVLink `telemetry-system` event. Types only.
+// Mirror of `fc_status_inav` / `fc_status_inav_config` (src-tauri/src/commands/fc_status.rs) and the `telemetry-system`
+// event. Types only.
 
 /** `failed`: no reply (keep the last value); `unsupported`: the FC does not report it. */
 export type StatusPart<T> = { ok: T } | 'unsupported' | 'failed';
@@ -11,6 +12,8 @@ export interface InavCoreStatus {
   i2c_errors: number;
   cpu_load: number;
   arming_flags: number;
+  /** activeModes bitset, indexed in MSP_BOXIDS order. */
+  active_modes: number[];
 }
 
 /** hardwareSensorStatus_e: 0 none, 1 ok, 2 unavailable, 3 unhealthy. */
@@ -55,18 +58,42 @@ export interface InavSd {
   total_kb: number;
 }
 
-export interface InavStatusReply {
+/** Baud fields are INAV `baudRates[]` indices, 0 = auto. */
+export interface InavSerialPort {
+  id: number;
+  functions: number;
+  msp_baud: number;
+  gps_baud: number;
+  telemetry_baud: number;
+  peripheral_baud: number;
+}
+
+export interface InavModeRange {
+  permanent_id: number;
+  /** 1-based RC channel. */
+  channel: number;
+  range_min: number;
+  range_max: number;
+}
+
+export interface InavLiveReply {
   status: InavCoreStatus;
   sensors: StatusPart<InavSensors>;
   battery: StatusPart<InavBattery>;
   gps: StatusPart<InavGps>;
-  /** null = not asked for. */
-  blackbox: StatusPart<InavBlackbox> | null;
-  flash: StatusPart<InavFlash> | null;
-  sd: StatusPart<InavSd> | null;
 }
 
-/** SYS_STATUS as sent (wire units). */
+export interface InavConfigReply {
+  blackbox: StatusPart<InavBlackbox>;
+  flash: StatusPart<InavFlash>;
+  sd: StatusPart<InavSd>;
+  serial: StatusPart<InavSerialPort[]>;
+  modes: StatusPart<InavModeRange[]>;
+  /** null = not asked for. */
+  box_ids: StatusPart<number[]> | null;
+}
+
+/** `telemetry-system` from MAVLink: SYS_STATUS as sent (wire units). */
 export interface MavSystemHealth {
   /** Per mille. */
   load: number;
@@ -76,4 +103,12 @@ export interface MavSystemHealth {
   logging: number;
   voltage_mv: number;
   current_ca: number;
+}
+
+/** `telemetry-system` from the direct-MSP scheduler: what `telemetry-status` leaves out of MSP2_INAV_STATUS. */
+export interface InavSystemEvent {
+  cycle_time_us: number;
+  i2c_errors: number;
+  /** Permanent box ids; empty while MSP_BOXIDS has not answered. */
+  active_boxes: number[];
 }

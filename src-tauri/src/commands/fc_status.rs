@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// INAV status for the FC Config Status tab, read over MSP on a direct link and through the MSP-over-MAVLink
-// tunnel alike, so both show the same values. Polled by the tab only while it is on screen.
+// INAV reads of the FC Config Status tab. `fc_status_inav` is the live set for the MSP-over-MAVLink tunnel (a direct
+// link has it from the telemetry poll); `fc_status_inav_config` is read once when the tab opens, on either link.
 
 use serde::Serialize;
 use tauri::AppHandle;
 
+use crate::commands::rc::{parse_mode_ranges, ModeRange};
 use crate::msp::{
-    MSP2_BLACKBOX_CONFIG, MSPV2_INAV_ANALOG, MSPV2_INAV_STATUS, MSP_DATAFLASH_SUMMARY, MSP_FEATURE, MSP_RAW_GPS,
-    MSP_SDCARD_SUMMARY, MSP_SENSOR_STATUS,
+    MSP2_BLACKBOX_CONFIG, MSPV2_INAV_ANALOG, MSPV2_INAV_STATUS, MSP_BOXIDS, MSP_DATAFLASH_SUMMARY, MSP_FEATURE,
+    MSP_MODE_RANGES, MSP_RAW_GPS, MSP_SDCARD_SUMMARY, MSP_SENSOR_STATUS,
 };
 use crate::scheduler::MspRequester;
 use crate::state::with_msp_blocking;
 
 /// INAV `features_e` FEATURE_BLACKBOX.
 const FEATURE_BLACKBOX: u32 = 1 << 19;
+const MSP2_COMMON_SERIAL_CONFIG: u16 = 0x1009;
 
 /// `ok` with the decoded reply, `unsupported` for an MSP error reply or a short payload, `failed` when no
 /// reply came (the tab keeps the last value then).
@@ -34,6 +36,8 @@ pub struct InavCoreStatus {
     /// Percent.
     pub cpu_load: u16,
     pub arming_flags: u32,
+    /// activeModes bitset as sent, indexed in MSP_BOXIDS order.
+    pub active_modes: Vec<u8>,
 }
 
 /// `hardwareSensorStatus_e` per sensor: 0 none, 1 ok, 2 unavailable, 3 unhealthy.
@@ -90,16 +94,36 @@ pub struct InavSd {
     pub total_kb: u32,
 }
 
+/// One available port of MSP2_COMMON_SERIAL_CONFIG. Baud fields are `baudRates[]` indices (0 = auto).
+#[derive(Debug, Serialize, PartialEq)]
+pub struct InavSerialPort {
+    /// `serialPortIdentifier_e`: 0..7 UART1..8, 20 USB VCP, 30 / 31 soft serial 1 / 2.
+    pub id: u8,
+    /// `serialPortFunction_e` bits.
+    pub functions: u32,
+    pub msp_baud: u8,
+    pub gps_baud: u8,
+    pub telemetry_baud: u8,
+    pub peripheral_baud: u8,
+}
+
 #[derive(Debug, Serialize)]
-pub struct InavStatusReply {
+pub struct InavLiveReply {
     pub status: InavCoreStatus,
     pub sensors: Part<InavSensors>,
     pub battery: Part<InavBattery>,
     pub gps: Part<InavGps>,
-    /// `None` = not asked for.
-    pub blackbox: Option<Part<InavBlackbox>>,
-    pub flash: Option<Part<InavFlash>>,
-    pub sd: Option<Part<InavSd>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct InavConfigReply {
+    pub blackbox: Part<InavBlackbox>,
+    pub flash: Part<InavFlash>,
+    pub sd: Part<InavSd>,
+    pub serial: Part<Vec<InavSerialPort>>,
+    pub modes: Part<Vec<ModeRange>>,
+    /// `None` = not asked for (a direct link resolves the active modes in the scheduler).
+    pub box_ids: Option<Part<Vec<u8>>>,
 }
 
 fn u16_at(b: &[u8], i: usize) -> Option<u16> {
@@ -114,13 +138,15 @@ fn u32_at(b: &[u8], i: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(i..i + 4)?.try_into().ok()?))
 }
 
-/// MSP2_INAV_STATUS: cycleTime u16, i2cErrors u16, sensorStatus u16, cpuLoad u16, profiles u8, armingFlags u32, ….
+/// MSP2_INAV_STATUS: cycleTime u16, i2cErrors u16, sensorStatus u16, cpuLoad u16, profiles u8, armingFlags u32,
+/// activeModes bitset, mixerProfile u8.
 fn decode_core(b: &[u8]) -> Option<InavCoreStatus> {
     Some(InavCoreStatus {
         cycle_time_us: u16_at(b, 0)?,
         i2c_errors: u16_at(b, 2)?,
         cpu_load: u16_at(b, 6)?,
         arming_flags: u32_at(b, 9)?,
+        active_modes: if b.len() >= 15 { b[13..b.len() - 1].to_vec() } else { Vec::new() },
     })
 }
 
@@ -179,6 +205,34 @@ fn decode_blackbox(feature: &[u8], config: &[u8]) -> Option<InavBlackbox> {
     })
 }
 
+/// MSP2_COMMON_SERIAL_CONFIG: per available port identifier u8, functionMask u32, then the msp / gps /
+/// telemetry / peripheral baud indices (9 bytes).
+fn decode_serial(b: &[u8]) -> Option<Vec<InavSerialPort>> {
+    if !b.len().is_multiple_of(9) {
+        return None;
+    }
+    Some(
+        b.chunks_exact(9)
+            .map(|c| InavSerialPort {
+                id: c[0],
+                functions: u32::from_le_bytes([c[1], c[2], c[3], c[4]]),
+                msp_baud: c[5],
+                gps_baud: c[6],
+                telemetry_baud: c[7],
+                peripheral_baud: c[8],
+            })
+            .collect(),
+    )
+}
+
+fn decode_modes(b: &[u8]) -> Option<Vec<ModeRange>> {
+    b.len().is_multiple_of(4).then(|| parse_mode_ranges(b))
+}
+
+fn decode_box_ids(b: &[u8]) -> Option<Vec<u8>> {
+    Some(b.to_vec())
+}
+
 /// One request after the other; after the first one without a reply the rest are not sent (a stalled link
 /// would otherwise hold the MSP transaction for one timeout per request).
 struct Reader<'a> {
@@ -211,7 +265,7 @@ impl Reader<'_> {
     }
 }
 
-fn read(msp: &MspRequester, blackbox: bool, flash: bool, sd: bool) -> Result<InavStatusReply, String> {
+fn read_live(msp: &MspRequester) -> Result<InavLiveReply, String> {
     // Debug level: a stalled link fails this once per poll.
     let core = msp
         .msp_request_checked(MSPV2_INAV_STATUS, &[])
@@ -221,21 +275,35 @@ fn read(msp: &MspRequester, blackbox: bool, flash: bool, sd: bool) -> Result<Ina
     let sensors = r.part(MSP_SENSOR_STATUS, decode_sensors);
     let battery = r.part(MSPV2_INAV_ANALOG, decode_battery);
     let gps = r.part(MSP_RAW_GPS, decode_gps);
-    let blackbox = blackbox.then(|| match (r.raw(MSP_FEATURE), r.raw(MSP2_BLACKBOX_CONFIG)) {
+    Ok(InavLiveReply { status, sensors, battery, gps })
+}
+
+fn read_config(msp: &MspRequester, box_ids: bool) -> InavConfigReply {
+    let mut r = Reader { msp, dead: false };
+    let blackbox = match (r.raw(MSP_FEATURE), r.raw(MSP2_BLACKBOX_CONFIG)) {
         (Part::Ok(f), Part::Ok(c)) => decode_blackbox(&f, &c).map_or(Part::Unsupported, Part::Ok),
         (Part::Failed, _) | (_, Part::Failed) => Part::Failed,
         _ => Part::Unsupported,
-    });
-    let flash = flash.then(|| r.part(MSP_DATAFLASH_SUMMARY, decode_flash));
-    let sd = sd.then(|| r.part(MSP_SDCARD_SUMMARY, decode_sd));
-    Ok(InavStatusReply { status, sensors, battery, gps, blackbox, flash, sd })
+    };
+    let flash = r.part(MSP_DATAFLASH_SUMMARY, decode_flash);
+    let sd = r.part(MSP_SDCARD_SUMMARY, decode_sd);
+    let serial = r.part(MSP2_COMMON_SERIAL_CONFIG, decode_serial);
+    let modes = r.part(MSP_MODE_RANGES, decode_modes);
+    let box_ids = box_ids.then(|| r.part(MSP_BOXIDS, decode_box_ids));
+    InavConfigReply { blackbox, flash, sd, serial, modes, box_ids }
 }
 
-/// The live status, plus the logging setup and the flash / SD summaries where asked for. Errors when the
-/// core status gets no reply (`Scheduler request timeout`, …) or the FC does not know it (`unsupported`).
+/// Live status over the tunnel. Errors when the core status gets no reply (`Scheduler request timeout`, …) or the
+/// FC does not know it (`unsupported`).
 #[tauri::command]
-pub async fn fc_status_inav(app: AppHandle, blackbox: bool, flash: bool, sd: bool) -> Result<InavStatusReply, String> {
-    with_msp_blocking(&app, move |_, msp| read(msp, blackbox, flash, sd)).await
+pub async fn fc_status_inav(app: AppHandle) -> Result<InavLiveReply, String> {
+    with_msp_blocking(&app, |_, msp| read_live(msp)).await
+}
+
+/// Logging setup, storage, serial ports and mode ranges (+ the box ids where asked); up to 8 requests.
+#[tauri::command]
+pub async fn fc_status_inav_config(app: AppHandle, box_ids: bool) -> Result<InavConfigReply, String> {
+    with_msp_blocking(&app, move |_, msp| Ok(read_config(msp, box_ids))).await
 }
 
 #[cfg(test)]
@@ -243,7 +311,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn core_status_reads_cycle_i2c_load_and_arming_flags() {
+    fn core_status_reads_cycle_i2c_load_flags_and_modes() {
         let mut p = Vec::new();
         p.extend_from_slice(&1000u16.to_le_bytes()); // cycle time
         p.extend_from_slice(&7u16.to_le_bytes()); // i2c errors
@@ -251,10 +319,16 @@ mod tests {
         p.extend_from_slice(&23u16.to_le_bytes()); // cpu load
         p.push(0x10); // profiles
         p.extend_from_slice(&((1u32 << 14) | (1 << 19)).to_le_bytes());
-        p.extend_from_slice(&[0, 0, 0, 0, 0]); // box bitmask + mixer profile
+        p.extend_from_slice(&[0x05, 0, 0, 0, 0]); // box bitmask + mixer profile
         assert_eq!(
             decode_core(&p),
-            Some(InavCoreStatus { cycle_time_us: 1000, i2c_errors: 7, cpu_load: 23, arming_flags: (1 << 14) | (1 << 19) })
+            Some(InavCoreStatus {
+                cycle_time_us: 1000,
+                i2c_errors: 7,
+                cpu_load: 23,
+                arming_flags: (1 << 14) | (1 << 19),
+                active_modes: vec![0x05, 0, 0, 0],
+            })
         );
         assert_eq!(decode_core(&p[..12]), None);
     }
@@ -297,6 +371,29 @@ mod tests {
             Some(InavBlackbox { supported: true, enabled: true, device: 2 })
         );
         assert_eq!(decode_blackbox(&0u32.to_le_bytes(), &config).map(|b| b.enabled), Some(false));
+    }
+
+    #[test]
+    fn serial_config_is_nine_bytes_per_port() {
+        let mut b = vec![20u8];
+        b.extend_from_slice(&1u32.to_le_bytes()); // MSP on USB
+        b.extend_from_slice(&[8, 0, 0, 0]);
+        b.push(1);
+        b.extend_from_slice(&(2u32 | 1 << 7).to_le_bytes()); // GPS + blackbox on UART2
+        b.extend_from_slice(&[8, 7, 0, 8]);
+        let ports = decode_serial(&b).unwrap();
+        assert_eq!(ports.len(), 2);
+        assert_eq!(ports[1], InavSerialPort { id: 1, functions: 0x82, msp_baud: 8, gps_baud: 7, telemetry_baud: 0, peripheral_baud: 8 });
+        assert_eq!(decode_serial(&b[..10]), None);
+    }
+
+    #[test]
+    fn mode_ranges_keep_only_used_slots() {
+        let b = [0u8, 0, 0, 0, 10, 2, 32, 48];
+        let modes = decode_modes(&b).unwrap();
+        assert_eq!(modes.len(), 1);
+        assert_eq!((modes[0].permanent_id, modes[0].channel, modes[0].range_min, modes[0].range_max), (10, 7, 1700, 2100));
+        assert!(decode_modes(&b[..3]).is_none());
     }
 
     #[test]

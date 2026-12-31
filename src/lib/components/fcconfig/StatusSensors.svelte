@@ -4,7 +4,8 @@
 -->
 
 <script lang="ts">
-  // Every sensor the system knows as a tile, colours as in the toolbar's sensor bar; grey = not present.
+  // Every sensor the system knows as a tile with its configured type, colours as in the toolbar's sensor bar;
+  // grey = not present.
   import { t } from 'svelte-i18n';
   import StatusCard from './StatusCard.svelte';
   import type { StatusSensor } from '$lib/helpers/fcconfig/status';
@@ -15,9 +16,10 @@
 <StatusCard title={$t('fcConfig.status.sensor.title')}>
   <div class="sts-grid">
     {#each sensors as s (s.key)}
-      <div class="sts-tile sts-{s.tone}" title="{s.label}: {s.state}">
+      <div class="sts-tile sts-{s.tone}" title="{s.label}: {s.state}{s.type ? ` · ${s.type}` : ''}">
         <span class="sts-name">{s.label}</span>
         <span class="sts-state">{s.state}</span>
+        {#if s.type}<span class="sts-type">{s.type}</span>{/if}
       </div>
     {/each}
   </div>
@@ -41,7 +43,8 @@
     min-width: 0;
   }
   .sts-name { font-size: 11px; font-weight: 700; }
-  .sts-state {
+  .sts-state,
+  .sts-type {
     font-size: 10px;
     color: #b8b8b8;
     max-width: 100%;
@@ -49,6 +52,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .sts-type { color: #8fc6e0; }
   .sts-none { opacity: 0.55; }
   .sts-none .sts-name { color: #6a6a6a; }
   .sts-ok .sts-name { color: #59aa29; }

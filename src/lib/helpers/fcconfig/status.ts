@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// The Status tab's cards from the live data: INAV only from its MSP poll, ArduPilot / PX4 from the telemetry
+// The Status tab's cards. INAV builds them from `InavLive` (two feeds, one view), ArduPilot / PX4 from the telemetry
 // stream. A null card has no data for this system and is hidden; a null row value shows as a dash.
 
 import type { FcInfo } from '$lib/stores/connection';
 import type { GpsReceiver, TelemetryData } from '$lib/stores/telemetry';
-import type { FcStatusLive, InavStatusSnapshot } from '$lib/stores/fcStatus';
-import type { MavSystemHealth } from '$lib/types/fcStatus';
+import type { FcStatusLive, InavConfig, InavLive } from '$lib/stores/fcStatus';
+import type { InavSystemEvent, MavSystemHealth } from '$lib/types/fcStatus';
+import type { ParamMeta } from '$lib/types/fcParams';
+import type { VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { armingStatus, inavDisableReasonKeys, isArmed, type ArmingLevel } from '$lib/helpers/arming';
 import { helperFor, type FcStatusSpec, type FcSystem, type StatusStorageField, type StatusSystemField } from './system';
+import { modesView, portsView, sensorTypes, type ConfigInputs, type StatusModes, type StatusPort, type StatusSensorKey } from './statusConfig';
 
 type Translate = (key: string, options?: { values?: Record<string, string | number> }) => string;
 
@@ -30,6 +33,8 @@ export interface StatusSensor {
   key: string;
   label: string;
   state: string;
+  /** Configured hardware type, where the FC reports one. */
+  type: string | null;
   tone: StatusTone | 'none';
 }
 
@@ -40,36 +45,30 @@ export interface FcStatusView {
   battery: StatusRow[] | null;
   storage: StatusRow[] | null;
   gps: StatusRow[] | null;
+  ports: StatusPort[] | null;
+  modes: StatusModes | null;
 }
 
-/** `telem`, `prearm` and `fcInfo` feed ArduPilot / PX4 only: INAV's view must not follow the tunnel's telemetry. */
+/** INAV reads `inav` only (`telem` must not reach its view: on a tunnel link it is the MAVLink stream). */
 export interface StatusInputs {
   system: FcSystem;
   live: FcStatusLive;
+  inav: InavLive | null;
   telem: TelemetryData | null;
   prearm: string | null;
   fcInfo: FcInfo | null;
+  cls: VehicleClass | null;
+  meta: Map<string, ParamMeta>;
 }
-
-const EMPTY_VIEW: FcStatusView = { arming: null, sensors: null, system: null, battery: null, storage: null, gps: null };
 
 /** `undefined` leaves the row out (hardware or counter this FC does not have); `null` shows a dash. */
 type Cell = { value: string | null; tone?: StatusTone } | undefined;
 
-interface SensorStates {
-  gyro: number;
-  acc: number;
-  mag: number;
-  baro: number;
-  gps: number;
-  pitot: number;
-  rangefinder: number;
-  opflow: number;
-}
+type SensorStates = Record<StatusSensorKey, number>;
 
-const SENSOR_ORDER: (keyof SensorStates)[] = ['gyro', 'acc', 'mag', 'baro', 'gps', 'pitot', 'rangefinder', 'opflow'];
+const SENSOR_ORDER: StatusSensorKey[] = ['gyro', 'acc', 'mag', 'baro', 'gps', 'pitot', 'rangefinder', 'opflow'];
 
-const SENSOR_LABEL: Record<keyof SensorStates, string> = {
+const SENSOR_LABEL: Record<StatusSensorKey, string> = {
   gyro: 'sensors.gyro',
   acc: 'sensors.acc',
   mag: 'sensors.mag',
@@ -88,6 +87,45 @@ const PLATFORM_KEYS: Record<number, string> = {
 export function platformLabel(type: number, t: Translate): string {
   const key = PLATFORM_KEYS[type];
   return key ? t(key) : t('platform.unknown', { values: { type } });
+}
+
+// ── INAV feeds ──
+
+/** Direct MSP: the scheduler's telemetry already polls all of it. */
+export function inavLiveDirect(telem: TelemetryData, sys: InavSystemEvent | null): InavLive | null {
+  if (!telem.statusSeen) return null;
+  return {
+    armingFlags: telem.armingFlags,
+    cpuLoad: telem.cpuLoad,
+    cycleTimeUs: sys?.cycle_time_us ?? null,
+    i2cErrors: sys?.i2c_errors ?? null,
+    activeBoxes: sys?.active_boxes ?? null,
+    sensors: {
+      gyro: telem.sensorGyro, acc: telem.sensorAcc, mag: telem.sensorMag, baro: telem.sensorBaro, gps: telem.sensorGps,
+      rangefinder: telem.sensorRangefinder, pitot: telem.sensorPitot, opflow: telem.sensorOpflow,
+    },
+    battery: { voltage: telem.voltage, current: telem.current },
+    gps: { fix_type: telem.fixType, num_sat: telem.numSat, hdop: telem.gpsHdop > 0 ? telem.gpsHdop : null },
+  };
+}
+
+/** Permanent ids of the boxes set in an activeModes bitset (indexed in MSP_BOXIDS order). */
+function activeBoxIds(modes: number[], boxIds: number[]): number[] {
+  const out: number[] = [];
+  modes.forEach((byte, i) => {
+    for (let bit = 0; bit < 8; bit++) {
+      const id = boxIds[i * 8 + bit];
+      if (byte & (1 << bit) && id !== undefined) out.push(id);
+    }
+  });
+  return out;
+}
+
+/** Tunnel: the tab's own poll; the active modes need the box ids of the read on open. */
+export function inavLiveTunnel(poll: (InavLive & { activeModes: number[] }) | null, cfg: InavConfig | null): InavLive | null {
+  if (!poll) return null;
+  const { activeModes, ...live } = poll;
+  return { ...live, activeBoxes: cfg?.boxIds ? activeBoxIds(activeModes, cfg.boxIds) : null };
 }
 
 /** INAV `BlackboxDevice` numbers. */
@@ -127,7 +165,7 @@ function fixLabel(fix: number, raw: number | null, t: Translate): string {
   return keys[fix] ? t(keys[fix]) : `FIX:${fix}`;
 }
 
-function sensorTiles(states: SensorStates, gpsWarn: boolean, t: Translate): StatusSensor[] {
+function sensorTiles(states: SensorStates, gpsWarn: boolean, types: Partial<Record<StatusSensorKey, string>>, t: Translate): StatusSensor[] {
   return SENSOR_ORDER.map((key) => {
     const s = states[key];
     const warn = key === 'gps' && s === 1 && gpsWarn;
@@ -137,7 +175,7 @@ function sensorTiles(states: SensorStates, gpsWarn: boolean, t: Translate): Stat
       : s === 1 ? t('fcConfig.status.sensor.ok')
       : s === 2 ? t('fcConfig.status.sensor.unavailable')
       : t('fcConfig.status.sensor.unhealthy');
-    return { key, label: t(SENSOR_LABEL[key]), state, tone };
+    return { key, label: t(SENSOR_LABEL[key]), state, type: types[key] ?? null, tone };
   });
 }
 
@@ -184,6 +222,10 @@ function gpsRows(fix: string, fixType: number, sats: number, hdop: number | null
   ];
 }
 
+function configInputs(i: StatusInputs, activeBoxes: number[] | null): ConfigInputs {
+  return { system: i.system, cls: i.cls, inav: i.live.inavConfig, activeBoxes, params: i.live.params, meta: i.meta, rc: i.live.rc };
+}
+
 // ── INAV ──
 
 /** Every set ARMING_DISABLED_* bit; one Kite has no name for still shows, by number. */
@@ -198,45 +240,50 @@ function inavBlockers(flags: number, t: Translate): string[] {
   return out;
 }
 
-function inavView(s: InavStatusSnapshot | null, spec: FcStatusSpec, t: Translate): FcStatusView {
-  if (!s) return EMPTY_VIEW;
-  const flags = s.status.arming_flags;
-  const blockers = isArmed(flags) ? [] : inavBlockers(flags, t);
-  const arming: StatusArming = { level: isArmed(flags) ? 'armed' : blockers.length ? 'notReady' : 'ready', blockers };
-
-  const gpsPresent = s.gps !== null && (s.sensors?.gps ?? 1) !== 0;
-  const sensors = s.sensors ? sensorTiles(s.sensors, (s.gps?.fix_type ?? 0) < 2, t) : null;
-
-  const system = rows(spec.system, {
-    cpuLoad: { value: `${s.status.cpu_load} %` },
-    cycleTime: { value: `${s.status.cycle_time_us} µs` },
-    i2cErrors: count(s.status.i2c_errors),
-  }, SYSTEM_LABELS, t);
-
-  const bb = s.blackbox;
-  const storage = rows(spec.storage, {
+function inavStorage(cfg: InavConfig | null, spec: FcStatusSpec, t: Translate): StatusRow[] | null {
+  const bb = cfg?.blackbox ?? null;
+  const flash = cfg?.flash ?? null;
+  const sd = cfg?.sd ?? null;
+  return rows(spec.storage, {
     logging: !bb ? { value: null }
       : !bb.supported ? { value: t('fcConfig.status.storage.unsupported') }
       : bb.enabled ? { value: t('fcConfig.status.storage.on'), tone: 'ok' }
       : { value: t('fcConfig.status.storage.off') },
     logDevice: bb?.supported ? { value: LOG_DEVICE_KEYS[bb.device] ? t(LOG_DEVICE_KEYS[bb.device]) : String(bb.device) } : undefined,
-    flash: s.flash && s.flash.total > 0
-      ? s.flash.ready
-        ? { value: t('fcConfig.status.storage.usedOf', { values: { used: formatBytes(s.flash.used), total: formatBytes(s.flash.total) } }) }
+    flash: flash && flash.total > 0
+      ? flash.ready
+        ? { value: t('fcConfig.status.storage.usedOf', { values: { used: formatBytes(flash.used), total: formatBytes(flash.total) } }) }
         : { value: t('fcConfig.status.storage.notReady'), tone: 'warn' }
       : undefined,
-    sd: s.sd?.supported
-      ? s.sd.state === 4
-        ? { value: t('fcConfig.status.storage.freeOf', { values: { free: formatBytes(s.sd.free_kb * 1024), total: formatBytes(s.sd.total_kb * 1024) } }) }
-        : { value: SD_STATE_KEYS[s.sd.state] ? t(SD_STATE_KEYS[s.sd.state]) : String(s.sd.state), tone: s.sd.state === 1 ? 'fault' : 'warn' }
+    sd: sd?.supported
+      ? sd.state === 4
+        ? { value: t('fcConfig.status.storage.freeOf', { values: { free: formatBytes(sd.free_kb * 1024), total: formatBytes(sd.total_kb * 1024) } }) }
+        : { value: SD_STATE_KEYS[sd.state] ? t(SD_STATE_KEYS[sd.state]) : String(sd.state), tone: sd.state === 1 ? 'fault' : 'warn' }
       : undefined,
   }, STORAGE_LABELS, t);
+}
 
-  const gps = gpsPresent && s.gps
-    ? gpsRows(fixLabel(s.gps.fix_type, null, t), s.gps.fix_type, s.gps.num_sat, s.gps.hdop, t)
-    : null;
+function inavView(i: StatusInputs, spec: FcStatusSpec, t: Translate): FcStatusView {
+  const s = i.inav;
+  const cfg = configInputs(i, s?.activeBoxes ?? null);
+  const storage = inavStorage(i.live.inavConfig, spec, t);
+  const ports = portsView(cfg, t);
+  const modes = modesView(cfg, t);
+  if (!s) return { arming: null, sensors: null, system: null, battery: null, storage, gps: null, ports, modes };
 
-  return { arming, sensors, system, battery: s.battery ? batteryRows(s.battery.voltage, s.battery.current, t) : null, storage, gps };
+  const flags = s.armingFlags;
+  const blockers = isArmed(flags) ? [] : inavBlockers(flags, t);
+  const arming: StatusArming = { level: isArmed(flags) ? 'armed' : blockers.length ? 'notReady' : 'ready', blockers };
+  const sensors = s.sensors ? sensorTiles(s.sensors, (s.gps?.fix_type ?? 0) < 2, sensorTypes(cfg), t) : null;
+  const system = rows(spec.system, {
+    cpuLoad: { value: `${s.cpuLoad} %` },
+    cycleTime: { value: s.cycleTimeUs === null ? null : `${s.cycleTimeUs} µs` },
+    i2cErrors: s.i2cErrors === null ? { value: null } : count(s.i2cErrors),
+  }, SYSTEM_LABELS, t);
+  const gpsPresent = s.gps !== null && (s.sensors?.gps ?? 1) !== 0;
+  const gps = gpsPresent && s.gps ? gpsRows(fixLabel(s.gps.fix_type, null, t), s.gps.fix_type, s.gps.num_sat, s.gps.hdop, t) : null;
+  const battery = s.battery ? batteryRows(s.battery.voltage, s.battery.current, t) : null;
+  return { arming, sensors, system, battery, storage, gps, ports, modes };
 }
 
 // ── ArduPilot / PX4 ──
@@ -268,7 +315,10 @@ function mavGps(telem: TelemetryData, t: Translate): StatusRow[] | null {
 
 function mavView(i: StatusInputs, spec: FcStatusSpec, t: Translate): FcStatusView {
   const telem = i.telem;
-  if (!telem) return EMPTY_VIEW;
+  const cfg = configInputs(i, null);
+  const ports = portsView(cfg, t);
+  const modes = modesView(cfg, t);
+  if (!telem) return { arming: null, sensors: null, system: null, battery: null, storage: null, gps: null, ports, modes };
   const m = i.live.mav;
   const a = armingStatus(telem, i.prearm, false);
   const arming: StatusArming | null = a && {
@@ -282,7 +332,7 @@ function mavView(i: StatusInputs, spec: FcStatusSpec, t: Translate): FcStatusVie
   const sensors = m ? sensorTiles({
     gyro: telem.sensorGyro, acc: telem.sensorAcc, mag: telem.sensorMag, baro: telem.sensorBaro,
     gps: telem.sensorGps, pitot: telem.sensorPitot, rangefinder: telem.sensorRangefinder, opflow: telem.sensorOpflow,
-  }, telem.fixType < 2 || telem.gpsReceivers.some((r) => r.fixType < 2), t) : null;
+  }, telem.fixType < 2 || telem.gpsReceivers.some((r) => r.fixType < 2), sensorTypes(cfg), t) : null;
 
   const internalMask = m ? (m.errors_count[0] | (m.errors_count[1] << 16)) >>> 0 : 0;
   const system = m ? rows(spec.system, {
@@ -304,10 +354,10 @@ function mavView(i: StatusInputs, spec: FcStatusSpec, t: Translate): FcStatusVie
   const voltage = m && m.voltage_mv !== 0 && m.voltage_mv !== 0xffff ? m.voltage_mv / 1000 : null;
   const current = m && m.current_ca !== -1 ? m.current_ca / 100 : null;
 
-  return { arming, sensors, system, battery: batteryRows(voltage, current, t), storage, gps: mavGps(telem, t) };
+  return { arming, sensors, system, battery: batteryRows(voltage, current, t), storage, gps: mavGps(telem, t), ports, modes };
 }
 
 export function statusView(i: StatusInputs, t: Translate): FcStatusView {
   const spec = helperFor(i.system).status;
-  return spec.source === 'msp' ? inavView(i.live.inav, spec, t) : mavView(i, spec, t);
+  return spec.source === 'msp' ? inavView(i, spec, t) : mavView(i, spec, t);
 }
