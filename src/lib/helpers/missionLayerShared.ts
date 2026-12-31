@@ -10,7 +10,7 @@ import { focusWaypointOnMap } from '$lib/stores/mapCamera';
 import { batchEditOpen, openBatchEdit, closeBatchEdit, type BatchOwner } from '$lib/stores/batchEdit';
 import { editorMarkerTarget } from '$lib/helpers/missionEditorPopup.svelte';
 import { MISSION_PATH_COLOR, launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
-import { legSectionRuns, TERRAIN_LEG_ALT_COLOR } from '$lib/helpers/terrainLegPath';
+import { legPatternRuns, TERRAIN_LEG_JOINT_COLOR } from '$lib/helpers/terrainLegPath';
 import type { StartMarker } from '$lib/helpers/startPoint';
 import type { WpDetailLine } from '$lib/helpers/missionWpDetails';
 import type { CornerPath } from '$lib/helpers/turnPreview';
@@ -122,8 +122,8 @@ export function nearestLeg(points: L.LatLng[], at: L.LatLng, skip: (s: number) =
   return best;
 }
 
-/** A terrain-following leg as its sections (`legSectionRuns`, as in 3D) in alternating colours; `style.color` is
- *  replaced. Each section takes `onClick`. */
+/** A terrain-following leg in its pattern (`legPatternRuns`, as in 3D); `style.color` is replaced. Each piece
+ *  takes `onClick`. */
 export function terrainLegLines(
   group: L.LayerGroup, a: L.LatLng, b: L.LatLng, style: L.PolylineOptions, onClick?: L.LeafletMouseEventHandlerFn,
 ): L.Polyline[] {
@@ -132,8 +132,8 @@ export function terrainLegLines(
   const lerp = (p: P, q: P, t: number): P => ({
     ll: L.latLng(p.ll.lat + (q.ll.lat - p.ll.lat) * t, p.ll.lng + (q.ll.lng - p.ll.lng) * t), d: p.d + (q.d - p.d) * t,
   });
-  return legSectionRuns<P>([{ ll: a, d: 0 }, { ll: b, d: len }], (p) => p.d, lerp).map((run, k) => {
-    const line = L.polyline(run.map((p) => p.ll), { ...style, color: k % 2 ? TERRAIN_LEG_ALT_COLOR : MISSION_PATH_COLOR }).addTo(group);
+  return legPatternRuns<P>([{ ll: a, d: 0 }, { ll: b, d: len }], (p) => p.d, lerp).map((run) => {
+    const line = L.polyline(run.pts.map((p) => p.ll), { ...style, color: run.joint ? TERRAIN_LEG_JOINT_COLOR : MISSION_PATH_COLOR }).addTo(group);
     if (onClick) line.on('click', onClick);
     return line;
   });

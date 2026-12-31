@@ -18,8 +18,9 @@ export const PLANE_TERRAIN_DEFAULTS: Readonly<PlaneTerrainParams> = {
 
 /** One drawing section of a terrain-following leg, counted from the leg's start. */
 export const TERRAIN_LEG_SECTION_M = 150;
-/** Every second section, between the route colour (`MISSION_PATH_COLOR`) sections. */
-export const TERRAIN_LEG_ALT_COLOR = '#007b8c';
+/** A short piece in another colour on every section boundary marks the leg as terrain-following. */
+export const TERRAIN_LEG_JOINT_M = 24;
+export const TERRAIN_LEG_JOINT_COLOR = '#ffffff';
 
 const LOOKAHEAD_MAX_M = 1000;
 /** ArduPlane's default TECS_HDEM_TCONST. */
@@ -123,11 +124,9 @@ export function flownLegHeights(
   return out;
 }
 
-/**
- * Splits a leg's points into its `TERRAIN_LEG_SECTION_M` sections (index = section number; odd ones take
- * `TERRAIN_LEG_ALT_COLOR`). A boundary between two points gets a point of its own; each run starts at a boundary.
- */
-export function legSectionRuns<T>(pts: readonly T[], dist: (p: T) => number, lerp: (a: T, b: T, t: number) => T): T[][] {
+/** `pts` cut at the ascending distances `cuts` (from the first point); a cut between two points gets a point of
+ *  its own, shared by both runs. Cuts at or past the last point are ignored. */
+function cutRuns<T>(pts: readonly T[], dist: (p: T) => number, lerp: (a: T, b: T, t: number) => T, cuts: readonly number[]): T[][] {
   if (pts.length === 0) return [];
   const d0 = dist(pts[0]);
   const runs: T[][] = [[pts[0]]];
@@ -137,11 +136,10 @@ export function legSectionRuns<T>(pts: readonly T[], dist: (p: T) => number, ler
     const b = pts[i];
     const da = dist(a) - d0;
     const db = dist(b) - d0;
-    while ((k + 1) * TERRAIN_LEG_SECTION_M < db - EPS) {
-      const bd = (k + 1) * TERRAIN_LEG_SECTION_M;
+    while (k < cuts.length && cuts[k] < db - EPS) {
       let p = a;
-      if (bd > da + EPS) {
-        p = lerp(a, b, (bd - da) / (db - da));
+      if (cuts[k] > da + EPS) {
+        p = lerp(a, b, (cuts[k] - da) / (db - da));
         runs[k].push(p);
       }
       k++;
@@ -150,4 +148,26 @@ export function legSectionRuns<T>(pts: readonly T[], dist: (p: T) => number, ler
     runs[k].push(b);
   }
   return runs;
+}
+
+function legLength<T>(pts: readonly T[], dist: (p: T) => number): number {
+  return pts.length ? dist(pts[pts.length - 1]) - dist(pts[0]) : 0;
+}
+
+/** A leg's points in its `TERRAIN_LEG_SECTION_M` sections; each run after the first starts at a boundary. */
+export function legSectionRuns<T>(pts: readonly T[], dist: (p: T) => number, lerp: (a: T, b: T, t: number) => T): T[][] {
+  const cuts: number[] = [];
+  for (let c = TERRAIN_LEG_SECTION_M; c < legLength(pts, dist); c += TERRAIN_LEG_SECTION_M) cuts.push(c);
+  return cutRuns(pts, dist, lerp, cuts);
+}
+
+/** The drawing pattern of a leg: the route colour with a short `joint` piece (`TERRAIN_LEG_JOINT_COLOR`) centred
+ *  on every section boundary. */
+export function legPatternRuns<T>(
+  pts: readonly T[], dist: (p: T) => number, lerp: (a: T, b: T, t: number) => T,
+): { pts: T[]; joint: boolean }[] {
+  const cuts: number[] = [];
+  const half = TERRAIN_LEG_JOINT_M / 2;
+  for (let c = TERRAIN_LEG_SECTION_M; c < legLength(pts, dist); c += TERRAIN_LEG_SECTION_M) cuts.push(c - half, c + half);
+  return cutRuns(pts, dist, lerp, cuts).map((run, k) => ({ pts: run, joint: k % 2 === 1 }));
 }

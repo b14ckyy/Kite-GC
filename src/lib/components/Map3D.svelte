@@ -109,7 +109,7 @@
   import { arduAltRef, arduFollowsTerrain } from "$lib/helpers/arduAltRef";
   import { arduRouteCommands } from "$lib/helpers/missionLibraryArdu";
   import { terrainLegModel } from "$lib/stores/terrainLegs";
-  import { legSectionRuns, TERRAIN_LEG_ALT_COLOR, type TerrainLegModel } from "$lib/helpers/terrainLegPath";
+  import { legPatternRuns, legSectionRuns, TERRAIN_LEG_JOINT_COLOR, type TerrainLegModel } from "$lib/helpers/terrainLegPath";
   import { flownRouteLegs, type FlownPoint, type RouteNode } from "$lib/helpers/terrainLegRoute";
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
   import { arduWpIconSpec, arduTakeoffStandInSpec } from "$lib/helpers/missionIconsArdupilot";
@@ -5783,7 +5783,7 @@
     set.runs.push(run);
   }
 
-  /** The 2D layer's section pattern on the flown path, a thin drop line at each section boundary. */
+  /** The 2D layer's pattern on the flown path, a thin drop line at each section boundary. */
   function pushTerrainLeg(model: Mission3DModel, leg: FlownPoint[], dashed: boolean) {
     const stride = Math.ceil(leg.length / TERRAIN_LEG_MAX_VERTICES);
     const pts = stride > 1 ? leg.filter((_, i) => i % stride === 0 || i === leg.length - 1) : leg;
@@ -5792,8 +5792,10 @@
       ground: a.ground != null && b.ground != null ? a.ground + (b.ground - a.ground) * t : null, dist: a.dist + (b.dist - a.dist) * t,
     });
     const p3 = (p: FlownPoint): P3 => ({ lat: p.lat, lon: p.lon, altMsl: p.altMsl });
+    for (const run of legPatternRuns(pts, (p) => p.dist, lerp)) {
+      addLineRun(model, run.pts.map(p3), run.joint ? TERRAIN_LEG_JOINT_COLOR : MISSION_PATH_COLOR, 0.8, 3, dashed);
+    }
     legSectionRuns(pts, (p) => p.dist, lerp).forEach((run, k) => {
-      addLineRun(model, run.map(p3), k % 2 ? TERRAIN_LEG_ALT_COLOR : MISSION_PATH_COLOR, 0.8, 3, dashed);
       const top = run[0];
       if (k > 0 && top.ground != null) addLineRun(model, [p3(top), { lat: top.lat, lon: top.lon, altMsl: top.ground }], '#ffffff', 0.6, 1, false);
     });

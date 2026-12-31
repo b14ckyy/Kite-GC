@@ -18,6 +18,12 @@ let started = false;
 let gen = 0;
 let inFlight = false;
 
+/** Into the console and the log file a tester can send. */
+function warn(message: string): void {
+  console.warn(message);
+  void invoke('log_frontend', { level: 'warn', area: 'ui', message }).catch(() => {});
+}
+
 function reset(): void {
   gen++;
   inFlight = false;
@@ -58,11 +64,11 @@ async function load(vehicleId: string | null): Promise<void> {
   try {
     const { p, missing } = await readParams(vehicleId, g);
     if (g !== gen) return;
-    if (missing.length) console.warn('[terrain-legs] defaults kept for', missing.join(', '));
+    if (missing.length) warn(`[terrain-legs] defaults kept for ${missing.join(', ')}`);
     console.debug('[terrain-legs] settings', p);
     terrainLegParams.set(p);
   } catch (e) {
-    if (g === gen) console.warn('[terrain-legs] settings read failed, defaults kept', e);
+    if (g === gen) warn(`[terrain-legs] settings read failed, defaults kept: ${e}`);
   } finally {
     if (g === gen) inFlight = false;
   }
