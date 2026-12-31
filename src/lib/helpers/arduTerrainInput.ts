@@ -5,13 +5,16 @@
 
 import { WpAction, fromDeg, type Waypoint } from './inavMissionTypes';
 import { MAV_CMD_DO_SET_ROI, type ArduWaypoint } from './arduMissionTypes';
-import { arduAltMode } from './arduAltRef';
+import { arduAltMode, arduFollowsTerrain } from './arduAltRef';
 import { CMD, cmdHasLocation } from './arduCommandCatalog';
 import { arduRoutePos, isClimbOutTakeoff, outOfFit, type ArduPosContext, type LatLon } from './arduTakeoffAnchor';
+import { arduRouteCommands } from './missionLibraryArdu';
 
 /** `srcIdx[j]`: the index in the source mission of `waypoints[j]`; `correctable[j]`: terrain correction may
- *  rewrite its altitude. */
-export interface ArduTerrainInput { waypoints: Waypoint[]; srcIdx: number[]; correctable: boolean[] }
+ *  rewrite its altitude; `follows[j]`: the leg into it is flown above the ground, at `legSpeedMs[j]` (null: none set). */
+export interface ArduTerrainInput {
+  waypoints: Waypoint[]; srcIdx: number[]; correctable: boolean[]; follows: boolean[]; legSpeedMs: (number | null)[];
+}
 
 /** Engine action and correctability of a located item. A located command not named here is flown as a
  *  waypoint whose altitude stays. */
@@ -48,6 +51,9 @@ export function arduTerrainInput(wps: readonly ArduWaypoint[], ctx: ArduPosConte
   const waypoints: Waypoint[] = [];
   const srcIdx: number[] = [];
   const correctable: boolean[] = [];
+  const follows: boolean[] = [];
+  const legSpeedMs: (number | null)[] = [];
+  const route = arduRouteCommands(wps, ctx).cmds;
   wps.forEach((w, i) => {
     let action: WpAction;
     let canCorrect = false;
@@ -80,6 +86,8 @@ export function arduTerrainInput(wps: readonly ArduWaypoint[], ctx: ArduPosConte
     });
     srcIdx.push(i);
     correctable.push(canCorrect);
+    follows.push(arduFollowsTerrain(w, ctx.system));
+    legSpeedMs.push(route[i].point?.legSpeedMs ?? null);
   });
   // A jump names a mission item (1-based); with items dropped it points at the first one kept at or after it.
   // Never at a POI: the engine follows a jump only onto a route point, and a POI is looked at, not flown.
@@ -88,5 +96,5 @@ export function arduTerrainInput(wps: readonly ArduWaypoint[], ctx: ArduPosConte
     const t = w.p1 > 0 ? srcIdx.findIndex((s, k) => s >= w.p1 - 1 && waypoints[k].action !== WpAction.SetPoi) : -1;
     waypoints[j] = { ...w, p1: t + 1 };
   });
-  return { waypoints, srcIdx, correctable };
+  return { waypoints, srcIdx, correctable, follows, legSpeedMs };
 }

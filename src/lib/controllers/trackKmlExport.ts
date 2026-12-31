@@ -21,7 +21,10 @@ import {
 import { buildDisplayNumbers } from '$lib/helpers/missionGeometry';
 import { arduLibraryPosContext, firstTakeoffPos, type LatLon } from '$lib/helpers/arduTakeoffAnchor';
 import { cmdName } from '$lib/helpers/arduCommandCatalog';
-import { ARDU_REF_LABEL, arduAltRef } from '$lib/helpers/arduAltRef';
+import { ARDU_REF_LABEL, arduAltRef, arduFollowsTerrain } from '$lib/helpers/arduAltRef';
+import { flownRouteLegs } from '$lib/helpers/terrainLegRoute';
+import { terrainLegParams, terrainModelFor } from '$lib/stores/terrainLegs';
+import { get } from 'svelte/store';
 import type { ArduWaypoint } from '$lib/helpers/arduMissionTypes';
 import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
 import { isValidGpsCoordinate } from '$lib/helpers/telemetry';
@@ -85,7 +88,8 @@ async function inavMission(m: LibraryMission, start: { lat: number; lng: number 
 }
 
 /** Sea-level heights from the 3D map's resolution; REL takes the terrain at the start point (the FC's home at
- *  arming), else at the planned start or the first take-off. */
+ *  arming), else at the planned start or the first take-off. A terrain-following leg runs along its flown path, by
+ *  the row's vehicle class. */
 async function arduMission(m: LibraryMission, start: LatLon | null, units: Units): Promise<TrackKmlMission> {
   const wps: ArduWaypoint[] = JSON.parse(m.waypoints_json);
   const planned = m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null;
@@ -112,7 +116,18 @@ async function arduMission(m: LibraryMission, start: LatLon | null, units: Units
     if (msl) rows.push(['Altitude MSL', altText(a.altMsl, units)]);
     points.push({ lat: a.lat, lon: a.lon, height: a.altMsl, label: `WP ${i + 1}`, rows });
   }
-  const path = route.points.map((p, k) => ({ lat: p.lat, lon: p.lon, height: alts.get(route.sources[k])?.altMsl ?? 0 }));
+  const nodes = route.points.map((p, k) => {
+    const i = route.sources[k];
+    return {
+      lat: p.lat, lon: p.lon, altMsl: alts.get(i)?.altMsl ?? 0, ground: alts.get(i)?.ground ?? null,
+      follows: arduFollowsTerrain(wps[i], m.format), speedMs: p.legSpeedMs,
+    };
+  });
+  const flown = msl ? await flownRouteLegs(nodes, terrainModelFor(m.vehicle_class, get(terrainLegParams))) : [];
+  const path = nodes.flatMap((n, k) => {
+    const leg = k > 0 ? flown[k - 1] : null;
+    return leg ? leg.slice(1).map((f) => ({ lat: f.lat, lon: f.lon, height: f.altMsl })) : [{ lat: n.lat, lon: n.lon, height: n.altMsl }];
+  });
   return { name: m.name, heights: msl ? 'msl' : 'ground', color: MISSION_PATH_COLOR, points, paths: [path] };
 }
 

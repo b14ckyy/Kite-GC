@@ -12,12 +12,14 @@
   import InavMissionLayer from './InavMissionLayer.svelte';
   import ArduMissionLayer from './ArduMissionLayer.svelte';
   import { startTurnPreview } from '$lib/controllers/turnPreview';
+  import { startTerrainLegParams } from '$lib/controllers/terrainLegParams';
   import type L from 'leaflet';
 
   interface Props { map: L.Map; }
   let { map }: Props = $props();
 
   startTurnPreview();
+  startTerrainLegParams();
 
   let currentSystem = $state<AutopilotSystem>(get(autopilotSystem));
   const unsub = autopilotSystem.subscribe(s => { currentSystem = s; });

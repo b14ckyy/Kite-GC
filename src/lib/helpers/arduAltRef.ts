@@ -44,6 +44,10 @@ export const arduRouteRef = (w: ArduWaypoint): AltRef => {
 /** The firmware's terrain frame on an item Kite does not resolve. */
 export const isArduTerrainFrame = (w: ArduWaypoint): boolean => cmdHasLocation(w.command) && arduAltRef(w) === 'trn';
 
+/** The leg into `w` is flown above the ground (the destination's frame governs it); PX4 has no terrain frame. */
+export const arduFollowsTerrain = (w: ArduWaypoint, system: string): boolean =>
+  system === 'ardupilot' && isArduTerrainFrame(w) && !cmdIsTakeoff(w.command);
+
 export const ARDU_REF_LABEL: Readonly<Record<ArduAltRef, string>> = { rel: 'REL', amsl: 'AMSL', agl: 'AGL', trn: 'TRN' };
 
 export const arduRefLabel = (w: ArduWaypoint): string => ARDU_REF_LABEL[arduAltRef(w)];

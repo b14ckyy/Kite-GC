@@ -68,10 +68,12 @@ interface Cell {
   correctable: boolean;
 }
 
-// A point along the expanded route (order incl. jump revisits).
+// A point along the expanded route (order incl. jump revisits). `follows`: the leg into it is flown above
+// the ground, so the straight-line passes leave it alone.
 interface Pt {
   dist: number;
   cell: Cell;
+  follows: boolean;
 }
 
 function isCorrectableAction(action: WpAction): boolean {
@@ -235,7 +237,8 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
     let cell = cells.get(m.index);
     if (!cell) {
       const inRange = m.number >= lo && m.number <= hi;
-      const correctable = isCorrectableAction(m.action) && (params.correctable?.[m.index] ?? true) && inRange && m.ground != null;
+      const correctable = isCorrectableAction(m.action) && (params.correctable?.[m.index] ?? true) && inRange && m.ground != null
+        && !m.followsTerrain;
       cell = {
         index: m.index,
         number: m.number,
@@ -246,7 +249,7 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
       };
       cells.set(m.index, cell);
     }
-    pts.push({ dist: m.dist, cell });
+    pts.push({ dist: m.dist, cell, follows: m.followsTerrain });
   }
 
   // A leg is "real" unless a jump cut falls between its endpoints
@@ -273,7 +276,7 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
 
     // Leg clearance (skip cut legs)
     for (let i = 0; i < pts.length - 1; i++) {
-      if (isCut(pts[i].dist, pts[i + 1].dist)) continue;
+      if (isCut(pts[i].dist, pts[i + 1].dist) || pts[i + 1].follows) continue;
       const r = raiseLeg(terrain, pts[i], pts[i + 1], clr);
       if (r.changed) changed = true;
       if (r.unresolvable) unresolvableLeg = true;
@@ -282,7 +285,7 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
     // Climb/descent angle limit
     if (climbAngle > 0 || descentAngle > 0) {
       for (let i = 0; i < pts.length - 1; i++) {
-        if (isCut(pts[i].dist, pts[i + 1].dist)) continue;
+        if (isCut(pts[i].dist, pts[i + 1].dist) || pts[i + 1].follows) continue;
         if (anglePass(pts[i], pts[i + 1], climbAngle, descentAngle)) changed = true;
       }
     }
@@ -313,7 +316,7 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
     const b = pts[i + 1];
-    if (isCut(a.dist, b.dist)) continue;
+    if (isCut(a.dist, b.dist) || b.follows) continue;
     if (!a.cell.correctable && !b.cell.correctable) continue;
     const span = b.dist - a.dist || 1;
     for (let k = lowerBound(terrain, a.dist); k < terrain.length && terrain[k].dist <= b.dist; k++) {
