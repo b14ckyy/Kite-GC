@@ -106,7 +106,7 @@ pub const MSPV2_INAV_AIR_SPEED: u16 = 0x2009;
 // pub const MSPV2_INAV_MISC: u16 = 0x2003;
 // pub const MSPV2_INAV_BATTERY_CONFIG: u16 = 0x2005;
 pub const MSPV2_INAV_MIXER: u16 = 0x2010;
-/// [supported:u8, device:u8, rate_num:u16, rate_denom:u16, …]; the v1 `MSP_BLACKBOX_CONFIG` answers zeros since 7.0.
+/// [supported:u8, device:u8, rate_num:u16, rate_denom:u16, …]; the v1 `MSP_BLACKBOX_CONFIG` answers zeros since INAV 2.1.
 pub const MSP2_BLACKBOX_CONFIG: u16 = 0x201A;
 /// INAV misc2: [uptime_s:u32, flight_time_s:u32, throttle_pct:u8, auto_throttle:u8] — INAV 2.x+.
 pub const MSP2_INAV_MISC2: u16 = 0x203A;

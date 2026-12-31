@@ -1777,9 +1777,8 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                     "quadplane": quadplane,
                 }));
             } else if name == "LOG_BACKEND_TYPE" || name == "SDLOG_MODE" {
-                // Logging backend (requested in connect_mavlink): ArduPilot bitmask 0 = none, PX4 mode
-                // -1 = disabled. Lands in the stored FcInfo (the UAV Info panel's "Save to vehicle
-                // library" reads `blackbox`) and reaches the frontend via telemetry-vehicle.
+                // Requested by `configure_primary`. Lands in the stored FcInfo (the UAV Info panel's "Save to vehicle library"
+                // reads `blackbox`) and reaches the frontend via telemetry-vehicle.
                 let (value, blackbox) = logging_backend(&name, pv.param_value, pv.param_type);
                 eprintln!("[MAVLINK-PARAM] {} = {} (blackbox={})", name, value, blackbox);
                 // Only the link's primary vehicle owns the link's FcInfo (multi-vehicle).
