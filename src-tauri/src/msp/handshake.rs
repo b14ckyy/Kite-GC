@@ -9,9 +9,12 @@ use crate::transport::Transport;
 
 use super::features::is_version_supported;
 use super::{
-    FcInfo, FeatureSet, InavVersion, MspMessage, MSP_API_VERSION, MSP_BLACKBOX_CONFIG, MSP_BOARD_INFO,
-    MSP_FC_VARIANT, MSP_FC_VERSION, MSP_NAME, MSP_UID, MSP_WP, MSPV2_INAV_MIXER,
+    FcInfo, FeatureSet, InavVersion, MspMessage, MSP2_BLACKBOX_CONFIG, MSP_API_VERSION, MSP_BOARD_INFO,
+    MSP_FC_VARIANT, MSP_FC_VERSION, MSP_FEATURE, MSP_NAME, MSP_UID, MSP_WP, MSPV2_INAV_MIXER,
 };
+
+/// INAV `features_e` FEATURE_BLACKBOX.
+const FEATURE_BLACKBOX: u32 = 1 << 19;
 
 /// INAV's RTH home from `MSP_WP #0` (deg / deg / m).
 #[derive(Debug, Clone, Copy)]
@@ -35,6 +38,13 @@ pub fn parse_home(p: &[u8]) -> Option<HomeFix> {
         lon: lon_e7 as f64 / 1e7,
         alt: alt_cm as f64 / 100.0,
     })
+}
+
+/// `MSP_FEATURE` mask + `MSP2_BLACKBOX_CONFIG` to "logs on board": compiled in and FEATURE_BLACKBOX set.
+/// The device byte decides nothing: INAV has no NONE device, 0 is SERIAL. `None` = short reply.
+fn blackbox_available(feature: &[u8], config: &[u8]) -> Option<bool> {
+    let mask = u32::from_le_bytes(feature.get(..4)?.try_into().ok()?);
+    Some(*config.first()? != 0 && mask & FEATURE_BLACKBOX != 0)
 }
 
 /// Result of a successful INAV handshake.
@@ -171,14 +181,16 @@ pub fn run(transport: &mut dyn Transport, attempts: u32) -> Result<MspHandshake,
         Err(e) => log::warn!("Failed to query MSP_UID: {}", e),
     }
 
-    // 6c) MSP_BLACKBOX_CONFIG → [supported, device, …]; device 0 = NONE. Seeds the vehicle library's
-    // "blackbox available" flag when the craft is saved from the UAV Info panel.
-    match request(transport, MSP_BLACKBOX_CONFIG, &[], attempts) {
-        Ok(resp) if resp.payload.len() >= 2 => {
-            fc_info.blackbox = Some(resp.payload[0] != 0 && resp.payload[1] != 0);
-        }
-        Ok(_) => log::debug!("MSP_BLACKBOX_CONFIG: short reply"),
-        Err(e) => log::debug!("MSP_BLACKBOX_CONFIG not answered: {}", e),
+    // 6c) Blackbox state. Seeds the vehicle library's "blackbox available" flag when the craft is saved
+    // from the UAV Info panel.
+    match request(transport, MSP_FEATURE, &[], attempts)
+        .and_then(|f| request(transport, MSP2_BLACKBOX_CONFIG, &[], attempts).map(|c| (f, c)))
+    {
+        Ok((f, c)) => match blackbox_available(&f.payload, &c.payload) {
+            Some(on) => fc_info.blackbox = Some(on),
+            None => log::debug!("MSP_FEATURE / MSP2_BLACKBOX_CONFIG: short reply"),
+        },
+        Err(e) => log::debug!("Blackbox state not answered: {}", e),
     }
 
     // 7) Home, read once so a mid-flight connect recovers it.
@@ -208,4 +220,38 @@ pub fn run(transport: &mut dyn Transport, attempts: u32) -> Result<MspHandshake,
     );
 
     Ok(MspHandshake { fc_info, home })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{blackbox_available, FEATURE_BLACKBOX};
+
+    const ON: [u8; 4] = FEATURE_BLACKBOX.to_le_bytes();
+    const OFF: [u8; 4] = [0xFF, 0xFF, 0xF7, 0xFF]; // every bit but 19
+
+    fn config(supported: u8, device: u8) -> Vec<u8> {
+        vec![supported, device, 1, 0, 1, 0, 0, 0, 0, 0]
+    }
+
+    #[test]
+    fn blackbox_needs_support_and_the_feature() {
+        assert_eq!(blackbox_available(&ON, &config(1, 1)), Some(true));
+        assert_eq!(blackbox_available(&OFF, &config(1, 1)), Some(false));
+        assert_eq!(blackbox_available(&ON, &config(0, 0)), Some(false));
+        assert_eq!(blackbox_available(&[0; 4], &config(0, 0)), Some(false));
+    }
+
+    #[test]
+    fn every_device_counts_serial_included() {
+        for device in 0..=3 {
+            assert_eq!(blackbox_available(&ON, &config(1, device)), Some(true), "device {device}");
+        }
+    }
+
+    #[test]
+    fn short_replies_are_unknown() {
+        assert_eq!(blackbox_available(&ON[..3], &config(1, 1)), None);
+        assert_eq!(blackbox_available(&[], &config(1, 1)), None);
+        assert_eq!(blackbox_available(&ON, &[]), None);
+    }
 }

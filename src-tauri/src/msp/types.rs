@@ -46,7 +46,7 @@ pub const MSP_SENSOR_STATUS: u16 = 151;
 pub const MSP_SET_REBOOT: u16 = 68;
 pub const MSP_EEPROM_WRITE: u16 = 250;
 pub const MSP_GPSSTATISTICS: u16 = 166;
-pub const MSP_BLACKBOX_CONFIG: u16 = 80;
+pub const MSP_FEATURE: u16 = 36;
 
 // --- Reference only: uncomment when needed (unused MSP message-id constants) ---
 // pub const MSP_BUILD_INFO: u16 = 5;
@@ -106,6 +106,8 @@ pub const MSPV2_INAV_AIR_SPEED: u16 = 0x2009;
 // pub const MSPV2_INAV_MISC: u16 = 0x2003;
 // pub const MSPV2_INAV_BATTERY_CONFIG: u16 = 0x2005;
 pub const MSPV2_INAV_MIXER: u16 = 0x2010;
+/// [supported:u8, device:u8, rate_num:u16, rate_denom:u16, …]; the v1 `MSP_BLACKBOX_CONFIG` answers zeros since 7.0.
+pub const MSP2_BLACKBOX_CONFIG: u16 = 0x201A;
 /// INAV misc2: [uptime_s:u32, flight_time_s:u32, throttle_pct:u8, auto_throttle:u8] — INAV 2.x+.
 pub const MSP2_INAV_MISC2: u16 = 0x203A;
 /// INAV RC link statistics (uplink RSSI dBm / LQ / SNR) — INAV 9.1+.
@@ -151,7 +153,7 @@ pub struct FcInfo {
     /// a simulator's synthetic id. The first key when a flight is linked to its library vehicle.
     #[serde(default)]
     pub fc_uid: Option<String>,
-    /// Whether the FC logs to a blackbox / dataflash: INAV `MSP_BLACKBOX_CONFIG` device != NONE (set in
+    /// Whether the FC logs to a blackbox / dataflash: INAV blackbox compiled in + FEATURE_BLACKBOX (set in
     /// the handshake), ArduPilot `LOG_BACKEND_TYPE` != 0 / PX4 `SDLOG_MODE` >= 0 (filled in by the
     /// handler once the param reply arrives). `None` = not known. Seeds the vehicle library entry.
     #[serde(default)]

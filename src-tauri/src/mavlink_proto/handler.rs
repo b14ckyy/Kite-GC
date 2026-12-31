@@ -8,7 +8,7 @@ use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ::mavlink::ardupilotmega::{MavAutopilot, MavMessage, RC_CHANNELS_OVERRIDE_DATA, MANUAL_CONTROL_DATA};
+use ::mavlink::ardupilotmega::{MavAutopilot, MavMessage, MavParamType, RC_CHANNELS_OVERRIDE_DATA, MANUAL_CONTROL_DATA};
 use ::mavlink::{MavHeader, Message};
 use crate::vehicle_registry::emitter::VehicleEmitter;
 use crate::vehicle_registry::VehicleInfo;
@@ -1205,6 +1205,13 @@ fn gps_yaw_deg(raw: u16) -> Option<f64> {
     (1..=36000).contains(&raw).then(|| (raw % 36000) as f64 / 100.0)
 }
 
+/// Logging-backend PARAM_VALUE → (value, logs on board). PX4 byte-casts its INT32 `SDLOG_MODE`, so the
+/// raw float of -1 (disabled) is NaN; ArduPilot's `LOG_BACKEND_TYPE` is a plain number, 0 = no backend.
+fn logging_backend(name: &str, raw: f32, ty: MavParamType) -> (i32, bool) {
+    let value = super::params_rt::decode_param(raw, ty) as i32;
+    (value, if name == "SDLOG_MODE" { value >= 0 } else { value != 0 })
+}
+
 /// One GPS_RAW_INT (id 0) or GPS2_RAW (id 1). The FC does not report which receiver it navigates on, so
 /// fix type, sat count and HDOP of `telemetry-gps` come from the better one: higher fix, then more sats.
 fn on_gps_receiver(rx: RawGps, fused: &mut FusedPos, app_handle: &VehicleEmitter, recorder: &Option<FlightRecorderHandle>) {
@@ -1773,8 +1780,7 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                 // Logging backend (requested in connect_mavlink): ArduPilot bitmask 0 = none, PX4 mode
                 // -1 = disabled. Lands in the stored FcInfo (the UAV Info panel's "Save to vehicle
                 // library" reads `blackbox`) and reaches the frontend via telemetry-vehicle.
-                let value = pv.param_value as i32;
-                let blackbox = if name == "SDLOG_MODE" { value >= 0 } else { value != 0 };
+                let (value, blackbox) = logging_backend(&name, pv.param_value, pv.param_type);
                 eprintln!("[MAVLINK-PARAM] {} = {} (blackbox={})", name, value, blackbox);
                 // Only the link's primary vehicle owns the link's FcInfo (multi-vehicle).
                 if primary {
@@ -1798,7 +1804,24 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
 
 #[cfg(test)]
 mod tests {
-    use super::{active_wp_from_mission_current, gps_yaw_deg};
+    use super::{active_wp_from_mission_current, gps_yaw_deg, logging_backend, MavParamType};
+
+    #[test]
+    fn px4_sdlog_mode_is_byte_cast() {
+        let px4 = |v: i32| logging_backend("SDLOG_MODE", f32::from_bits(v as u32), MavParamType::MAV_PARAM_TYPE_INT32);
+        assert_eq!(px4(-1), (-1, false), "disabled");
+        assert_eq!(px4(0), (0, true));
+        assert_eq!(px4(1), (1, true));
+    }
+
+    #[test]
+    fn ardupilot_log_backend_type_is_a_plain_number() {
+        for ty in [MavParamType::MAV_PARAM_TYPE_REAL32, MavParamType::MAV_PARAM_TYPE_INT8] {
+            assert_eq!(logging_backend("LOG_BACKEND_TYPE", 0.0, ty), (0, false));
+            assert_eq!(logging_backend("LOG_BACKEND_TYPE", 1.0, ty), (1, true));
+            assert_eq!(logging_backend("LOG_BACKEND_TYPE", 3.0, ty), (3, true));
+        }
+    }
 
     #[test]
     fn gps_yaw_sentinels() {
