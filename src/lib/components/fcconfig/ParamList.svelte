@@ -64,7 +64,6 @@
   const enforceRange = $derived($fcParams.system ? helperFor($fcParams.system).enforceRange : true);
   const valueWaiting = $derived($fcParams.started && $fcParams.source === 'meta' && $fcParamsLock == null);
 
-  /** Reports the height of the expanded row. */
   function measure(node: HTMLElement, name: string) {
     let current = name;
     const ro = new ResizeObserver(() => {

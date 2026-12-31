@@ -13,7 +13,10 @@ use ::mavlink::ardupilotmega::{
     MavMessage, MavParamType, PARAM_REQUEST_LIST_DATA, PARAM_REQUEST_READ_DATA, PARAM_SET_DATA, PARAM_VALUE_DATA,
 };
 
-use super::{ParamBlock, ParamEntry, ParamKind, ParamValue, Progress, Run, BLOCK_ALL, ERR_CANCELLED, ERR_NOT_CONNECTED_CODE, ERR_TIMEOUT};
+use super::{
+    ParamBlock, ParamEntry, ParamKind, ParamValue, Progress, Run, BLOCK_ALL, ERR_CANCELLED, ERR_INVALID_VALUE, ERR_NOT_CONNECTED_CODE,
+    ERR_TIMEOUT,
+};
 use crate::mavlink_proto::handler::MavlinkCommand;
 use crate::mavlink_proto::params_rt::PARAM_SLOT;
 use crate::state::MavTarget;
@@ -59,8 +62,6 @@ pub(super) fn remember_types(vehicle: &str, entries: &[ParamEntry]) {
         }
     }
 }
-
-// ── Value codec ──
 
 pub fn kind_of(ty: MavParamType) -> ParamKind {
     match ty {
@@ -115,7 +116,9 @@ pub fn encode(value: &ParamValue, ty: MavParamType, px4: bool) -> Result<f32, St
     }
     let v = value.as_int_for(kind)?;
     if !px4 {
-        return Ok(v as f32);
+        // The number travels in the float field: above 2^24 not every integer exists there.
+        let f = v as f32;
+        return if f as i64 == v { Ok(f) } else { Err(ERR_INVALID_VALUE.into()) };
     }
     let bits: u32 = match kind {
         ParamKind::U8 | ParamKind::I8 => v as u8 as u32,
@@ -159,8 +162,6 @@ fn entry_of(pv: &PARAM_VALUE_DATA, px4: bool) -> ParamEntry {
         index: (pv.param_index < pv.param_count).then_some(pv.param_index as u32),
     }
 }
-
-// ── Link plumbing ──
 
 fn send(cmd_tx: &mpsc::Sender<MavlinkCommand>, msg: MavMessage) -> Result<(), String> {
     let (reply_tx, reply_rx) = mpsc::channel();
@@ -296,9 +297,6 @@ fn fetch(
     Ok(missing)
 }
 
-// ── List read ──
-
-/// Indices `0..total` not yet received.
 pub fn missing_indices(total: u16, have: &BTreeMap<u16, ParamEntry>) -> Vec<u16> {
     (0..total).filter(|i| !have.contains_key(i)).collect()
 }
@@ -503,10 +501,18 @@ mod tests {
             // PX4 byte-casts: exact.
             let raw = encode(&ParamValue::Int(v), ty, true).unwrap();
             assert_eq!(decode(raw, ty, true), ParamValue::Int(v), "px4 {v}");
-            // ArduPilot sends the number: exact up to f32 precision, never a byte-cast value.
-            let raw = encode(&ParamValue::Int(v), ty, false).unwrap();
-            assert_eq!(decode(raw, ty, false), ParamValue::Int((v as f32) as i64), "ardupilot {v}");
+            // ArduPilot sends the number: a value f32 cannot hold exactly is refused, never rounded.
+            match encode(&ParamValue::Int(v), ty, false) {
+                Ok(raw) => assert_eq!(decode(raw, ty, false), ParamValue::Int(v), "ardupilot {v}"),
+                Err(e) => {
+                    assert_eq!(e, ERR_INVALID_VALUE, "ardupilot {v}");
+                    assert_ne!((v as f32) as i64, v, "ardupilot {v} is exact in f32");
+                }
+            }
         }
+        assert!(encode(&ParamValue::Int(16_777_217), ty, false).is_err());
+        assert_eq!(decode(encode(&ParamValue::Int(16_777_216), ty, false).unwrap(), ty, false), ParamValue::Int(16_777_216));
+        assert_eq!(decode(encode(&ParamValue::Int(i32::MIN as i64), ty, false).unwrap(), ty, false), ParamValue::Int(i32::MIN as i64));
         let u = MavParamType::MAV_PARAM_TYPE_UINT32;
         let raw = encode(&ParamValue::Int(4_000_000_001), u, true).unwrap();
         assert_eq!(decode(raw, u, true), ParamValue::Int(4_000_000_001));

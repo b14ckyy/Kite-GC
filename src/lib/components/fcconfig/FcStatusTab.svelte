@@ -31,12 +31,20 @@
   const feed = $derived<StatusFeed | null>(!sys ? null : sys !== 'inav' ? 'mav' : $connection.mspTunnel ? 'poll' : 'direct');
   const cls = $derived(sys === 'ardupilot' ? $arduVehicleClass : null);
 
+  // Not reactive on purpose: the first count seen after the page opened.
+  let i2cBase: number | null = null;
+  function baseline(inav: { i2cErrors: number | null } | null) {
+    if (i2cBase === null && inav?.i2cErrors != null) i2cBase = inav.i2cErrors;
+    return i2cBase;
+  }
+
   $effect(() => {
     const s = sys;
     const f = feed;
     const c = cls;
     const vid = $activeVehicleId;
     if (!s || !f || !vid) return;
+    i2cBase = null;
     return untrack(() => startFcStatus(s, f, c));
   });
 
@@ -46,8 +54,10 @@
     const live = $fcStatusLive;
     const meta = $fcParamMeta.byName;
     const base = { system: sys, live, cls, meta };
-    if (feed === 'poll') return statusView({ ...base, inav: inavLiveTunnel(live.inavPoll, live.inavConfig), telem: null, prearm: null, fcInfo: null }, $t);
-    if (feed === 'direct') return statusView({ ...base, inav: inavLiveDirect($telemetry, live.inavSys), telem: null, prearm: null, fcInfo: null }, $t);
+    const withInav = (inav: ReturnType<typeof inavLiveDirect>) =>
+      statusView({ ...base, inav, i2cBaseline: baseline(inav), telem: null, prearm: null, fcInfo: null }, $t);
+    if (feed === 'poll') return withInav(inavLiveTunnel(live.inavPoll, live.inavConfig));
+    if (feed === 'direct') return withInav(inavLiveDirect($telemetry, live.inavSys));
     return statusView({ ...base, inav: null, telem: $telemetry, prearm: $prearmReason, fcInfo: $connection.fcInfo }, $t);
   });
 

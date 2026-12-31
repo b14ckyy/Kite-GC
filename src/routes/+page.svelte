@@ -1122,10 +1122,9 @@
   // Joystick/gamepad (Vehicle Control) — two sticks in a rounded gamepad body.
   const ICON_CONTROL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7.5" width="19" height="11" rx="4.5"/><circle cx="8" cy="13" r="2.1"/><circle cx="16" cy="13" r="2.1"/><path d="M8 10.9v-1M16 15.1v1"/></svg>';
 
-  // RC control (INAV RC over MSP) — two stacked sticks + a signal arc; opt-in via settings.
-  // Double open-end wrench, lower left to upper right (FC Config); the jaws are cut out by the mask.
-  const ICON_FC_CONFIG = '<svg viewBox="0 0 24 24"><defs><mask id="kg-wr"><g transform="rotate(-45 12 12)"><rect x="5" y="10.5" width="14" height="3" rx="1" fill="#fff"/><circle cx="4.4" cy="12" r="3.8" fill="#fff"/><circle cx="19.6" cy="12" r="3.3" fill="#fff"/><rect x="-0.5" y="10.45" width="5.5" height="3.1" rx="0.6" transform="rotate(15 4.4 12)"/><rect x="19.1" y="10.7" width="5.5" height="2.6" rx="0.6" transform="rotate(-15 19.6 12)"/></g></mask></defs><rect width="24" height="24" fill="currentColor" mask="url(#kg-wr)"/></svg>';
+  const ICON_FC_CONFIG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><g transform="rotate(-45 12 12)"><path d="M7.6 12H16.7" stroke-width="2.6"/><path d="M3.01 10.33A2.6 2.6 0 1 1 3.01 13.67M20.76 10.52A2.3 2.3 0 1 0 20.76 13.48" stroke-width="2.2"/></g></svg>';
 
+  // RC control (INAV RC over MSP) — two stacked sticks + a signal arc; opt-in via settings.
   const ICON_RC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3" width="17" height="18" rx="2.5"/><circle cx="8" cy="9" r="2.1"/><circle cx="16" cy="9" r="2.1"/><path d="M6.5 15.5h11"/><path d="M6.5 18h6"/></svg>';
 
   // The vehicle-control panel is MAVLink-only (ArduPilot/PX4) and only meaningful while connected —

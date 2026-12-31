@@ -92,7 +92,6 @@ pub fn parse_version(s: &str) -> Option<FwVersion> {
     Some(FwVersion { major, minor, patch, prerelease: suffix.is_some() })
 }
 
-/// What a metadata set is fetched for.
 pub enum Request {
     Inav(FwVersion),
     ArduPilot { vehicle: &'static str, version: FwVersion },
@@ -213,8 +212,6 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
 fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
-
-// ── HTTP ──
 
 /// `Ok(None)` for a 404 (the next candidate is tried); every other failure is `offline`.
 pub async fn http_get(url: &str) -> Result<Option<Vec<u8>>, String> {

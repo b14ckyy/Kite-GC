@@ -27,6 +27,8 @@
     onedit: (value: ParamValue) => void;
   } = $props();
 
+  const BIT_WIDTH: Record<ParamKind, 8 | 16 | 32> = { u8: 8, i8: 8, u16: 16, i16: 16, u32: 32, i32: 32, float: 32, text: 32 };
+
   const n = $derived(numOf(value) ?? 0);
   const text = $derived(value.type === 'text' ? value.value : '');
   const known = $derived(spec.type !== 'select' || spec.options.some((o) => o.value === n));
@@ -53,7 +55,7 @@
 {:else if spec.type === 'toggle'}
   <Toggle checked={n === spec.on} {disabled} onchange={(c) => onedit(makeValue(kind, c ? spec.on : spec.off))} />
 {:else if spec.type === 'bitmask'}
-  <BitmaskSelect value={n} bits={spec.bits} {disabled} onchange={(v) => onedit(makeValue(kind, v))} />
+  <BitmaskSelect value={n} bits={spec.bits} width={BIT_WIDTH[kind]} signed={kind.startsWith('i')} {disabled} onchange={(v) => onedit(makeValue(kind, v))} />
 {:else if spec.type === 'int'}
   <NumberStepper bind:value={num} min={spec.min} max={spec.max} step={spec.step} decimals={0} {disabled} onchange={commitNum} />
 {:else if spec.type === 'float'}

@@ -9,14 +9,22 @@
   let {
     value,
     bits,
+    width = 32,
+    signed = false,
     disabled = false,
     onchange,
   }: {
     value: number;
     bits: { bit: number; label: string }[];
+    /** Bits of the parameter's type: a signed value with the top bit set is negative. */
+    width?: 8 | 16 | 32;
+    signed?: boolean;
     disabled?: boolean;
     onchange: (value: number) => void;
   } = $props();
+
+  const span = $derived(2 ** width);
+  const unsigned = $derived(signed && value < 0 ? value + span : value);
 
   let open = $state(false);
   let btn = $state<HTMLButtonElement>();
@@ -61,12 +69,13 @@
   }
 
   function has(bit: number): boolean {
-    return Math.floor(value / 2 ** bit) % 2 === 1;
+    return Math.floor(unsigned / 2 ** bit) % 2 === 1;
   }
 
   function flip(bit: number): void {
     const m = 2 ** bit;
-    onchange(has(bit) ? value - m : value + m);
+    const u = has(bit) ? unsigned - m : unsigned + m;
+    onchange(signed && u >= span / 2 ? u - span : u);
   }
 
   $effect(() => {

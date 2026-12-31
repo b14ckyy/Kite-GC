@@ -48,11 +48,12 @@ export function helperFor(system: FcSystem): FcSystemHelper {
   return HELPERS[system];
 }
 
-/** MSP (direct or tunnelled) → INAV; a MAVLink autopilot by its variant. `rcPlatform` is null on a tunnel
- *  link, so it is not used here. Passive telemetry has no parameter path. */
-export function systemOf(c: ConnectionInfo, vehicleVariant: string | null): FcSystem | null {
-  if (linkHasMsp(c)) return 'inav';
+/** Mirrors the backend's `fc_params::resolve`: MSP (direct or tunnelled) to the link's primary → INAV; on MAVLink
+ *  `PX4` or an `Ardu…` variant, any other autopilot has no parameter path. `rcPlatform` is null on a tunnel link. */
+export function systemOf(c: ConnectionInfo, vehicle: { fcVariant: string; primary: boolean } | null): FcSystem | null {
+  if (linkHasMsp(c) && (vehicle?.primary ?? true)) return 'inav';
   if (!linkIsArduPilot(c)) return null;
-  const variant = vehicleVariant || c.fcInfo?.fc_variant || '';
-  return /px4/i.test(variant) ? 'px4' : 'ardupilot';
+  const variant = vehicle?.fcVariant || c.fcInfo?.fc_variant || '';
+  if (variant.toLowerCase() === 'px4') return 'px4';
+  return variant.startsWith('Ardu') ? 'ardupilot' : null;
 }

@@ -9,6 +9,7 @@ import { listen } from '@tauri-apps/api/event';
 import { get } from 'svelte/store';
 import { connection } from '$lib/stores/connection';
 import { activeVehicleId } from '$lib/stores/vehicles';
+import { emptyFcConfigDebug, fcConfigDebug, type FcConfigDebug } from '$lib/stores/fcConfigDebug';
 import {
   emptyMeta,
   emptyParams,
@@ -32,7 +33,7 @@ const LAZY_DEBOUNCE_MS = 150;
 /** Settings per range or name read: on a slow link the screen fills piece by piece. */
 const LAZY_CHUNK = 10;
 const LAZY_OPTIONS: LazyOptions = { chunk: LAZY_CHUNK, slack: 2, maxTries: 3 };
-/** Bounds one pass over the rows on screen; the next scroll starts a new one. */
+/** Bounds one pump; a new one starts when the rows on screen or the list change. */
 const LAZY_MAX_ROUNDS = 60;
 
 let started = false;
@@ -45,6 +46,8 @@ let lazyRuns = 0;
 let setAllGen = 0;
 let lazyTimer: ReturnType<typeof setTimeout> | null = null;
 let wanted: string[] = [];
+/** Range rounds per row, kept across pumps: a reply that changes the list starts a new pump. */
+let tries = new Map<string, number>();
 /** Rows not on this FC: left out of a completed name read, or no free index between their neighbours. */
 let absent = new Set<string>();
 /** Setting count from the PG list (the index estimate's scale); 0 = unknown. */
@@ -54,6 +57,10 @@ let rangeUnsupported = false;
 let suspended = true;
 let blockBase = 0;
 let blockTotal = 0;
+
+function dbg(change: (d: FcConfigDebug) => Partial<FcConfigDebug>): void {
+  if (import.meta.env.DEV) fcConfigDebug.update((d) => ({ ...d, ...change(d) }));
+}
 
 function clearLazyTimer(): void {
   if (lazyTimer) clearTimeout(lazyTimer);
@@ -67,9 +74,11 @@ function reset(): void {
   setAllGen++;
   clearLazyTimer();
   wanted = [];
+  tries = new Map();
   absent = new Set();
   fcTotal = null;
   rangeUnsupported = false;
+  if (import.meta.env.DEV) fcConfigDebug.set(emptyFcConfigDebug());
   fcParams.set(emptyParams());
   fcParamMeta.set(emptyMeta());
   fcParamEdits.set(new Map());
@@ -77,13 +86,18 @@ function reset(): void {
   fcWriteSession.set(emptySession());
 }
 
+/** A PX4 reads its metadata over the link, so a loading set counts as traffic. */
+function reading(): boolean {
+  return get(fcParams).load != null || lazyRuns > 0 || get(fcParamMeta).status === 'loading';
+}
+
 function busy(): boolean {
-  return get(fcParams).load != null || lazyRuns > 0 || get(fcWriteSession).setAll != null;
+  return reading() || get(fcWriteSession).setAll != null;
 }
 
 /** Ends every running read and Set All; what is loaded and edited stays. A write in flight cannot be recalled. */
 function stopTraffic(): void {
-  const running = get(fcParams).load != null || lazyRuns > 0;
+  const running = reading();
   loadGen++;
   lazyGen++;
   setAllGen++;
@@ -125,7 +139,7 @@ export function startFcConfig(): void {
     const prev = lock;
     lock = l;
     if (l === 'rc' && prev !== 'rc') stopTraffic();
-    else if (l === null && prev !== null) requestValues(wanted);
+    else if (l === null && prev !== null) kickPump();
   });
   void listen<ParamProgressEvent>('fc-params-progress', (e) => onProgress(e.payload)).catch(() => {});
 }
@@ -154,10 +168,8 @@ export function suspendFcParams(): void {
 
 export function resumeFcParams(): void {
   suspended = false;
-  requestValues(wanted);
+  kickPump();
 }
-
-// ── Metadata ──
 
 async function loadMeta(vid: string, g: number, refresh: boolean): Promise<void> {
   fcParamMeta.update((m) => ({ ...m, status: 'loading', error: null }));
@@ -169,7 +181,9 @@ async function loadMeta(vid: string, g: number, refresh: boolean): Promise<void>
     if (g !== gen) return;
     const code = errorCode(e);
     console.warn(`[fc-config] no parameter metadata: ${code}`);
-    fcParamMeta.update((m) => ({ ...m, status: m.set ? 'ok' : 'error', error: code }));
+    // A stopped download is fetched again by the next load.
+    if (code === 'cancelled') fcParamMeta.update((m) => ({ ...m, status: m.set ? 'ok' : 'idle' }));
+    else fcParamMeta.update((m) => ({ ...m, status: m.set ? 'ok' : 'error', error: code }));
   }
 }
 
@@ -181,8 +195,8 @@ function afterInavMeta(g: number): void {
   if (set?.entries.length) {
     const names = [...new Set(set.entries.map((m) => m.name))];
     fcParams.update((s) => ({ ...s, source: 'meta', names }));
-    requestValues(wanted);
-  } else if (st.started && !get(fcParamsLock)) {
+    kickPump();
+  } else if (st.started && !suspended && !get(fcParamsLock)) {
     void readBlocks(st.vehicleId, g);
   }
 }
@@ -194,8 +208,6 @@ export function retryMeta(refresh: boolean): void {
   const g = gen;
   void loadMeta(vid, g, refresh).then(() => afterInavMeta(g));
 }
-
-// ── Reads ──
 
 function applyFull(s: FcParamsState, res: ParamEntry[]): FcParamsState {
   const entries = new Map(res.map((e) => [e.name, e]));
@@ -270,7 +282,8 @@ async function readBlocks(vid: string, g: number): Promise<void> {
         return { ...s, entries, names, load };
       });
     }
-    fcParams.update((s) => ({ ...s, load: null, complete: true }));
+    // Not `complete`: a full read also probes past the PG list, where settings can sit that no block names.
+    fcParams.update((s) => ({ ...s, load: null }));
   } catch (e) {
     if (!stale()) failRead(errorCode(e));
   }
@@ -308,10 +321,22 @@ export function cancelLoad(): void {
 
 /** The rows on screen (INAV list from the metadata): their missing values are read after a short pause. */
 export function requestValues(names: string[], now = false): void {
+  // The same rows while a pump runs or waits: a restart would only cancel its read in flight.
+  if (!now && (lazyRuns > 0 || lazyTimer) && sameNames(names, wanted)) return;
   wanted = names;
   clearLazyTimer();
   if (now) void pumpLazy();
   else lazyTimer = setTimeout(() => { lazyTimer = null; void pumpLazy(); }, LAZY_DEBOUNCE_MS);
+}
+
+/** Reads the rows on screen again after a stop, whatever is running. */
+function kickPump(): void {
+  clearLazyTimer();
+  lazyTimer = setTimeout(() => { lazyTimer = null; void pumpLazy(); }, LAZY_DEBOUNCE_MS);
+}
+
+function sameNames(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((n, i) => n === b[i]);
 }
 
 async function pumpLazy(): Promise<void> {
@@ -321,6 +346,7 @@ async function pumpLazy(): Promise<void> {
   const g = gen;
   const vid = st.vehicleId;
   lazyRuns++;
+  dbg((d) => ({ pumps: d.pumps + 1 }));
   try {
     if (fcTotal == null) {
       try {
@@ -331,8 +357,9 @@ async function pumpLazy(): Promise<void> {
         if (g !== gen || errorCode(e) === 'cancelled') return;
         fcTotal = 0;
       }
+      const t = fcTotal;
+      dbg(() => ({ fcTotal: t }));
     }
-    const tries = new Map<string, number>();
     for (let round = 0; round < LAZY_MAX_ROUNDS && my === lazyGen && g === gen; round++) {
       dropAbsentByIndex();
       const s = get(fcParams);
@@ -342,6 +369,9 @@ async function pumpLazy(): Promise<void> {
         ? (missing.length ? { kind: 'names', names: missing.slice(0, LAZY_CHUNK) } : null)
         : nextStep(lazyView(s), missing, tries, LAZY_OPTIONS);
       if (!step) return;
+      dbg((d) => step.kind === 'range'
+        ? { rounds: d.rounds + 1, rangeReads: d.rangeReads + 1, rangeIndexes: d.rangeIndexes + step.count }
+        : { rounds: d.rounds + 1, nameReads: d.nameReads + 1, nameCount: d.nameCount + step.names.length });
       let res: ParamEntry[];
       try {
         // A newer range or name read supersedes this one; it then rejects with `cancelled`.
@@ -359,6 +389,7 @@ async function pumpLazy(): Promise<void> {
         }
         if (code !== 'cancelled' && g === gen) {
           console.warn(`[fc-config] value read failed: ${code}`);
+          dbg(() => ({ lastError: code }));
           fcParams.update((x) => ({ ...x, error: code }));
         }
         return;
@@ -374,6 +405,7 @@ async function pumpLazy(): Promise<void> {
         const got = new Set(res.map((e) => e.name));
         const gone = new Set(step.names.filter((n) => !got.has(n)));
         for (const n of gone) absent.add(n);
+        dbg((d) => ({ removedAbsent: d.removedAbsent + gone.size }));
         fcParams.update((x) => {
           const entries = new Map(x.entries);
           for (const e of res) entries.set(e.name, e);
@@ -401,11 +433,10 @@ function dropAbsentByIndex(): void {
   const gone = absentRows(lazyView(get(fcParams)));
   if (!gone.length) return;
   for (const n of gone) absent.add(n);
+  dbg((d) => ({ removedAbsent: d.removedAbsent + gone.length }));
   const drop = new Set(gone);
   fcParams.update((x) => ({ ...x, names: x.names.filter((n) => !drop.has(n)) }));
 }
-
-// ── Edits and writes ──
 
 function setRow(name: string, row: FcParamRowState | null): void {
   fcParamRows.update((m) => {
@@ -478,12 +509,10 @@ async function writeOne(name: string): Promise<WriteResult> {
   } catch (e) {
     if (g !== gen) return 'skipped';
     const code = errorCode(e);
-    // The FC kept its value: the row shows it. Other errors keep the edit so it can be corrected.
+    // The FC kept its value: the row shows it. Other errors keep the edit.
     if (code.startsWith('rejected')) {
       const v = parseRejected(code, entry.kind);
       if (v) setEntryValue(name, v);
-      dropEdit(name);
-    } else if (code === 'timeout') {
       dropEdit(name);
     }
     setRow(name, { sending: false, error: code });

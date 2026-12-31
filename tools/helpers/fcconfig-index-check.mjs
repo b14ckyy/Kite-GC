@@ -22,6 +22,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const ENTRY = join(ROOT, 'src/lib/helpers/fcconfig/indexPlan.ts');
 const OPTIONS = { chunk: 10, slack: 2, maxTries: 3 };
 const MAX_ROUNDS = 60;
+/** Per screen window over all pumps: past it the loader counts as looping. */
+const MAX_STEPS = 400;
 
 async function loadHelper() {
   const dir = mkdtempSync(join(tmpdir(), 'kite-fcconfig-check-'));
@@ -61,37 +63,47 @@ function makeFc(n, lacks, extra, opts = {}) {
   };
 }
 
-/** The controller's pass over one screen window (list positions a..b), against the simulated FC. */
-function pass(h, fc, state, a, b, total) {
+/** The controller's pumps over one screen window (list positions a..b), against the simulated FC. A step that
+ *  changes the list ends the pump and starts a new one (the list's effect does that); `tries` lives across pumps. */
+function pass(h, fc, state, a, b, total, tries) {
   const isMeta = (nm) => fc.meta.includes(nm);
-  const tries = new Map();
-  for (let round = 0; round < MAX_ROUNDS; round++) {
-    const gone = new Set(h.absentRows(h.viewOf(state, isMeta, total)));
-    if (gone.size) state.names = state.names.filter((nm) => !gone.has(nm));
-    const missing = state.names.slice(a, b).filter((nm) => !state.entries.has(nm));
-    const step = h.nextStep(h.viewOf(state, isMeta, total), missing, tries, OPTIONS);
-    if (!step) return round;
-    if (step.kind === 'range') {
-      tries.set(step.target, (tries.get(step.target) ?? 0) + 1);
-      Object.assign(state, h.applyRangeReply(state, fc.readRange(step.first, step.count), step.first, step.count, isMeta, total));
-    } else {
-      const res = fc.readNames(step.names);
-      const got = new Set(res.map((e) => e.name));
-      for (const e of res) state.entries.set(e.name, e);
-      state.names = state.names.filter((nm) => !step.names.includes(nm) || got.has(nm));
+  let steps = 0;
+  for (;;) {
+    let restart = false;
+    for (let round = 0; round < MAX_ROUNDS && !restart; round++) {
+      if (++steps > MAX_STEPS) throw new Error(`window ${a}..${b} not resolved in ${MAX_STEPS} steps`);
+      const before = state.names;
+      const gone = new Set(h.absentRows(h.viewOf(state, isMeta, total)));
+      if (gone.size) state.names = state.names.filter((nm) => !gone.has(nm));
+      const missing = state.names.slice(a, b).filter((nm) => !state.entries.has(nm));
+      const step = h.nextStep(h.viewOf(state, isMeta, total), missing, tries, OPTIONS);
+      if (!step) return steps;
+      if (step.kind === 'range') {
+        tries.set(step.target, (tries.get(step.target) ?? 0) + 1);
+        Object.assign(state, h.applyRangeReply(state, fc.readRange(step.first, step.count), step.first, step.count, isMeta, total));
+      } else {
+        const res = fc.readNames(step.names);
+        const got = new Set(res.map((e) => e.name));
+        for (const e of res) state.entries.set(e.name, e);
+        state.names = state.names.filter((nm) => !step.names.includes(nm) || got.has(nm));
+      }
+      restart = state.names !== before;
     }
   }
-  throw new Error(`window ${a}..${b} not resolved in ${MAX_ROUNDS} rounds`);
 }
 
 function check(cond, message) {
   if (!cond) throw new Error(message);
 }
 
-function runCase(h, label, fc, windows, { total = fc.table.length, maxNameReads = Infinity, untrusted = null } = {}) {
+function runCase(h, label, fc, windows, { total = fc.table.length, maxNameReads = Infinity, maxIndexReads = Infinity, untrusted = null } = {}) {
   const state = { names: fc.meta.slice(), entries: new Map() };
+  const tries = new Map();
   let rounds = 0;
-  for (const [a, b] of windows) rounds += pass(h, fc, state, a, b, total);
+  for (const [a, b] of windows) {
+    rounds += pass(h, fc, state, a, b, total, tries);
+    for (const name of state.names.slice(a, b)) check(state.entries.has(name), `${label}: ${name} on screen but neither loaded nor removed`);
+  }
   for (const [name, e] of state.entries) {
     check(fc.at.has(name), `${label}: ${name} loaded but not on the FC`);
     if (e.index != null) check(e.index === fc.at.get(name), `${label}: ${name} carries index ${e.index}, FC has ${fc.at.get(name)}`);
@@ -117,11 +129,18 @@ function runCase(h, label, fc, windows, { total = fc.table.length, maxNameReads 
     const e = state.entries.get(fc.table[untrusted]);
     check(e && e.index == null, `${label}: ${fc.table[untrusted]} should be loaded without an index`);
   }
+  check(fc.stats.indexReads <= maxIndexReads, `${label}: ${fc.stats.indexReads} index reads (at most ${maxIndexReads})`);
   check(fc.stats.nameReads <= maxNameReads, `${label}: ${fc.stats.nameReads} name reads (at most ${maxNameReads})`);
-  console.log(`ok  ${label}: ${rounds} rounds, ${fc.stats.indexReads} index reads, ${fc.stats.nameReads} name reads`);
+  console.log(`ok  ${label}: ${rounds} steps, ${fc.stats.indexReads} index reads, ${fc.stats.nameReads} name reads`);
 }
 
 const SCREENS = [[0, 30], [650, 680], [300, 330], [100, 130], [670, 700], [400, 430]];
+
+function trailing() {
+  const s = new Set();
+  for (let i = 690; i < 700; i++) s.add(i);
+  return s;
+}
 
 function lacking() {
   const s = new Set();
@@ -145,12 +164,14 @@ const cases = [
   ['setting unknown to the metadata', () => makeFc(700, lacking(), [['s110', 'x_fc_only']]), {}],
   ['untrusted index', () => makeFc(700, lacking(), [], { untrusted: 120 }), { untrusted: 120 }],
   ['no setting count', () => makeFc(700, lacking(), []), { total: 0 }],
+  ['trailing rows missing, on screen', () => makeFc(700, trailing(), []), { windows: [[690, 700]], maxIndexReads: 600, maxNameReads: 10 }],
+  ['trailing rows missing, no setting count', () => makeFc(700, trailing(), []), { windows: [[690, 700]], total: 0, maxIndexReads: 600, maxNameReads: 10 }],
 ];
 
 let failed = 0;
 for (const [label, make, opt] of cases) {
   try {
-    runCase(helper, label, make(), SCREENS, opt);
+    runCase(helper, label, make(), opt.windows ?? SCREENS, opt);
   } catch (e) {
     failed++;
     console.error(`FAIL ${e.message}`);

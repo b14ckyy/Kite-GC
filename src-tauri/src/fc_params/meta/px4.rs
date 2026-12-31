@@ -263,12 +263,28 @@ pub fn unxz(data: &[u8]) -> Result<Vec<u8>, String> {
     if !data.starts_with(&XZ_MAGIC) {
         return Ok(data.to_vec());
     }
-    let mut out = Vec::new();
+    let mut out = Capped(Vec::new());
     lzma_rs::xz_decompress(&mut std::io::BufReader::new(data), &mut out).map_err(|e| {
         log::warn!("FC params meta: xz data does not decompress: {:?}", e);
         ERR_PARSE.to_string()
     })?;
-    Ok(out)
+    Ok(out.0)
+}
+
+/// The decompressed size bound of `unxz`, as for a file over MAVFTP.
+struct Capped(Vec<u8>);
+
+impl std::io::Write for Capped {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.0.len() + buf.len() > crate::mavlink_proto::ftp::FILE_MAX {
+            return Err(std::io::Error::other("decompressed data larger than the file bound"));
+        }
+        self.0.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// The parameter file's URI, then its fallback.

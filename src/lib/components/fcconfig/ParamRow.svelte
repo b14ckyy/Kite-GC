@@ -66,9 +66,13 @@
       const v = entry ? valueLabel(entry.value, spec) : '';
       return $t('fcConfig.params.errorDetail.rejected', { values: { value: v } });
     }
-    return errorKind === 'other'
-      ? $t('fcConfig.params.errorDetail.other', { values: { reason: error } })
-      : $t(`fcConfig.params.errorDetail.${errorKind}`);
+    if (errorKind === 'other') return $t('fcConfig.params.errorDetail.other', { values: { reason: error } });
+    // ArduPilot carries integers as f32: above 2^24 not every value exists there.
+    const n = edit?.type === 'int' ? edit.value : null;
+    if (errorKind === 'invalid_value' && !enforceRange && n != null && Math.abs(n) > 16777216 && Math.fround(n) !== n) {
+      return $t('fcConfig.params.errorDetail.notExact');
+    }
+    return $t(`fcConfig.params.errorDetail.${errorKind}`);
   });
 
   const units = $derived(meta?.units ?? '');
@@ -220,14 +224,14 @@
     border-radius: 3px;
     background: rgba(255, 255, 255, 0.05);
   }
+  /* Opacity only: the compositor runs it, however many rows wait. */
   .pr-placeholder.waiting {
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
-    background-size: 200% 100%;
-    animation: pr-shimmer 1.6s linear infinite;
+    background: rgba(255, 255, 255, 0.1);
+    animation: pr-pulse 1.4s ease-in-out infinite alternate;
   }
-  @keyframes pr-shimmer {
-    from { background-position: 100% 0; }
-    to { background-position: -100% 0; }
+  @keyframes pr-pulse {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
   }
 
   .pr-action {

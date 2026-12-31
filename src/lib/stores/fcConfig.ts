@@ -11,7 +11,7 @@ import { rcEngaged } from './rcEngage';
 import { systemOf, type FcSystem } from '$lib/helpers/fcconfig/system';
 import type { ParamEntry, ParamMeta, ParamMetaSet, ParamValue } from '$lib/types/fcParams';
 
-export const fcConfigSystem = derived([connection, activeVehicle], ([c, v]) => systemOf(c, v?.fcVariant ?? null));
+export const fcConfigSystem = derived([connection, activeVehicle], ([c, v]) => systemOf(c, v));
 
 /** Why the panel sends nothing to the FC right now: the connect sequence still reads its configuration, or
  *  Kite streams RC to the vehicle. null = free. */

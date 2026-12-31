@@ -152,8 +152,6 @@ pub fn parse_pg_list(p: &[u8]) -> Vec<PgRange> {
         .collect()
 }
 
-// ── Requests ──
-
 enum Reply {
     Ok(Vec<u8>),
     /// The FC answered with an MSP error frame.
@@ -236,7 +234,7 @@ pub fn blocks(msp: &MspRequester) -> Result<Vec<ParamBlock>, String> {
     let groups = pg_list(msp, None)?.ok_or_else(|| ERR_UNSUPPORTED.to_string())?;
     Ok(groups
         .into_iter()
-        .map(|(pg, a, b)| ParamBlock { id: pg.to_string(), label: pg.to_string(), count: (b - a + 1) as u32 })
+        .map(|(pg, a, b)| ParamBlock { id: pg.to_string(), label: pg.to_string(), count: b as u32 - a as u32 + 1 })
         .collect())
 }
 
@@ -264,6 +262,7 @@ pub fn read(msp: &MspRequester, block: Option<&str>, run: &Run, progress: &mut P
     let mut seen = std::collections::HashSet::new();
     let mut failed = 0u32;
     let mut failed_in_row = 0u32;
+    let mut lost: Vec<u16> = Vec::new();
     for &i in &indices {
         if run.cancelled() {
             return Err(ERR_CANCELLED.into());
@@ -283,6 +282,7 @@ pub fn read(msp: &MspRequester, block: Option<&str>, run: &Run, progress: &mut P
             Err(e) => {
                 failed += 1;
                 failed_in_row += 1;
+                lost.push(i);
                 if failed_in_row >= 3 {
                     log::warn!("FC params: INAV read stopped after three lost settings in a row ({} of {})", out.len(), total);
                     return Err(e);
@@ -292,7 +292,7 @@ pub fn read(msp: &MspRequester, block: Option<&str>, run: &Run, progress: &mut P
         progress.update(out.len() as u32 + failed, total);
     }
     if probe {
-        let mut i = indices.last().map_or(0, |l| l + 1);
+        let mut i = indices.last().map_or(Some(0), |l| l.checked_add(1)).unwrap_or(MAX_INDEX);
         let mut beyond = 0u32;
         while i < MAX_INDEX {
             if run.cancelled() {
@@ -314,6 +314,25 @@ pub fn read(msp: &MspRequester, block: Option<&str>, run: &Run, progress: &mut P
         }
         if beyond > 0 {
             log::info!("FC params: {} settings beyond the PG list", beyond);
+        }
+    }
+    // One more try for the lost ones: a noisy radio drops single replies.
+    if !lost.is_empty() {
+        log::info!("FC params: reading {} lost setting(s) again", lost.len());
+        for &i in &lost {
+            if run.cancelled() {
+                return Err(ERR_CANCELLED.into());
+            }
+            pacer.wait();
+            match info_retry(msp, &index_ref(i)) {
+                Ok(Some(s)) => {
+                    failed -= 1;
+                    push_unique(&mut out, &mut seen, s);
+                }
+                Ok(None) => failed -= 1,
+                Err(e) if e == ERR_NOT_CONNECTED_CODE => return Err(e),
+                Err(_) => {}
+            }
         }
     }
     if failed > 0 {
@@ -372,7 +391,8 @@ pub fn read_range(msp: &MspRequester, first: u32, count: u32, run: &Run) -> Resu
     Ok(out)
 }
 
-/// Settings the FC does not know are left out.
+/// Settings the FC refuses (unknown names) are left out. A request that stays unanswered (or a malformed reply) fails
+/// the whole call: a caller treats a left-out name as not on the FC.
 pub fn read_names(msp: &MspRequester, names: &[String], run: &Run) -> Result<Vec<ParamEntry>, String> {
     let mut pacer = Pacer::new(msp);
     let mut out = Vec::with_capacity(names.len());
@@ -385,7 +405,10 @@ pub fn read_names(msp: &MspRequester, names: &[String], run: &Run) -> Result<Vec
             Ok(Some(s)) => out.push(s.into_entry()),
             Ok(None) => log::debug!("FC params: {} unknown to the FC", name),
             Err(e) if e == ERR_NOT_CONNECTED_CODE => return Err(e),
-            Err(_) => log::debug!("FC params: {} not answered", name),
+            Err(e) => {
+                log::warn!("FC params: {} not read: {}", name, e);
+                return Err(e);
+            }
         }
     }
     Ok(out)

@@ -90,8 +90,6 @@ export function sensorTypes(i: ConfigInputs): Partial<Record<StatusSensorKey, st
   return out;
 }
 
-// ── Ports ──
-
 /** INAV `serialPortFunction_e` bit → locale key. */
 const INAV_FUNCTIONS: Record<number, string> = {
   0: 'msp', 1: 'gps', 3: 'hott', 4: 'ltm', 5: 'smartport', 6: 'rxSerial', 7: 'blackbox', 8: 'mavlink', 9: 'ibus',
@@ -164,8 +162,6 @@ export function portsView(i: ConfigInputs, t: Translate): StatusPort[] | null {
   if (i.system === 'inav') return i.inav ? inavPorts(i.inav, t) : null;
   return i.system === 'ardupilot' ? arduPorts(i, t) : px4Ports(i);
 }
-
-// ── Flight modes ──
 
 /** ArduPilot RC_Channel::read_6pos_switch band edges (µs). */
 const ARDU_SWITCH_EDGES = [1231, 1361, 1491, 1621, 1750];

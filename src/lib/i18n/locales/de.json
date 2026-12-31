@@ -3069,6 +3069,7 @@
         "rejected": "Der FC hat den Wert abgelehnt und behält {value}.",
         "timeout": "Der FC hat den Wert nicht bestätigt. Der angezeigte Wert ist eventuell nicht aktuell.",
         "invalid_value": "Der Wert passt nicht zu diesem Parameter.",
+        "notExact": "Dieser Wert lässt sich über MAVLink nicht exakt senden.",
         "unsupported": "Über diese Verbindung lässt sich der Parameter nicht schreiben.",
         "not_connected": "Das Fahrzeug ist nicht verbunden.",
         "refused_armed": "Der FC verweigert das, solange er scharf ist.",

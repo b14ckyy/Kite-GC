@@ -210,8 +210,6 @@ impl<'a> Progress<'a> {
     }
 }
 
-// ── Target resolution ──
-
 pub enum MavSystem {
     ArduPilot,
     Px4,
@@ -272,8 +270,6 @@ pub fn resolve(state: &AppState, vehicle_id: Option<&str>) -> Result<Target, Str
         _ => Err(ERR_UNSUPPORTED.into()),
     }
 }
-
-// ── Dispatch ──
 
 pub fn blocks(target: &Target, run: &Run) -> Result<Vec<ParamBlock>, String> {
     match target {

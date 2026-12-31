@@ -1214,10 +1214,8 @@ fn build_slots(config: &TelemetryConfig) -> Vec<TelemetrySlot> {
     slots
 }
 
-/// Handle one telemetry reply (pipelined): decode → emit the protocol-agnostic event → feed the flight
-/// recorder, plus the Status side-effects (flight-mode classification + MSP-RC-override state) and the
-/// pre-9.1 RSSI-only link fallback. Called from the scheduler's drain once an in-flight telemetry
-/// request's reply arrives; `override_active` is updated from Status frames for the RC gate.
+/// One pipelined telemetry reply: its event (+ telemetry-system for MSPV2_INAV_STATUS), the recorder, and the Status
+/// side effects (flight mode, override_active for the RC gate, the pre-9.1 RSSI-only link fallback).
 #[allow(clippy::too_many_arguments)] // dispatch helper; args carry the reply's full decode context
 fn dispatch_telemetry(
     code: u16,

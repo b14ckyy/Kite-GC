@@ -79,6 +79,7 @@ const BOXES: Record<number, InavBox> = {
   66: { name: 'GIMBAL LEVEL ROLL', category: 'other' },
   67: { name: 'GIMBAL CENTER', category: 'other' },
   68: { name: 'GIMBAL HEADTRACKER', category: 'other' },
+  69: { name: 'AUTO SPEED', category: 'other' },
 };
 
 /** Permanent ID of the MANUAL box (the manual-control fallback). */

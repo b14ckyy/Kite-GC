@@ -34,7 +34,7 @@ export function startFcStatus(system: FcSystem, feed: StatusFeed, cls: VehicleCl
   const g = ++gen;
   fcStatusLive.set(emptyStatus());
   current = { g, system, feed, cls, staticGen: 0 };
-  const stops: (() => void)[] = [listenTo(g, 'telemetry-system', onSystem), listenTo(g, 'telemetry-rc-channels', onRc)];
+  const stops: (() => void)[] = [listenTo(g, 'telemetry-system', onSystem), listenTo(g, 'telemetry-rc-channels', onRc), cancelOnRc()];
   if (feed === 'poll') stops.push(pollInav(g));
   void loadStatic(g);
   return () => {
@@ -46,9 +46,17 @@ export function startFcStatus(system: FcSystem, feed: StatusFeed, cls: VehicleCl
   };
 }
 
-/** The tab's refresh button: the configuration once more. */
 export function refreshFcStatus(): void {
   if (current) void loadStatic(current.g);
+}
+
+/** RC control engaging ends a running parameter read of the tab; `fc_params_cancel` costs nothing when none runs. */
+function cancelOnRc(): () => void {
+  let prev = get(fcParamsLock);
+  return fcParamsLock.subscribe((l) => {
+    if (l === 'rc' && prev !== 'rc') void invoke('fc_params_cancel').catch(() => {});
+    prev = l;
+  });
 }
 
 function onSystem(p: InavSystemEvent | MavSystemHealth): void {
@@ -195,10 +203,9 @@ async function loadStatic(g: number): Promise<void> {
     } catch (e) {
       if (stale()) return;
       const code = errorCode(e);
-      if (code !== 'cancelled') {
-        failed = true;
-        console.warn(`[fc-status] parameter read failed: ${code}`);
-      }
+      // Cancelled by RC control or another read: the names are still unknown, the refresh reads them.
+      failed = true;
+      if (code !== 'cancelled') console.warn(`[fc-status] parameter read failed: ${code}`);
     }
   }
   if (stale()) return;

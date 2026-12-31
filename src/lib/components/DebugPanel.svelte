@@ -25,6 +25,7 @@
   import { isLinux } from "$lib/platform";
   import NumberStepper from "$lib/components/NumberStepper.svelte";
   import DebugTrainerTab from "$lib/components/DebugTrainerTab.svelte";
+  import DebugFcConfigTab from "$lib/components/DebugFcConfigTab.svelte";
   import { mjpegStats, uiJankMs, startJankProbe, stopJankProbe } from "$lib/controllers/mjpegSink";
   import { activeVehicleId } from "$lib/stores/vehicles";
   import { activeFcModes } from "$lib/stores/fcModes";
@@ -43,7 +44,7 @@
 
   let { onclose }: { onclose: () => void } = $props();
 
-  type Tab = 'msp' | 'mavlink' | 'modes' | 'tunnel' | 'alerts' | 'telemetry' | 'rc' | 'trainer' | 'performance' | 'video' | 'fleet' | 'customMaps' | 'airspace' | 'turns';
+  type Tab = 'msp' | 'mavlink' | 'modes' | 'tunnel' | 'alerts' | 'telemetry' | 'rc' | 'trainer' | 'performance' | 'video' | 'fleet' | 'customMaps' | 'airspace' | 'turns' | 'fcConfig';
   let tab = $state<Tab>('msp');
 
   const TURN_MODELS: Record<TurnSettings['system'], string> = {
@@ -687,6 +688,7 @@
     <button class="tab" class:active={tab === 'customMaps'} onclick={() => tab = 'customMaps'}>{$t('debug.tabCustomMaps')}</button>
     {#if import.meta.env.DEV}<button class="tab" class:active={tab === 'airspace'} onclick={() => tab = 'airspace'}>Airspace</button>{/if}
     {#if import.meta.env.DEV}<button class="tab" class:active={tab === 'turns'} onclick={() => tab = 'turns'}>Turn preview</button>{/if}
+    {#if import.meta.env.DEV}<button class="tab" class:active={tab === 'fcConfig'} onclick={() => tab = 'fcConfig'}>FC Config</button>{/if}
   </div>
 
   <div class="inject-row" class:on={inj.active}>
@@ -1183,6 +1185,8 @@
     </div>
   {:else if tab === 'trainer'}
     <DebugTrainerTab />
+  {:else if tab === 'fcConfig'}
+    <DebugFcConfigTab />
   {:else if tab === 'alerts'}
     <div class="debug-stats alerts-stats">
       {#if !alerts.uavValid}

@@ -1742,8 +1742,7 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                 rc_receiver: s3(Sns::MAV_SYS_STATUS_SENSOR_RC_RECEIVER),
             };
             let _ = app_handle.emit("telemetry-sensor-status", &sensor_data);
-            // Raw for the FC Config Status tab: what the counters mean differs per autopilot. MSP emits none
-            // of it (the INAV tab polls its own).
+            // Raw for the FC Config Status tab: what the counters mean differs per autopilot.
             let _ = app_handle.emit("telemetry-system", serde_json::json!({
                 "load": sys.load,
                 "errors_comm": sys.errors_comm,
@@ -1940,8 +1939,10 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
         MavMessage::PARAM_VALUE(pv) => {
             let end = pv.param_id.iter().position(|&c| c == 0).unwrap_or(pv.param_id.len());
             let name: String = pv.param_id[..end].iter().map(|&c| c as char).collect();
+            // PX4 byte-casts integers into the float field; ArduPilot sends the number.
+            let number = super::params_rt::decode_param(pv.param_value, pv.param_type);
             if name == "AHRS_EKF_TYPE" {
-                let ekf_type = pv.param_value as i32;
+                let ekf_type = number as i32;
                 eprintln!("[MAVLINK-PARAM] AHRS_EKF_TYPE = {}", ekf_type);
                 let _ = app_handle.emit("telemetry-ekf-type", serde_json::json!({
                     "ekf_type": ekf_type,
@@ -1950,8 +1951,8 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                 // Q_ENABLE = 1 → QuadPlane (the mission planner upgrades the vehicle class to quadplane;
                 // a plain plane reports FIXED_WING and Q_ENABLE = 0 / no param). See params.rs.
                 *quadplane_seen = true; // got the answer → the loop stops re-probing
-                let quadplane = pv.param_value as i32 >= 1;
-                eprintln!("[MAVLINK-PARAM] Q_ENABLE = {} (quadplane={})", pv.param_value, quadplane);
+                let quadplane = number as i32 >= 1;
+                eprintln!("[MAVLINK-PARAM] Q_ENABLE = {} (quadplane={})", number, quadplane);
                 // A QuadPlane reports MAV_TYPE_FIXED_WING: the recorder stores it as VTOL.
                 if quadplane {
                     if let Some(ref rec) = recorder {
@@ -1976,7 +1977,7 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                 // Logging backend (requested in connect_mavlink): ArduPilot bitmask 0 = none, PX4 mode
                 // -1 = disabled. Lands in the stored FcInfo (the UAV Info panel's "Save to vehicle
                 // library" reads `blackbox`) and reaches the frontend via telemetry-vehicle.
-                let value = pv.param_value as i32;
+                let value = number as i32;
                 let blackbox = if name == "SDLOG_MODE" { value >= 0 } else { value != 0 };
                 eprintln!("[MAVLINK-PARAM] {} = {} (blackbox={})", name, value, blackbox);
                 // Only the link's primary vehicle owns the link's FcInfo (multi-vehicle).

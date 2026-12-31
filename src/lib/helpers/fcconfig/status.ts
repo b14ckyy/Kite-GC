@@ -54,6 +54,8 @@ export interface StatusInputs {
   system: FcSystem;
   live: FcStatusLive;
   inav: InavLive | null;
+  /** The I2C error count when the page opened: a count at boot is normal, only a rising one is marked. */
+  i2cBaseline?: number | null;
   telem: TelemetryData | null;
   prearm: string | null;
   fcInfo: FcInfo | null;
@@ -88,8 +90,6 @@ export function platformLabel(type: number, t: Translate): string {
   const key = PLATFORM_KEYS[type];
   return key ? t(key) : t('platform.unknown', { values: { type } });
 }
-
-// ── INAV feeds ──
 
 /** Direct MSP: the scheduler's telemetry already polls all of it. */
 export function inavLiveDirect(telem: TelemetryData, sys: InavSystemEvent | null): InavLive | null {
@@ -226,8 +226,6 @@ function configInputs(i: StatusInputs, activeBoxes: number[] | null): ConfigInpu
   return { system: i.system, cls: i.cls, inav: i.live.inavConfig, activeBoxes, params: i.live.params, meta: i.meta, rc: i.live.rc };
 }
 
-// ── INAV ──
-
 /** Every set ARMING_DISABLED_* bit; one Kite has no name for still shows, by number. */
 function inavBlockers(flags: number, t: Translate): string[] {
   const out = inavDisableReasonKeys(flags).map((k) => t(`arming.reasons.${k}`));
@@ -278,15 +276,13 @@ function inavView(i: StatusInputs, spec: FcStatusSpec, t: Translate): FcStatusVi
   const system = rows(spec.system, {
     cpuLoad: { value: `${s.cpuLoad} %` },
     cycleTime: { value: s.cycleTimeUs === null ? null : `${s.cycleTimeUs} µs` },
-    i2cErrors: s.i2cErrors === null ? { value: null } : count(s.i2cErrors),
+    i2cErrors: s.i2cErrors === null ? { value: null } : { value: String(s.i2cErrors), tone: i.i2cBaseline != null && s.i2cErrors > i.i2cBaseline ? 'warn' : undefined },
   }, SYSTEM_LABELS, t);
   const gpsPresent = s.gps !== null && (s.sensors?.gps ?? 1) !== 0;
   const gps = gpsPresent && s.gps ? gpsRows(fixLabel(s.gps.fix_type, null, t), s.gps.fix_type, s.gps.num_sat, s.gps.hdop, t) : null;
   const battery = s.battery ? batteryRows(s.battery.voltage, s.battery.current, t) : null;
   return { arming, sensors, system, battery, storage, gps, ports, modes };
 }
-
-// ── ArduPilot / PX4 ──
 
 function mavLogging(m: MavSystemHealth | null, fcInfo: FcInfo | null, t: Translate): Cell {
   if (m?.logging === 1) return { value: t('fcConfig.status.storage.on'), tone: 'ok' };

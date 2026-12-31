@@ -27,6 +27,9 @@ pub const ERR_EOF: u8 = 6;
 
 /// Data bytes per frame: the 251-byte payload minus the 12-byte header.
 pub const DATA_MAX: usize = 239;
+/// The size an open reply claims is the FC's word: larger files are refused, the buffer is never sized by it alone.
+pub const FILE_MAX: usize = 16 << 20;
+const PREALLOC_MAX: usize = 1 << 20;
 /// ArduPilot ends a burst after this many packets.
 const BURST_PACKETS: u32 = 2000;
 /// A burst counts as stopped after this many reply timeouts without a packet: ArduPilot spaces burst packets to a
@@ -277,13 +280,19 @@ impl<'a> FtpClient<'a> {
         hooks: &Hooks,
         progress: &mut impl FnMut(&[u8], u32),
     ) -> Result<Vec<u8>, FtpError> {
-        let mut out: Vec<u8> = Vec::with_capacity(size as usize);
+        if size as usize > FILE_MAX {
+            return Err(FtpError::Protocol(format!("file of {size} bytes is larger than {FILE_MAX}")));
+        }
+        let mut out: Vec<u8> = Vec::with_capacity((size as usize).min(PREALLOC_MAX));
         let mut chunks: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
         let mut eof = false;
         let mut bursts = 0u32;
         loop {
             let before = out.len();
             take_contiguous(&mut chunks, &mut out);
+            if out.len() > FILE_MAX {
+                return Err(FtpError::Protocol(format!("file grows past {FILE_MAX} bytes")));
+            }
             if out.len() > before {
                 progress(&out, size);
             }

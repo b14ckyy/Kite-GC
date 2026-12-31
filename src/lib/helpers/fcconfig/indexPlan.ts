@@ -117,8 +117,9 @@ export function insertPos(v: IndexView, index: number): number {
   return pos + 1;
 }
 
-/** Fills the rows of a range reply by name. An index outside the requested window is not trusted (the LTO index
- *  trap); a name the list lacks is inserted at its index, or dropped without a trusted one. */
+/** Fills the unloaded rows of a range reply by name; a loaded row keeps its entry (it may hold a newer value). An
+ *  index outside the requested window is not trusted (the LTO index trap); a name the list lacks is inserted at its
+ *  index, or dropped without a trusted one. `names` stays the same array when nothing was inserted. */
 export function applyRangeReply<E extends Indexed>(
   l: LazyList<E>,
   reply: E[],
@@ -128,14 +129,16 @@ export function applyRangeReply<E extends Indexed>(
   total: number,
 ): LazyList<E> {
   const entries = new Map(l.entries);
-  const names = l.names.slice();
+  let names = l.names;
   const inList = new Set(names);
   for (const raw of reply) {
+    if (entries.has(raw.name)) continue;
     const ok = raw.index != null && raw.index >= first && raw.index < first + count;
     const e = ok ? raw : { ...raw, index: null };
     if (inList.has(e.name)) {
       entries.set(e.name, e);
     } else if (e.index != null) {
+      if (names === l.names) names = names.slice();
       entries.set(e.name, e);
       names.splice(insertPos(viewOf({ names, entries }, isMeta, total), e.index), 0, e.name);
       inList.add(e.name);
