@@ -2471,9 +2471,19 @@ and <code>.kmission</code> files, and converts each AGL point to an absolute (AM
 the mission is uploaded or saved as a <code>.mission</code> / <code>.waypoints</code> file. A library mission downloaded again is
 recognised and shown with its AGL altitudes (see <a href="#sending-it-to-the-aircraft">Sending it to the aircraft</a>).</p>
 <p><strong>TRN</strong> (ArduPilot only) is the MAVLink terrain frame, sent as it is: the flight controller flies it from
-its own terrain data on its SD card, which Kite does not provide. Without that data it refuses to arm in its
-default setup, and a plane flies such a waypoint as a height above home. PX4 does not take the terrain frame and refuses the
-upload. While a mission holds a TRN waypoint, the panel shows a warning; nothing is blocked.</p>
+terrain data on its SD card. Without that data it refuses to arm in its default setup, and a plane flies such a
+waypoint as a height above home. PX4 does not take the terrain frame and refuses the upload. While a mission holds
+a TRN waypoint, the panel shows a note until a pre-sync ran or the aircraft is armed; nothing is blocked.</p>
+<p><strong>Kite supplies the terrain data.</strong> Whenever the flight controller asks for a piece it is missing, Kite sends it,
+before and during the flight. After the upload of a mission with a TRN leg (disarmed) Kite asks how to go on:</p>
+<ul>
+<li><strong>Pre-sync</strong> loads the terrain along those legs onto the SD card right away. A bar in the Mission panel shows
+  the progress; uploads and downloads wait until it is through or cancelled, editing stays open. Afterwards the flight needs no link for it.</li>
+<li><strong>Stream</strong> leaves it to the flight: the flight controller fetches what is missing on the way, as long as the
+  link holds.</li>
+</ul>
+<p>The question is skipped when the terrain legs have not changed since the last pre-sync of that flight controller.
+A flight controller without an SD card, or with <code>TERRAIN_ENABLE</code> off, cannot take terrain data; Kite says so.</p>
 <p>A leg that <strong>ends at a TRN waypoint</strong> is flown along the ground, not as a straight line, and Kite draws the
 estimated path: on the map with a short white mark every 150 m, in 3D with a thin line down to the
 ground at each mark, and in the <a href="../terrain-analysis/">terrain profile</a> with the clearance taken from it.
