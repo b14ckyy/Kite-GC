@@ -115,9 +115,10 @@ The panel sends nothing of its own to the flight controller:
 A banner names the reason, and the buttons that read or write are greyed out. This covers the
 Status tab's reads too.
 
-Leaving the Parameters tab, for the Status tab or another tool, stops a running read and **Set All**;
-a value already on its way still arrives. Parking the panel (clicking its rail icon again) stops
-nothing. What is loaded and changed stays until the vehicle disconnects.
+Leaving the Parameters tab stops a running read. A running **Set All** goes on while you switch
+between the tabs of the panel; it stops when you close the panel or open another tool, and a line
+then says how many changes were not sent. Those stay in their rows. Parking the panel (clicking its
+rail icon again) stops nothing. What is loaded and changed stays until the vehicle disconnects.
 
 ## Descriptions
 
