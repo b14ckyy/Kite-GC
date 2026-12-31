@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // FC Config parameter traffic of the active vehicle (stores/fcConfig.ts). Nothing is read before the user starts a load or
-// while `fcParamsLock` is set; leaving the Parameters tab stops reads and Set All. Dev-Docs active/FC_CONFIG.md.
+// while `fcParamsLock` is set; leaving the Parameters tab stops reads, closing the panel also Set All. Dev-Docs active/FC_CONFIG.md.
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -96,16 +96,26 @@ function busy(): boolean {
   return reading() || get(fcWriteSession).setAll != null;
 }
 
-/** Ends every running read and Set All; what is loaded and edited stays. A write in flight cannot be recalled. */
-function stopTraffic(): void {
+/** Ends every running read; what is loaded stays. `fc_params_cancel` ends reads only (writes run uncancellable in
+ *  the backend), so it never disturbs a Set All. */
+function stopReads(): void {
   const running = reading();
   loadGen++;
   lazyGen++;
-  setAllGen++;
   clearLazyTimer();
   if (running) void invoke('fc_params_cancel').catch(() => {});
   fcParams.update((s) => (s.load ? { ...s, load: null } : s));
+}
+
+/** Ends a running Set All after its write in flight; the unsent edits stay and the summary counts them. */
+function stopSetAll(): void {
+  setAllGen++;
   fcWriteSession.update((s) => (s.setAll ? { ...s, setAll: null } : s));
+}
+
+function stopTraffic(): void {
+  stopReads();
+  stopSetAll();
 }
 
 function onProgress(p: ParamProgressEvent): void {
@@ -139,8 +149,9 @@ export function startFcConfig(): void {
   fcParamsLock.subscribe((l) => {
     const prev = lock;
     lock = l;
-    if (l === 'rc' && prev !== 'rc') stopTraffic();
-    else if (l === null && prev !== null) kickPump();
+    // RC control or a new connect sequence stops everything; a Set All is not resumed.
+    if (l !== null && l !== prev) stopTraffic();
+    else if (l === null && prev !== null) resumeReads();
   });
   void listen<ParamProgressEvent>('fc-params-progress', (e) => onProgress(e.payload)).catch(() => {});
 }
@@ -161,15 +172,26 @@ export function initFcParams(): void {
   }
 }
 
-/** The Parameters tab left the screen (other tab, panel closed or parked). */
+/** The Parameters tab left the screen for another FC Config tab: reads stop, a Set All runs on. */
 export function suspendFcParams(): void {
   suspended = true;
-  if (busy()) stopTraffic();
+  if (reading()) stopReads();
+}
+
+/** The panel closes (another nav tool): reads and a running Set All stop. */
+export function leaveFcConfig(): void {
+  suspendFcParams();
+  if (get(fcWriteSession).setAll) stopSetAll();
 }
 
 export function resumeFcParams(): void {
   suspended = false;
-  // A metadata download stopped by leaving the tab starts again.
+  resumeReads();
+}
+
+/** Row loading and a metadata download stopped by leaving the tab start again; not while a Set All holds the link. */
+function resumeReads(): void {
+  if (suspended || get(fcWriteSession).setAll) return;
   const st = get(fcParams);
   if (st.started && st.vehicleId && get(fcParamMeta).status === 'idle' && !get(fcParamsLock)) void loadMeta(st.vehicleId, gen, false);
   kickPump();
@@ -200,7 +222,7 @@ function afterInavMeta(g: number): void {
     const names = [...new Set(set.entries.map((m) => m.name))];
     fcParams.update((s) => ({ ...s, source: 'meta', names }));
     kickPump();
-  } else if (st.started && !suspended && !get(fcParamsLock)) {
+  } else if (st.started && !suspended && !get(fcParamsLock) && !get(fcWriteSession).setAll) {
     void readBlocks(st.vehicleId, g);
   }
 }
@@ -321,7 +343,7 @@ export function reload(): void {
 
 /** Stops the read; the rows on screen (INAV list from the metadata) load on by themselves. */
 export function cancelLoad(): void {
-  stopTraffic();
+  stopReads();
   kickPump();
 }
 
@@ -359,6 +381,8 @@ function sameNames(a: string[], b: string[]): boolean {
 async function pumpLazy(): Promise<void> {
   const st = get(fcParams);
   if (suspended || st.source !== 'meta' || !st.started || st.load || !st.vehicleId || get(fcParamsLock)) return;
+  // A Set All holds the link; its end resumes the rows.
+  if (get(fcWriteSession).setAll) return;
   const my = ++lazyGen;
   const g = gen;
   const vid = st.vehicleId;
@@ -564,6 +588,8 @@ export async function sendAll(): Promise<void> {
   const g = gen;
   let ok = 0;
   let failed = 0;
+  // Row loading would compete for the link: it pauses until the run ends.
+  if (reading()) stopReads();
   fcWriteSession.update((s) => ({ ...s, setAll: { done: 0, total: order.length }, summary: null, saveResult: null }));
   for (let i = 0; i < order.length; i++) {
     if (my !== setAllGen || g !== gen) break;
@@ -578,6 +604,7 @@ export async function sendAll(): Promise<void> {
   // A run stopped by leaving the tab or by RC control leaves the rest unsent.
   const left = order.length - ok - failed;
   fcWriteSession.update((s) => ({ ...s, setAll: null, summary: { ok, failed, left } }));
+  resumeReads();
 }
 
 /** INAV: EEPROM write. The backend refuses it while armed (`refused_armed`). */

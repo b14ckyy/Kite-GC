@@ -4,8 +4,8 @@
 -->
 
 <script lang="ts">
-  // FC Config: fullscreen panel with category tabs on the left, the active vehicle only. Parameter traffic
-  // stops when the Parameters tab is left (Dev-Docs active/FC_CONFIG.md).
+  // FC Config: fullscreen panel with category tabs on the left, the active vehicle only. Reads stop when the
+  // Parameters tab is left, a Set All only when the panel closes (Dev-Docs active/FC_CONFIG.md).
   import { onDestroy, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import PanelShell from '$lib/components/panel/PanelShell.svelte';
@@ -20,7 +20,7 @@
   import { activeVehicle } from '$lib/stores/vehicles';
   import { connection } from '$lib/stores/connection';
   import { helperFor } from '$lib/helpers/fcconfig/system';
-  import { resumeFcParams, startFcConfig, suspendFcParams } from '$lib/controllers/fcConfig';
+  import { leaveFcConfig, resumeFcParams, startFcConfig, suspendFcParams } from '$lib/controllers/fcConfig';
 
   startFcConfig();
 
@@ -49,12 +49,12 @@
   const systemLabel = $derived($fcConfigSystem ? $t(helperFor($fcConfigSystem).labelKey) : '');
   const version = $derived($activeVehicle?.fcVersion ?? $connection.fcInfo?.fc_version ?? '');
 
-  // A slid-out panel stays mounted and keeps its transfers; only another tab or unmounting stops them.
+  // A slid-out panel stays mounted and keeps its transfers; another tab stops reads, unmounting also a Set All.
   $effect(() => {
     const onScreen = tab === 'parameters';
     untrack(() => (onScreen ? resumeFcParams() : suspendFcParams()));
   });
-  onDestroy(suspendFcParams);
+  onDestroy(leaveFcConfig);
 </script>
 
 {#snippet headerActions()}
