@@ -128,14 +128,15 @@ async fn fetch(t: &Arc<MavTarget>, run: &Arc<Run>, uri: &str) -> Result<Option<V
     Ok(None)
 }
 
-/// `mftp://[;comp=N]path` → `path`. The component part is dropped: Kite's MAVFTP client talks to the autopilot.
+/// `mftp://[;comp=N]path` → `/path`. The component part is dropped: Kite's MAVFTP client talks to the autopilot.
+/// Always rooted: PX4 1.15 joins the path to its root directory without a separator, and QGroundControl asks the same way.
 pub fn mftp_path(uri: &str) -> Option<String> {
     let rest = uri.strip_prefix("mftp://")?;
     let rest = match rest.strip_prefix('[') {
         Some(r) => r.split_once(']').map_or(r, |(_, p)| p),
         None => rest,
     };
-    Some(rest.to_string())
+    Some(format!("/{}", rest.trim_start_matches('/')))
 }
 
 fn ftp_read(t: &MavTarget, run: &Run, path: &str, uri: &str) -> Result<Option<Vec<u8>>, String> {
@@ -470,7 +471,7 @@ mod tests {
 
     #[test]
     fn mftp_uris_become_ftp_paths() {
-        assert_eq!(mftp_path("mftp://etc/extras/component_general.json.xz").as_deref(), Some("etc/extras/component_general.json.xz"));
+        assert_eq!(mftp_path("mftp://etc/extras/component_general.json.xz").as_deref(), Some("/etc/extras/component_general.json.xz"));
         assert_eq!(mftp_path("mftp://[;comp=1]/etc/extras/parameters.json.xz").as_deref(), Some("/etc/extras/parameters.json.xz"));
         assert_eq!(mftp_path("https://example.org/p.json"), None);
     }
