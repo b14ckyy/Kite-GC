@@ -67,7 +67,7 @@ export interface ProfileMarker {
 export interface ProfileData {
   source: 'waypoint' | 'track';
   terrain: TerrainSample[];
-  /** Flight/track altitude line (sparse: WP vertices or track points) */
+  /** Flight/track altitude line (WP vertices, every sample on a flown leg, or track points) */
   path: PathPoint[];
   /** Path MSL altitude interpolated at each terrain sample (aligned to `terrain`) */
   pathAtTerrain: (number | null)[];
@@ -271,7 +271,6 @@ function computeMaxClimbAngle(
     return max;
   }
 
-  // Track: low-pass altitude over a ±half-window, measure per ≥MIN_SEG_M segment.
   const HALF = 5; // 10-point window
   const MIN_SEG_M = 20;
   const n = path.length;
@@ -488,7 +487,6 @@ export async function buildWaypointProfile(
   const route = expandRoute(waypoints, markerNumbers);
   if (route.filter((e) => !e.repeat).length < 2) return null;
 
-  // Split into continuous segments at jump cuts
   const segments: RouteEntry[][] = [];
   let cur: RouteEntry[] = [];
   for (const e of route) {
@@ -505,7 +503,6 @@ export async function buildWaypointProfile(
     launchGround = await invoke<number | null>('terrain_elevation', { lat: launch.lat, lon: launch.lng });
   }
 
-  // Sample terrain per segment, stitching distances with a gap at each cut
   const entryDist: number[] = new Array(route.length);
   const terrain: TerrainSample[] = [];
   const cuts: number[] = [];

@@ -19,7 +19,7 @@ export const PLANE_TERRAIN_DEFAULTS: Readonly<PlaneTerrainParams> = {
 /** One drawing section of a terrain-following leg, counted from the leg's start. */
 export const TERRAIN_LEG_SECTION_M = 150;
 /** A short piece in another colour on every section boundary marks the leg as terrain-following. */
-export const TERRAIN_LEG_JOINT_M = 24;
+const TERRAIN_LEG_JOINT_M = 24;
 export const TERRAIN_LEG_JOINT_COLOR = '#ffffff';
 
 const LOOKAHEAD_MAX_M = 1000;
@@ -32,7 +32,6 @@ export interface LegSample { dist: number; elev: number | null }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-/** The leg's speed where the mission sets one, else the model's. */
 export function withLegSpeed(model: TerrainLegModel, speedMs: number | null | undefined): TerrainLegModel {
   return model.kind === 'plane' && speedMs != null && speedMs > 0 ? { ...model, speedMs } : model;
 }
@@ -77,6 +76,8 @@ export function flownLegHeights(
   const dist = samples.map((s) => s.dist - d0);
   const len = dist[n - 1];
   const agl = (d: number) => startAgl + (endAgl - startAgl) * (len > 0 ? clamp(d / len, 0, 1) : 1);
+  // No distance to fly: the vehicle is at the waypoint's height, not still at the start's.
+  if (len <= EPS) return elev.map((e) => e + endAgl);
   if (model.kind === 'tracking') return elev.map((e, i) => e + agl(dist[i]));
 
   // Past the next waypoint the firmware reads its own terrain on; Kite holds the height at the waypoint.

@@ -136,6 +136,8 @@
     // Rebuilt from `fp` after it moved: a terrain-following leg is several lines.
     redraws: [] as (() => void)[],
   };
+  // A terrain-following leg is rebuilt, not moved: only after a real move of the anchor.
+  const TERRAIN_LEG_REDRAW_M = 5;
   let draggedMarker: L.Marker | null = null;
   function moveAnchorInPlace() {
     if (!currentAnchor) return;
@@ -412,9 +414,13 @@
           const click = editing && !locked ? insertOnPath : undefined;
           let parts = terrainLegLines(missionGroup, fpPositions[s], fpPositions[s + 1], style, click);
           if (ends[0] || ends[1]) {
+            let drawn = [fpPositions[s], fpPositions[s + 1]];
             anchorBound.redraws.push(() => {
+              const now = [anchorBound.fp[s], anchorBound.fp[s + 1]];
+              if (now.every((ll, j) => ll.distanceTo(drawn[j]) <= TERRAIN_LEG_REDRAW_M)) return;
               for (const p of parts) missionGroup.removeLayer(p);
-              parts = terrainLegLines(missionGroup, anchorBound.fp[s], anchorBound.fp[s + 1], style, click);
+              parts = terrainLegLines(missionGroup, now[0], now[1], style, click);
+              drawn = now;
             });
           }
           continue;

@@ -10,6 +10,11 @@ import { PLANE_TERRAIN_DEFAULTS, type PlaneTerrainParams, type TerrainLegModel }
 
 /** As read from the connected ArduPlane; null: the defaults (offline, before the read, after a failed one). */
 export const terrainLegParams = writable<PlaneTerrainParams | null>(null);
+/** The FC hardware id `terrainLegParams` were read from; null with them. */
+export const terrainLegParamsUid = writable<string | null>(null);
+
+/** Dev builds only (Debug Monitor): the parameters of the last read that kept their default. */
+export const terrainLegParamsMissing = writable<string[]>([]);
 
 /** Plane and VTOL plane fly the plane model, a copter tracks the ground; any other class draws straight legs. */
 export function terrainModelFor(vehicleClass: string | null, params: PlaneTerrainParams | null): TerrainLegModel | null {

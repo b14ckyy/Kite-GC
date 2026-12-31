@@ -520,7 +520,9 @@
       }
     }
     if (leftIdx < 0) return;
-    const altMsl = pathAltAtDist(placedDist) ?? m[leftIdx].altMsl;
+    // The drawn line's height there, a flown leg's too.
+    const ti = data.terrain.findIndex((s) => !s.cut && s.dist === placedDist);
+    const altMsl = (ti >= 0 ? data.pathAtTerrain[ti] : null) ?? pathAltAtDist(placedDist) ?? m[leftIdx].altMsl;
 
     if (isInav) {
       if (getTotalWpCount() >= MAX_WAYPOINTS_TOTAL) {

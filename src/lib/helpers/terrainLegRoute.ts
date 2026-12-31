@@ -30,7 +30,12 @@ export async function flownRouteLegs(nodes: readonly RouteNode[], model: Terrain
     let p = sampled.get(key);
     if (!p) {
       p = invoke<RawSample[]>('terrain_profile', { points: [[a.lat, a.lon], [b.lat, b.lon]], spacingM: PROFILE_SPACING_M })
-        .catch((e) => { console.warn('[terrain-legs] leg sampling failed, drawn straight', e); return null; });
+        .catch((e) => {
+          const message = `[terrain-legs] leg sampling failed, drawn straight: ${e}`;
+          console.warn(message);
+          void invoke('log_frontend', { level: 'warn', area: 'ui', message }).catch(() => {});
+          return null;
+        });
       sampled.set(key, p);
     }
     return p;

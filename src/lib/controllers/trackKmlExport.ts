@@ -23,7 +23,8 @@ import { arduLibraryPosContext, firstTakeoffPos, type LatLon } from '$lib/helper
 import { cmdName } from '$lib/helpers/arduCommandCatalog';
 import { ARDU_REF_LABEL, arduAltRef, arduFollowsTerrain } from '$lib/helpers/arduAltRef';
 import { flownRouteLegs } from '$lib/helpers/terrainLegRoute';
-import { terrainLegParams, terrainModelFor } from '$lib/stores/terrainLegs';
+import { terrainLegParams, terrainLegParamsUid, terrainModelFor } from '$lib/stores/terrainLegs';
+import type { PlaneTerrainParams } from '$lib/helpers/terrainLegPath';
 import { get } from 'svelte/store';
 import type { ArduWaypoint } from '$lib/helpers/arduMissionTypes';
 import { MISSION_PATH_COLOR } from '$lib/helpers/missionIconPrimitives';
@@ -90,7 +91,7 @@ async function inavMission(m: LibraryMission, start: { lat: number; lng: number 
 /** Sea-level heights from the 3D map's resolution; REL takes the terrain at the start point (the FC's home at
  *  arming), else at the planned start or the first take-off. A terrain-following leg runs along its flown path, by
  *  the row's vehicle class. */
-async function arduMission(m: LibraryMission, start: LatLon | null, units: Units): Promise<TrackKmlMission> {
+async function arduMission(m: LibraryMission, start: LatLon | null, units: Units, params: PlaneTerrainParams | null): Promise<TrackKmlMission> {
   const wps: ArduWaypoint[] = JSON.parse(m.waypoints_json);
   const planned = m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null;
   const ctx = arduLibraryPosContext(m.format, wps, planned, m.vehicle_class);
@@ -123,7 +124,7 @@ async function arduMission(m: LibraryMission, start: LatLon | null, units: Units
       follows: arduFollowsTerrain(wps[i], m.format), speedMs: p.legSpeedMs,
     };
   });
-  const flown = msl ? await flownRouteLegs(nodes, terrainModelFor(m.vehicle_class, get(terrainLegParams))) : [];
+  const flown = msl ? await flownRouteLegs(nodes, terrainModelFor(m.vehicle_class, params)) : [];
   const path = nodes.flatMap((n, k) => {
     const leg = k > 0 ? flown[k - 1] : null;
     return leg ? leg.slice(1).map((f) => ({ lat: f.lat, lon: f.lon, height: f.altMsl })) : [{ lat: n.lat, lon: n.lon, height: n.altMsl }];
@@ -143,7 +144,10 @@ async function linkedMission(flight: Flight, dbPath: string, units: Units): Prom
       const home = start ?? (m.home_lat != null && m.home_lon != null ? { lat: m.home_lat, lon: m.home_lon } : null);
       return await inavMission(m, home && { lat: home.lat, lng: home.lon }, units);
     }
-    if (m.format === 'ardupilot' || m.format === 'px4') return await arduMission(m, start, units);
+    // The FC's terrain settings only for the FC that flew it, the defaults otherwise.
+    const uid = get(terrainLegParamsUid);
+    const params = uid != null && flight.fc_uid === uid ? get(terrainLegParams) : null;
+    if (m.format === 'ardupilot' || m.format === 'px4') return await arduMission(m, start, units, params);
     return null;
   } catch (e) {
     // A mission that cannot be read or placed leaves the export as it is, without the folder.
