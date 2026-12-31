@@ -59,6 +59,19 @@ node tools/helpers/mission-golden.mjs --library rows.json   # recompute library 
   AGL waypoint are skipped (that hash resolves through Rust). Nothing of the rows' content is printed.
 - Not covered: everything reactive (stores, effects, components) and anything on the wire.
 
+## `fcconfig-index-check.mjs` — INAV parameter loading by index
+
+Runs the FC Config list's index planner (`src/lib/helpers/fcconfig/indexPlan.ts`) against a simulated INAV
+settings table that lacks some metadata entries and carries one the metadata does not know. Every screen window
+must resolve by range reads, only rows the FC lacks may be removed, and no row may carry another setting's index.
+Prints rounds and reads per case; exit code 1 on a failed case.
+
+```sh
+npm run check:fcconfig                                 # or: node tools/helpers/fcconfig-index-check.mjs
+```
+
+- Not covered: the controller around the planner (debounce, cancel, locks) and the real FC.
+
 ## `phone-emu.ps1` — Android emulator / device loop (Windows)
 
 Boots an Android emulator (or uses the USB-attached phone) and runs the app through

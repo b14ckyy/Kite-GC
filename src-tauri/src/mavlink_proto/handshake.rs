@@ -30,6 +30,8 @@ pub struct Handshake {
     pub uid2_valid: bool,
     /// Request → AUTOPILOT_VERSION round trip, `None` without an answer — sizes the tunnel probe window.
     pub version_rtt: Option<Duration>,
+    /// AUTOPILOT_VERSION `capabilities` (MAV_PROTOCOL_CAPABILITY bits), 0 without an answer.
+    pub capabilities: u64,
 }
 
 /// MAVLink handshake: wait for an autopilot HEARTBEAT, send ours back, ask for AUTOPILOT_VERSION.
@@ -202,6 +204,7 @@ pub fn perform_handshake(
     const VERSION_WAIT: Duration = Duration::from_secs(4);
     let version_asked = Instant::now();
     let mut version_rtt = None;
+    let mut capabilities = 0u64;
     let mut repeats_sent = 0;
     'version: loop {
         let waited = version_asked.elapsed();
@@ -234,6 +237,7 @@ pub fn perform_handshake(
                         }
                         uid2_valid = v.uid2_valid;
                         version_rtt = Some(version_asked.elapsed());
+                        capabilities = ver.capabilities.bits();
                         fc_info.fc_uid = v.fc_uid;
                         log::info!(
                             "AUTOPILOT_VERSION: {} v{} (sw=0x{:08X}, board={})",
@@ -252,7 +256,7 @@ pub fn perform_handshake(
     }
     progress(STEPS, STEPS);
 
-    Ok(Handshake { fc_info, sysid: fc_sysid, compid: fc_compid, uid2_valid, version_rtt })
+    Ok(Handshake { fc_info, sysid: fc_sysid, compid: fc_compid, uid2_valid, version_rtt, capabilities })
 }
 
 /// `MAV_CMD_REQUEST_MESSAGE` for `AUTOPILOT_VERSION` (148), addressed to `sysid` / `compid` — the

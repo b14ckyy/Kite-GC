@@ -11,6 +11,7 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "check:i18n": "node tools/helpers/i18n-check.mjs",
     "check:mission": "node tools/helpers/mission-golden.mjs",
+    "check:fcconfig": "node tools/helpers/fcconfig-index-check.mjs",
     "tauri": "tauri"
   },
   "license": "GPL-3.0-or-later",

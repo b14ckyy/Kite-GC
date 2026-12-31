@@ -18,7 +18,7 @@ use super::handler::MavlinkCommand;
 const PARAM_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Serialises use of the handler's single param-receiver slot (see the header comment).
-static PARAM_SLOT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) static PARAM_SLOT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn pack_param_id(name: &str) -> [u8; 16] {
     let mut id = [0u8; 16];

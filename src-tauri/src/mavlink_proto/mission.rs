@@ -281,6 +281,11 @@ impl MissionGate {
     fn acquire(&self) -> MutexGuard<'_, ()> {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
+
+    /// A transfer holds the gate right now. Peeks only: callers that yield to transfers never wait on it.
+    pub fn is_busy(&self) -> bool {
+        matches!(self.0.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+    }
 }
 
 static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
