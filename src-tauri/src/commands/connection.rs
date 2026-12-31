@@ -554,7 +554,7 @@ fn connect_mavlink(
     state: State<'_, AppState>,
     app_handle: AppHandle,
 ) -> Result<Opened, String> {
-    let mavlink_proto::Handshake { mut fc_info, sysid: fc_sysid, compid: fc_compid, uid2_valid, version_rtt } =
+    let mavlink_proto::Handshake { mut fc_info, sysid: fc_sysid, compid: fc_compid, uid2_valid, version_rtt, capabilities } =
         mavlink_proto::perform_handshake(&mut *byte_transport, &mut |done, total| {
             emit_handshake_progress(&app_handle, done, total)
         })?;
@@ -636,6 +636,7 @@ fn connect_mavlink(
     let link_desc = byte_transport.description();
     let probe_recorder = recorder_handle.clone();
     let mut handle = mavlink_proto::handler::start(byte_transport, fc_sysid, fc_compid, fc_info.fc_variant.clone(), (fc_info.platform_type, fc_info.mav_type), emitter.clone(), recorder_handle, state.rc_tx.clone(), rates, secondary_recording);
+    handle.capabilities = capabilities;
 
     // INAV MSP over MAVLink: INAV's AUTOPILOT_VERSION has an all-zero uid2 (and a fake ArduPilot 4.7.0),
     // so only the tunnel tells it apart. All-zero / missing uid2 → probe the TUNNEL inline (2 s, longer

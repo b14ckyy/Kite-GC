@@ -85,6 +85,8 @@
   import { enqueueFlightDialog, dropQueuedFlightDialogs } from "$lib/controllers/flightDialogQueue";
   import { navTabRequest } from "$lib/stores/navRequest";
   import RcControlPanel from "$lib/components/control/RcControlPanel.svelte";
+  import FcConfigPanel from "$lib/components/fcconfig/FcConfigPanel.svelte";
+  import { fcConfigSystem } from "$lib/stores/fcConfig";
   import VirtualSticks from "$lib/components/control/VirtualSticks.svelte";
   import VideoPanel from "$lib/components/video/VideoPanel.svelte";
   import RadarPanel from "$lib/components/RadarPanel.svelte";
@@ -1120,6 +1122,8 @@
   // Joystick/gamepad (Vehicle Control) — two sticks in a rounded gamepad body.
   const ICON_CONTROL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7.5" width="19" height="11" rx="4.5"/><circle cx="8" cy="13" r="2.1"/><circle cx="16" cy="13" r="2.1"/><path d="M8 10.9v-1M16 15.1v1"/></svg>';
 
+  const ICON_FC_CONFIG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><g transform="rotate(-45 12 12)"><path d="M7.6 12H16.7" stroke-width="2.6"/><path d="M3.01 10.33A2.6 2.6 0 1 1 3.01 13.67M20.76 10.52A2.3 2.3 0 1 0 20.76 13.48" stroke-width="2.2"/></g></svg>';
+
   // RC control (INAV RC over MSP) — two stacked sticks + a signal arc; opt-in via settings.
   const ICON_RC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3" width="17" height="18" rx="2.5"/><circle cx="8" cy="9" r="2.1"/><circle cx="16" cy="9" r="2.1"/><path d="M6.5 15.5h11"/><path d="M6.5 18h6"/></svg>';
 
@@ -1161,6 +1165,7 @@
     { id: "radar", label: () => $t('nav.radar'), icon: ICON_RADAR },
     { id: "airspace", label: () => $t('nav.airspace'), icon: ICON_AIRSPACE },
     { id: "video", label: () => $t('nav.video'), icon: ICON_VIDEO },
+    { id: "fc-config", label: () => $t('nav.fcConfig'), icon: ICON_FC_CONFIG },
     { id: "settings", label: () => $t('nav.settings'), icon: ICON_SETTINGS },
   ];
   // Airspace tab shows when its master switch is on, OR when a geozone-capable INAV FC is connected (so
@@ -1175,11 +1180,19 @@
   $effect(() => {
     if (!$fleetEnabled && activeTab === 'fleet') activeTab = 'uav-info';
   });
+  // FC Config: a link with a parameter path (INAV over MSP, ArduPilot, PX4).
+  const fcConfigTabAvailable = $derived($settings.fcConfigEnabled && $fcConfigSystem !== null);
+  $effect(() => {
+    const available = fcConfigTabAvailable;
+    void activeTab;
+    untrack(() => { if (!available && activeTab === 'fc-config') activeTab = 'uav-info'; });
+  });
   const tabs = $derived(
     allTabs.filter(t =>
       (t.id !== 'logbook' || flightLoggingEnabled) &&
       (t.id !== 'control' || isMavlinkConnected) && // control tab only when connected via MAVLink
       (t.id !== 'fleet' || fleetTabAvailable) &&
+      (t.id !== 'fc-config' || fcConfigTabAvailable) &&
       (t.id !== 'rc-control' || (rcTabAvailable && !isMobile) || mobileRcAvailable) && // RC tab: desktop needs the master switch + a joystick; mobile uses on-screen sticks when a FC is connected
       (t.id !== 'radar' || radarSettings.enabled) && // radar tab only when the master switch is on
       (t.id !== 'airspace' || airspaceSettings.enabled || geozonesAvailable || fenceAvailable || rallyAvailable) // airspace: master switch, or geozone (INAV) / fence+rally (MAVLink) capable FC
@@ -5164,6 +5177,8 @@
           {:else}
             <RcControlPanel />
           {/if}
+        {:else if activeTab === 'fc-config' && fcConfigTabAvailable}
+          <FcConfigPanel />
         {:else if activeTab === 'radar'}
           <RadarPanel radar={radarSettings} {interfaceSettings} referencePoint={radarReferenceExact} mspSupported={mspAdsbSupported} mainSerialPort={$connection.status === 'connected' && $connection.transportType === 'serial' ? selectedPort || null : null} mainUdpPort={selectedTransport === 'udp' ? tcpPort : null} onPatch={applySettingsPatch} />
         {:else if activeTab === 'airspace'}

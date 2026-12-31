@@ -185,6 +185,7 @@ how smooth the instruments feel; the rest is automatic.
 | **Telemetry API** | Serve the live telemetry to other programs as JSON, read-only: a **TCP stream** (port 27300), an **HTTP snapshot** (port 27301) and/or **UDP subscribers** (port 27300, a client subscribes by sending the word `subscribe`); **Reachable on the network** switches the listeners from loopback to all interfaces; **Update rate** 1–10 Hz. The status line shows the endpoints and connected clients. Once switched on: TCP and HTTP on, UDP off, *Reachable on the network* off, 5 Hz. Full contract: **[Telemetry API](telemetry-api.md)**. | Off |
 | **Radar Tracking** | Master switch for foreign-vehicle radar, with per-system enables (**ADS-B**, **FormationFlight**). See **[Radar & ADS-B](../guides/radar-and-adsb.md)**. | On (ADS-B on) |
 | **RC Control** *(desktop only)* | Enable GCS RC control (reveals the RC tool). See **[RC control](../guides/rc-control.md)**. | Off |
+| **FC Config** | Show the FC Config tool (flight controller status and parameters) on the rail while an INAV, ArduPilot or PX4 vehicle is connected. See **[FC Config](../guides/fc-config.md)**. | On |
 
 **Airspeed** and **Wind estimate** each request **extra messages** over the link, so they're separate toggles —
 switch them off to save bandwidth on a slow over-the-air radio, and on when the link can spare it.

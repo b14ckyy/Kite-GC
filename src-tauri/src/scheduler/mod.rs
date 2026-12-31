@@ -42,7 +42,14 @@ const RADAR_MSP_INTERVAL: Duration = Duration::from_millis(1000);
 /// Shared ingest channel + on/off flag for the scheduler-fed ADS-B-via-MSP source.
 type RadarIngest = Arc<Mutex<Option<mpsc::Sender<SourceUpdate>>>>;
 /// Reply channel of a one-shot UI request.
-type OneShotReply = mpsc::Sender<Result<Vec<u8>, String>>;
+type OneShotReply = mpsc::Sender<Result<MspReply, String>>;
+
+/// A one-shot reply with the frame's error flag (`$X!`: the FC refused the request, payload usually empty).
+#[derive(Debug, Clone)]
+pub struct MspReply {
+    pub payload: Vec<u8>,
+    pub error: bool,
+}
 /// A one-shot request waiting to be (re-)sent: code, payload, reply channel, when the caller asked, and
 /// the probe deadline (`None` = normal one-shot, see `SchedulerCommand::MspRequest::timeout`).
 type QueuedOneShot = (u16, Vec<u8>, OneShotReply, Instant, Option<Duration>);
@@ -78,7 +85,7 @@ pub enum SchedulerCommand {
     MspRequest {
         code: u16,
         payload: Vec<u8>,
-        reply: mpsc::Sender<Result<Vec<u8>, String>>,
+        reply: OneShotReply,
         /// `None` = the normal one-shot (2 s direct; tunnel: the reply timeout, one whole-request retry where allowed).
         /// `Some(t)` = a liveness probe (`MspRequester::probe`): reply deadline `t`, never retried.
         timeout: Option<Duration>,
@@ -282,8 +289,14 @@ pub enum ProbeOutcome {
 }
 
 impl MspRequester {
-    /// Send a one-shot MSP command through the scheduler (blocks until response)
+    /// Send a one-shot MSP command through the scheduler (blocks until response). An FC error reply
+    /// comes back as `Ok` with its (empty) payload; `msp_request_checked` tells the two apart.
     pub fn msp_request(&self, code: u16, payload: &[u8]) -> Result<Vec<u8>, String> {
+        self.msp_request_checked(code, payload).map(|r| r.payload)
+    }
+
+    /// `msp_request` keeping the reply's error flag.
+    pub fn msp_request_checked(&self, code: u16, payload: &[u8]) -> Result<MspReply, String> {
         let (reply_tx, reply_rx) = mpsc::channel();
         self.cmd_tx
             .send(SchedulerCommand::MspRequest {
@@ -951,7 +964,8 @@ fn scheduler_loop(
                                         // Both attempts may answer; the second answer is stale.
                                         stale_watch.insert(msg.code, Instant::now());
                                     }
-                                    let _ = reply.send(Ok(msg.payload));
+                                    let error = msg.direction == crate::msp::MspDirection::Error;
+                                    let _ = reply.send(Ok(MspReply { payload: msg.payload, error }));
                                 }
                                 PendingKind::Radar => {
                                     dispatch_radar(&msg.payload, &radar_ingest, &app_handle)
@@ -1200,10 +1214,8 @@ fn build_slots(config: &TelemetryConfig) -> Vec<TelemetrySlot> {
     slots
 }
 
-/// Handle one telemetry reply (pipelined): decode → emit the protocol-agnostic event → feed the flight
-/// recorder, plus the Status side-effects (flight-mode classification + MSP-RC-override state) and the
-/// pre-9.1 RSSI-only link fallback. Called from the scheduler's drain once an in-flight telemetry
-/// request's reply arrives; `override_active` is updated from Status frames for the RC gate.
+/// One pipelined telemetry reply: its event (+ telemetry-system for MSPV2_INAV_STATUS), the recorder, and the Status
+/// side effects (flight mode, override_active for the RC gate, the pre-9.1 RSSI-only link fallback).
 #[allow(clippy::too_many_arguments)] // dispatch helper; args carry the reply's full decode context
 fn dispatch_telemetry(
     code: u16,
@@ -1226,6 +1238,9 @@ fn dispatch_telemetry(
 
     if let Err(e) = app_handle.emit(&event_name, &payload) {
         log::warn!("Failed to emit {}: {}", event_name, e);
+    }
+    if code == crate::msp::MSPV2_INAV_STATUS {
+        let _ = app_handle.emit("telemetry-system", telemetry::decode_inav_system(payload_bytes, box_ids));
     }
     // The OS-facing link status (notification + track backfill) — independent of the recorder.
     match payload {

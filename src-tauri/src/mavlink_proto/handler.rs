@@ -106,6 +106,13 @@ pub enum MavlinkCommand {
     RegisterTerrainReceiver { sysid: u8, token: u64, tx: mpsc::Sender<TerrainEvent> },
     /// Clear the pre-sync receiver if `token` still owns it.
     UnregisterTerrainReceiver { token: u64 },
+    /// Register the MAVFTP client's receiver for `sysid`'s FILE_TRANSFER_PROTOCOL replies (see `ftp.rs`).
+    RegisterFtpReceiver { sysid: u8, token: u64, tx: mpsc::Sender<super::ftp::FtpFrame> },
+    /// Clear the MAVFTP receiver if `token` still owns it.
+    UnregisterFtpReceiver { token: u64 },
+    /// Register the receiver for `sysid`'s COMPONENT_METADATA / COMPONENT_INFORMATION (`fc_params::meta::px4`).
+    RegisterMetadataReceiver { sysid: u8, tx: mpsc::Sender<MavMessage> },
+    UnregisterMetadataReceiver,
 }
 
 /// Handle for interacting with the running MAVLink handler
@@ -123,6 +130,8 @@ pub struct MavlinkHandle {
     /// decodes the few INAV-specific MAVLink conventions with it (MISSION_CURRENT numbering) — not with
     /// the heartbeat variant, which INAV reports as Generic / ArduPilot.
     pub inav_tunnel: Arc<AtomicBool>,
+    /// The handshake vehicle's AUTOPILOT_VERSION capabilities (0 = unknown); set by the connect path.
+    pub capabilities: u64,
     mission_gate: super::mission::MissionGate,
 }
 
@@ -418,6 +427,7 @@ pub fn start(
         fc_variant: handle_variant,
         msp: None,
         inav_tunnel,
+        capabilities: 0,
         mission_gate: super::mission::MissionGate::default(),
     }
 }
@@ -469,11 +479,13 @@ fn handler_loop(
     let mut mission_slot = MissionSlot::default();
     let mut terrain_supply = TerrainSupply::new(app_handle.clone());
     let mut terrain_slot = TerrainSlot::default();
+    let mut ftp_slot = super::ftp::FtpSlot::default();
 
     // Active command operation receiver — when set, that vehicle's COMMAND_ACK is forwarded here so
     // the blocking command helper (control.rs) can match the ACK to the command it sent.
     let mut cmd_fwd: Option<(u8, mpsc::Sender<MavMessage>)> = None;
     let mut param_fwd: Option<(u8, mpsc::Sender<MavMessage>)> = None;
+    let mut meta_fwd: Option<(u8, mpsc::Sender<MavMessage>)> = None;
     // MSP-over-MAVLink tunnel receiver (INAV 10.0+): payloads of TUNNEL frames addressed to Kite.
     let mut tunnel_fwd: Option<mpsc::Sender<Vec<u8>>> = None;
     // When the receiver was released — a reply after that came too late for whoever asked.
@@ -629,6 +641,22 @@ fn handler_loop(
             }
             Ok(MavlinkCommand::UnregisterTerrainReceiver { token }) => {
                 terrain_slot.unregister(token);
+                continue;
+            }
+            Ok(MavlinkCommand::RegisterFtpReceiver { sysid, token, tx }) => {
+                ftp_slot.register(sysid, token, tx);
+                continue;
+            }
+            Ok(MavlinkCommand::UnregisterFtpReceiver { token }) => {
+                ftp_slot.unregister(token);
+                continue;
+            }
+            Ok(MavlinkCommand::RegisterMetadataReceiver { sysid, tx }) => {
+                meta_fwd = Some((sysid, tx));
+                continue;
+            }
+            Ok(MavlinkCommand::UnregisterMetadataReceiver) => {
+                meta_fwd = None;
                 continue;
             }
             Err(mpsc::TryRecvError::Empty) => {}
@@ -952,13 +980,36 @@ fn handler_loop(
                         }
                     }
 
-                    // Forward PARAM_VALUE to an active param read/write (fence params). Otherwise it
-                    // falls through to dispatch (the handshake EKF-type reader).
-                    if matches!(frame.message, MavMessage::PARAM_VALUE(_)) {
+                    // Forward PARAM_VALUE to an active param exchange, else to dispatch. The connect-time answers
+                    // (params.rs) go to dispatch as well: a list read takes every PARAM_VALUE for seconds.
+                    if let MavMessage::PARAM_VALUE(ref pv) = frame.message {
                         if let Some((target, ref tx)) = param_fwd {
                             if target == sysid {
-                                if tx.send(frame.message).is_err() {
+                                let connect_answer = super::params::is_connect_param(&pv.param_id[..]);
+                                if tx.send(frame.message.clone()).is_err() {
                                     param_fwd = None;
+                                }
+                                if !connect_answer {
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+
+                    if let MavMessage::FILE_TRANSFER_PROTOCOL(ref f) = frame.message {
+                        if ftp_slot.forward(sysid, f) {
+                            continue;
+                        }
+                    }
+
+                    // COMPONENT_INFORMATION is deprecated, kept as the fallback for firmware without COMPONENT_METADATA.
+                    #[allow(deprecated)]
+                    let metadata = matches!(frame.message, MavMessage::COMPONENT_METADATA(_) | MavMessage::COMPONENT_INFORMATION(_));
+                    if metadata && frame.header.component_id == ctx.compid {
+                        if let Some((target, ref tx)) = meta_fwd {
+                            if target == sysid {
+                                if tx.send(frame.message).is_err() {
+                                    meta_fwd = None;
                                 }
                                 continue;
                             }
@@ -1691,6 +1742,15 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                 rc_receiver: s3(Sns::MAV_SYS_STATUS_SENSOR_RC_RECEIVER),
             };
             let _ = app_handle.emit("telemetry-sensor-status", &sensor_data);
+            // Raw for the FC Config Status tab: what the counters mean differs per autopilot.
+            let _ = app_handle.emit("telemetry-system", serde_json::json!({
+                "load": sys.load,
+                "errors_comm": sys.errors_comm,
+                "errors_count": [sys.errors_count1, sys.errors_count2, sys.errors_count3, sys.errors_count4],
+                "logging": s3(Sns::MAV_SYS_STATUS_LOGGING),
+                "voltage_mv": sys.voltage_battery,
+                "current_ca": sys.current_battery,
+            }));
         }
 
         // ── VFR_HUD → telemetry-airspeed ───────────────────────────
@@ -1879,8 +1939,10 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
         MavMessage::PARAM_VALUE(pv) => {
             let end = pv.param_id.iter().position(|&c| c == 0).unwrap_or(pv.param_id.len());
             let name: String = pv.param_id[..end].iter().map(|&c| c as char).collect();
+            // PX4 byte-casts integers into the float field; ArduPilot sends the number.
+            let number = super::params_rt::decode_param(pv.param_value, pv.param_type);
             if name == "AHRS_EKF_TYPE" {
-                let ekf_type = pv.param_value as i32;
+                let ekf_type = number as i32;
                 eprintln!("[MAVLINK-PARAM] AHRS_EKF_TYPE = {}", ekf_type);
                 let _ = app_handle.emit("telemetry-ekf-type", serde_json::json!({
                     "ekf_type": ekf_type,
@@ -1889,8 +1951,8 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                 // Q_ENABLE = 1 → QuadPlane (the mission planner upgrades the vehicle class to quadplane;
                 // a plain plane reports FIXED_WING and Q_ENABLE = 0 / no param). See params.rs.
                 *quadplane_seen = true; // got the answer → the loop stops re-probing
-                let quadplane = pv.param_value as i32 >= 1;
-                eprintln!("[MAVLINK-PARAM] Q_ENABLE = {} (quadplane={})", pv.param_value, quadplane);
+                let quadplane = number as i32 >= 1;
+                eprintln!("[MAVLINK-PARAM] Q_ENABLE = {} (quadplane={})", number, quadplane);
                 // A QuadPlane reports MAV_TYPE_FIXED_WING: the recorder stores it as VTOL.
                 if quadplane {
                     if let Some(ref rec) = recorder {
@@ -1915,7 +1977,7 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                 // Logging backend (requested in connect_mavlink): ArduPilot bitmask 0 = none, PX4 mode
                 // -1 = disabled. Lands in the stored FcInfo (the UAV Info panel's "Save to vehicle
                 // library" reads `blackbox`) and reaches the frontend via telemetry-vehicle.
-                let value = pv.param_value as i32;
+                let value = number as i32;
                 let blackbox = if name == "SDLOG_MODE" { value >= 0 } else { value != 0 };
                 eprintln!("[MAVLINK-PARAM] {} = {} (blackbox={})", name, value, blackbox);
                 // Only the link's primary vehicle owns the link's FcInfo (multi-vehicle).

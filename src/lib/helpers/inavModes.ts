@@ -47,6 +47,14 @@ const BOXES: Record<number, InavBox> = {
   35: { name: 'TURN ASSIST', category: 'other' },
   36: { name: 'NAV LAUNCH', category: 'other' },
   37: { name: 'SERVO AUTOTRIM', category: 'other' },
+  // 7.x only.
+  38: { name: 'KILLSWITCH', category: 'other' },
+  39: { name: 'CAMERA CONTROL 1', category: 'other' },
+  40: { name: 'CAMERA CONTROL 2', category: 'other' },
+  41: { name: 'CAMERA CONTROL 3', category: 'other' },
+  42: { name: 'OSD ALT 1', category: 'other' },
+  43: { name: 'OSD ALT 2', category: 'other' },
+  44: { name: 'OSD ALT 3', category: 'other' },
   45: { name: 'NAV COURSE HOLD', category: 'other' },
   46: { name: 'MC BRAKING', category: 'other' },
   47: { name: 'USER1', category: 'other' },
@@ -61,7 +69,17 @@ const BOXES: Record<number, InavBox> = {
   56: { name: 'SOARING', category: 'other' },
   57: { name: 'USER3', category: 'other' },
   58: { name: 'USER4', category: 'other' },
+  59: { name: 'MISSION CHANGE', category: 'other' },
+  60: { name: 'BEEPER MUTE', category: 'other' },
+  61: { name: 'MULTI FUNCTION', category: 'other' },
+  62: { name: 'MIXER PROFILE 2', category: 'other' },
+  63: { name: 'MIXER TRANSITION', category: 'other' },
   64: { name: 'ANGLE HOLD', category: 'other' },
+  65: { name: 'GIMBAL LEVEL TILT', category: 'other' },
+  66: { name: 'GIMBAL LEVEL ROLL', category: 'other' },
+  67: { name: 'GIMBAL CENTER', category: 'other' },
+  68: { name: 'GIMBAL HEADTRACKER', category: 'other' },
+  69: { name: 'AUTO SPEED', category: 'other' },
 };
 
 /** Permanent ID of the MANUAL box (the manual-control fallback). */

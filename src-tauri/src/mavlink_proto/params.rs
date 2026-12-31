@@ -16,6 +16,15 @@ use crate::transport::ByteTransport;
 
 use super::codec::{self, MavSequence};
 
+/// The parameters requested on connect; the handler's dispatch decodes their PARAM_VALUE.
+const CONNECT_PARAMS: [&str; 4] = ["AHRS_EKF_TYPE", "Q_ENABLE", "LOG_BACKEND_TYPE", "SDLOG_MODE"];
+
+/// `param_id` (NUL-padded) is one of `CONNECT_PARAMS`.
+pub(crate) fn is_connect_param(param_id: &[u8]) -> bool {
+    let end = param_id.iter().position(|&c| c == 0).unwrap_or(param_id.len());
+    CONNECT_PARAMS.iter().any(|n| n.as_bytes() == &param_id[..end])
+}
+
 /// Pack a parameter name into MAVLink's fixed 16-byte field (NUL-padded, truncated at 16).
 fn pack_param_id(name: &str) -> [u8; 16] {
     let mut id = [0u8; 16];
@@ -87,5 +96,18 @@ pub fn request_home_position(transport: &mut dyn ByteTransport, fc_sysid: u8) {
     match transport.write_bytes(&frame) {
         Ok(()) => eprintln!("[MAVLINK-PARAM] requested HOME_POSITION"),
         Err(e) => log::warn!("Failed to request HOME_POSITION: {}", e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connect_params_match_the_whole_name() {
+        assert!(is_connect_param(&pack_param_id("Q_ENABLE")));
+        assert!(is_connect_param(b"SDLOG_MODE"));
+        assert!(!is_connect_param(&pack_param_id("Q_ENABLE_X")));
+        assert!(!is_connect_param(&pack_param_id("Q_")));
     }
 }

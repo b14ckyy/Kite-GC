@@ -195,6 +195,7 @@
     "video": "Video",
     "control": "Steuerung",
     "rc": "RC",
+    "fcConfig": "FC-Konfig",
     "closePanel": "Panel schließen",
     "openPanel": "Panel öffnen"
   },
@@ -1237,6 +1238,7 @@
     "telemetryRates": "Telemetrie-Raten",
     "telemetry": "Telemetrie",
     "rcControl": "RC-Steuerung",
+    "fcConfig": "FC-Konfiguration",
     "radarTracking": "Radar-Tracking",
     "radarAdsb": "ADS-B",
     "radarFormationFlight": "FormationFlight",
@@ -2885,5 +2887,222 @@
     "byUid": "dieser FC-Hardware-ID",
     "or": " oder ",
     "link": "Flüge verknüpfen"
+  },
+  "fcConfig": {
+    "title": "FC-Konfiguration",
+    "tabs": {
+      "status": "Status",
+      "parameters": "Parameter"
+    },
+    "status": {
+      "lockConnecting": "Der Status wird gelesen, sobald der Verbindungsaufbau abgeschlossen ist.",
+      "lockRc": "Das Lesen des Status pausiert, solange die RC-Steuerung aktiv ist.",
+      "pollFailed": "Die FC hat die letzte Statusabfrage nicht beantwortet: die angezeigten Werte sind eventuell veraltet.",
+      "reading": "Status wird von der FC gelesen",
+      "head": {
+        "title": "Flugcontroller",
+        "firmware": "Firmware",
+        "board": "Board",
+        "craft": "Name",
+        "type": "Fahrzeugtyp",
+        "uid": "FC-ID",
+        "link": "Verbindung",
+        "serial": "Seriell"
+      },
+      "arming": {
+        "title": "Scharfschalten",
+        "unknownBit": "Unbekannte Sperre (Bit {bit})",
+        "noReason": "Pre-Arm-Prüfungen schlagen fehl; die FC hat den Grund noch nicht gemeldet"
+      },
+      "sensor": {
+        "title": "Sensoren",
+        "opflow": "FLOW",
+        "none": "Nicht vorhanden",
+        "ok": "OK",
+        "unavailable": "Nicht verfügbar",
+        "unhealthy": "Fehlerhaft",
+        "noFix": "Kein 3D-Fix"
+      },
+      "system": {
+        "title": "System",
+        "cpuLoad": "CPU-Last",
+        "cycleTime": "Zykluszeit",
+        "i2cErrors": "I2C-Fehler",
+        "commErrors": "Verlorene Link-Pakete",
+        "internalErrors": "Interne Fehler"
+      },
+      "battery": {
+        "title": "Akku",
+        "voltage": "Spannung",
+        "current": "Strom"
+      },
+      "gps": {
+        "title": "GPS",
+        "fix": "Fix",
+        "satellites": "Satelliten",
+        "hdop": "HDOP",
+        "receiver": "GPS {n}",
+        "summary": "{fix}, {sats} Satelliten, HDOP {hdop}"
+      },
+      "storage": {
+        "title": "Speicher und Logging",
+        "logging": "Logging",
+        "device": "Log-Ziel",
+        "flash": "Flash",
+        "sd": "SD-Karte",
+        "logDropped": "Verworfene Log-Einträge",
+        "on": "Ein",
+        "off": "Aus",
+        "failed": "Fehler",
+        "unsupported": "Nicht in dieser Firmware",
+        "deviceSerial": "Serielle Schnittstelle",
+        "deviceFlash": "Onboard-Flash",
+        "deviceSd": "SD-Karte",
+        "deviceFile": "Datei (SITL)",
+        "usedOf": "{used} von {total} belegt",
+        "freeOf": "{free} von {total} frei",
+        "notReady": "Nicht bereit",
+        "sdNotPresent": "Keine Karte",
+        "sdFault": "Kartenfehler",
+        "sdInit": "Wird initialisiert"
+      },
+      "readingConfig": "Konfiguration wird gelesen",
+      "configFailed": "Teile der Konfiguration konnten nicht gelesen werden",
+      "refresh": "Konfiguration neu lesen",
+      "refreshHint": "Ports, Flugmodi, Sensortypen und Speicher erneut von der FC lesen",
+      "attitude": {
+        "title": "Lage",
+        "roll": "Rollen",
+        "pitch": "Nicken",
+        "heading": "Kurs"
+      },
+      "ports": {
+        "title": "Ports",
+        "auto": "auto",
+        "unused": "Nicht belegt",
+        "fn": {
+          "msp": "MSP",
+          "gps": "GPS",
+          "hott": "HoTT",
+          "ltm": "LTM",
+          "smartport": "SmartPort",
+          "rxSerial": "Serieller Empfänger",
+          "blackbox": "Blackbox",
+          "mavlink": "MAVLink",
+          "ibus": "IBUS",
+          "runcam": "RunCam-Gerät",
+          "smartaudio": "SmartAudio",
+          "tramp": "Tramp",
+          "opflow": "Optischer Fluss",
+          "log": "Debug-Log",
+          "rangefinder": "Entfernungsmesser",
+          "ffpv": "FFPV",
+          "esc": "ESC-Telemetrie",
+          "sim": "SIM",
+          "frskyOsd": "FrSky OSD",
+          "djiOsd": "DJI HD OSD",
+          "servo": "Serielle Servos",
+          "smartportMaster": "SmartPort master",
+          "mspOsd": "MSP DisplayPort",
+          "gimbal": "Gimbal",
+          "headtracker": "Head-Tracker"
+        }
+      },
+      "modes": {
+        "title": "Flugmodi",
+        "channel": "Modus-Kanal CH{ch}",
+        "slot": "{n}: {mode}",
+        "inavRange": "CH{ch} · {min}–{max} µs",
+        "unassigned": "Nicht belegt"
+      }
+    },
+    "system": {
+      "inav": "INAV",
+      "ardupilot": "ArduPilot",
+      "px4": "PX4"
+    },
+    "params": {
+      "search": "Parameter suchen",
+      "searchClear": "Suche leeren",
+      "unsent": "Ungesendet",
+      "unsentTitle": "Nur hier geänderte, noch nicht gesendete Werte zeigen",
+      "nonDefault": "Abweichend",
+      "nonDefaultTitle": "Nur Werte zeigen, die vom Standardwert abweichen",
+      "reload": "Neu laden",
+      "loadAll": "Alle laden",
+      "loadStart": "Parameter laden",
+      "cancel": "Abbrechen",
+      "loading": "Lese Parameter",
+      "progress": "{done} von {total}",
+      "loadingMeta": "Lade Beschreibungen",
+      "loadFailed": "Lesen der Parameter fehlgeschlagen: {reason}",
+      "emptyHint": "Vom FC wird erst gelesen, wenn du das Laden startest. Über eine langsame Verbindung kann das dauern.",
+      "noMatch": "Kein Parameter passt zum Filter.",
+      "set": "Setzen",
+      "setTitle": "Nur diesen Parameter an den FC senden",
+      "revert": "Wert vom FC wiederherstellen",
+      "sending": "Sende",
+      "notLoaded": "Wert noch nicht geladen",
+      "valueUnknown": "{value} (unbekannt)",
+      "default": "Standard: {value}",
+      "rebootRequired": "Reboot nötig",
+      "units": "Einheit: {units}",
+      "noDescription": "Keine Beschreibung",
+      "readOnly": "Nur lesbar",
+      "outOfRange": "Außerhalb des empfohlenen Bereichs",
+      "outOfRangeDetail": "Der Wert liegt außerhalb des empfohlenen Bereichs ({range}). Er lässt sich trotzdem setzen.",
+      "col": {
+        "name": "Name",
+        "value": "Wert",
+        "range": "Bereich",
+        "description": "Beschreibung"
+      },
+      "error": {
+        "rejected": "Abgelehnt",
+        "timeout": "Keine Antwort",
+        "invalid_value": "Ungültig",
+        "unsupported": "Nicht unterstützt",
+        "not_connected": "Nicht verbunden",
+        "refused_armed": "Scharf",
+        "other": "Fehler"
+      },
+      "errorDetail": {
+        "rejected": "Der FC hat den Wert abgelehnt und behält {value}.",
+        "timeout": "Der Flugcontroller hat nicht bestätigt. Ob er den Wert hält, ist offen; die Änderung bleibt in der Zeile, Set sendet sie erneut.",
+        "invalid_value": "Der Wert passt nicht zu diesem Parameter.",
+        "notExact": "Dieser Wert lässt sich über MAVLink nicht exakt senden.",
+        "unsupported": "Über diese Verbindung lässt sich der Parameter nicht schreiben.",
+        "not_connected": "Das Fahrzeug ist nicht verbunden.",
+        "refused_armed": "Der FC verweigert das, solange er scharf ist.",
+        "other": "Senden fehlgeschlagen: {reason}"
+      }
+    },
+    "footer": {
+      "setAll": "Alle setzen ({count})",
+      "summary": "{ok} gesetzt, {failed} fehlgeschlagen",
+      "summaryLeft": "{ok} gesetzt, {failed} fehlgeschlagen, {left} nicht gesendet",
+      "saveEeprom": "In EEPROM speichern",
+      "saveArmed": "Speichern geht nur im entschärften Zustand",
+      "unsaved": "Änderungen sind aktiv, aber nicht gespeichert",
+      "saved": "Im EEPROM gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen: {reason}",
+      "saveRefusedArmed": "Der FC speichert nicht, solange er scharf ist"
+    },
+    "banner": {
+      "connecting": "Der Parameterzugriff startet, sobald der Verbindungsaufbau abgeschlossen ist.",
+      "rcActive": "Der Parameterzugriff ist gesperrt, solange die RC-Steuerung aktiv ist",
+      "armed": "Fahrzeug ist scharf: Änderungen wirken sofort",
+      "armedInav": "Fahrzeug ist scharf: Änderungen wirken sofort und lassen sich erst nach dem Entschärfen speichern",
+      "reboot": "Einige Änderungen brauchen einen Reboot",
+      "metaOffline": "Keine Beschreibungen: Sie konnten nicht geladen werden (offline).",
+      "metaNotFound": "Für diese Firmware-Version gibt es keine veröffentlichten Beschreibungen.",
+      "metaUnavailable": "Keine Beschreibungen verfügbar.",
+      "metaNeighbour": "Die Beschreibungen stammen von einer benachbarten Firmware-Version",
+      "retry": "Erneut versuchen",
+      "dismiss": "Ausblenden",
+      "refresh": "Aktualisieren",
+      "lazyStart": "Die Liste stammt aus den Beschreibungen. Werte liest Kite vom FC, sobald du das Laden startest; danach laden die sichtbaren Zeilen beim Scrollen.",
+      "nonDefaultPartial": "Gefiltert werden nur geladene Werte. Mit „Alle laden“ werden alle Parameter einbezogen."
+    }
   }
 }

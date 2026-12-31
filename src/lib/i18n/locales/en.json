@@ -195,6 +195,7 @@
     "video": "Video",
     "control": "Control",
     "rc": "RC",
+    "fcConfig": "FC Config",
     "closePanel": "Close panel",
     "openPanel": "Open panel"
   },
@@ -1237,6 +1238,7 @@
     "telemetryRates": "Telemetry Rates",
     "telemetry": "Telemetry",
     "rcControl": "RC Control",
+    "fcConfig": "FC Config",
     "radarTracking": "Radar Tracking",
     "radarAdsb": "ADS-B",
     "radarFormationFlight": "FormationFlight",
@@ -2885,5 +2887,222 @@
     "byUid": "this FC hardware ID",
     "or": " or ",
     "link": "Link flights"
+  },
+  "fcConfig": {
+    "title": "FC Config",
+    "tabs": {
+      "status": "Status",
+      "parameters": "Parameters"
+    },
+    "status": {
+      "lockConnecting": "The status is read once the connection setup has finished.",
+      "lockRc": "Status reading is paused while RC control is active.",
+      "pollFailed": "The FC did not answer the last status request: the values shown may be out of date.",
+      "reading": "Reading the status from the FC",
+      "head": {
+        "title": "Flight controller",
+        "firmware": "Firmware",
+        "board": "Board",
+        "craft": "Craft name",
+        "type": "Vehicle type",
+        "uid": "FC ID",
+        "link": "Link",
+        "serial": "Serial"
+      },
+      "arming": {
+        "title": "Arming",
+        "unknownBit": "Unknown blocker (bit {bit})",
+        "noReason": "Pre-arm checks fail; the FC has not reported why yet"
+      },
+      "sensor": {
+        "title": "Sensors",
+        "opflow": "FLOW",
+        "none": "Not present",
+        "ok": "OK",
+        "unavailable": "Unavailable",
+        "unhealthy": "Unhealthy",
+        "noFix": "No 3D fix"
+      },
+      "system": {
+        "title": "System",
+        "cpuLoad": "CPU load",
+        "cycleTime": "Cycle time",
+        "i2cErrors": "I2C errors",
+        "commErrors": "Link packets dropped",
+        "internalErrors": "Internal errors"
+      },
+      "battery": {
+        "title": "Battery",
+        "voltage": "Voltage",
+        "current": "Current"
+      },
+      "gps": {
+        "title": "GPS",
+        "fix": "Fix",
+        "satellites": "Satellites",
+        "hdop": "HDOP",
+        "receiver": "GPS {n}",
+        "summary": "{fix}, {sats} satellites, HDOP {hdop}"
+      },
+      "storage": {
+        "title": "Storage and logging",
+        "logging": "Logging",
+        "device": "Log device",
+        "flash": "Flash",
+        "sd": "SD card",
+        "logDropped": "Dropped log messages",
+        "on": "On",
+        "off": "Off",
+        "failed": "Failed",
+        "unsupported": "Not in this firmware",
+        "deviceSerial": "Serial port",
+        "deviceFlash": "Onboard flash",
+        "deviceSd": "SD card",
+        "deviceFile": "File (SITL)",
+        "usedOf": "{used} of {total} used",
+        "freeOf": "{free} free of {total}",
+        "notReady": "Not ready",
+        "sdNotPresent": "No card",
+        "sdFault": "Card error",
+        "sdInit": "Initialising"
+      },
+      "readingConfig": "Reading the configuration",
+      "configFailed": "Parts of the configuration could not be read",
+      "refresh": "Reload configuration",
+      "refreshHint": "Read ports, flight modes, sensor types and storage from the FC again",
+      "attitude": {
+        "title": "Attitude",
+        "roll": "Roll",
+        "pitch": "Pitch",
+        "heading": "Heading"
+      },
+      "ports": {
+        "title": "Ports",
+        "auto": "auto",
+        "unused": "Not used",
+        "fn": {
+          "msp": "MSP",
+          "gps": "GPS",
+          "hott": "HoTT",
+          "ltm": "LTM",
+          "smartport": "SmartPort",
+          "rxSerial": "Serial RX",
+          "blackbox": "Blackbox",
+          "mavlink": "MAVLink",
+          "ibus": "IBUS",
+          "runcam": "RunCam device",
+          "smartaudio": "SmartAudio",
+          "tramp": "Tramp",
+          "opflow": "Optical flow",
+          "log": "Debug log",
+          "rangefinder": "Rangefinder",
+          "ffpv": "FFPV",
+          "esc": "ESC telemetry",
+          "sim": "SIM",
+          "frskyOsd": "FrSky OSD",
+          "djiOsd": "DJI HD OSD",
+          "servo": "Servo serial",
+          "smartportMaster": "SmartPort master",
+          "mspOsd": "MSP DisplayPort",
+          "gimbal": "Gimbal",
+          "headtracker": "Head tracker"
+        }
+      },
+      "modes": {
+        "title": "Flight modes",
+        "channel": "Mode channel CH{ch}",
+        "slot": "{n}: {mode}",
+        "inavRange": "CH{ch} · {min}–{max} µs",
+        "unassigned": "Not assigned"
+      }
+    },
+    "system": {
+      "inav": "INAV",
+      "ardupilot": "ArduPilot",
+      "px4": "PX4"
+    },
+    "params": {
+      "search": "Search parameters",
+      "searchClear": "Clear search",
+      "unsent": "Unsent",
+      "unsentTitle": "Show only values changed here and not sent yet",
+      "nonDefault": "Non-default",
+      "nonDefaultTitle": "Show only values that differ from their default",
+      "reload": "Reload",
+      "loadAll": "Load all",
+      "loadStart": "Load parameters",
+      "cancel": "Cancel",
+      "loading": "Reading parameters",
+      "progress": "{done} of {total}",
+      "loadingMeta": "Loading descriptions",
+      "loadFailed": "Reading the parameters failed: {reason}",
+      "emptyHint": "Nothing is read from the FC until you start loading. On a slow link this can take a while.",
+      "noMatch": "No parameter matches the filter.",
+      "set": "Set",
+      "setTitle": "Send only this parameter to the FC",
+      "revert": "Restore the FC value",
+      "sending": "Sending",
+      "notLoaded": "Value not loaded yet",
+      "valueUnknown": "{value} (unknown)",
+      "default": "Default: {value}",
+      "rebootRequired": "Reboot required",
+      "units": "Unit: {units}",
+      "noDescription": "No description",
+      "readOnly": "Read-only",
+      "outOfRange": "Outside the recommended range",
+      "outOfRangeDetail": "The value is outside the recommended range ({range}). It can still be set.",
+      "col": {
+        "name": "Name",
+        "value": "Value",
+        "range": "Range",
+        "description": "Description"
+      },
+      "error": {
+        "rejected": "Rejected",
+        "timeout": "No answer",
+        "invalid_value": "Invalid",
+        "unsupported": "Not supported",
+        "not_connected": "Not connected",
+        "refused_armed": "Armed",
+        "other": "Failed"
+      },
+      "errorDetail": {
+        "rejected": "The FC refused the value and keeps {value}.",
+        "timeout": "The flight controller did not confirm. It may or may not hold the value; your change stays in the row and Set sends it again.",
+        "invalid_value": "The value does not fit this parameter.",
+        "notExact": "This value cannot be sent exactly over MAVLink.",
+        "unsupported": "This link cannot write the parameter.",
+        "not_connected": "The vehicle is not connected.",
+        "refused_armed": "The FC refuses this while armed.",
+        "other": "Sending failed: {reason}"
+      }
+    },
+    "footer": {
+      "setAll": "Set All ({count})",
+      "summary": "{ok} set, {failed} failed",
+      "summaryLeft": "{ok} set, {failed} failed, {left} not sent",
+      "saveEeprom": "Save to EEPROM",
+      "saveArmed": "Saving is only possible while disarmed",
+      "unsaved": "Changes are active but not saved",
+      "saved": "Saved to EEPROM",
+      "saveFailed": "Saving failed: {reason}",
+      "saveRefusedArmed": "The FC refuses to save while armed"
+    },
+    "banner": {
+      "connecting": "Parameter access starts once the connection setup has finished.",
+      "rcActive": "Parameter access is locked while RC control is active",
+      "armed": "Vehicle is armed: changes take effect immediately",
+      "armedInav": "Vehicle is armed: changes take effect immediately and can only be saved after disarming",
+      "reboot": "Reboot required for some changes",
+      "metaOffline": "No descriptions: they could not be downloaded (offline).",
+      "metaNotFound": "No descriptions are published for this firmware version.",
+      "metaUnavailable": "No descriptions are available.",
+      "metaNeighbour": "Descriptions are from a neighbouring firmware version",
+      "retry": "Retry",
+      "dismiss": "Dismiss",
+      "refresh": "Refresh",
+      "lazyStart": "The list comes from the descriptions. Values are read from the FC once you start loading; after that the rows on screen load as you scroll.",
+      "nonDefaultPartial": "Only loaded values are filtered. Load all to include every parameter."
+    }
   }
 }

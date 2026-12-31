@@ -16,7 +16,7 @@ use crate::state::{with_msp, ActiveProtocol, AppState, NO_MSP_ERR};
 
 /// One configured mode-activation range (a box assigned to an RC channel window). Only non-empty
 /// ranges are returned. Used for mode labels + safety locks (docs/archive/MSP_RC_CONTROL.md §-safety).
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct ModeRange {
     /// INAV permanent box ID (e.g. ARM=0, NAV RTH=10, FAILSAFE=27).
     pub permanent_id: u8,
@@ -42,7 +42,7 @@ pub struct RcFcConfig {
 /// Parse an MSP_MODE_RANGES response: N × (permanentId, auxChannelIndex, startStep, endStep). Each
 /// step = 25 µs from 900. Empty ranges (start == end) are unused slots and skipped. Note: unused slots
 /// also carry permanentId 0 (same as ARM) — the empty-range filter disambiguates them.
-fn parse_mode_ranges(payload: &[u8]) -> Vec<ModeRange> {
+pub(crate) fn parse_mode_ranges(payload: &[u8]) -> Vec<ModeRange> {
     payload
         .chunks_exact(4)
         .filter(|c| c[2] != c[3]) // non-empty range

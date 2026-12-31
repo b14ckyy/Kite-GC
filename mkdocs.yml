@@ -115,6 +115,7 @@ nav:
       - Missions: guides/missions.md
       - Vehicle control: guides/vehicle-control.md
       - RC control: guides/rc-control.md
+      - FC Config: guides/fc-config.md
       - Logbook:
           - guides/logbook.md
           - Vehicles: guides/vehicles.md

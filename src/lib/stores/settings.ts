@@ -528,6 +528,8 @@ export interface AppSettings {
   relays: RelayConfig[];
   /** RC Control (INAV RC over MSP) — HID device + channel mappings. */
   rcControl: RcControlSettings;
+  /** FC Config panel (parameters) in the nav rail. */
+  fcConfigEnabled: boolean;
   /** Startup update check (GitHub releases) — channel + skipped version. */
   updateCheck: UpdateCheckSettings;
   /** Online provider catalog: fetch switch + per-entry key, layers and feed switch. */
@@ -622,6 +624,7 @@ const defaults: AppSettings = {
   airspace: DEFAULT_AIRSPACE,
   relays: [],
   rcControl: DEFAULT_RC_CONTROL,
+  fcConfigEnabled: true,
   updateCheck: DEFAULT_UPDATE_CHECK,
   telemetryApi: DEFAULT_TELEMETRY_API,
   catalog: DEFAULT_CATALOG,

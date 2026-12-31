@@ -30,6 +30,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       in 3D and in the mission KML, with the plane's early climb before rising ground. See [Altitudes](guides/missions.md#altitudes). [#531]
     - **Terrain data for ArduPilot** — Kite sends the flight controller the terrain it asks for, and after the upload of a
       mission with TRN legs it can load their terrain onto the SD card before take-off. See [Altitudes](guides/missions.md#altitudes). [#532]
+    - **FC Config panel** — a live status page and the full parameter list for INAV, ArduPilot and PX4,
+      with descriptions, ranges and defaults. Values are set one at a time or all changes at once. [#533]
     - **Custom map layers** — KML and KMZ files as overlays on the 2D and the 3D map, in the file's
       colours, with a 2D / 3D switch per folder. See [Custom map layers](guides/airspace.md#custom-map-layers). [#418]
     - **Drop zones** — while a file is dragged over the window, Kite shows what a drop does where and
@@ -1594,3 +1596,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#528]: https://github.com/b14ckyy/Kite-GC/pull/528
 [#531]: https://github.com/b14ckyy/Kite-GC/pull/531
 [#532]: https://github.com/b14ckyy/Kite-GC/pull/532
+[#533]: https://github.com/b14ckyy/Kite-GC/pull/533

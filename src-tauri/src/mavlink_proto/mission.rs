@@ -273,13 +273,19 @@ pub fn clear(target: &MavTarget, mission_type: MavMissionType) -> Result<(), Str
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 /// One link's mission-operation gate (the handler has one receiver slot): a second operation waits,
-/// nothing is rejected, every holder ends by its own timeouts. Never held with `params_rt::PARAM_SLOT`.
+/// nothing is rejected, every holder ends by its own timeouts. Never waited on while params_rt::PARAM_SLOT is held
+/// (is_busy only peeks).
 #[derive(Clone, Default)]
 pub struct MissionGate(Arc<Mutex<()>>);
 
 impl MissionGate {
     fn acquire(&self) -> MutexGuard<'_, ()> {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// A transfer holds the gate right now. Peeks only: callers that yield to transfers never wait on it.
+    pub fn is_busy(&self) -> bool {
+        matches!(self.0.try_lock(), Err(std::sync::TryLockError::WouldBlock))
     }
 }
 

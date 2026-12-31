@@ -8,17 +8,22 @@ import { writable } from 'svelte/store';
 
 const SETTINGS_TABS = ['interface', 'map', 'data'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
+const FC_CONFIG_TABS = ['status', 'parameters'] as const;
+export type FcConfigTab = (typeof FC_CONFIG_TABS)[number];
 
 export interface PanelState {
   /** Radar panel: compact (info) vs advanced (full) view. */
   radarCompact: boolean;
   /** Settings panel: which tab was last open. */
   settingsTab: SettingsTab;
+  /** FC Config panel: which tab was last open. */
+  fcConfigTab: FcConfigTab;
 }
 
 const DEFAULTS: PanelState = {
   radarCompact: false,
   settingsTab: 'interface',
+  fcConfigTab: 'status',
 };
 
 const STORAGE_KEY = 'kite-gc-panelstate';
@@ -30,6 +35,7 @@ function load(): PanelState {
       const merged = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<PanelState>) };
       // A tab that no longer exists (or a hand-edited value) falls back to the first one.
       if (!SETTINGS_TABS.includes(merged.settingsTab)) merged.settingsTab = DEFAULTS.settingsTab;
+      if (!FC_CONFIG_TABS.includes(merged.fcConfigTab)) merged.fcConfigTab = DEFAULTS.fcConfigTab;
       return merged;
     }
   } catch {
