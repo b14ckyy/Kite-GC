@@ -746,7 +746,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Android: importing a vehicle (`.kvehicle`) or a battery pack (`.kbatt`) failed** with a read error:
       the file picked on the device could not be opened. [#530]
     - **Vehicle library: "Blackbox / Dataflash" is right for a vehicle saved from a connection.** It was always
-      "No" for INAV and always "Yes" for PX4, whatever the flight controller logged. [#PRNUM]
+      "No" for INAV and always "Yes" for PX4, whatever the flight controller logged. [#534]
     - **PX4: no more waypoints in the terrain frame.** PX4 does not take them and refused the whole upload.
       The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
       patterns do not offer "Ground". [#491]
@@ -1446,3 +1446,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#526]: https://github.com/b14ckyy/Kite-GC/pull/526
 [#527]: https://github.com/b14ckyy/Kite-GC/pull/527
 [#530]: https://github.com/b14ckyy/Kite-GC/pull/530
+[#534]: https://github.com/b14ckyy/Kite-GC/pull/534
