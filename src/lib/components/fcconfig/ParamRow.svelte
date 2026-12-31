@@ -4,8 +4,8 @@
 -->
 
 <script lang="ts">
-  // One parameter row: name · value · action cell · range · description. The collapsed line has the list's
-  // fixed row height (`--pr-h`); only the expanded row grows. A click outside the editor and action cell expands it.
+  // One parameter row. The collapsed line keeps the list's fixed row height (`--pr-h`); only the expanded row grows. A click outside
+  // the editor and action cell expands it.
   import { t } from 'svelte-i18n';
   import Button from '$lib/components/panel/Button.svelte';
   import ParamEditor from './ParamEditor.svelte';
@@ -95,6 +95,11 @@
   }
 </script>
 
+{#snippet rangeParts()}
+  {#if range}<span>{range}{#if units}&nbsp;{units}{/if}</span>{/if}
+  {#if defText != null}<span class="pr-def">{$t('fcConfig.params.default', { values: { value: defText } })}</span>{/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div class="pr" class:expanded class:dirty class:err={!!error} onclick={onRowClick}>
   <div class="pr-line">
@@ -125,10 +130,7 @@
       {/if}
     </div>
 
-    <div class="pr-range">
-      {#if range}<span>{range}{#if units}&nbsp;{units}{/if}</span>{/if}
-      {#if defText != null}<span class="pr-def">{$t('fcConfig.params.default', { values: { value: defText } })}</span>{/if}
-    </div>
+    <div class="pr-range">{@render rangeParts()}</div>
 
     <div class="pr-desc">{firstLine(desc)}</div>
   </div>
@@ -136,10 +138,7 @@
   {#if expanded}
     <div class="pr-details">
       {#if range || defText != null}
-        <p class="pr-details-range">
-          {#if range}<span>{range}{#if units}&nbsp;{units}{/if}</span>{/if}
-          {#if defText != null}<span>{$t('fcConfig.params.default', { values: { value: defText } })}</span>{/if}
-        </p>
+        <p class="pr-details-range">{@render rangeParts()}</p>
       {/if}
       {#if errorDetail}<p class="pr-detail-err">{errorDetail}</p>{/if}
       {#if outsideDetail}<p class="pr-detail-err">{outsideDetail}</p>{/if}

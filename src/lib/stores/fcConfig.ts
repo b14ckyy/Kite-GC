@@ -8,7 +8,7 @@ import { derived, writable } from 'svelte/store';
 import { connection, connectProgress } from './connection';
 import { activeVehicle } from './vehicles';
 import { rcEngaged } from './rcEngage';
-import { systemOf, type FcSystem } from '$lib/helpers/fcconfig/system';
+import { systemOf, type FcSystem } from '$lib/helpers/fcconfig/system';
 import { isNonDefault } from '$lib/helpers/fcconfig/params';
 import type { ParamEntry, ParamMeta, ParamMetaSet, ParamValue } from '$lib/types/fcParams';
 
@@ -76,7 +76,8 @@ export interface FcWriteSession {
   unsaved: boolean;
   rebootNeeded: boolean;
   setAll: { done: number; total: number } | null;
-  summary: { ok: number; failed: number } | null;
+  /** `left`: not sent because the run was stopped. */
+  summary: { ok: number; failed: number; left: number } | null;
   saving: boolean;
   /** `ok` or the error code of the last save. */
   saveResult: string | null;
@@ -96,8 +97,8 @@ export interface FcParamsView {
 
 export const fcParamsView = writable<FcParamsView>({ search: '', modifiedOnly: false, nonDefaultOnly: false });
 
-/** The list after search and filters (the header shows its count). The lower-case search text per name is rebuilt
- *  only when the list or the metadata changes, not with every loaded value. */
+/** The list after search and filters. The lower-case search text per name is rebuilt only when the list or the
+ *  metadata changes, not with every loaded value. */
 export const fcParamsFiltered = (() => {
   let hayNames: string[] | null = null;
   let hayMeta: Map<string, ParamMeta> | null = null;
@@ -125,5 +126,5 @@ export const fcParamsFiltered = (() => {
   });
 })();
 
-/** Neighbouring-version notices the user dismissed, by vehicle and version; for the app session only. */
+/** Neighbouring-version notices the user dismissed, by firmware set (system and version); for the app session only. */
 export const fcMetaNoticeDismissed = writable<Set<string>>(new Set());

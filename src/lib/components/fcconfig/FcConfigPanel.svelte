@@ -101,8 +101,7 @@
     width: auto;
     padding: 6px;
   }
-  /* The header actions take the free width: the tab's controls sit right, the firmware chip gives way first. The
-     header row is the width container the tab controls query (`fcchead`). */
+  /* The header row is the width container (`fcchead`) the tab controls query; the firmware chip gives way first. */
   .fcc-host :global(.ps-head) { container: fcchead / inline-size; }
   .fcc-host :global(.ps-head .ps-title) { flex-shrink: 0; }
   .fcc-host :global(.ps-head-actions) {

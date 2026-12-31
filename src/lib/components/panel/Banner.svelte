@@ -41,7 +41,7 @@
     <Button size="sm" variant={variant === 'warn' ? 'warning' : 'standard'} disabled={actionDisabled} onclick={onaction}>{actionLabel}</Button>
   {/if}
   {#if ondismiss}
-    <button type="button" class="kbn-close" title={dismissLabel} aria-label={dismissLabel} onclick={ondismiss}>{@html iconSvg('close')}</button>
+    <Button size="sm" variant="standard" icon="close" title={dismissLabel} onclick={ondismiss} />
   {/if}
 </div>
 
@@ -60,23 +60,6 @@
   .kbn-icon { display: inline-flex; flex-shrink: 0; }
   .kbn-icon :global(svg) { width: 15px; height: 15px; display: block; }
   .kbn-text { flex: 1; min-width: 0; }
-  .kbn-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: none;
-    border-radius: 4px;
-    background: none;
-    color: inherit;
-    opacity: 0.7;
-    cursor: pointer;
-  }
-  .kbn-close:hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
-  .kbn-close :global(svg) { width: 14px; height: 14px; display: block; }
 
   .kbn-info {
     background: rgba(55, 168, 219, 0.1);

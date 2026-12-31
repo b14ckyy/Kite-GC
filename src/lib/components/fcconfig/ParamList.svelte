@@ -62,7 +62,8 @@
 
   const writeLocked = $derived($fcParams.load != null || $fcWriteSession.setAll != null || $fcParamsLock != null);
   const enforceRange = $derived($fcParams.system ? helperFor($fcParams.system).enforceRange : true);
-  const valueWaiting = $derived($fcParams.started && $fcParams.source === 'meta' && $fcParamsLock == null);
+  // Not while a read error is shown: nothing reads then until the banner's retry or a scroll.
+  const valueWaiting = $derived($fcParams.started && $fcParams.source === 'meta' && $fcParamsLock == null && !$fcParams.error);
 
   function measure(node: HTMLElement, name: string) {
     let current = name;
@@ -157,8 +158,7 @@
     left: 0;
     right: 0;
   }
-  /* Narrow tab (container `ptab`): name · value · action; range and description move into the expanded row.
-     The value column is fixed so the editors line up; the collapsed row height stays `--pr-h`. */
+  /* Narrow tab (container `ptab`): range and description move into the expanded row; the collapsed row keeps `--pr-h`. */
   @container ptab (max-width: 759px) {
     .pl {
       --pr-cols: minmax(0, 1fr) 164px 88px;

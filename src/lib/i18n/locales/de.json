@@ -3068,7 +3068,7 @@
       },
       "errorDetail": {
         "rejected": "Der FC hat den Wert abgelehnt und behält {value}.",
-        "timeout": "Der FC hat den Wert nicht bestätigt. Der angezeigte Wert ist eventuell nicht aktuell.",
+        "timeout": "Der Flugcontroller hat nicht bestätigt. Ob er den Wert hält, ist offen; die Änderung bleibt in der Zeile, Set sendet sie erneut.",
         "invalid_value": "Der Wert passt nicht zu diesem Parameter.",
         "notExact": "Dieser Wert lässt sich über MAVLink nicht exakt senden.",
         "unsupported": "Über diese Verbindung lässt sich der Parameter nicht schreiben.",
@@ -3080,6 +3080,7 @@
     "footer": {
       "setAll": "Alle setzen ({count})",
       "summary": "{ok} gesetzt, {failed} fehlgeschlagen",
+      "summaryLeft": "{ok} gesetzt, {failed} fehlgeschlagen, {left} nicht gesendet",
       "saveEeprom": "In EEPROM speichern",
       "saveArmed": "Speichern geht nur im entschärften Zustand",
       "unsaved": "Änderungen sind aktiv, aber nicht gespeichert",

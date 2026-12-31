@@ -3068,7 +3068,7 @@
       },
       "errorDetail": {
         "rejected": "The FC refused the value and keeps {value}.",
-        "timeout": "The FC did not confirm the value. The value shown may be out of date.",
+        "timeout": "The flight controller did not confirm. It may or may not hold the value; your change stays in the row and Set sends it again.",
         "invalid_value": "The value does not fit this parameter.",
         "notExact": "This value cannot be sent exactly over MAVLink.",
         "unsupported": "This link cannot write the parameter.",
@@ -3080,6 +3080,7 @@
     "footer": {
       "setAll": "Set All ({count})",
       "summary": "{ok} set, {failed} failed",
+      "summaryLeft": "{ok} set, {failed} failed, {left} not sent",
       "saveEeprom": "Save to EEPROM",
       "saveArmed": "Saving is only possible while disarmed",
       "unsaved": "Changes are active but not saved",

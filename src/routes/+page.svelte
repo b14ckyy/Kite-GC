@@ -1180,7 +1180,7 @@
   $effect(() => {
     if (!$fleetEnabled && activeTab === 'fleet') activeTab = 'uav-info';
   });
-  // FC Config: a link with a parameter path (INAV over MSP, ArduPilot, PX4); not on phones yet.
+  // FC Config: a link with a parameter path (INAV over MSP, ArduPilot, PX4).
   const fcConfigTabAvailable = $derived($settings.fcConfigEnabled && $fcConfigSystem !== null);
   $effect(() => {
     const available = fcConfigTabAvailable;

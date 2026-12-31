@@ -12,7 +12,7 @@
   import { telemetry } from '$lib/stores/telemetry';
   import { isArmed } from '$lib/helpers/arming';
   import { helperFor } from '$lib/helpers/fcconfig/system';
-  import { dismissNeighbourNotice, reload, retryMeta, startLoad } from '$lib/controllers/fcConfig';
+  import { dismissNeighbourNotice, reload, retryLoad, retryMeta, startLoad } from '$lib/controllers/fcConfig';
 
   const st = $derived($fcParams);
   const helper = $derived(st.system ? helperFor(st.system) : null);
@@ -23,8 +23,9 @@
       : meta.error === 'not_found' ? 'fcConfig.banner.metaNotFound'
       : 'fcConfig.banner.metaUnavailable',
   );
-  const busy = $derived(st.load != null || $fcParamsLock != null);
-  const neighbourKey = $derived(`${st.vehicleId ?? ''}|${meta.set?.version ?? ''}`);
+  const busy = $derived(st.load != null || $fcParamsLock != null || $fcWriteSession.setAll != null);
+  // By firmware set, not by vehicle: the vehicle id changes with every reconnect.
+  const neighbourKey = $derived(`${meta.set?.system ?? ''}|${meta.set?.version ?? ''}`);
 </script>
 
 <div class="pbn">
@@ -34,13 +35,10 @@
     <Banner variant="warn" text={$t('fcConfig.banner.rcActive')} />
   {/if}
   {#if st.error && st.names.length > 0}
-    <Banner variant="warn" text={$t('fcConfig.params.loadFailed', { values: { reason: st.error } })} />
+    <Banner variant="warn" text={$t('fcConfig.params.loadFailed', { values: { reason: st.error } })} actionLabel={$t('fcConfig.banner.retry')} actionDisabled={busy} onaction={retryLoad} />
   {/if}
   {#if armed && helper}
     <Banner variant="warn" text={$t(helper.armedBannerKey)} />
-  {/if}
-  {#if $fcWriteSession.rebootNeeded}
-    <Banner variant="warn" text={$t('fcConfig.banner.reboot')} />
   {/if}
   <WriteResultBanners />
   {#if meta.status === 'error'}
@@ -71,12 +69,14 @@
     flex-shrink: 0;
   }
   .pbn:empty { display: none; }
-  /* Narrow tab: one line per banner, the action stays; the full text is the title. */
+  /* Narrow tab: at most two lines per banner (touch has no title to read the rest), the buttons stay. */
   @container ptab (max-width: 759px) {
     .pbn :global(.kbn-text) {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
   }
 </style>

@@ -197,7 +197,7 @@ async function loadStatic(g: number): Promise<void> {
   const names = staticParamNames(run.system, run.cls, get(activeVehicle)?.fcVersion ?? get(connection).fcInfo?.fc_version ?? '');
   const cached = cachedParams([...names.certain, ...names.optional], vid);
   const { have } = cached;
-  // Never a name the metadata shows not to exist; without metadata only the certain ones.
+  // Never a name the metadata shows not to exist; without metadata the certain ones first.
   const meta = get(fcParamMeta);
   const known = meta.set?.system === run.system && meta.byName.size ? meta.byName : null;
   const certain = new Set(names.certain);
@@ -220,4 +220,19 @@ async function loadStatic(g: number): Promise<void> {
   const params = new Map(have);
   for (const e of read) params.set(e.name, e);
   fcStatusLive.update((s) => ({ ...s, params, staticState: failed ? 'error' : 'done' }));
+  // Neither a complete list nor metadata: the optional names follow in a second read (a missing MAVLink name costs a
+  // timeout, so they never hold up the first result); its failure leaves the first result as it is.
+  const optional = known ? [] : cached.missing.filter((n) => !certain.has(n));
+  if (!optional.length || get(fcParamsLock) !== null) return;
+  try {
+    const more = await invoke<ParamEntry[]>('fc_params_read_names', { vehicleId: vid, names: optional });
+    if (stale() || !more.length) return;
+    fcStatusLive.update((s) => {
+      const next = new Map(s.params);
+      for (const e of more) next.set(e.name, e);
+      return { ...s, params: next };
+    });
+  } catch (e) {
+    if (!stale()) console.debug(`[fc-status] optional parameter read ended: ${errorCode(e)}`);
+  }
 }

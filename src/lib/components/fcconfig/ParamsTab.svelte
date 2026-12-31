@@ -12,7 +12,7 @@
   import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
   import ParamsBanners from './ParamsBanners.svelte';
   import ParamList from './ParamList.svelte';
-  import { fcConfigSystem, fcParamMeta, fcParams, fcParamsFiltered, fcParamsLock, fcParamsView } from '$lib/stores/fcConfig';
+  import { fcConfigSystem, fcParamMeta, fcParams, fcParamsFiltered, fcParamsLock, fcParamsView, fcWriteSession } from '$lib/stores/fcConfig';
   import { activeVehicleId } from '$lib/stores/vehicles';
   import { initFcParams, startLoad } from '$lib/controllers/fcConfig';
 
@@ -44,7 +44,7 @@
       <p class="ptab-hint">{$t('fcConfig.params.emptyHint')}</p>
       {#if waitingForMeta}<div class="ptab-wait"><ProgressBar label={$t('fcConfig.params.loadingMeta')} /></div>{/if}
       {#if st.error}<p class="ptab-error">{$t('fcConfig.params.loadFailed', { values: { reason: st.error } })}</p>{/if}
-      <Button variant="data" icon="download" disabled={$fcParamsLock != null || (st.started && waitingForMeta)} onclick={startLoad}>
+      <Button variant="data" icon="download" disabled={$fcParamsLock != null || $fcWriteSession.setAll != null || (st.started && waitingForMeta)} onclick={startLoad}>
         {$t('fcConfig.params.loadStart')}
       </Button>
     </div>

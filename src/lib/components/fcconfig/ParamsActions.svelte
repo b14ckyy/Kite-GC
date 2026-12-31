@@ -4,8 +4,7 @@
 -->
 
 <script lang="ts">
-  // Set All and (INAV) Save to EEPROM, pinned under the tab column on every FC Config tab. The progress rides on
-  // the Set All button, "not saved" is a state of the Save button; results show as banners (WriteResultBanners).
+  // Set All and (INAV) Save to EEPROM in the tab column, on every FC Config tab; results show in WriteResultBanners.
   import { t } from 'svelte-i18n';
   import Button from '$lib/components/panel/Button.svelte';
   import { fcConfigSystem, fcParamEdits, fcParamRows, fcParams, fcParamsLock, fcWriteSession } from '$lib/stores/fcConfig';

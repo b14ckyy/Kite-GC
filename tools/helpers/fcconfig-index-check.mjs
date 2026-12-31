@@ -64,7 +64,8 @@ function makeFc(n, lacks, extra, opts = {}) {
 }
 
 /** The controller's pumps over one screen window (list positions a..b), against the simulated FC. A step that
- *  changes the list ends the pump and starts a new one (the list's effect does that); `tries` lives across pumps. */
+ *  changes the list ends the pump and starts a new one (the list's effect does that); `tries` lives across pumps.
+ *  A pump that ends after MAX_ROUNDS without a list change is not restarted in the app: that is a failure here. */
 function pass(h, fc, state, a, b, total, tries) {
   const isMeta = (nm) => fc.meta.includes(nm);
   let steps = 0;
@@ -89,6 +90,7 @@ function pass(h, fc, state, a, b, total, tries) {
       }
       restart = state.names !== before;
     }
+    if (!restart) throw new Error(`window ${a}..${b} still unresolved after ${MAX_ROUNDS} rounds without a list change`);
   }
 }
 

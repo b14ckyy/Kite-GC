@@ -4,12 +4,11 @@
 -->
 
 <script lang="ts">
-  // The Parameters tab's controls in the panel header: search, filters and the read button; while a read
-  // runs, its progress and Cancel take the button's place. `compact`: icon-only read buttons.
+  // The Parameters tab's controls in the panel header. `compact`: icon-only buttons.
   import { t } from 'svelte-i18n';
   import Button from '$lib/components/panel/Button.svelte';
   import ProgressBar from '$lib/components/panel/ProgressBar.svelte';
-  import { fcParams, fcParamsFiltered, fcParamsLock, fcParamsView } from '$lib/stores/fcConfig';
+  import { fcParams, fcParamsFiltered, fcParamsLock, fcParamsView, fcWriteSession } from '$lib/stores/fcConfig';
   import { cancelLoad, reload } from '$lib/controllers/fcConfig';
   import { helperFor } from '$lib/helpers/fcconfig/system';
 
@@ -64,7 +63,7 @@
   {:else}
     {#if st.names.length > 0}
       <span class="ph-read">
-        <Button variant="data" icon={lazy && !st.complete ? 'download' : 'refresh'} title={readLabel} disabled={$fcParamsLock != null} onclick={reload}>
+        <Button variant="data" icon={lazy && !st.complete ? 'download' : 'refresh'} title={readLabel} disabled={$fcParamsLock != null || $fcWriteSession.setAll != null} onclick={reload}>
           {#if !compact}{readLabel}{/if}
         </Button>
       </span>

@@ -48,12 +48,19 @@ export function helperFor(system: FcSystem): FcSystemHelper {
   return HELPERS[system];
 }
 
+function familyOf(variant: string): FcSystem | null {
+  if (variant.toLowerCase() === 'px4') return 'px4';
+  return variant.startsWith('Ardu') ? 'ardupilot' : null;
+}
+
 /** Mirrors the backend's `fc_params::resolve`: MSP (direct or tunnelled) to the link's primary → INAV; on MAVLink
- *  `PX4` or an `Ardu…` variant, any other autopilot has no parameter path. `rcPlatform` is null on a tunnel link. */
+ *  `PX4` or an `Ardu…` variant. The backend picks the system by the link's variant: a fleet secondary of another
+ *  family gets no parameter path. `rcPlatform` is null on a tunnel link. */
 export function systemOf(c: ConnectionInfo, vehicle: { fcVariant: string; primary: boolean } | null): FcSystem | null {
   if (linkHasMsp(c) && (vehicle?.primary ?? true)) return 'inav';
   if (!linkIsArduPilot(c)) return null;
-  const variant = vehicle?.fcVariant || c.fcInfo?.fc_variant || '';
-  if (variant.toLowerCase() === 'px4') return 'px4';
-  return variant.startsWith('Ardu') ? 'ardupilot' : null;
+  const link = familyOf(c.fcInfo?.fc_variant ?? '');
+  const own = vehicle?.fcVariant ? familyOf(vehicle.fcVariant) : link;
+  if (vehicle && !vehicle.primary && own !== link) return null;
+  return own;
 }

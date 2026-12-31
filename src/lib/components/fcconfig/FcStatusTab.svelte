@@ -31,9 +31,11 @@
   const feed = $derived<StatusFeed | null>(!sys ? null : sys !== 'inav' ? 'mav' : $connection.mspTunnel ? 'poll' : 'direct');
   const cls = $derived(sys === 'ardupilot' ? $arduVehicleClass : null);
 
-  // Not reactive on purpose: the first count seen after the page opened.
+  // Not reactive on purpose: the first count seen after the page opened, per vehicle.
   let i2cBase: number | null = null;
-  function baseline(inav: { i2cErrors: number | null } | null) {
+  let i2cBaseOf: string | null = null;
+  function baseline(inav: { i2cErrors: number | null } | null, vid: string | null) {
+    if (i2cBaseOf !== vid) [i2cBase, i2cBaseOf] = [null, vid];
     if (i2cBase === null && inav?.i2cErrors != null) i2cBase = inav.i2cErrors;
     return i2cBase;
   }
@@ -44,7 +46,6 @@
     const c = cls;
     const vid = $activeVehicleId;
     if (!s || !f || !vid) return;
-    i2cBase = null;
     return untrack(() => startFcStatus(s, f, c));
   });
 
@@ -55,7 +56,7 @@
     const meta = $fcParamMeta.byName;
     const base = { system: sys, live, cls, meta };
     const withInav = (inav: ReturnType<typeof inavLiveDirect>) =>
-      statusView({ ...base, inav, i2cBaseline: baseline(inav), telem: null, prearm: null, fcInfo: null }, $t);
+      statusView({ ...base, inav, i2cBaseline: baseline(inav, $activeVehicleId), telem: null, prearm: null, fcInfo: null }, $t);
     if (feed === 'poll') return withInav(inavLiveTunnel(live.inavPoll, live.inavConfig));
     if (feed === 'direct') return withInav(inavLiveDirect($telemetry, live.inavSys));
     return statusView({ ...base, inav: null, telem: $telemetry, prearm: $prearmReason, fcInfo: $connection.fcInfo }, $t);
@@ -74,7 +75,7 @@
   {:else if waiting}
     <Banner variant="info" text={$t('fcConfig.status.reading')} />
   {/if}
-  <WriteResultBanners />
+  <WriteResultBanners armedHint />
 
   <!-- `order` places each card in the single-column layout; in the column layouts it follows the markup. -->
   <div class="fst-main">
@@ -104,8 +105,7 @@
 </div>
 
 <style>
-  /* The layout follows the tab's own width, not the device: wide = two card columns + the attitude column,
-     medium = the attitude card on top of the second column, narrow = one column. */
+  /* The layout follows the tab's own width (container `fst`), not the device. */
   .fst {
     display: flex;
     flex-direction: column;

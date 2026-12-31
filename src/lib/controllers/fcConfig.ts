@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// FC Config parameter traffic of the active vehicle (stores/fcConfig.ts). Nothing goes to the FC before the user
-// starts a load, while `fcParamsLock` is set, or while the Parameters tab is not on screen. Dev-Docs active/FC_CONFIG.md.
+// FC Config parameter traffic of the active vehicle (stores/fcConfig.ts). Nothing is read before the user starts a load or
+// while `fcParamsLock` is set; leaving the Parameters tab stops reads and Set All. Dev-Docs active/FC_CONFIG.md.
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -169,6 +169,9 @@ export function suspendFcParams(): void {
 
 export function resumeFcParams(): void {
   suspended = false;
+  // A metadata download stopped by leaving the tab starts again.
+  const st = get(fcParams);
+  if (st.started && st.vehicleId && get(fcParamMeta).status === 'idle' && !get(fcParamsLock)) void loadMeta(st.vehicleId, gen, false);
   kickPump();
 }
 
@@ -293,7 +296,7 @@ async function readBlocks(vid: string, g: number): Promise<void> {
 /** The first load of this vehicle (and the empty state's button). */
 export function startLoad(): void {
   const st = get(fcParams);
-  if (!st.vehicleId || !st.system || st.load || get(fcParamsLock)) return;
+  if (!st.vehicleId || !st.system || st.load || get(fcParamsLock) || get(fcWriteSession).setAll) return;
   const vid = st.vehicleId;
   const g = gen;
   fcParams.update((s) => ({ ...s, started: true, error: null }));
@@ -310,14 +313,27 @@ export function startLoad(): void {
 /** One full read of every parameter (Reload / INAV "Load all"). */
 export function reload(): void {
   const st = get(fcParams);
-  if (!st.vehicleId || !st.system || st.load || get(fcParamsLock)) return;
+  if (!st.vehicleId || !st.system || st.load || get(fcParamsLock) || get(fcWriteSession).setAll) return;
   fcParams.update((s) => ({ ...s, started: true }));
   if (get(fcParamMeta).status === 'idle') void loadMeta(st.vehicleId, gen, false);
   void readAll(st.vehicleId, gen);
 }
 
+/** Stops the read; the rows on screen (INAV list from the metadata) load on by themselves. */
 export function cancelLoad(): void {
   stopTraffic();
+  kickPump();
+}
+
+/** The read-failed banner's action: the rows on screen again (INAV list from the metadata), else a full read. */
+export function retryLoad(): void {
+  const st = get(fcParams);
+  if (st.source === 'meta' && st.started) {
+    fcParams.update((s) => ({ ...s, error: null }));
+    kickPump();
+  } else {
+    reload();
+  }
 }
 
 /** The rows on screen (INAV list from the metadata): their missing values are read after a short pause. */
@@ -330,7 +346,7 @@ export function requestValues(names: string[], now = false): void {
   else lazyTimer = setTimeout(() => { lazyTimer = null; void pumpLazy(); }, LAZY_DEBOUNCE_MS);
 }
 
-/** Reads the rows on screen again after a stop, whatever is running. */
+/** Reads the rows on screen again after a stop; unlike requestValues it never skips the restart. */
 function kickPump(): void {
   clearLazyTimer();
   lazyTimer = setTimeout(() => { lazyTimer = null; void pumpLazy(); }, LAZY_DEBOUNCE_MS);
@@ -532,7 +548,7 @@ export function dismissWriteResult(kind: 'summary' | 'save'): void {
   fcWriteSession.update((s) => (kind === 'summary' ? { ...s, summary: null } : { ...s, saveResult: null }));
 }
 
-/** Hides the neighbouring-version notice for this vehicle and version until the app restarts. */
+/** Hides the neighbouring-version notice for this firmware set (system and version) until the app restarts. */
 export function dismissNeighbourNotice(key: string): void {
   fcMetaNoticeDismissed.update((d) => new Set(d).add(key));
 }
@@ -559,12 +575,15 @@ export async function sendAll(): Promise<void> {
     }
   }
   if (g !== gen) return;
-  fcWriteSession.update((s) => ({ ...s, setAll: null, summary: { ok, failed } }));
+  // A run stopped by leaving the tab or by RC control leaves the rest unsent.
+  const left = order.length - ok - failed;
+  fcWriteSession.update((s) => ({ ...s, setAll: null, summary: { ok, failed, left } }));
 }
 
 /** INAV: EEPROM write. The backend refuses it while armed (`refused_armed`). */
 export async function saveEeprom(): Promise<void> {
-  const vid = get(fcParams).vehicleId;
+  // The Status tab may save before the Parameters tab bound a vehicle.
+  const vid = get(fcParams).vehicleId ?? get(activeVehicleId);
   if (!vid || get(fcParamsLock) || get(fcWriteSession).saving) return;
   const g = gen;
   fcWriteSession.update((s) => ({ ...s, saving: true, saveResult: null, summary: null }));
