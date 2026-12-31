@@ -85,6 +85,8 @@
   import { enqueueFlightDialog, dropQueuedFlightDialogs } from "$lib/controllers/flightDialogQueue";
   import { navTabRequest } from "$lib/stores/navRequest";
   import RcControlPanel from "$lib/components/control/RcControlPanel.svelte";
+  import FcConfigPanel from "$lib/components/fcconfig/FcConfigPanel.svelte";
+  import { fcConfigSystem } from "$lib/stores/fcConfig";
   import VirtualSticks from "$lib/components/control/VirtualSticks.svelte";
   import VideoPanel from "$lib/components/video/VideoPanel.svelte";
   import RadarPanel from "$lib/components/RadarPanel.svelte";
@@ -1121,6 +1123,9 @@
   const ICON_CONTROL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7.5" width="19" height="11" rx="4.5"/><circle cx="8" cy="13" r="2.1"/><circle cx="16" cy="13" r="2.1"/><path d="M8 10.9v-1M16 15.1v1"/></svg>';
 
   // RC control (INAV RC over MSP) — two stacked sticks + a signal arc; opt-in via settings.
+  // Double open-end wrench, lower left to upper right (FC Config); the jaws are cut out by the mask.
+  const ICON_FC_CONFIG = '<svg viewBox="0 0 24 24"><defs><mask id="kg-wr"><g transform="rotate(-45 12 12)"><rect x="5" y="10.5" width="14" height="3" rx="1" fill="#fff"/><circle cx="4.4" cy="12" r="3.8" fill="#fff"/><circle cx="19.6" cy="12" r="3.3" fill="#fff"/><rect x="-0.5" y="10.45" width="5.5" height="3.1" rx="0.6" transform="rotate(15 4.4 12)"/><rect x="19.1" y="10.7" width="5.5" height="2.6" rx="0.6" transform="rotate(-15 19.6 12)"/></g></mask></defs><rect width="24" height="24" fill="currentColor" mask="url(#kg-wr)"/></svg>';
+
   const ICON_RC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3" width="17" height="18" rx="2.5"/><circle cx="8" cy="9" r="2.1"/><circle cx="16" cy="9" r="2.1"/><path d="M6.5 15.5h11"/><path d="M6.5 18h6"/></svg>';
 
   // The vehicle-control panel is MAVLink-only (ArduPilot/PX4) and only meaningful while connected —
@@ -1161,6 +1166,7 @@
     { id: "radar", label: () => $t('nav.radar'), icon: ICON_RADAR },
     { id: "airspace", label: () => $t('nav.airspace'), icon: ICON_AIRSPACE },
     { id: "video", label: () => $t('nav.video'), icon: ICON_VIDEO },
+    { id: "fc-config", label: () => $t('nav.fcConfig'), icon: ICON_FC_CONFIG },
     { id: "settings", label: () => $t('nav.settings'), icon: ICON_SETTINGS },
   ];
   // Airspace tab shows when its master switch is on, OR when a geozone-capable INAV FC is connected (so
@@ -1175,11 +1181,19 @@
   $effect(() => {
     if (!$fleetEnabled && activeTab === 'fleet') activeTab = 'uav-info';
   });
+  // FC Config: a link with a parameter path (INAV over MSP, ArduPilot, PX4); not on phones yet.
+  const fcConfigTabAvailable = $derived(!phoneUi && $settings.fcConfigEnabled && $fcConfigSystem !== null);
+  $effect(() => {
+    const available = fcConfigTabAvailable;
+    void activeTab;
+    untrack(() => { if (!available && activeTab === 'fc-config') activeTab = 'uav-info'; });
+  });
   const tabs = $derived(
     allTabs.filter(t =>
       (t.id !== 'logbook' || flightLoggingEnabled) &&
       (t.id !== 'control' || isMavlinkConnected) && // control tab only when connected via MAVLink
       (t.id !== 'fleet' || fleetTabAvailable) &&
+      (t.id !== 'fc-config' || fcConfigTabAvailable) &&
       (t.id !== 'rc-control' || (rcTabAvailable && !isMobile) || mobileRcAvailable) && // RC tab: desktop needs the master switch + a joystick; mobile uses on-screen sticks when a FC is connected
       (t.id !== 'radar' || radarSettings.enabled) && // radar tab only when the master switch is on
       (t.id !== 'airspace' || airspaceSettings.enabled || geozonesAvailable || fenceAvailable || rallyAvailable) // airspace: master switch, or geozone (INAV) / fence+rally (MAVLink) capable FC
@@ -5164,6 +5178,8 @@
           {:else}
             <RcControlPanel />
           {/if}
+        {:else if activeTab === 'fc-config' && fcConfigTabAvailable}
+          <FcConfigPanel />
         {:else if activeTab === 'radar'}
           <RadarPanel radar={radarSettings} {interfaceSettings} referencePoint={radarReferenceExact} mspSupported={mspAdsbSupported} mainSerialPort={$connection.status === 'connected' && $connection.transportType === 'serial' ? selectedPort || null : null} mainUdpPort={selectedTransport === 'udp' ? tcpPort : null} onPatch={applySettingsPatch} />
         {:else if activeTab === 'airspace'}

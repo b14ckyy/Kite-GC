@@ -1007,6 +1007,10 @@
           <Toggle checked={rcControl.enabled} id="rc-control-enabled" onchange={(c) => patchRcControl({ enabled: c })} />
         </div>
       {/if}
+      <div class="s-row">
+        <label class="s-label" for="fc-config-enabled">{$t('settings.fcConfig')}</label>
+        <Toggle checked={$settings.fcConfigEnabled} id="fc-config-enabled" onchange={(c) => onPatch({ fcConfigEnabled: c })} />
+      </div>
     </div>
 
     <!-- ── Flight Logbook ────────────────────────────── -->
