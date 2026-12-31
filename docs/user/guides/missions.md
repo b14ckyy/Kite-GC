@@ -152,7 +152,7 @@ recognised and shown with its AGL altitudes (see [Sending it to the aircraft](#s
 **TRN** (ArduPilot only) is the MAVLink terrain frame, sent as it is: the flight controller flies it from
 terrain data on its SD card. Without that data it refuses to arm in its default setup, and a plane flies such a
 waypoint as a height above home. PX4 does not take the terrain frame and refuses the upload. While a mission holds
-a TRN waypoint, the panel shows a note; nothing is blocked.
+a TRN waypoint, the panel shows a note until a pre-sync ran or the aircraft is armed; nothing is blocked.
 
 **Kite supplies the terrain data.** Whenever the flight controller asks for a piece it is missing, Kite sends it,
 before and during the flight. After the upload of a mission with a TRN leg (disarmed) Kite asks how to go on:
