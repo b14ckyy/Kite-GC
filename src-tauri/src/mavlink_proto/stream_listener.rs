@@ -35,22 +35,24 @@ const PROTECTED: &[u32] = &[
     253,
     // AVAILABLE_MODES and its monitor (modes.rs).
     435, 437,
+    // TERRAIN_REQUEST: Kite sets its interval and answers it (ap_terrain).
+    133,
+    // Component metadata replies (FC Config).
+    395, 397,
 ];
 
-/// The ids ArduPilot 4.5.7, 4.6.3 and 4.7.3 can switch (their mavlink id maps). Any other id is never asked:
-/// 4.5 answers it with a "No ap_message for mavlink id" STATUSTEXT on all links, 4.6+ with DENIED.
+/// The ids ArduPilot 4.5.7, 4.6.3 and 4.7.3 can switch (their mavlink id maps), less TERRAIN_REPORT 136: 4.5 has
+/// no id for it (it rides in TERRAIN_REQUEST's slot, which stays on). Any other id is never asked: 4.5 answers
+/// it with a "No ap_message for mavlink id" STATUSTEXT on all links, 4.6+ with DENIED.
 const ARDUPILOT_ADDRESSABLE: &[u32] = &[
     0, 1, 2, 22, 24, 26, 27, 29, 30, 31, 32, 33, 34, 35, 36, 42, 46, 49, 62, 65, 74, 83, 85, 87, 100, 105, 108,
-    116, 124, 125, 127, 128, 129, 132, 133, 136, 137, 143, 147, 148, 152, 162, 163, 164, 165, 168, 173, 178,
+    116, 124, 125, 127, 128, 129, 132, 133, 137, 143, 147, 148, 152, 162, 163, 164, 165, 168, 173, 178,
     180, 181, 191, 192, 193, 194, 195, 225, 226, 235, 241, 242, 245, 246, 259, 260, 262, 264, 269, 271, 277,
     280, 281, 285, 286, 295, 301, 373, 376, 435, 437, 9005, 10008, 11020, 11030, 11038, 11039,
 ];
 
-/// Addressable from 4.6 only: asked from the second look on. 4.5 carries TERRAIN_REPORT in TERRAIN_REQUEST's
-/// slot, so 136 also waits until 133 is neither streaming nor queued.
-const ARDUPILOT_FROM_46: &[u32] = &[105, 136, 264, 269, 277, 295];
-const TERRAIN_REQUEST: u32 = 133;
-const TERRAIN_REPORT: u32 = 136;
+/// Addressable from 4.6 only: asked from the second look on.
+const ARDUPILOT_FROM_46: &[u32] = &[105, 264, 269, 277, 295];
 
 fn streaming(times: &VecDeque<Instant>, now: Instant) -> bool {
     let (Some(&first), Some(&last)) = (times.front(), times.back()) else { return false };
@@ -151,7 +153,6 @@ impl StreamListener {
             return Some(Evaluation { idle: true, ..Evaluation::default() });
         }
         let mut ev = Evaluation::default();
-        let terrain_request_live = self.arrivals.get(&TERRAIN_REQUEST).is_some_and(|t| streaming(t, now));
         for (&id, times) in &self.arrivals {
             let Some(&first) = times.front() else { continue };
             if !streaming(times, now) || self.gave_up.contains(&id) || self.queue.iter().any(|q| q.0 == id) {
@@ -162,11 +163,6 @@ impl StreamListener {
                     continue;
                 }
                 if ARDUPILOT_FROM_46.contains(&id) && self.deferred.insert(id) {
-                    continue;
-                }
-                if id == TERRAIN_REPORT
-                    && (terrain_request_live || self.queue.iter().any(|q| q.0 == TERRAIN_REQUEST))
-                {
                     continue;
                 }
             }
@@ -387,37 +383,16 @@ mod tests {
         let mut l = StreamListener::new(t0, true);
         l.on_interval_accepted();
         let mut t = t0 + FIRST_EVAL;
-        for id in [133, 136, 251, 11031, 11030] {
+        for id in [133, 136, 264, 251, 11031, 11030] {
             feed(&mut l, id, 5, t);
         }
-        assert_eq!(l.evaluate(t, true).expect("due").queued, vec![133, 11030]);
+        assert_eq!(l.evaluate(t, true).expect("due").queued, vec![11030]);
         drain(&mut l, t);
-        // TERRAIN_REPORT still arriving at the next look: a 4.6+ FC, where it has its own slot.
         t += EVAL_INTERVAL;
-        for id in [136, 251, 11031] {
+        for id in [133, 136, 264, 251, 11031] {
             feed(&mut l, id, 5, t);
         }
-        assert_eq!(l.evaluate(t, true).expect("due").queued, vec![136]);
-        // While TERRAIN_REQUEST still streams (its disable was lost), 136 keeps waiting.
-        let mut l = StreamListener::new(t0, true);
-        l.on_interval_accepted();
-        let mut t = t0 + FIRST_EVAL;
-        feed(&mut l, 133, 5, t);
-        feed(&mut l, 136, 5, t);
-        l.evaluate(t, true);
-        drain(&mut l, t);
-        t += EVAL_INTERVAL;
-        feed(&mut l, 133, 5, t);
-        feed(&mut l, 136, 5, t);
-        assert_eq!(l.evaluate(t, true).expect("due").queued, vec![133]);
-        // On 4.5 it stopped with TERRAIN_REQUEST and is never asked.
-        let mut l = StreamListener::new(t0, true);
-        l.on_interval_accepted();
-        let t = t0 + FIRST_EVAL;
-        feed(&mut l, 133, 5, t);
-        feed(&mut l, 136, 5, t);
-        assert_eq!(l.evaluate(t, true).expect("due").queued, vec![133]);
-        assert!(l.evaluate(t + EVAL_INTERVAL, true).expect("due").queued.is_empty());
+        assert_eq!(l.evaluate(t, true).expect("due").queued, vec![264], "terrain messages are never asked");
     }
 
     #[test]

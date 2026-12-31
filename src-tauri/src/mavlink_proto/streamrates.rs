@@ -68,7 +68,7 @@ const WANTED: &[(f32, u8)] = &[
 /// unknown id with a STATUSTEXT on all links. Build options (SIMSTATE, ESC, EFI, RPM, ADS-B, …), TERRAIN_REPORT
 /// and AIRSPEED keep what an earlier reduced session set until the FC reboots.
 const RESET_ARDUPILOT: &[f32] = &[
-    2.0, 27.0, 29.0, 32.0, 36.0, 62.0, 116.0, 125.0, 127.0, 128.0, 129.0, 132.0, 133.0, 137.0, 143.0,
+    2.0, 27.0, 29.0, 32.0, 36.0, 62.0, 116.0, 125.0, 127.0, 128.0, 129.0, 132.0, 137.0, 143.0,
     152.0, 163.0, 165.0, 178.0, 194.0, 241.0, 11020.0,
 ];
 
