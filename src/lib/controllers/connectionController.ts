@@ -197,6 +197,11 @@ function connectArgs(params: ConnectParams): Record<string, unknown> {
   };
 }
 
+/** A level changed while the connect ran reached no link yet: send the stored one (the handler ignores an equal level). */
+function syncTelemetryLevel(): void {
+  void invoke('mavlink_set_telemetry_level', { level: get(settings).mavlinkTelemetryLevel }).catch(() => {});
+}
+
 /** Bumped by every primary connect and by a disconnect: progress of an older attempt (late handshake
  *  events, config reads still running) must not reach `connectProgress`. */
 let progressGen = 0;
@@ -254,6 +259,7 @@ async function openPrimaryLink(params: ConnectParams, gen: number): Promise<FcIn
   } finally {
     unlistenProgress();
   }
+  if (params.protocolType === 'mavlink') syncTelemetryLevel();
   void refreshLinks().catch(() => {});
   const info = res.fcInfo;
   // The singleton UI follows the newest link's primary (local store; the backend activated it if nothing was active).
@@ -346,6 +352,7 @@ export async function connectLink(params: ConnectParams): Promise<ConnectResult>
   await startFcModeListeners();
   await startConnectListeners();
   const res = await invoke<ConnectResult>("connect", connectArgs(params));
+  if (params.protocolType === 'mavlink') syncTelemetryLevel();
   await refreshLinks();
   return res;
 }

@@ -45,10 +45,6 @@ const VEHICLE_SWEEP_INTERVAL: Duration = Duration::from_secs(1);
 /// loop (never blocking it). An autopilot that does not answer keeps no hardware id.
 const IDENTITY_REQUEST_INTERVAL: Duration = Duration::from_millis(1500);
 const MAX_IDENTITY_REQUESTS: u8 = 4;
-/// The TERRAIN_REQUEST stream interval goes out this many times, this far apart: one lost command would leave a
-/// copter silent for the session (the interval lives in the FC's RAM only).
-const TERRAIN_STREAM_SENDS: u8 = 2;
-const TERRAIN_STREAM_REPEAT: Duration = Duration::from_secs(3);
 
 /// Read timeout while RC override is streaming. The loop is read-driven, so the idle read timeout (50 ms)
 /// would otherwise quantize the RC send rate (a 25 Hz request landing on a 50 ms grid only managed ~15
@@ -107,6 +103,8 @@ pub enum MavlinkCommand {
     ConfigurePrimary { burst: bool },
     /// The user's telemetry level changed: every vehicle on the link gets its plan now.
     SetTelemetryLevel(TelemetryLevel),
+    /// One SET_MESSAGE_INTERVAL through `sysid`'s sender, ahead of its queue.
+    SetMessageInterval { sysid: u8, msg_id: u32, interval_us: f32 },
     /// The handshake vehicle is ArduPilot (INAV ruled out): answer its terrain requests and ask for its
     /// TERRAIN_REQUEST stream. Ignored for a non-ArduPilot vehicle.
     EnableTerrain,
@@ -243,15 +241,14 @@ struct VehicleCtx {
     modes: Option<super::modes::ModeEnumerator>,
     /// An ArduPilot vehicle whose TERRAIN_REQUEST Kite answers; the primary's is set by `EnableTerrain`.
     terrain: bool,
-    /// Stream-interval sends still due (`TERRAIN_STREAM_SENDS`), and when the next one is.
-    terrain_stream_due: u8,
-    terrain_stream_at: Instant,
     /// Unrequested streams off (Standard and Low); `None` at Full.
     streams: Option<StreamListener>,
     /// Every SET_MESSAGE_INTERVAL of the plans and the listener.
     sender: IntervalSender,
     /// The INAV MSP tunnel primary: its plans go out at once, as the tunnel's connect path expects.
     plan_burst: bool,
+    /// A plan was applied: the connect path has configured this vehicle.
+    planned: bool,
 }
 
 impl VehicleCtx {
@@ -275,19 +272,18 @@ impl VehicleCtx {
             identity_done: false,
             modes: None,
             terrain: false,
-            terrain_stream_due: 0,
-            terrain_stream_at: Instant::now(),
             streams: None,
             sender: IntervalSender::new(),
             plan_burst: false,
+            planned: false,
         }
     }
 
     /// Answer this ArduPilot vehicle's terrain requests and (again) ask for its request stream.
     fn enable_terrain(&mut self) {
         self.terrain = true;
-        self.terrain_stream_due = TERRAIN_STREAM_SENDS;
-        self.terrain_stream_at = Instant::now();
+        let (id, interval) = supply::STREAM_INTERVAL;
+        self.sender.push_front(id, interval);
     }
 
     /// Take this vehicle's AUTOPILOT_VERSION. Returns whether its identity changed (then the caller
@@ -382,7 +378,6 @@ fn shutdown_secondaries(vehicles: &mut std::collections::BTreeMap<u8, VehicleCtx
     }
 }
 
-/// The one-shot connect requests every vehicle gets: EKF type, home, Q_ENABLE (ArduPilot).
 fn configure_new_vehicle(transport: &mut dyn ByteTransport, sysid: u8, fc_variant: &str) {
     super::params::request_ekf_type(transport, sysid);
     super::params::request_home_position(transport, sysid);
@@ -402,20 +397,27 @@ pub fn configure_primary(transport: &mut dyn ByteTransport, sysid: u8, fc_varian
     }
 }
 
-/// Queues `level`'s plan for one vehicle (the tunnel primary: writes it at once) and arms or drops its listener.
-fn apply_plan(transport: &mut dyn ByteTransport, sysid: u8, ctx: &mut VehicleCtx, level: TelemetryLevel, rates: &StreamRateConfig, at_connect: bool) {
+/// Queues `level`'s plan for one vehicle and arms or drops its listener. Returns what the caller writes at once: the
+/// tunnel primary's plan, which its connect path expects in one burst.
+#[must_use]
+fn apply_plan(sysid: u8, ctx: &mut VehicleCtx, level: TelemetryLevel, rates: &StreamRateConfig, at_connect: bool) -> Vec<(u32, f32)> {
+    ctx.planned = true;
     let ap = streamrates::Autopilot::of(&ctx.fc_variant, ctx.fc_version.as_deref());
     let mut entries = streamrates::plan(level, rates, ap, at_connect);
+    if let Some(&(_, interval)) = entries.iter().find(|e| e.0 == streamrates::GPS2_RAW) {
+        ctx.fused.gps2_off = interval < 0.0;
+    }
     if ctx.plan_burst {
         // The tunnel link keeps to the managed ids, once each: more would queue ahead of the tunnel's first replies.
         let mut seen = std::collections::BTreeSet::new();
         entries.retain(|e| streamrates::is_wanted(e.0) && seen.insert(e.0));
     }
     let how = if ctx.plan_burst {
-        streamrates::send_burst(transport, sysid, &entries);
         "sent"
     } else {
-        ctx.sender.queue_plan(&entries);
+        // Wanted entries first; the ArduPilot off list and what follows it are optional.
+        let optional_from = entries.iter().position(|e| !streamrates::is_wanted(e.0)).unwrap_or(entries.len());
+        ctx.sender.queue_plan(&entries, optional_from);
         "queued"
     };
     log::info!(
@@ -437,6 +439,7 @@ fn apply_plan(transport: &mut dyn ByteTransport, sysid: u8, ctx: &mut VehicleCtx
     if let Some(l) = ctx.streams.as_mut() {
         l.set_plan_off(entries.iter().filter(|e| e.1 < 0.0 && !streamrates::is_wanted(e.0)).map(|e| e.0));
     }
+    if ctx.plan_burst { entries } else { Vec::new() }
 }
 
 /// `telemetry-level`: the link's effective level; `notify` only for an automatic change.
@@ -540,7 +543,8 @@ fn handler_loop(
     // The automatic Low Bandwidth fallback; only while the user's level is Standard.
     let mut fallback = (rates.level == TelemetryLevel::Standard).then(|| Fallback::new(rates.attitude_hz));
     if primary_configured {
-        apply_plan(&mut *transport, fc_sysid, &mut primary_ctx, rates.level, &rates, true);
+        // Not the tunnel primary (that one is configured later): nothing to write here.
+        let _ = apply_plan(fc_sysid, &mut primary_ctx, rates.level, &rates, true);
         // A valid uid2 rules INAV out, so the listener needs no ACCEPTED first.
         if let Some(l) = primary_ctx.streams.as_mut() {
             l.on_interval_accepted();
@@ -697,7 +701,10 @@ fn handler_loop(
                 if let Some(ctx) = vehicles.get_mut(&fc_sysid) {
                     configure_primary(&mut *transport, fc_sysid, &ctx.fc_variant);
                     ctx.plan_burst = burst;
-                    apply_plan(&mut *transport, fc_sysid, ctx, rates.level, &rates, true);
+                    for (id, interval) in apply_plan(fc_sysid, ctx, rates.level, &rates, true) {
+                        let msg = streamrates::set_interval_msg(fc_sysid, id as f32, interval);
+                        send_mav_frame(&mut *transport, &gcs_header, &mut seq, &msg, &mut debug_tracker, &mut link_stats, &recorder);
+                    }
                 }
                 continue;
             }
@@ -707,16 +714,24 @@ fn handler_loop(
                     rates.level = level;
                     fallback = (level == TelemetryLevel::Standard).then(|| Fallback::new(rates.attitude_hz));
                     for (sysid, ctx) in vehicles.iter_mut() {
-                        apply_plan(&mut *transport, *sysid, ctx, level, &rates, false);
+                        for (id, interval) in apply_plan(*sysid, ctx, level, &rates, false) {
+                            let msg = streamrates::set_interval_msg(*sysid, id as f32, interval);
+                            send_mav_frame(&mut *transport, &gcs_header, &mut seq, &msg, &mut debug_tracker, &mut link_stats, &recorder);
+                        }
                     }
                     emit_level(&app_handle, rates.level, fallback.as_ref(), false);
+                }
+                continue;
+            }
+            Ok(MavlinkCommand::SetMessageInterval { sysid, msg_id, interval_us }) => {
+                if let Some(ctx) = vehicles.get_mut(&sysid) {
+                    ctx.sender.push_front(msg_id, interval_us);
                 }
                 continue;
             }
             Ok(MavlinkCommand::EnableTerrain) => {
                 if let Some(ctx) = vehicles.get_mut(&fc_sysid) {
                     if ctx.fc_variant.starts_with("Ardu") && !ctx.terrain {
-                        // After the stream setup, so no later shaping message switches the request stream off again.
                         ctx.enable_terrain();
                     }
                 }
@@ -880,17 +895,8 @@ fn handler_loop(
             }
         }
 
-        // 2c'. Terrain: the request-stream interval that is due, TERRAIN_DATA the supply task has paced out (dropped
-        //      during a mission transfer, the FC asks again), and its "no terrain here" notes for a pre-sync.
-        let now = Instant::now();
-        for (sysid, ctx) in vehicles.iter_mut() {
-            if ctx.terrain_stream_due == 0 || now < ctx.terrain_stream_at { continue; }
-            ctx.terrain_stream_due -= 1;
-            ctx.terrain_stream_at = now + TERRAIN_STREAM_REPEAT;
-            for m in supply::stream_requests(*sysid) {
-                send_mav_frame(&mut *transport, &gcs_header, &mut seq, &m, &mut debug_tracker, &mut link_stats, &recorder);
-            }
-        }
+        // 2c'. Terrain: TERRAIN_DATA the supply task has paced out (dropped during a mission transfer, the FC asks again),
+        //      and its "no terrain here" notes for a pre-sync.
         for out in terrain_supply.drain() {
             match out {
                 SupplyOut::Send(_) if mission_slot.is_active() => {}
@@ -914,9 +920,9 @@ fn handler_loop(
             }
         }
 
-        // 2e. SET_MESSAGE_INTERVAL: the plans and the listener's requests, one in flight per vehicle. Paused during a
-        //     mission transfer; the listener stays off on the INAV tunnel link, and on a plain INAV link it never
-        //     sees an ACCEPTED interval (released INAV ignores COMMAND_LONG).
+        // 2e. SET_MESSAGE_INTERVAL: the plans and the single requests, one in flight per vehicle. A mission transfer holds
+        //     the single requests only; the listener stays off on the INAV tunnel link, and on a plain INAV link it
+        //     never sees an ACCEPTED interval (released INAV ignores COMMAND_LONG).
         let now = Instant::now();
         let inav = inav_tunnel.load(Ordering::Relaxed);
         for (sysid, ctx) in vehicles.iter_mut() {
@@ -946,9 +952,9 @@ fn handler_loop(
                     "MAVLink streams: sysid={} acknowledges no SET_MESSAGE_INTERVAL — the rest goes out without waiting",
                     sysid,
                 ),
-                Some(SenderNote::GaveUp(id)) => log::warn!(
-                    "MAVLink streams: SET_MESSAGE_INTERVAL for msg id {} unanswered by sysid={} after {} tries — moving on",
-                    id, sysid, super::stream_sender::MAX_TRIES,
+                Some(SenderNote::GaveUp(ids)) => log::warn!(
+                    "MAVLink streams: SET_MESSAGE_INTERVAL for msg ids {:?} unanswered by sysid={} after {} tries each — left as they were",
+                    ids, sysid, super::stream_sender::MAX_TRIES,
                 ),
                 None => {}
             }
@@ -985,7 +991,10 @@ fn handler_loop(
                         _ => log::info!("MAVLink telemetry: probe ended at {:.1} Hz — staying at Low Bandwidth", measured),
                     }
                     for (sysid, ctx) in vehicles.iter_mut() {
-                        apply_plan(&mut *transport, *sysid, ctx, level, &rates, false);
+                        for (id, interval) in apply_plan(*sysid, ctx, level, &rates, false) {
+                            let msg = streamrates::set_interval_msg(*sysid, id as f32, interval);
+                            send_mav_frame(&mut *transport, &gcs_header, &mut seq, &msg, &mut debug_tracker, &mut link_stats, &recorder);
+                        }
                     }
                     if notify {
                         emit_level(&app_handle, rates.level, Some(&*fb), true);
@@ -1084,7 +1093,8 @@ fn handler_loop(
                         }
                         configure_new_vehicle(&mut *transport, sysid, &ctx.fc_variant);
                         // The link's current plan: the primary's level, automatic Low Bandwidth included.
-                        apply_plan(&mut *transport, sysid, &mut ctx, effective_level(rates.level, fallback.as_ref()), &rates, true);
+                        // A discovered vehicle is never the tunnel primary: nothing to write here.
+                        let _ = apply_plan(sysid, &mut ctx, effective_level(rates.level, fallback.as_ref()), &rates, true);
                         if ctx.fc_variant.starts_with("Ardu") {
                             ctx.enable_terrain();
                         }
@@ -1116,7 +1126,20 @@ fn handler_loop(
                             }
                             if silent_for >= MODE_REREAD_AFTER_SILENCE {
                                 if let Some(l) = ctx.streams.as_mut() { l.forget_asks(); }
-                                // A reboot also drops the TERRAIN_REQUEST stream interval.
+                                // A reboot drops every interval Kite set: the plan goes out again as at connect, and
+                                // neither the silence nor its drain counts as a slow link.
+                                if ctx.planned {
+                                    let level = effective_level(rates.level, fallback.as_ref());
+                                    log::info!(
+                                        "MAVLink streams: sysid={} heard again after {:.0} s — sending the {} plan again",
+                                        sysid, silent_for.as_secs_f32(), level.name(),
+                                    );
+                                    for (id, interval) in apply_plan(sysid, ctx, level, &rates, true) {
+                                        let msg = streamrates::set_interval_msg(sysid, id as f32, interval);
+                                        send_mav_frame(&mut *transport, &gcs_header, &mut seq, &msg, &mut debug_tracker, &mut link_stats, &recorder);
+                                    }
+                                    if let Some(fb) = fallback.as_mut() { fb.restart_window(); }
+                                }
                                 if ctx.terrain {
                                     ctx.enable_terrain();
                                 }
@@ -1130,7 +1153,7 @@ fn handler_loop(
                         listener.on_frame(&frame.header, sysid, ctx.compid, frame.message.message_id(), rx_at);
                     }
                     match frame.message {
-                        // Kite's own intervals only: another GCS on the link gets its ACKs addressed to it.
+                        // Addressed to Kite's system id or to 0: a GCS also on 255 matches too.
                         MavMessage::COMMAND_ACK(ref ack)
                             if ack.command == MavCmd::MAV_CMD_SET_MESSAGE_INTERVAL
                                 && frame.header.component_id == ctx.compid
@@ -1595,6 +1618,8 @@ pub(crate) struct FusedPos {
     num_sat: u8,
     /// A receiver reported (GPS_RAW_INT / GPS2_RAW): its fix type stands from then on, "no fix" included.
     raw_seen: bool,
+    /// The plan has GPS2_RAW off: the second receiver is not listed rather than shown lost.
+    pub(crate) gps2_off: bool,
 }
 
 fn unified_fix(raw: ::mavlink::ardupilotmega::GpsFixType) -> u8 {
@@ -1621,9 +1646,14 @@ fn logging_backend(name: &str, raw: f32, ty: MavParamType) -> (i32, bool) {
     (value, if name == "SDLOG_MODE" { value >= 0 } else { value != 0 })
 }
 
-/// One GPS_RAW_INT (id 0) or GPS2_RAW (id 1). The FC does not report which receiver it navigates on, so
-/// fix type, sat count and HDOP of `telemetry-gps` come from the better one: higher fix, then more sats.
-fn on_gps_receiver(rx: RawGps, fused: &mut FusedPos, app_handle: &VehicleEmitter, recorder: &Option<FlightRecorderHandle>) {
+/// Files one receiver message into `fused`; false when it is dropped (GPS2_RAW while the plan has it off).
+fn take_receiver(rx: RawGps, fused: &mut FusedPos) -> bool {
+    if fused.gps2_off {
+        fused.receivers[1] = None;
+        if rx.data.id == 1 {
+            return false;
+        }
+    }
     if let Some(slot) = fused.receivers.get_mut(rx.data.id as usize) {
         if slot.is_some() || rx.data.fix_raw > 0 {
             *slot = Some(rx);
@@ -1637,6 +1667,15 @@ fn on_gps_receiver(rx: RawGps, fused: &mut FusedPos, app_handle: &VehicleEmitter
             r.data.num_sat = 0;
             r.data.hdop = None;
         }
+    }
+    true
+}
+
+/// One GPS_RAW_INT (id 0) or GPS2_RAW (id 1). The FC does not report which receiver it navigates on, so
+/// fix type, sat count and HDOP of `telemetry-gps` come from the better one: higher fix, then more sats.
+fn on_gps_receiver(rx: RawGps, fused: &mut FusedPos, app_handle: &VehicleEmitter, recorder: &Option<FlightRecorderHandle>) {
+    if !take_receiver(rx, fused) {
+        return;
     }
     // STATIC (7) and PPP (8) sit above RTK fixed (6) in the enum but are not the better fix.
     let rank = |raw: u8| if raw > 6 { 4 } else { raw };
@@ -2240,6 +2279,39 @@ mod tests {
             assert_eq!(logging_backend("LOG_BACKEND_TYPE", 1.0, ty), (1, true));
             assert_eq!(logging_backend("LOG_BACKEND_TYPE", 3.0, ty), (3, true));
         }
+    }
+
+    #[test]
+    fn gps2_switched_off_by_the_plan_is_not_listed_as_lost() {
+        use super::{take_receiver, FusedPos, RawGps, GPS_RECEIVER_TIMEOUT};
+        use crate::scheduler::telemetry::GpsReceiverData;
+        let rx = |id: u8, at: std::time::Instant| RawGps {
+            data: GpsReceiverData {
+                id, fix_type: 2, fix_raw: 3, num_sat: 12, hdop: Some(0.8), lat: 0.0, lon: 0.0, alt_msl: 0.0,
+                vdop: None, h_acc_m: None, v_acc_m: None, speed_ms: None, course_deg: None, yaw_deg: None,
+            },
+            ground_speed: 0.0,
+            course: 0.0,
+            at,
+        };
+        let t0 = std::time::Instant::now();
+        let mut fused = FusedPos::default();
+        assert!(take_receiver(rx(0, t0), &mut fused) && take_receiver(rx(1, t0), &mut fused));
+        // Without the flag a silent second receiver is kept, as lost.
+        let mut kept = fused;
+        let later = t0 + GPS_RECEIVER_TIMEOUT + std::time::Duration::from_secs(1);
+        take_receiver(rx(0, later), &mut kept);
+        assert_eq!(kept.receivers[1].map(|r| r.data.fix_raw), Some(0));
+        // A plan with GPS2_RAW off drops it from the list, and a late GPS2_RAW does not bring it back.
+        fused.gps2_off = true;
+        assert!(take_receiver(rx(0, later), &mut fused));
+        assert!(fused.receivers[1].is_none());
+        assert!(!take_receiver(rx(1, later), &mut fused));
+        assert!(fused.receivers[1].is_none() && fused.receivers[0].is_some());
+        // A plan with GPS2 on again: it returns with its next message.
+        fused.gps2_off = false;
+        assert!(take_receiver(rx(1, later), &mut fused));
+        assert_eq!(fused.receivers[1].map(|r| r.data.fix_raw), Some(3));
     }
 
     #[test]

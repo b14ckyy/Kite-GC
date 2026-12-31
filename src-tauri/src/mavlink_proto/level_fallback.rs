@@ -13,7 +13,8 @@ const DOWN_BELOW: f64 = 0.5;
 const PROBE_FROM: f64 = 0.8;
 const PROBE_EVERY: Duration = Duration::from_secs(300);
 const PROBE_FOR: Duration = Duration::from_secs(15);
-const PROBE_HOLDS: f64 = 0.5;
+/// Above `DOWN_BELOW`, so a link at the edge does not swing between the levels every probe.
+const PROBE_HOLDS: f64 = 0.6;
 /// No frame at all for this long is link loss, not low bandwidth (the stall watchdog's threshold).
 pub(crate) const STALL: Duration = Duration::from_secs(3);
 /// A gap this long postpones a decision that falls into it, so a starting stall cannot tip it.
@@ -90,6 +91,12 @@ impl Fallback {
         self.arrivals.clear();
     }
 
+    /// The FC rebooted and gets its plan again: nothing so far counts, a running probe starts over.
+    pub(crate) fn restart_window(&mut self) {
+        self.probe_from = None;
+        self.restart();
+    }
+
     fn go_low(&mut self, now: Instant, notify: bool) -> Option<Switch> {
         self.phase = Phase::Low;
         self.next_probe = now + PROBE_EVERY;
@@ -119,7 +126,7 @@ impl Fallback {
                 return None;
             }
             self.probe_from = None;
-            if counted / PROBE_FOR.as_secs_f64() >= PROBE_HOLDS * self.target_hz {
+            if counted / elapsed.as_secs_f64() >= PROBE_HOLDS * self.target_hz {
                 self.phase = Phase::Standard;
                 self.restart();
                 return Some(Switch::ToStandard { notify: true });
@@ -274,6 +281,38 @@ mod tests {
         s.run(15.5, 4.0, false, false);
         assert_eq!(s.take(), vec![Switch::ToStandard { notify: true }]);
         assert_eq!(s.f.phase(), Phase::Standard);
+    }
+
+    #[test]
+    fn a_probe_holds_only_at_60_percent() {
+        let mut s = Sim::new();
+        s.run(31.0, 1.0, false, false);
+        s.run(299.1, 5.0, false, false); // ends right after the probe started
+        assert_eq!(s.take(), vec![Switch::ToLow { notify: true }, Switch::ToStandard { notify: false }]);
+        // About 57 %: above the fall-back line, below the hold line.
+        s.run(15.5, 3.3, false, false);
+        assert_eq!(s.take(), vec![Switch::ToLow { notify: false }]);
+        assert!(s.f.measured_hz().is_some_and(|r| r > 2.5 && r < 3.0), "{:?}", s.f.measured_hz());
+    }
+
+    #[test]
+    fn a_reboot_restarts_the_window() {
+        let mut s = Sim::new();
+        s.run(25.0, 1.0, false, false);
+        s.f.restart_window();
+        s.run(25.0, 1.0, false, false);
+        assert!(s.take().is_empty(), "the 25 s before the reboot do not count");
+        s.run(6.0, 1.0, false, false);
+        assert_eq!(s.take(), vec![Switch::ToLow { notify: true }]);
+        // A probe in progress starts over.
+        s.run(301.0, 5.0, false, false);
+        assert_eq!(s.take(), vec![Switch::ToStandard { notify: false }]);
+        s.run(10.0, 5.0, false, false);
+        s.f.restart_window();
+        s.run(10.0, 5.0, false, false);
+        assert!(s.take().is_empty(), "the probe's 15 s start again");
+        s.run(5.5, 5.0, false, false);
+        assert_eq!(s.take(), vec![Switch::ToStandard { notify: true }]);
     }
 
     #[test]

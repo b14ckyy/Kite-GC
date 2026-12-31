@@ -3,14 +3,10 @@
 
 // MAVLink stream plans per telemetry level (ADR-043, Dev-Docs active/MAVLINK_STREAM_RATES.md). SET_MESSAGE_INTERVAL
 // lives in the FC's RAM per link and outlasts a reconnect until the FC reboots, so every level sets or resets each id
-// it manages; the handler sends a plan through `stream_sender`.
+// it manages.
 
 use ::mavlink::ardupilotmega::{MavCmd, MavMessage, COMMAND_LONG_DATA};
 use serde::{Deserialize, Serialize};
-
-use crate::transport::ByteTransport;
-
-use super::codec::{self, MavSequence};
 
 /// Full: the FC's own stream rates. Standard: Kite's set at the two selectors. Low: the same two selectors, the rest slow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,7 +27,8 @@ impl TelemetryLevel {
     }
 }
 
-/// The connect-time stream shaping of a link, replayed for every vehicle discovered on it later.
+/// A link's stream shaping, replayed for every vehicle discovered on it later; `level` follows the user live, the rates
+/// are the connect's.
 #[derive(Clone, Debug)]
 pub struct StreamRateConfig {
     pub level: TelemetryLevel,
@@ -49,7 +46,7 @@ const MISSION_CURRENT: u32 = 42;
 const RC_CHANNELS: u32 = 65;
 const VFR_HUD: u32 = 74;
 const POSITION_TARGET_GLOBAL_INT: u32 = 87;
-const GPS2_RAW: u32 = 124;
+pub(crate) const GPS2_RAW: u32 = 124;
 const BATTERY_STATUS: u32 = 147;
 const WIND: u32 = 168;
 const EKF_STATUS_REPORT: u32 = 193;
@@ -101,7 +98,7 @@ const STANDARD: &[(u32, Rate, Gate)] = &[
     (HOME_POSITION, Rate::Ms(5000), Gate::Always),
 ];
 
-/// EXTENDED_SYS_STATE stays with `mav_landed_state_stream`.
+/// EXTENDED_SYS_STATE shares SYS_STATUS' bucket; as in Standard, the control panel switches it off in flight.
 const LOW: &[(u32, Rate, Gate)] = &[
     (ATTITUDE, Rate::Attitude, Gate::Always),
     (GLOBAL_POSITION_INT, Rate::Position, Gate::Always),
@@ -110,6 +107,7 @@ const LOW: &[(u32, Rate, Gate)] = &[
     (GPS_RAW_INT, Rate::Ms(2600), Gate::Always),
     (SYS_STATUS, Rate::Ms(2900), Gate::Always),
     (RC_CHANNELS, Rate::Ms(2900), Gate::Always),
+    (EXTENDED_SYS_STATE, Rate::Ms(2900), Gate::Always),
     (MISSION_CURRENT, Rate::Ms(3900), Gate::Always),
     (EKF_STATUS_REPORT, Rate::Ms(3900), Gate::Always),
     (HOME_POSITION, Rate::Ms(30_000), Gate::Always),
@@ -132,7 +130,7 @@ const ARDUPILOT_UNUSED_46: &[u32] = &[
     100, 136, 162, 164, 173, 191, 192, 195, 225, 226, 246, 285, 295, 301, 373, 9005, 11030,
 ];
 
-/// HWSTATUS, which earlier Kite versions switched off: in no stream table, so Full alone resets it (4.7 has no id).
+/// HWSTATUS: in no stream table and not read, so no plan sets it; Full returns it to the FC default (4.7 has no id).
 const RESET_ARDUPILOT_ONLY: &[u32] = &[165];
 
 /// Full mode's reset on PX4 beside WANTED: every stream of PX4's link modes (1.15, 1.18) and the former
@@ -148,7 +146,6 @@ pub(crate) fn is_wanted(msg_id: u32) -> bool {
     WANTED.contains(&msg_id)
 }
 
-/// Which autopilot a plan is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Autopilot {
     Px4,
@@ -200,7 +197,8 @@ fn hz_to_interval_us(hz: f64) -> f32 {
     }
 }
 
-/// The ids full mode resets beside WANTED: everything a Standard or Low plan may have switched off.
+/// The ids full mode resets beside WANTED: what a Standard or Low plan switches off; the listener's own disables stay
+/// until the FC reboots.
 fn reset_extra_ids(ap: Autopilot) -> Vec<u32> {
     match ap {
         Autopilot::Px4 => RESET_PX4.to_vec(),
@@ -254,21 +252,6 @@ pub(crate) fn plan(level: TelemetryLevel, rates: &StreamRateConfig, ap: Autopilo
         entries.extend(again);
     }
     entries
-}
-
-/// Writes a plan in one burst (the INAV MSP tunnel link, which keeps its connect-time behaviour).
-pub fn send_burst(transport: &mut dyn ByteTransport, fc_sysid: u8, entries: &[(u32, f32)]) -> usize {
-    let header = codec::gcs_header();
-    let mut seq = MavSequence::new();
-    let mut sent = 0usize;
-    for &(id, interval) in entries {
-        let frame = codec::serialize_v2(&header, &set_interval_msg(fc_sysid, id as f32, interval), &mut seq);
-        match transport.write_bytes(&frame) {
-            Ok(()) => sent += 1,
-            Err(e) => log::warn!("Failed to send SET_MESSAGE_INTERVAL for msg {}: {}", id, e),
-        }
-    }
-    sent
 }
 
 /// MAV_CMD_SET_MESSAGE_INTERVAL (511) to the autopilot. param3..7 stay 0: PX4 1.15 takes param3 as a
@@ -471,7 +454,7 @@ mod tests {
         assert_eq!((interval(&p, MISSION_CURRENT), interval(&p, EKF_STATUS_REPORT)), (Some(3_900_000.0), Some(3_900_000.0)));
         assert_eq!((interval(&p, HOME_POSITION), interval(&p, WIND)), (Some(30_000_000.0), Some(30_000_000.0)));
         assert_eq!((interval(&p, GPS2_RAW), interval(&p, POSITION_TARGET_GLOBAL_INT)), (Some(-1.0), Some(-1.0)));
-        assert_eq!(interval(&p, EXTENDED_SYS_STATE), None, "left to the landed-state switch");
+        assert_eq!(interval(&p, EXTENDED_SYS_STATE), Some(2_900_000.0), "SYS_STATUS' bucket");
         assert_eq!(interval(&p, 133), None, "TERRAIN_REQUEST is the terrain supply's");
     }
 

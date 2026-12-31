@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{mpsc as std_mpsc, Arc};
 use std::time::{Duration, Instant};
 
-use ::mavlink::ardupilotmega::{MavCmd, MavMessage, COMMAND_LONG_DATA, TERRAIN_DATA_DATA, TERRAIN_REQUEST_DATA};
+use ::mavlink::ardupilotmega::{MavMessage, TERRAIN_DATA_DATA, TERRAIN_REQUEST_DATA};
 use serde::Serialize;
 use tokio::sync::mpsc as tokio_mpsc;
 
@@ -22,8 +22,6 @@ pub const TERRAIN_DATA_PER_SECOND: u64 = 12;
 const BLOCK_CACHE: usize = 6;
 const PARTIAL_REUSE: Duration = Duration::from_secs(2);
 
-const MSG_TERRAIN_REQUEST: f32 = 133.0;
-
 /// A block as a request names it: SW corner (degE7) and spacing.
 pub(crate) type BlockKey = (i32, i32, u16);
 
@@ -35,24 +33,9 @@ pub(crate) enum SupplyOut {
     Unavailable(BlockKey),
 }
 
-/// MAV_CMD_SET_MESSAGE_INTERVAL for TERRAIN_REQUEST (2 s): a copter does not stream it by default. Per link and in
-/// RAM on the FC; a later REQUEST_DATA_STREAM for EXTRA3 overwrites it. A TERRAIN_CHECK is answered without a stream.
-pub(crate) fn stream_requests(sysid: u8) -> [MavMessage; 1] {
-    let cmd = |id: f32, interval_us: f32| MavMessage::COMMAND_LONG(COMMAND_LONG_DATA {
-        target_system: sysid,
-        target_component: 1, // MAV_COMP_ID_AUTOPILOT1, as streamrates.rs
-        command: MavCmd::MAV_CMD_SET_MESSAGE_INTERVAL,
-        confirmation: 0,
-        param1: id,
-        param2: interval_us,
-        param3: 0.0,
-        param4: 0.0,
-        param5: 0.0,
-        param6: 0.0,
-        param7: 0.0,
-    });
-    [cmd(MSG_TERRAIN_REQUEST, 2_000_000.0)]
-}
+/// TERRAIN_REQUEST's SET_MESSAGE_INTERVAL (id, µs): a copter does not stream it by default. Per link and in RAM on
+/// the FC; a later REQUEST_DATA_STREAM for EXTRA3 overwrites it. A TERRAIN_CHECK is answered without a stream.
+pub(crate) const STREAM_INTERVAL: (u32, f32) = (133, 2_000_000.0);
 
 /// The handler's side of the link's responder task, spawned by the first request; the task ends when this is dropped.
 pub(crate) struct TerrainSupply {
@@ -496,9 +479,6 @@ mod tests {
 
     #[test]
     fn the_stream_request_names_133() {
-        let [m] = stream_requests(7);
-        let MavMessage::COMMAND_LONG(c) = m else { panic!("not a COMMAND_LONG") };
-        assert_eq!(c.command, MavCmd::MAV_CMD_SET_MESSAGE_INTERVAL);
-        assert_eq!((c.target_system, c.param1, c.param2), (7, 133.0, 2_000_000.0));
+        assert_eq!(STREAM_INTERVAL, (133, 2_000_000.0));
     }
 }

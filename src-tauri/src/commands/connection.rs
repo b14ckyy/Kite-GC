@@ -856,8 +856,8 @@ fn probe_msp_tunnel(
         ),
     );
 
-    // The connect requests go out now, and one request behind them returns once the uplink has drained:
-    // the scheduler's first reads would time out queued behind ~35 commands on a slow link.
+    // The connect requests and the plan go out now, and one request behind them returns once the uplink has drained:
+    // the scheduler's first reads would time out queued behind them on a slow link.
     const DRAIN_MAX_MS: u64 = 10_000;
     let _ = handle.cmd_tx_clone().send(mavlink_proto::handler::MavlinkCommand::ConfigurePrimary { burst: true });
     let drain = Instant::now();

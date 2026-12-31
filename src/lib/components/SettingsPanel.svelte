@@ -937,8 +937,9 @@
         <label class="s-label" for="airspeed-toggle">{$t('settings.airspeed')}</label>
         <Toggle checked={airspeedEnabled} id="airspeed-toggle" onchange={(c) => onPatch({ airspeedEnabled: c })} />
       </div>
-      <div class="s-row" class:s-inactive={fullRates} title={fullRates ? $t('settings.telemetryLevelNoEffect') : $t('settings.windHint')}>
-        <label class="s-label" for="wind-toggle">{$t('settings.wind')}</label>
+      <div class="s-row" title={fullRates ? $t('settings.telemetryLevelNoEffect') : $t('settings.windHint')}>
+        <!-- The Toggle dims itself when disabled: only the label here. -->
+        <label class="s-label" class:s-inactive={fullRates} for="wind-toggle">{$t('settings.wind')}</label>
         <Toggle checked={windEnabled} id="wind-toggle" disabled={fullRates} onchange={(c) => onPatch({ windEnabled: c })} />
       </div>
       <div class="s-row" title={$t('settings.directionLinesHint')}>
