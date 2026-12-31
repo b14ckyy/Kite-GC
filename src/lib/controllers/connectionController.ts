@@ -11,7 +11,7 @@ import { connection, connectionProtocol, connectProgress, fcLinkAlive, available
 import { PLATFORM_AIRPLANE, PLATFORM_VTOL } from '$lib/helpers/uavIcons';
 import { platformForVehicleType } from '$lib/helpers/vehicleTypes';
 import { vehicleDbFindByFcUid } from '$lib/stores/flightlog';
-import { settings } from '$lib/stores/settings';
+import { settings, type MavlinkTelemetryLevel } from '$lib/stores/settings';
 import { trainerRadioId } from '$lib/stores/trainer';
 import { isQuadplane } from '$lib/stores/missionArdupilot';
 import { startTelemetryListeners, stopTelemetryListeners, startConnectListeners, stopConnectListeners, blackboxOf, resetTelemetry, setFcVariant } from '$lib/stores/telemetry';
@@ -155,7 +155,7 @@ export interface ConnectParams {
   positionRateHz: number;
   airspeedEnabled: boolean;
   windEnabled: boolean;
-  mavlinkFullTelemetry: boolean;
+  mavlinkTelemetryLevel: MavlinkTelemetryLevel;
   flightLogEnabled: boolean;
   flightLogDbEnabled: boolean;
   flightLogPath: string;
@@ -187,7 +187,7 @@ function connectArgs(params: ConnectParams): Record<string, unknown> {
     positionRateHz: params.positionRateHz,
     airspeedEnabled: params.airspeedEnabled,
     windEnabled: params.windEnabled,
-    mavlinkFullTelemetry: params.mavlinkFullTelemetry,
+    mavlinkTelemetryLevel: params.mavlinkTelemetryLevel,
     flightLogEnabled: params.flightLogEnabled,
     flightLogDbEnabled: params.flightLogDbEnabled,
     flightLogPath: params.flightLogPath,

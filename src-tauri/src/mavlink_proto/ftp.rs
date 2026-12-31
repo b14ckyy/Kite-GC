@@ -103,6 +103,10 @@ impl FtpSlot {
         }
     }
 
+    pub(crate) fn is_active(&self) -> bool {
+        self.active.is_some()
+    }
+
     /// True when the frame was taken (from the registered vehicle, addressed to Kite or broadcast).
     pub(crate) fn forward(&mut self, sysid: u8, f: &FILE_TRANSFER_PROTOCOL_DATA) -> bool {
         let Some((_, target, tx)) = &self.active else { return false };

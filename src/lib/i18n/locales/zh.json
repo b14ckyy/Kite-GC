@@ -1119,8 +1119,6 @@
     "windHint": "轮询实时风速估算（额外消息）。ArduPilot和PX4支持实时；INAV需要10.0+。黑盒子/回放始终显示风速。",
     "directionLines": "方向指示器",
     "directionLinesHint": "地图上飞行器的航向、地面航向和预测转弯线",
-    "mavlinkFullTelemetry": "完整MAVLink遥测",
-    "mavlinkFullTelemetryHint": "仅MAVLink：按飞控自身配置的速率流式传输所有数据（忽略姿态/GPS速率设置）。适用于高带宽链路和捕获.tlog中的所有数据。默认关闭 — Kite请求适合慢速RC链路的精简速率集。",
     "telemetryApi": "遥测 API",
     "telemetryApiHint": "以 JSON 形式向其他程序提供 Kite 的实时遥测 — 只读。TCP 数据流在端口 27300，HTTP 快照在端口 27301，UDP 订阅者在端口 27300。在后台运行，手机上同样可用。详见文档中的遥测 API 参考。",
     "telemetryApiTcp": "TCP 数据流（端口 27300）",

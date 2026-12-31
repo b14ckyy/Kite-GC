@@ -36,6 +36,22 @@ pub struct MavMsgDebug {
     pub last_seen_s: f64,
 }
 
+/// The primary vehicle's telemetry level and SET_MESSAGE_INTERVAL path (stream_sender, level_fallback).
+#[derive(Debug, Clone, Serialize)]
+pub struct StreamsDebug {
+    pub level: &'static str,
+    pub effective: &'static str,
+    /// "standard" / "low" / "probe"; `None` while the user's level is not Standard.
+    pub fallback: Option<&'static str>,
+    pub attitude_target_hz: f64,
+    pub attitude_measured_hz: Option<f64>,
+    pub sender_queue: usize,
+    pub listener_queue: usize,
+    pub sender_failures: u32,
+    pub acked: bool,
+    pub ack_timeout_ms: u64,
+}
+
 /// Full debug snapshot emitted as a Tauri event
 #[derive(Debug, Clone, Serialize)]
 pub struct MavlinkDebugSnapshot {
@@ -44,9 +60,11 @@ pub struct MavlinkDebugSnapshot {
     pub msg_per_sec_tx: f64,
     pub bytes_per_sec_rx: u64,
     pub bytes_per_sec_tx: u64,
+    pub streams: Option<StreamsDebug>,
 }
 
-/// A rate is reported as 0 once nothing has been seen for this long.
+/// A rate is reported as 0 once nothing has been seen for this long, or for two of its periods (Low Bandwidth's slow
+/// streams).
 const STALE_RATE_SECS: f64 = 2.0;
 
 /// Tracks MAVLink communication statistics in the handler thread
@@ -67,6 +85,7 @@ pub struct MavlinkDebugTracker {
     last_msg_per_sec_tx: f64,
     // Emit throttle
     last_emit: Instant,
+    streams: Option<StreamsDebug>,
 }
 
 impl MavlinkDebugTracker {
@@ -84,6 +103,14 @@ impl MavlinkDebugTracker {
             last_msg_per_sec_rx: 0.0,
             last_msg_per_sec_tx: 0.0,
             last_emit: now,
+            streams: None,
+        }
+    }
+
+    /// Built only in debug mode.
+    pub fn set_streams(&mut self, build: impl FnOnce() -> StreamsDebug) {
+        if crate::debug_mode::enabled() {
+            self.streams = Some(build());
         }
     }
 
@@ -158,7 +185,7 @@ impl MavlinkDebugTracker {
                     count: s.count,
                     // Report 0 once the stream has gone stale, so a stopped message does
                     // not keep showing its last measured rate.
-                    rate_hz: if age > STALE_RATE_SECS {
+                    rate_hz: if age > STALE_RATE_SECS.max(if s.rate_hz > 0.0 { 2.0 / s.rate_hz } else { 0.0 }) {
                         0.0
                     } else {
                         (s.rate_hz * 10.0).round() / 10.0
@@ -179,6 +206,7 @@ impl MavlinkDebugTracker {
             msg_per_sec_tx: (self.last_msg_per_sec_tx * 10.0).round() / 10.0,
             bytes_per_sec_rx: self.last_bytes_per_sec_rx,
             bytes_per_sec_tx: self.last_bytes_per_sec_tx,
+            streams: self.streams.clone(),
         };
 
         let _ = app_handle.emit("debug-mavlink-stats", &snapshot);

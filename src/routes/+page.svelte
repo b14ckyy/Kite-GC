@@ -82,6 +82,7 @@
   import { selectedVehicleIds } from "$lib/stores/fleetSelection";
   import { fleetEnabled, loadFleetMode } from "$lib/stores/fleetMode";
   import { startFleetRecordingNotice } from "$lib/controllers/fleetRecordingNotice";
+  import { startTelemetryLevelNotice } from "$lib/controllers/telemetryLevelNotice";
   import { enqueueFlightDialog, dropQueuedFlightDialogs } from "$lib/controllers/flightDialogQueue";
   import { navTabRequest } from "$lib/stores/navRequest";
   import RcControlPanel from "$lib/components/control/RcControlPanel.svelte";
@@ -168,7 +169,7 @@
   import { terrainAnalysis, patchTerrainAnalysis } from "$lib/stores/terrainAnalysis";
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, BUILTIN_ADSB_PROVIDERS } from "$lib/stores/settings";
   import { catalogAdsbFeeds, providerCatalog, startProviderCatalog } from "$lib/stores/providerCatalog";
-  import type { AppSettings, InterfaceSettings, PanelConfig, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel } from "$lib/stores/settings";
+  import type { AppSettings, InterfaceSettings, PanelConfig, RadarSettings, GcsMode, AirspaceSettings, SystemMessagesLevel, LogLevel, MavlinkTelemetryLevel } from "$lib/stores/settings";
   import { layout, GRID_DEFAULTS } from '$lib/stores/layout';
   import {
     getDefaultFlightlogPath,
@@ -927,7 +928,7 @@
   let positionRateHz = $state(2);
   let airspeedEnabled = $state(false);
   let windEnabled = $state(false);
-  let mavlinkFullTelemetry = $state(false);
+  let mavlinkTelemetryLevel = $state<MavlinkTelemetryLevel>('standard');
   let flightLoggingEnabled = $state(false);
   let flightRecordingEnabled = $state(false);
   let flightLogDbPath = $state("");
@@ -1283,7 +1284,7 @@
   positionRateHz = saved.positionRateHz;
   airspeedEnabled = saved.airspeedEnabled;
   windEnabled = saved.windEnabled;
-  mavlinkFullTelemetry = saved.mavlinkFullTelemetry;
+  mavlinkTelemetryLevel = saved.mavlinkTelemetryLevel;
   flightLoggingEnabled = saved.flightLoggingEnabled;
   flightRecordingEnabled = saved.flightRecordingEnabled ?? false;
   // Mobile keeps the database in app storage only: a folder set by an earlier version is dropped.
@@ -1333,7 +1334,7 @@
     const summary = JSON.stringify({
       protocol: s.lastProtocol, transport: s.lastTransport, baud: s.lastBaud,
       attitudeHz: s.attitudeRateHz, positionHz: s.positionRateHz,
-      airspeed: s.airspeedEnabled, mavlinkFull: s.mavlinkFullTelemetry,
+      airspeed: s.airspeedEnabled, mavlinkLevel: s.mavlinkTelemetryLevel,
       flightLog: s.flightLoggingEnabled, rawLog: s.flightLogRawEnabled,
       batteryAlertPct: s.batteryAlertPct, mapProvider: s.mapProvider,
       uiScale: s.uiScale, logLevel: savedLogLevel,
@@ -1523,6 +1524,7 @@
     startRadarAlerts();
     startAlertAudio();
     void startStatusText();
+    startTelemetryLevelNotice();
     startBreachMonitor();
     startTelemetryLostNotice();
     startVideoRecording();
@@ -1743,7 +1745,10 @@
     if (patch.positionRateHz != null) positionRateHz = patch.positionRateHz;
     if (patch.airspeedEnabled != null) airspeedEnabled = patch.airspeedEnabled;
     if (patch.windEnabled != null) windEnabled = patch.windEnabled;
-    if (patch.mavlinkFullTelemetry != null) mavlinkFullTelemetry = patch.mavlinkFullTelemetry;
+    if (patch.mavlinkTelemetryLevel != null) {
+      mavlinkTelemetryLevel = patch.mavlinkTelemetryLevel;
+      void invoke('mavlink_set_telemetry_level', { level: patch.mavlinkTelemetryLevel }).catch(() => {});
+    }
     if (patch.flightLoggingEnabled != null) flightLoggingEnabled = patch.flightLoggingEnabled;
     if (patch.flightRecordingEnabled != null) flightRecordingEnabled = patch.flightRecordingEnabled;
     if (patch.flightLogRawEnabled != null) flightLogRawEnabled = patch.flightLogRawEnabled;
@@ -3593,7 +3598,7 @@
         positionRateHz,
         airspeedEnabled,
         windEnabled,
-        mavlinkFullTelemetry,
+        mavlinkTelemetryLevel,
         flightLogEnabled: flightRecordingEnabled,
         flightLogDbEnabled: flightLoggingEnabled && flightRecordingEnabled,
         flightLogPath: flightLogDbPath,
@@ -5075,7 +5080,8 @@
             {windEnabled}
             directionLines={$settings.directionLines}
             turnPreview={$settings.turnPreview}
-            {mavlinkFullTelemetry}
+            {mavlinkTelemetryLevel}
+            mavlinkContext={$connection.status === 'connected' ? $connection.protocolType === 'mavlink' : selectedProtocol === 'mavlink'}
             {flightLoggingEnabled}
             {flightRecordingEnabled}
             {flightLogRawEnabled}

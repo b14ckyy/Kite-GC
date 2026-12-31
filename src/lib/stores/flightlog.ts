@@ -505,7 +505,7 @@ export function applyTrackHeights(track: TelemetryRecord[], heights: TrackHeight
 }
 
 /** As live: a receiver whose message stopped for this long counts as lost but stays listed. */
-const GPS_RECEIVER_TIMEOUT_MS = 5000;
+const GPS_RECEIVER_TIMEOUT_MS = 8000;
 
 /** Each track record gets the receivers as they stood at its time: per receiver the newest sample at
  *  or before it. Both lists are ordered by time; the array is shared until something changes. */

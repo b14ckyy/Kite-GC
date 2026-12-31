@@ -331,12 +331,27 @@
     last_seen_s: number;
   }
 
+  /** mavlink_proto/debug.rs `StreamsDebug`: the primary vehicle's telemetry level and interval sender. */
+  interface MavStreamsDebug {
+    level: string;
+    effective: string;
+    fallback: string | null;
+    attitude_target_hz: number;
+    attitude_measured_hz: number | null;
+    sender_queue: number;
+    listener_queue: number;
+    sender_failures: number;
+    acked: boolean;
+    ack_timeout_ms: number;
+  }
+
   interface MavlinkDebugSnapshot {
     messages: MavMsgDebug[];
     msg_per_sec_rx: number;
     msg_per_sec_tx: number;
     bytes_per_sec_rx: number;
     bytes_per_sec_tx: number;
+    streams: MavStreamsDebug | null;
   }
 
   let mavSnapshot = $state<MavlinkDebugSnapshot>({
@@ -345,6 +360,7 @@
     msg_per_sec_tx: 0,
     bytes_per_sec_rx: 0,
     bytes_per_sec_tx: 0,
+    streams: null,
   });
 
   // Passive telemetry (listen-only) raw-stream sniffer: detection guess, byte rate and a live hex
@@ -781,6 +797,28 @@
         <span class="stat-value">RX {formatBytes(mavSnapshot.bytes_per_sec_rx)}</span>
       </div>
     </div>
+    {#if mavSnapshot.streams}
+      {@const st = mavSnapshot.streams}
+      <div class="debug-stats">
+        <div class="stat-group">
+          <span class="stat-label">Level</span>
+          <span class="stat-value">{st.effective}{st.effective !== st.level ? ` (automatic, set: ${st.level})` : ''}</span>
+          {#if st.fallback}<span class="stat-sep">|</span><span class="stat-value">fallback {st.fallback}</span>{/if}
+        </div>
+        <div class="stat-group">
+          <span class="stat-label">Attitude</span>
+          <span class="stat-value">{st.attitude_measured_hz != null ? `${st.attitude_measured_hz.toFixed(2)} Hz` : '—'} / {st.attitude_target_hz} Hz</span>
+        </div>
+        <div class="stat-group">
+          <span class="stat-label">Intervals</span>
+          <span class="stat-value">queue {st.sender_queue} + {st.listener_queue}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-value" class:has-timeouts={st.sender_failures > 0}>failed {st.sender_failures}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-value">{st.acked ? `ACK, timeout ${st.ack_timeout_ms} ms` : 'no ACK yet'}</span>
+        </div>
+      </div>
+    {/if}
 
     <div class="debug-table-wrap">
       <table class="debug-table">

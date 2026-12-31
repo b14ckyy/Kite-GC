@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// Paced SET_MESSAGE_INTERVAL work after the connect rates (ADR-043). Reduced mode: switches off what the
-// autopilot streams and Kite neither requested nor reads, once the FC accepted one interval; no per-command
-// ACK, an id that keeps arriving is asked again, at most MAX_ASKS times. Full mode: the rest of the reset.
+// Standard and Low (ADR-043): switches off what the autopilot streams and Kite neither requested nor reads, once
+// the FC accepted one interval. An id that keeps arriving is asked again, at most MAX_ASKS times; the asks go out
+// through the vehicle's `stream_sender`.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -41,9 +41,9 @@ const PROTECTED: &[u32] = &[
     395, 397,
 ];
 
-/// The ids ArduPilot 4.5.7, 4.6.3 and 4.7.3 can switch (their mavlink id maps), less TERRAIN_REPORT 136: 4.5 has
-/// no id for it (it rides in TERRAIN_REQUEST's slot, which stays on). Any other id is never asked: 4.5 answers
-/// it with a "No ap_message for mavlink id" STATUSTEXT on all links, 4.6+ with DENIED.
+/// The ids ArduPilot 4.5.7, 4.6.3 and 4.7.3 can switch (their mavlink id maps), less TERRAIN_REPORT 136 (see
+/// `TERRAIN_REPORT`). Any other id is never asked: 4.5 answers it with a "No ap_message for mavlink id"
+/// STATUSTEXT on all links, 4.6+ with DENIED.
 const ARDUPILOT_ADDRESSABLE: &[u32] = &[
     0, 1, 2, 22, 24, 26, 27, 29, 30, 31, 32, 33, 34, 35, 36, 42, 46, 49, 62, 65, 74, 83, 85, 87, 100, 105, 108,
     116, 124, 125, 127, 128, 129, 132, 133, 137, 143, 147, 148, 152, 162, 163, 164, 165, 168, 173, 178,
@@ -54,12 +54,16 @@ const ARDUPILOT_ADDRESSABLE: &[u32] = &[
 /// Addressable from 4.6 only: asked from the second look on.
 const ARDUPILOT_FROM_46: &[u32] = &[105, 264, 269, 277, 295];
 
+/// Its own id from ArduPilot 4.6 on; 4.5 sends it in TERRAIN_REQUEST's slot, which stays on. Asked only on a known
+/// 4.6+ (a TERRAIN_CHECK is answered without the stream).
+const TERRAIN_REPORT: u32 = 136;
+
 fn streaming(times: &VecDeque<Instant>, now: Instant) -> bool {
     let (Some(&first), Some(&last)) = (times.front(), times.back()) else { return false };
     times.len() >= MIN_ARRIVALS && now.duration_since(last) <= WINDOW && last.duration_since(first) <= WINDOW
 }
 
-/// Whether the listener may switch `msg_id` off: neither protected nor set by the connect plan.
+/// Whether the listener may switch `msg_id` off: neither protected nor managed by a plan.
 pub(crate) fn may_disable(msg_id: u32) -> bool {
     !PROTECTED.contains(&msg_id) && !super::streamrates::is_wanted(msg_id)
 }
@@ -74,14 +78,16 @@ pub(crate) struct Evaluation {
 }
 
 pub(crate) struct StreamListener {
-    /// False for a full-mode reset: nothing is observed, the queue only drains.
-    observe: bool,
     next_eval: Instant,
     /// An ACCEPTED SET_MESSAGE_INTERVAL was seen: INAV up to 9.x ignores COMMAND_LONG and never sets it.
     capable: bool,
     idle_reported: bool,
     /// Only ArduPilot-addressable ids are asked (`ARDUPILOT_ADDRESSABLE`).
     ardupilot: bool,
+    /// ArduPilot 4.6 or later by its AUTOPILOT_VERSION.
+    ardupilot_46: bool,
+    /// Switched off by the vehicle's plan already: never asked here.
+    plan_off: BTreeSet<u32>,
     /// ARDUPILOT_FROM_46 ids seen streaming at one look already.
     deferred: BTreeSet<u32>,
     /// The last MIN_ARRIVALS arrivals per id.
@@ -95,11 +101,12 @@ pub(crate) struct StreamListener {
 }
 
 impl StreamListener {
-    /// `now` = when the wanted rates were sent.
+    /// `now` = when the plan was queued.
     pub(crate) fn new(now: Instant, ardupilot: bool) -> Self {
         Self {
-            observe: true,
             ardupilot,
+            ardupilot_46: false,
+            plan_off: BTreeSet::new(),
             deferred: BTreeSet::new(),
             next_eval: now + FIRST_EVAL,
             capable: false,
@@ -112,21 +119,23 @@ impl StreamListener {
         }
     }
 
-    /// Full mode: sends `ids` with interval 0 (the FC's default), paced like the disables.
-    pub(crate) fn resetting(now: Instant, ids: impl IntoIterator<Item = u32>) -> Self {
-        let mut l = Self::new(now, false);
-        l.observe = false;
-        l.queue = ids.into_iter().map(|id| (id, 0.0)).collect();
-        l
-    }
-
     pub(crate) fn on_interval_accepted(&mut self) {
         self.capable = true;
     }
 
+    /// The vehicle's firmware version ("4.6.3", "unknown", …); only a parsed 4.6 or later counts.
+    pub(crate) fn set_fc_version(&mut self, version: &str) {
+        self.ardupilot_46 = super::streamrates::is_46_or_later(version);
+    }
+
+    /// The ids the vehicle's current plan switches off itself.
+    pub(crate) fn set_plan_off(&mut self, ids: impl IntoIterator<Item = u32>) {
+        self.plan_off = ids.into_iter().collect();
+    }
+
     /// Counts a frame of this vehicle's autopilot component; other components never count.
     pub(crate) fn on_frame(&mut self, header: &MavHeader, sysid: u8, compid: u8, msg_id: u32, now: Instant) {
-        if !self.observe || !super::modes::from_autopilot(header, sysid, compid) || !may_disable(msg_id) {
+        if !super::modes::from_autopilot(header, sysid, compid) || !may_disable(msg_id) {
             return;
         }
         let times = self.arrivals.entry(msg_id).or_default();
@@ -138,7 +147,7 @@ impl StreamListener {
 
     /// `None` when not due. `active` is false where the listener must stay off (an INAV link).
     pub(crate) fn evaluate(&mut self, now: Instant, active: bool) -> Option<Evaluation> {
-        if !self.observe || now < self.next_eval {
+        if now < self.next_eval {
             return None;
         }
         self.next_eval = now + EVAL_INTERVAL;
@@ -155,11 +164,12 @@ impl StreamListener {
         let mut ev = Evaluation::default();
         for (&id, times) in &self.arrivals {
             let Some(&first) = times.front() else { continue };
-            if !streaming(times, now) || self.gave_up.contains(&id) || self.queue.iter().any(|q| q.0 == id) {
+            if !streaming(times, now) || self.gave_up.contains(&id) || self.plan_off.contains(&id) || self.queue.iter().any(|q| q.0 == id) {
                 continue;
             }
             if self.ardupilot {
-                if !ARDUPILOT_ADDRESSABLE.contains(&id) {
+                let addressable = ARDUPILOT_ADDRESSABLE.contains(&id) || (id == TERRAIN_REPORT && self.ardupilot_46);
+                if !addressable {
                     continue;
                 }
                 if ARDUPILOT_FROM_46.contains(&id) && self.deferred.insert(id) {
@@ -182,18 +192,21 @@ impl StreamListener {
         Some(ev)
     }
 
-    /// The next (id, interval µs) to send, paced. `hold` while a mission transfer runs or the link is INAV.
+    /// The next (id, interval µs) for the sender, paced. `hold` while a mission transfer runs, the sender is busy or
+    /// the link is INAV.
     pub(crate) fn next_send(&mut self, now: Instant, hold: bool) -> Option<(u32, f32)> {
         if hold || self.last_send.is_some_and(|t| now.duration_since(t) < SEND_GAP) {
             return None;
         }
         let (id, interval) = self.queue.pop_front()?;
-        if self.observe {
-            let asks = self.asked.get(&id).map_or(0, |a| a.0);
-            self.asked.insert(id, (asks + 1, now));
-        }
+        let asks = self.asked.get(&id).map_or(0, |a| a.0);
+        self.asked.insert(id, (asks + 1, now));
         self.last_send = Some(now);
         Some((id, interval))
+    }
+
+    pub(crate) fn queue_len(&self) -> usize {
+        self.queue.len()
     }
 
     /// After a reboot-length silence the FC may be back at its default streams: the asks start from zero.
@@ -346,18 +359,23 @@ mod tests {
     }
 
     #[test]
-    fn a_full_mode_reset_drains_paced_and_observes_nothing() {
+    fn terrain_report_is_asked_on_a_known_ardupilot_4_6_only() {
+        for (version, asked) in [("4.6.3", true), ("4.7.0-dev", true), ("10.0.0", true), ("4.5.7", false), ("unknown", false), ("", false)] {
+            let t0 = Instant::now();
+            let mut l = StreamListener::new(t0, true);
+            l.on_interval_accepted();
+            l.set_fc_version(version);
+            let t = t0 + FIRST_EVAL;
+            feed(&mut l, 136, 5, t);
+            feed(&mut l, 133, 5, t);
+            let want: Vec<u32> = if asked { vec![136] } else { vec![] };
+            assert_eq!(l.evaluate(t, true).expect("due").queued, want, "{}", version);
+        }
+        // PX4 has its own id for it on every version.
         let t0 = Instant::now();
-        let mut l = StreamListener::resetting(t0, [164, 11020]);
-        l.on_interval_accepted();
-        let t = t0 + FIRST_EVAL;
-        feed(&mut l, 31, 10, t);
-        assert_eq!(l.evaluate(t, true), None);
-        assert_eq!(l.next_send(t, true), None, "held during a mission transfer");
-        assert_eq!(l.next_send(t, false), Some((164, 0.0)));
-        assert_eq!(l.next_send(t + SEND_GAP, false), Some((11020, 0.0)));
-        assert_eq!(l.next_send(t + 2 * SEND_GAP, false), None);
-        assert_eq!(l.evaluate(t + EVAL_INTERVAL, true), None);
+        let mut l = capable(t0);
+        feed(&mut l, 136, 5, t0 + FIRST_EVAL);
+        assert_eq!(l.evaluate(t0 + FIRST_EVAL, true).expect("due").queued, vec![136]);
     }
 
     #[test]
@@ -393,6 +411,18 @@ mod tests {
             feed(&mut l, id, 5, t);
         }
         assert_eq!(l.evaluate(t, true).expect("due").queued, vec![264], "terrain messages are never asked");
+    }
+
+    #[test]
+    fn ids_the_plan_switches_off_are_never_asked() {
+        let t0 = Instant::now();
+        let mut l = capable(t0);
+        l.set_plan_off([62, 27]);
+        let t = t0 + FIRST_EVAL;
+        for id in [62, 27, 164] {
+            feed(&mut l, id, 5, t);
+        }
+        assert_eq!(l.evaluate(t, true).expect("due").queued, vec![164]);
     }
 
     #[test]
