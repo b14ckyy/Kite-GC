@@ -635,7 +635,7 @@ fn connect_mavlink(
     };
     let link_desc = byte_transport.description();
     let probe_recorder = recorder_handle.clone();
-    let mut handle = mavlink_proto::handler::start(byte_transport, fc_sysid, fc_compid, fc_info.fc_variant.clone(), (fc_info.platform_type, fc_info.mav_type), emitter.clone(), recorder_handle, state.rc_tx.clone(), rates, secondary_recording);
+    let mut handle = mavlink_proto::handler::start(byte_transport, fc_sysid, fc_compid, fc_info.fc_variant.clone(), (fc_info.platform_type, fc_info.mav_type), emitter.clone(), recorder_handle, state.rc_tx.clone(), rates, secondary_recording, uid2_valid);
     handle.capabilities = capabilities;
 
     // INAV MSP over MAVLink: INAV's AUTOPILOT_VERSION has an all-zero uid2 (and a fake ArduPilot 4.7.0),

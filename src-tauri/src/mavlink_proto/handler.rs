@@ -8,7 +8,7 @@ use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ::mavlink::ardupilotmega::{MavAutopilot, MavMessage, RC_CHANNELS_OVERRIDE_DATA, MANUAL_CONTROL_DATA};
+use ::mavlink::ardupilotmega::{MavAutopilot, MavCmd, MavMessage, MavParamType, MavResult, RC_CHANNELS_OVERRIDE_DATA, MANUAL_CONTROL_DATA};
 use ::mavlink::{MavHeader, MavlinkVersion, Message};
 use crate::vehicle_registry::emitter::VehicleEmitter;
 use crate::vehicle_registry::VehicleInfo;
@@ -26,6 +26,7 @@ use crate::transport::ByteTransport;
 use super::ap_terrain::{supply::{self, SupplyOut, TerrainSupply}, TerrainEvent, TerrainSlot};
 use super::codec::{self, MavSequence};
 use super::parser::{MavParser, Parsed};
+use super::stream_listener::StreamListener;
 
 /// GCS heartbeat interval (1 Hz as per MAVLink spec)
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(1);
@@ -246,6 +247,8 @@ struct VehicleCtx {
     /// Stream-interval sends still due (`TERRAIN_STREAM_SENDS`), and when the next one is.
     terrain_stream_due: u8,
     terrain_stream_at: Instant,
+    /// Paced stream work, armed when the connect rates went out (`arm_streams`).
+    streams: Option<StreamListener>,
 }
 
 impl VehicleCtx {
@@ -271,6 +274,7 @@ impl VehicleCtx {
             terrain: false,
             terrain_stream_due: 0,
             terrain_stream_at: Instant::now(),
+            streams: None,
         }
     }
 
@@ -388,6 +392,16 @@ fn configure_new_vehicle(transport: &mut dyn ByteTransport, sysid: u8, fc_varian
     }
 }
 
+/// What follows the connect rates, paced: the listener for unrequested streams (reduced mode) or the rest of
+/// the reset (full mode).
+fn arm_streams(fc_variant: &str, rates: &StreamRateConfig) -> StreamListener {
+    if rates.full_telemetry {
+        StreamListener::resetting(Instant::now(), super::streamrates::reset_extra_ids(fc_variant == "PX4"))
+    } else {
+        StreamListener::new(Instant::now(), fc_variant.starts_with("Ardu"))
+    }
+}
+
 /// The handshake vehicle's connect requests: `configure_new_vehicle` plus the logging-backend parameter
 /// behind the vehicle library's "blackbox available" flag (ArduPilot LOG_BACKEND_TYPE, PX4 SDLOG_MODE).
 pub fn configure_primary(transport: &mut dyn ByteTransport, sysid: u8, fc_variant: &str, rates: &StreamRateConfig) {
@@ -411,6 +425,8 @@ pub fn start(
     rc_tx: RcTxHandle,
     rates: StreamRateConfig,
     secondary_recording: Option<SecondaryRecording>,
+    // The connect path already sent `configure_primary` on the transport (else `ConfigurePrimary` follows).
+    primary_configured: bool,
 ) -> MavlinkHandle {
     let (cmd_tx, cmd_rx) = mpsc::channel::<MavlinkCommand>();
 
@@ -418,7 +434,7 @@ pub fn start(
     let inav_tunnel = Arc::new(AtomicBool::new(false));
     let loop_inav_tunnel = inav_tunnel.clone();
     let thread = thread::spawn(move || {
-        handler_loop(transport, fc_sysid, fc_compid, fc_variant, fc_identity, app_handle, cmd_rx, recorder, rc_tx, rates, secondary_recording, loop_inav_tunnel)
+        handler_loop(transport, fc_sysid, fc_compid, fc_variant, fc_identity, app_handle, cmd_rx, recorder, rc_tx, rates, secondary_recording, loop_inav_tunnel, primary_configured)
     });
 
     MavlinkHandle {
@@ -447,6 +463,7 @@ fn handler_loop(
     rates: StreamRateConfig,
     secondary_recording: Option<SecondaryRecording>,
     inav_tunnel: Arc<AtomicBool>,
+    primary_configured: bool,
 ) -> Option<Box<dyn ByteTransport>> {
     let mut parser = MavParser::new();
     let mut seq = MavSequence::new();
@@ -471,6 +488,12 @@ fn handler_loop(
     let mut vehicles: std::collections::BTreeMap<u8, VehicleCtx> = std::collections::BTreeMap::new();
     let mut primary_ctx = VehicleCtx::new(fc_compid, fc_variant.clone(), fc_identity.0, fc_identity.1, app_handle.clone());
     primary_ctx.identity_done = true; // the handshake asked it already
+    if primary_configured {
+        // A valid uid2 rules INAV out, so the ACK gate is not needed (burst ACKs can all be lost).
+        let mut listener = arm_streams(&fc_variant, &rates);
+        listener.on_interval_accepted();
+        primary_ctx.streams = Some(listener);
+    }
     vehicles.insert(fc_sysid, primary_ctx);
     let mut last_sweep = Instant::now();
     // Decoded telemetry feeds the PRIMARY vehicle's recorder (it also owns the raw .tlog); secondaries get
@@ -618,8 +641,9 @@ fn handler_loop(
                 continue;
             }
             Ok(MavlinkCommand::ConfigurePrimary) => {
-                if let Some(ctx) = vehicles.get(&fc_sysid) {
+                if let Some(ctx) = vehicles.get_mut(&fc_sysid) {
                     configure_primary(&mut *transport, fc_sysid, &ctx.fc_variant, &rates);
+                    ctx.streams = Some(arm_streams(&ctx.fc_variant, &rates));
                 }
                 continue;
             }
@@ -824,6 +848,35 @@ fn handler_loop(
             }
         }
 
+        // 2e. Paced stream work (unrequested streams off / the rest of the full reset), one command per gap. Held
+        //     during a mission transfer and on the INAV tunnel link; released INAV ignores COMMAND_LONG, so the
+        //     listener of a plain INAV link never sees an ACCEPTED interval and stays idle.
+        let now = Instant::now();
+        let inav = inav_tunnel.load(Ordering::Relaxed);
+        for (sysid, ctx) in vehicles.iter_mut() {
+            let Some(listener) = ctx.streams.as_mut() else { continue };
+            let active = !(inav && *sysid == fc_sysid);
+            if let Some(ev) = listener.evaluate(now, active) {
+                if ev.idle {
+                    log::info!("MAVLink streams: sysid={} has not accepted SET_MESSAGE_INTERVAL — unrequested streams stay on", sysid);
+                }
+                if !ev.queued.is_empty() {
+                    log::info!("MAVLink streams: sysid={} switching off unrequested msg ids {:?}", sysid, ev.queued);
+                }
+                for id in ev.gave_up {
+                    log::warn!(
+                        "MAVLink streams: sysid={} still sends msg id {} after {} requests to stop it — left alone",
+                        sysid, id, super::stream_listener::MAX_ASKS,
+                    );
+                }
+            }
+            if let Some((id, interval)) = listener.next_send(now, mission_slot.is_active() || !active) {
+                let msg = super::streamrates::set_interval_msg(*sysid, id as f32, interval);
+                send_mav_frame(&mut *transport, &gcs_header, &mut seq, &msg,
+                    &mut debug_tracker, &mut link_stats, &recorder);
+            }
+        }
+
         // 3. Read incoming bytes and parse MAVLink frames
         match transport.read_bytes(&mut buf) {
             Ok(0) => {}
@@ -916,6 +969,7 @@ fn handler_loop(
                         if ctx.fc_variant.starts_with("Ardu") {
                             ctx.enable_terrain();
                         }
+                        ctx.streams = Some(arm_streams(&ctx.fc_variant, &rates));
                         let _ = ctx.emitter.emit("vehicle-discovered", ctx.info(sysid, false));
                         vehicles.insert(sysid, ctx);
                     }
@@ -942,14 +996,28 @@ fn handler_loop(
                             {
                                 log::info!("AVAILABLE_MODES: sysid={} heard again after a stall — reading the mode list again", sysid);
                             }
-                            // A reboot also drops the TERRAIN_REQUEST stream interval.
-                            if silent_for >= MODE_REREAD_AFTER_SILENCE && ctx.terrain {
-                                ctx.enable_terrain();
+                            if silent_for >= MODE_REREAD_AFTER_SILENCE {
+                                if let Some(l) = ctx.streams.as_mut() { l.forget_asks(); }
+                                // A reboot also drops the TERRAIN_REQUEST stream interval.
+                                if ctx.terrain {
+                                    ctx.enable_terrain();
+                                }
                             }
                         }
                     }
                     debug_tracker.on_rx(frame.message.message_id(), frame.raw_bytes.len());
                     link_stats.on_rx(frame.raw_bytes.len());
+                    if let Some(listener) = ctx.streams.as_mut() {
+                        listener.on_frame(&frame.header, sysid, ctx.compid, frame.message.message_id(), Instant::now());
+                        if let MavMessage::COMMAND_ACK(ref ack) = frame.message {
+                            if ack.command == MavCmd::MAV_CMD_SET_MESSAGE_INTERVAL
+                                && ack.result == MavResult::MAV_RESULT_ACCEPTED
+                                && frame.header.component_id == ctx.compid
+                            {
+                                listener.on_interval_accepted();
+                            }
+                        }
+                    }
 
                     // Record raw frame to tlog before any forwarding
                     if !frame.raw_bytes.is_empty() {
@@ -1396,6 +1464,13 @@ fn unified_fix(raw: ::mavlink::ardupilotmega::GpsFixType) -> u8 {
 /// 36000 = north.
 fn gps_yaw_deg(raw: u16) -> Option<f64> {
     (1..=36000).contains(&raw).then(|| (raw % 36000) as f64 / 100.0)
+}
+
+/// Logging-backend PARAM_VALUE → (value, logs on board). PX4 byte-casts its INT32 `SDLOG_MODE`, so the
+/// raw float of -1 (disabled) is NaN; ArduPilot's `LOG_BACKEND_TYPE` is a plain number, 0 = no backend.
+fn logging_backend(name: &str, raw: f32, ty: MavParamType) -> (i32, bool) {
+    let value = super::params_rt::decode_param(raw, ty) as i32;
+    (value, if name == "SDLOG_MODE" { value >= 0 } else { value != 0 })
 }
 
 /// One GPS_RAW_INT (id 0) or GPS2_RAW (id 1). The FC does not report which receiver it navigates on, so
@@ -1974,11 +2049,9 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
                     "quadplane": quadplane,
                 }));
             } else if name == "LOG_BACKEND_TYPE" || name == "SDLOG_MODE" {
-                // Logging backend (requested in connect_mavlink): ArduPilot bitmask 0 = none, PX4 mode
-                // -1 = disabled. Lands in the stored FcInfo (the UAV Info panel's "Save to vehicle
-                // library" reads `blackbox`) and reaches the frontend via telemetry-vehicle.
-                let value = number as i32;
-                let blackbox = if name == "SDLOG_MODE" { value >= 0 } else { value != 0 };
+                // Requested by `configure_primary`. Lands in the stored FcInfo (the UAV Info panel's "Save to vehicle library"
+                // reads `blackbox`) and reaches the frontend via telemetry-vehicle.
+                let (value, blackbox) = logging_backend(&name, pv.param_value, pv.param_type);
                 eprintln!("[MAVLINK-PARAM] {} = {} (blackbox={})", name, value, blackbox);
                 // Only the link's primary vehicle owns the link's FcInfo (multi-vehicle).
                 if primary {
@@ -2002,7 +2075,24 @@ pub(crate) fn dispatch_message(header: &MavHeader, message: &MavMessage, fc_vari
 
 #[cfg(test)]
 mod tests {
-    use super::{active_wp_from_mission_current, gps_yaw_deg};
+    use super::{active_wp_from_mission_current, gps_yaw_deg, logging_backend, MavParamType};
+
+    #[test]
+    fn px4_sdlog_mode_is_byte_cast() {
+        let px4 = |v: i32| logging_backend("SDLOG_MODE", f32::from_bits(v as u32), MavParamType::MAV_PARAM_TYPE_INT32);
+        assert_eq!(px4(-1), (-1, false), "disabled");
+        assert_eq!(px4(0), (0, true));
+        assert_eq!(px4(1), (1, true));
+    }
+
+    #[test]
+    fn ardupilot_log_backend_type_is_a_plain_number() {
+        for ty in [MavParamType::MAV_PARAM_TYPE_REAL32, MavParamType::MAV_PARAM_TYPE_INT8] {
+            assert_eq!(logging_backend("LOG_BACKEND_TYPE", 0.0, ty), (0, false));
+            assert_eq!(logging_backend("LOG_BACKEND_TYPE", 1.0, ty), (1, true));
+            assert_eq!(logging_backend("LOG_BACKEND_TYPE", 3.0, ty), (3, true));
+        }
+    }
 
     #[test]
     fn gps_yaw_sentinels() {

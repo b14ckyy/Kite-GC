@@ -46,7 +46,6 @@ pub const MSP_SENSOR_STATUS: u16 = 151;
 pub const MSP_SET_REBOOT: u16 = 68;
 pub const MSP_EEPROM_WRITE: u16 = 250;
 pub const MSP_GPSSTATISTICS: u16 = 166;
-pub const MSP_BLACKBOX_CONFIG: u16 = 80;
 pub const MSP_FEATURE: u16 = 36;
 pub const MSP_DATAFLASH_SUMMARY: u16 = 70;
 pub const MSP_SDCARD_SUMMARY: u16 = 79;
@@ -156,7 +155,7 @@ pub struct FcInfo {
     /// a simulator's synthetic id. The first key when a flight is linked to its library vehicle.
     #[serde(default)]
     pub fc_uid: Option<String>,
-    /// Whether the FC logs to a blackbox / dataflash: INAV `MSP_BLACKBOX_CONFIG` device != NONE (set in
+    /// Whether the FC logs to a blackbox / dataflash: INAV blackbox compiled in + FEATURE_BLACKBOX (set in
     /// the handshake), ArduPilot `LOG_BACKEND_TYPE` != 0 / PX4 `SDLOG_MODE` >= 0 (filled in by the
     /// handler once the param reply arrives). `None` = not known. Seeds the vehicle library entry.
     #[serde(default)]
