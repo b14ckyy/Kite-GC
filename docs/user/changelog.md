@@ -737,7 +737,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     Every fix of 1.0.1, 1.0.2 and 1.0.3 is part of 2.0. This list holds what is fixed in 2.0 only.
 
     - **ArduPilot / PX4: less traffic on slow radio links.** Unless Full MAVLink Telemetry is on, Kite switches
-      off the flight controller's streams it does not use, not just a fixed list. [#PRNUM]
+      off the flight controller's streams it does not use, not just a fixed list. [#535]
     - **3D map: the first switch to 3D no longer waits on the tile cache.** With a well-filled map cache
       the screen stayed black for a second or more before anything appeared. [#523]
     - **3D map: the jump to the aircraft on connect and the mission fit no longer end on the ground** — in terrain several
@@ -1449,3 +1449,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#527]: https://github.com/b14ckyy/Kite-GC/pull/527
 [#530]: https://github.com/b14ckyy/Kite-GC/pull/530
 [#534]: https://github.com/b14ckyy/Kite-GC/pull/534
+[#535]: https://github.com/b14ckyy/Kite-GC/pull/535
