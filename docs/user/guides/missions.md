@@ -158,7 +158,7 @@ a TRN waypoint, the panel shows a note until a pre-sync ran or the aircraft is a
 before and during the flight. After the upload of a mission with a TRN leg (disarmed) Kite asks how to go on:
 
 - **Pre-sync** loads the terrain along those legs onto the SD card right away. A bar in the Mission panel shows
-  the progress; uploads and edits wait until it is through or cancelled. Afterwards the flight needs no link for it.
+  the progress; uploads and downloads wait until it is through or cancelled, editing stays open. Afterwards the flight needs no link for it.
 - **Stream** leaves it to the flight: the flight controller fetches what is missing on the way, as long as the
   link holds.
 
