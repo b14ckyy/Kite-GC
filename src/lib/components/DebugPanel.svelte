@@ -39,6 +39,7 @@
   import { activeTurnSettings, turnPreviewDebug, turnPreviewEnabled, turnPreviewSystem, turnSettings } from "$lib/stores/turnPreview";
   import { planningSpeedMs, turnPreviewApproximate, type TurnSettings } from "$lib/helpers/turnPreviewModels";
   import { terrainLegModel, terrainLegParams, terrainLegParamsMissing } from "$lib/stores/terrainLegs";
+  import { terrainSyncDebug } from "$lib/stores/terrainSync";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -565,8 +566,23 @@
   let unlistenGatt: (() => void) | null = null;
   let unlistenGattData: (() => void) | null = null;
   let unlistenTunnel: (() => void) | null = null;
+  let unlistenTerrain: (() => void) | null = null;
+
+  /** `debug-terrain-supply` of mavlink_proto/ap_terrain/supply.rs. */
+  interface TerrainSupplySnapshot {
+    linkId: number;
+    requests: number;
+    messages: number;
+    blocksCompleted: number;
+    blocksUnavailable: number;
+    lastRequest: { lat: number; lon: number; spacing: number; bits: number } | null;
+  }
+  let terrainSupply = $state<TerrainSupplySnapshot | null>(null);
 
   onMount(async () => {
+    unlistenTerrain = await listen<TerrainSupplySnapshot>("debug-terrain-supply", (event) => {
+      terrainSupply = event.payload;
+    });
     unlisten = await listen<DebugSnapshot>("debug-msp-stats", (event) => {
       snapshot = event.payload;
     });
@@ -597,6 +613,7 @@
     if (unlistenGatt) unlistenGatt();
     if (unlistenGattData) unlistenGattData();
     if (unlistenTunnel) unlistenTunnel();
+    if (unlistenTerrain) unlistenTerrain();
     restorePerfRenderState();
   });
 
@@ -1636,6 +1653,54 @@
           <span class="stat-sep">|</span>
           <span class="stat-label">Fell back</span>
           <span class="stat-value">{$terrainLegParamsMissing.join(', ')}</span>
+        {/if}
+      </div>
+      <!-- mavlink_proto/ap_terrain: TERRAIN_REQUEST answered for ArduPilot (per link, last one shown), and the pre-sync. -->
+      <div class="perf-section">Terrain supply (ArduPilot)</div>
+      <div class="stat-group">
+        {#if terrainSupply}
+          <span class="stat-label">Link</span>
+          <span class="stat-value">L{terrainSupply.linkId}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Requests</span>
+          <span class="stat-value">{terrainSupply.requests}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">TERRAIN_DATA</span>
+          <span class="stat-value">{terrainSupply.messages}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Blocks answered</span>
+          <span class="stat-value">{terrainSupply.blocksCompleted}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">No terrain</span>
+          <span class="stat-value">{terrainSupply.blocksUnavailable}</span>
+          {#if terrainSupply.lastRequest}
+            <span class="stat-sep">|</span>
+            <span class="stat-label">Last request</span>
+            <span class="stat-value">{terrainSupply.lastRequest.lat.toFixed(5)}, {terrainSupply.lastRequest.lon.toFixed(5)} · {terrainSupply.lastRequest.spacing} m · {terrainSupply.lastRequest.bits} bits</span>
+          {/if}
+        {:else}
+          <span class="stat-value">No TERRAIN_REQUEST answered yet.</span>
+        {/if}
+      </div>
+      <div class="stat-group">
+        <span class="stat-label">Pre-sync</span>
+        <span class="stat-value">{$terrainSyncDebug.state}</span>
+        {#if $terrainSyncDebug.total > 0}
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Blocks</span>
+          <span class="stat-value">{$terrainSyncDebug.current} / {$terrainSyncDebug.total}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">On the card</span>
+          <span class="stat-value">{$terrainSyncDebug.onCard}</span>
+        {/if}
+        {#if $terrainSyncDebug.spacing != null}
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Spacing</span>
+          <span class="stat-value">{$terrainSyncDebug.spacing} m</span>
+        {/if}
+        {#if $terrainSyncDebug.detail}
+          <span class="stat-sep">|</span>
+          <span class="stat-value">{$terrainSyncDebug.detail}</span>
         {/if}
       </div>
     </div>

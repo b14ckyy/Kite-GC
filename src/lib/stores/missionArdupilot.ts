@@ -26,6 +26,7 @@ import { createUndoHistory } from '$lib/helpers/missionUndo';
 import { createProvenance, dropFc, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
 import { arduVehicleClass, setArduVehicleClass } from './arduVehicleClass';
 import { autopilotSystem } from './autopilotSystem';
+import { fcUidFor, forgetTerrainSync } from './terrainSync';
 
 export * from '$lib/helpers/arduMissionTypes';
 export * from '$lib/helpers/missionFileArdu';
@@ -422,6 +423,8 @@ export function downloadArduMissionFromFc(): Promise<number> {
 
 async function downloadArduFromFc(vehicleId: string | null): Promise<number> {
   const wps = await invoke<ArduWaypoint[]>('ardu_mission_download', { vehicleId });
+  // Its next upload asks for the terrain pre-sync again.
+  forgetTerrainSync(fcUidFor(vehicleId));
   // The active vehicle changed while the transfer ran or waited: the plan belongs to the one it was read from.
   if (vehicleId && get(activeVehicleId) !== vehicleId) {
     arduSetVehicleMission(vehicleId, wps, true, true);

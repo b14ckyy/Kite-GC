@@ -35,7 +35,7 @@
   import { editorFor } from '$lib/stores/missionEditor';
   import { loadInavFileToMap, loadLibraryRowToMap, loadMavFileToMap } from '$lib/controllers/missionLoad';
   import { missionManagerSelectedId, requestOpenFlightId, missionLibraryRevision } from '$lib/stores/missionManager';
-  import { transferRunning } from '$lib/stores/missionTransfer';
+  import { transferLocksEditing } from '$lib/stores/missionTransfer';
   import { buildMissionInput, findLibraryMission, autoMissionName } from '$lib/helpers/missionLibrary';
   import { importMissionFile } from '$lib/helpers/missionFile';
   import { exportFile, fileSafeName } from '$lib/helpers/exportFile';
@@ -547,7 +547,7 @@
 
 {#snippet detailToolbar()}
   <div class="mmv2-detail-actions">
-    <Button variant="data" icon="map" disabled={$transferRunning} title={$transferRunning ? $t('mission.transferLocked') : undefined}
+    <Button variant="data" icon="map" disabled={$transferLocksEditing} title={$transferLocksEditing ? $t('mission.transferLocked') : undefined}
       onclick={() => selected && loadToMap(selected)}>{$t('missionMgr.loadToMap')}</Button>
     <Button variant="data" icon="export" onclick={() => selected && exportMission(selected, 'platform')} title={selected ? `${$t('missionMgr.export')} .${platformExt(selected)}` : undefined}>{selected ? `.${platformExt(selected)}` : ''}</Button>
     <Button variant="data" icon="export" onclick={() => selected && exportMission(selected, 'kmission')} title={`${$t('missionMgr.export')} .kmission`}>{'.kmission'}</Button>

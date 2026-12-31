@@ -21,7 +21,7 @@
     type ArduWaypoint,
     arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
-  import { transferRunning } from '$lib/stores/missionTransfer';
+  import { transferLocksEditing } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdParams, paramValue, paramDisplay, paramUnit, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
@@ -49,6 +49,8 @@
   import { arduRefLabel, isArduTerrainFrame } from '$lib/helpers/arduAltRef';
   import { resolveArduAgl } from '$lib/helpers/arduAglResolve';
   import { arduAglTerrainGaps } from '$lib/stores/arduMissionTerrain';
+  import { offerTerrainSync } from '$lib/controllers/terrainSync';
+  import { terrainSyncedPlan } from '$lib/stores/terrainSync';
 
   let currentMission  = $state<ArduWaypoint[]>(get(arduMission));
   let currentSelIdx   = $state<number>(get(arduSelectedWpIndex));
@@ -127,11 +129,13 @@
   const terrainLockText = $derived(terrainLocked
     ? `${$t('mission.noTerrainWp', { values: { number: String($arduAglTerrainGaps[0]) } })}\n${$t('mission.noTerrainLockMav')}`
     : '');
-  // The firmware's terrain frame: Kite serves no terrain data to the FC.
+  // The firmware's terrain frame: flown from the FC's terrain data, which Kite supplies on request.
   const terrainFrameUsed = $derived(currentMission.some(isArduTerrainFrame));
+  // ArduPilot: an armed FC has its terrain, and so has one a pre-sync of this plan ran through on.
+  const terrainFrameNote = $derived(terrainFrameUsed && (currentSystem === 'px4' || (!$isArmed && $terrainSyncedPlan !== currentMission)));
   const terrainFrameText = $derived(currentSystem === 'px4'
     ? $t('arduMission.terrainFramePx4')
-    : `${$t('arduMission.terrainFrameArdu')}${currentVehicle === 'plane' ? ` ${$t('arduMission.terrainFramePlane')}` : ''}`);
+    : $t('arduMission.terrainFrameArdu'));
 
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubConn(); unsubVehicle(); unsubSystem(); });
 
@@ -168,7 +172,7 @@
         filters: openFilters('Missions', ['waypoints', 'txt', 'plan']),
       });
       if (!path) return;
-      if (get(transferRunning)) { setStatus($t('mission.transferLocked')); return; } // started under the file dialog
+      if (get(transferLocksEditing)) { setStatus($t('mission.transferLocked')); return; } // started under the file dialog
       const file = parseArduMissionFile(await invoke<string>('read_text_file', { path }));
       if (!(await loadMavFileToMap(file))) return;
       setStatus($t('mission.loaded', { values: { count: file.wps.length } }), true);
@@ -199,7 +203,7 @@
       buttons: [{ label: $t('mission.clearConfirmYes'), value: 'clear', danger: true }],
     });
     if (ans !== 'clear') return;
-    if (get(transferRunning)) { setStatus($t('mission.transferLocked')); return; } // started under the question
+    if (get(transferLocksEditing)) { setStatus($t('mission.transferLocked')); return; } // started under the question
     arduMissionClear();
     setStatus($t('mission.missionCleared'), true);
   }
@@ -234,7 +238,9 @@
       await uploadArduMissionToFc(wps, vehicleId, ctx);
     } catch (e) {
       setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
+      return;
     }
+    await offerTerrainSync({ wps, vehicleId, ctx, vehicle: currentVehicle, confirm: (o) => frame?.confirm(o) ?? Promise.resolve(null), setStatus });
   }
 
   async function handleFcClear() {
@@ -303,8 +309,8 @@
       lines: arduWpDetailLines(wp, $t, currentSystem === 'px4' ? 'px4' : 'ardupilot', currentVehicle, units),
       pencil: pencilOn ? {
         active: $arduTempEditWp === i,
-        disabled: $transferRunning,
-        title: $transferRunning ? $t('mission.transferLocked') : $t('mission.editWpTemp'),
+        disabled: $transferLocksEditing,
+        title: $transferLocksEditing ? $t('mission.transferLocked') : $t('mission.editWpTemp'),
         onclick: () => { const on = $arduTempEditWp !== i; arduTempEditWp.set(on ? i : null); if (on) { requestMapAccess(); focusRowOnMap(i, 'edit'); } },
       } : null,
     };
@@ -331,7 +337,7 @@
   {#if px4ItemAtZero}<div class="top-warn">{$t('arduMission.itemAtZero')}</div>{/if}
   {#if invalidCount > 0}<div class="top-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
   {#if px4ReqGap}<div class="top-warn">⚠ {$t(PX4_REQ_KEY[px4ReqGap])}</div>{/if}
-  {#if terrainFrameUsed}<div class="top-warn">⚠ {terrainFrameText}</div>{/if}
+  {#if terrainFrameNote}<div class="top-warn">⚠ {terrainFrameText}</div>{/if}
 {/snippet}
 
 {#snippet rows(ctl: RowCtl)}

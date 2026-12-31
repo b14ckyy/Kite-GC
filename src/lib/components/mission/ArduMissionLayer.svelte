@@ -23,7 +23,7 @@
     type ArduWaypoint, arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
   import { activeSurveyPattern } from '$lib/stores/surveyPattern.svelte';
-  import { transferRunning } from '$lib/stores/missionTransfer';
+  import { transferLocksEditing } from '$lib/stores/missionTransfer';
   import {
     CMD,
     cmdName, cmdHasLocation, cmdStandaloneCoordinate, cmdIsLoiter, cmdIsTakeoff,
@@ -233,7 +233,7 @@
 
   /** While the pattern generator is open or a transfer runs the mission stays visible (the pattern attaches to
    *  it) but takes no edit: no drag / popup / path-insert / map-add / batch edit. */
-  const editLocked = () => activeSurveyPattern.isActive || $transferRunning;
+  const editLocked = () => activeSurveyPattern.isActive || $transferLocksEditing;
 
   const selection: LayerSelection = {
     toggle: arduToggleWpSelection, clear: arduClearWpSelection, single: arduSelectWpSingle, primary: () => currentSelIdx,
@@ -504,7 +504,7 @@
   map.on('move zoomend', batch.place);
 
   $effect(() => {
-    void activeSurveyPattern.isActive; void $transferRunning; // re-render when the edit lock flips
+    void activeSurveyPattern.isActive; void $transferLocksEditing; // re-render when the edit lock flips
     void currentSelSet; // re-render when the multi-selection changes (red icons follow set membership)
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void $arduTempEditWp; void $fcLoiterRadius;

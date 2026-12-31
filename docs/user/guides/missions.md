@@ -150,9 +150,20 @@ the mission is uploaded or saved as a `.mission` / `.waypoints` file. A library 
 recognised and shown with its AGL altitudes (see [Sending it to the aircraft](#sending-it-to-the-aircraft)).
 
 **TRN** (ArduPilot only) is the MAVLink terrain frame, sent as it is: the flight controller flies it from
-its own terrain data on its SD card, which Kite does not provide. Without that data it refuses to arm in its
-default setup, and a plane flies such a waypoint as a height above home. PX4 does not take the terrain frame and refuses the
-upload. While a mission holds a TRN waypoint, the panel shows a warning; nothing is blocked.
+terrain data on its SD card. Without that data it refuses to arm in its default setup, and a plane flies such a
+waypoint as a height above home. PX4 does not take the terrain frame and refuses the upload. While a mission holds
+a TRN waypoint, the panel shows a note until a pre-sync ran or the aircraft is armed; nothing is blocked.
+
+**Kite supplies the terrain data.** Whenever the flight controller asks for a piece it is missing, Kite sends it,
+before and during the flight. After the upload of a mission with a TRN leg (disarmed) Kite asks how to go on:
+
+- **Pre-sync** loads the terrain along those legs onto the SD card right away. A bar in the Mission panel shows
+  the progress; uploads and downloads wait until it is through or cancelled, editing stays open. Afterwards the flight needs no link for it.
+- **Stream** leaves it to the flight: the flight controller fetches what is missing on the way, as long as the
+  link holds.
+
+The question is skipped when the terrain legs have not changed since the last pre-sync of that flight controller.
+A flight controller without an SD card, or with `TERRAIN_ENABLE` off, cannot take terrain data; Kite says so.
 
 A leg that **ends at a TRN waypoint** is flown along the ground, not as a straight line, and Kite draws the
 estimated path: on the map with a short white mark every 150 m, in 3D with a thin line down to the
