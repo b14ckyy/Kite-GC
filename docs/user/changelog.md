@@ -45,6 +45,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       terrain frame ("TRN") as a fourth choice. See [Altitudes](guides/missions.md#altitudes). [#500]
     - **Clear FC mission** — a small red button next to **FC Upload** removes the mission the flight controller
       holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. [#500]
+    - **MAVLink telemetry levels** — Full, Standard or Low Bandwidth for very slow links; at Standard, Kite switches to
+      Low Bandwidth by itself while the link cannot keep up, and back once it can. [#PRNUM]
 
     **Improved**
 
