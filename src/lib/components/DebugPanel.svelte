@@ -38,6 +38,7 @@
   import { aeroDebug, aeroDebug3d, aeroDebugFetch, aeroDebugUav, type AeroCentre } from "$lib/stores/airspace";
   import { activeTurnSettings, turnPreviewDebug, turnPreviewEnabled, turnPreviewSystem, turnSettings } from "$lib/stores/turnPreview";
   import { planningSpeedMs, turnPreviewApproximate, type TurnSettings } from "$lib/helpers/turnPreviewModels";
+  import { terrainLegModel, terrainLegParams, terrainLegParamsMissing } from "$lib/stores/terrainLegs";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -1606,6 +1607,37 @@
         </table>
         <div class="perf-hint">V: the planning speed (mission speed where set, else the reference; floor 5 m/s). Radius of a line capture: the tightest one flown; overshoot: how far it swings beyond the outbound leg. Plain corners (INAV: 30° or less) are not listed.</div>
       {/if}
+      <!-- stores/terrainLegs: the model the terrain-following legs are drawn with. -->
+      <div class="perf-section">Terrain-following legs</div>
+      <div class="stat-group">
+        <span class="stat-label">Model</span>
+        <span class="stat-value">{$terrainLegModel ? $terrainLegModel.kind : 'none (straight legs)'}</span>
+        {#if $terrainLegModel?.kind === 'plane'}
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Values</span>
+          <span class="stat-value">{$terrainLegParams ? 'from the FC' : 'defaults'}</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Look-ahead</span>
+          <span class="stat-value">{$terrainLegModel.lookaheadM} m</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Spacing</span>
+          <span class="stat-value">{$terrainLegModel.spacingM} m</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Climb</span>
+          <span class="stat-value">{$terrainLegModel.climbMs} m/s</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Sink</span>
+          <span class="stat-value">{$terrainLegModel.sinkMs} m/s</span>
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Cruise</span>
+          <span class="stat-value">{$terrainLegModel.speedMs} m/s</span>
+        {/if}
+        {#if $terrainLegParams && $terrainLegParamsMissing.length}
+          <span class="stat-sep">|</span>
+          <span class="stat-label">Fell back</span>
+          <span class="stat-value">{$terrainLegParamsMissing.join(', ')}</span>
+        {/if}
+      </div>
     </div>
   {:else if tab === 'fleet'}
     <!-- The multi-vehicle feature gate (stores/fleetMode): on by default in a debug build, else the

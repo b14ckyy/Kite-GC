@@ -8,7 +8,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import L from 'leaflet';
-  import { get } from 'svelte/store';
+  import { derived, get } from 'svelte/store';
   import { wrapLng } from '$lib/utils/geo';
   import { requestMapAccess } from '$lib/stores/panelYield';
   import { t } from 'svelte-i18n';
@@ -38,8 +38,9 @@
   } from '$lib/helpers/missionEditorPopup.svelte';
   import {
     paramLabel, wpTooltipHtml, bindWpTooltip, onMarkerClick, markerDrag, jumpConnector, nearestLeg, startConnector,
-    panToEditorTarget, launchMarker, batchPopupSync, turnPreviewLines, type LayerSelection,
+    panToEditorTarget, launchMarker, batchPopupSync, turnPreviewLines, terrainLegLines, type LayerSelection,
   } from '$lib/helpers/missionLayerShared';
+  import { terrainLegModel } from '$lib/stores/terrainLegs';
   import { activeTurnSettings, turnPreviewDebug } from '$lib/stores/turnPreview';
   import { arduTurnPreview, turnPreviewApproximate, type TurnSettings } from '$lib/helpers/turnPreviewModels';
   import { iconForArduWp, arduTakeoffStandInSpec } from '$lib/helpers/missionIconsArdupilot';
@@ -50,7 +51,7 @@
   import { arduTakeoffAnchor, arduTakeoffAnchorCoarse, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { startMarker, arduClimbOut } from '$lib/stores/startPoint';
   import type { StartMarker } from '$lib/helpers/startPoint';
-  import { arduRefLabel } from '$lib/helpers/arduAltRef';
+  import { arduFollowsTerrain, arduRefLabel } from '$lib/helpers/arduAltRef';
   import { arduAglTerrainGaps } from '$lib/stores/arduMissionTerrain';
   import { arduPosContext, arduMarkerPos, arduPosSource, isClimbOutTakeoff, locatedAtZero, type ArduPosContext, type ClimbOutInput, type ArduTakeoffAnchor, type ArduTakeoffFallback } from '$lib/helpers/arduTakeoffAnchor';
 
@@ -86,6 +87,10 @@
   const unsubReplayActive = replayActive.subscribe(v => { currentReplayActive = v; });
   let currentTurns = $state.raw<TurnSettings | null>(get(activeTurnSettings));
   const unsubTurns = activeTurnSettings.subscribe(v => { currentTurns = v; });
+  // A boolean: the FC's values change the 3D path, not the 2D pattern.
+  const terrainLegsDrawn = derived(terrainLegModel, (m) => m != null);
+  let currentTerrainLegs = $state(get(terrainLegsDrawn));
+  const unsubTerrainLegs = terrainLegsDrawn.subscribe(v => { currentTerrainLegs = v; });
   // The turn at the first waypoint hangs on the take-off: redrawn when the anchor moves beyond 5 m, which the
   // in-place move does not do. Subscribed only while there are turns (the store follows every position update).
   let turnAnchor = $state.raw<ArduTakeoffAnchor | null>(null);
@@ -128,7 +133,11 @@
     markers: [] as (L.Marker | L.Circle)[],
     lines: [] as { line: L.Polyline; ends: [boolean, boolean] }[],
     fp: [] as L.LatLng[], fpSlots: [] as number[], popup: false,
+    // Rebuilt from `fp` after it moved: a terrain-following leg is several lines.
+    redraws: [] as (() => void)[],
   };
+  // A terrain-following leg is rebuilt, not moved: only after a real move of the anchor.
+  const TERRAIN_LEG_REDRAW_M = 5;
   let draggedMarker: L.Marker | null = null;
   function moveAnchorInPlace() {
     if (!currentAnchor) return;
@@ -140,6 +149,7 @@
       line.setLatLngs([ends[0] ? ll : a, ends[1] ? ll : b]);
     }
     for (const k of anchorBound.fpSlots) anchorBound.fp[k] = ll;
+    for (const r of anchorBound.redraws) r();
     if (anchorBound.popup) moveEditorPopup(popupState, ll);
   }
   const unsubAnchor = arduTakeoffAnchor.subscribe(a => {
@@ -236,7 +246,7 @@
 
     missionGroup.clearLayers(); // markers/lines only — the editor popup is a separate map layer
     markersByIdx.clear();
-    anchorBound.markers = []; anchorBound.lines = []; anchorBound.fpSlots = []; anchorBound.popup = false;
+    anchorBound.markers = []; anchorBound.lines = []; anchorBound.fpSlots = []; anchorBound.redraws = []; anchorBound.popup = false;
     if (wps.length === 0 || missionHidden()) {
       closeEditorPopup(map, popupState);
       if (import.meta.env.DEV) turnPreviewDebug.set([]);
@@ -395,12 +405,28 @@
       const looseEnd = (k: number) => cmdIsTakeoff(wps[k]?.command) && !isClimbOutTakeoff(k, ctx);
       for (let s = 0; s < fpPositions.length - 1; s++) {
         const loose = looseEnd(fpWpIndices[s]) || looseEnd(fpWpIndices[s + 1]);
-        const leg = L.polyline([fpPositions[s], fpPositions[s + 1]], {
+        const style: L.PolylineOptions = {
           color: MISSION_PATH_COLOR, weight: editing ? 6 : 3, opacity: 0.7,
           ...(loose ? { dashArray: '8 6' } : {}),
-        }).addTo(missionGroup);
-        if (editing && !locked) leg.on('click', insertOnPath);
+        };
         const ends: [boolean, boolean] = [anchored(fpWpIndices[s]), anchored(fpWpIndices[s + 1])];
+        if (currentTerrainLegs && arduFollowsTerrain(wps[fpWpIndices[s + 1]], currentSystem)) {
+          const click = editing && !locked ? insertOnPath : undefined;
+          let parts = terrainLegLines(missionGroup, fpPositions[s], fpPositions[s + 1], style, click);
+          if (ends[0] || ends[1]) {
+            let drawn = [fpPositions[s], fpPositions[s + 1]];
+            anchorBound.redraws.push(() => {
+              const now = [anchorBound.fp[s], anchorBound.fp[s + 1]];
+              if (now.every((ll, j) => ll.distanceTo(drawn[j]) <= TERRAIN_LEG_REDRAW_M)) return;
+              for (const p of parts) missionGroup.removeLayer(p);
+              parts = terrainLegLines(missionGroup, now[0], now[1], style, click);
+              drawn = now;
+            });
+          }
+          continue;
+        }
+        const leg = L.polyline([fpPositions[s], fpPositions[s + 1]], style).addTo(missionGroup);
+        if (editing && !locked) leg.on('click', insertOnPath);
         if (ends[0] || ends[1]) anchorBound.lines.push({ line: leg, ends });
       }
     }
@@ -483,14 +509,14 @@
     // Read here, not only inside `render`: a deferred run reads nothing, and the effect would lose them.
     void currentWps; void currentSelIdx; void currentEditing; void currentVehicle; void firmware; void $arduTempEditWp; void $fcLoiterRadius;
     void currentSystem; void anchorKind; void currentFallback; void currentStartMarker; void currentClimbOut;
-    void currentShowMission; void currentReplayActive; void units; void currentTurns;
+    void currentShowMission; void currentReplayActive; void units; void currentTurns; void currentTerrainLegs;
     if (currentTurns) void turnAnchor;
     const render = () => { renderMission(currentWps, currentSelIdx, currentEditing, untrack(() => currentHome), currentVehicle, currentActiveWp, currentAnchor); batch.sync(); };
     if (!deferWhileStepping(popupState, render)) render();
   });
 
   onDestroy(() => {
-    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubNoTerrain(); unsubSystem(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubClimbOut(); unsubShowMission(); unsubReplayActive(); unsubTurns();
+    unsubMission(); unsubSelIdx(); unsubSelSet(); unsubEditMode(); unsubHome(); unsubVehicle(); unsubActiveWp(); unsubNoTerrain(); unsubSystem(); unsubAnchor(); unsubFallback(); unsubLaunch(); unsubClimbOut(); unsubShowMission(); unsubReplayActive(); unsubTurns(); unsubTerrainLegs();
     launch.remove();
     map.off('click', onMapClick);
     map.off('move zoomend', batch.place);

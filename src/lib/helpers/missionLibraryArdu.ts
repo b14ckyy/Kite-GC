@@ -56,7 +56,7 @@ export function computeArduMissionMetadata(wps: ArduWaypoint[], ctx: ArduPosCont
 }
 
 /** One command per item, points by `arduRoutePos`. */
-export function arduRouteCommands(wps: ArduWaypoint[], ctx: ArduPosContext): { cmds: RouteCommand[]; hasUnlimitedHold: boolean } {
+export function arduRouteCommands(wps: readonly ArduWaypoint[], ctx: ArduPosContext): { cmds: RouteCommand[]; hasUnlimitedHold: boolean } {
   const tagIndex = new Map<number, number>();
   wps.forEach((w, i) => { if (w.command === CMD.JUMP_TAG) tagIndex.set(Math.round(w.param1), i); });
 

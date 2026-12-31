@@ -106,7 +106,11 @@
     arduMission, arduTempEditWp, type ArduWaypoint,
     MAV_CMD_DO_JUMP,
   } from "$lib/stores/missionArdupilot";
-  import { arduAltRef } from "$lib/helpers/arduAltRef";
+  import { arduAltRef, arduFollowsTerrain } from "$lib/helpers/arduAltRef";
+  import { arduRouteCommands } from "$lib/helpers/missionLibraryArdu";
+  import { terrainLegModel } from "$lib/stores/terrainLegs";
+  import { legPatternRuns, legSectionRuns, TERRAIN_LEG_JOINT_COLOR, type TerrainLegModel } from "$lib/helpers/terrainLegPath";
+  import { flownRouteLegs, type FlownPoint, type RouteNode } from "$lib/helpers/terrainLegRoute";
   import { cmdHasLocation, cmdStandaloneCoordinate, cmdIsTakeoff } from "$lib/helpers/arduCommandCatalog";
   import { arduWpIconSpec, arduTakeoffStandInSpec } from "$lib/helpers/missionIconsArdupilot";
   import { arduTakeoffAnchor, arduTakeoffFallback } from "$lib/stores/arduTakeoffAnchor";
@@ -370,6 +374,10 @@
   let unsubStartMarker3d: (() => void) | undefined;
   let curTurns3d: TurnSettings | null = null;
   let unsubTurns3d: (() => void) | undefined;
+  let curTerrainModel3d: TerrainLegModel | null = get(terrainLegModel);
+  let unsubTerrainModel3d: (() => void) | undefined;
+  // Flown terrain-following legs, keyed by their route nodes and model: a rebuild re-samples them otherwise.
+  let arduFlownCache: { sig: string; legs: (FlownPoint[] | null)[] } | null = null;
 
   // Live trail — driven entirely by `liveTrack` (full history since arm), so it renders whenever 3D opens, at
   // the right height once the geoid offset is known. Finalized runs are static polylines; the growing run
@@ -2219,6 +2227,7 @@
     unsubStartMarker3d = startMarker.subscribe((m) => { curStartMarker3d = m; scheduleMissionRender(); });
     unsubClimbOut3d = arduClimbOut.subscribe((c) => { curClimbOut3d = c; if (curArduMission.length && curAutopilotSystem === 'px4') scheduleMissionRender(); });
     unsubTurns3d = activeTurnSettings.subscribe((s) => { curTurns3d = s; scheduleMissionRender(); });
+    unsubTerrainModel3d = terrainLegModel.subscribe((m) => { curTerrainModel3d = m; if (curArduMission.length) scheduleMissionRender(); });
 
     // Foreign-vehicle contacts: click to select (sync with list/2D), hover → pointer cursor.
     radar3dPickHandler = new Cesium.ScreenSpaceEventHandler(viewer.canvas);
@@ -2396,6 +2405,7 @@
     unsubStartMarker3d?.();
     unsubClimbOut3d?.();
     unsubTurns3d?.();
+    unsubTerrainModel3d?.();
     unsubLiveTrack?.();
     unsubConnection?.();
     unsubFrameMission3d?.();
@@ -5471,6 +5481,30 @@
     missionPrimitives.push(prim);
   }
 
+  /** `missionLine` for many runs of one style in a single primitive (one draw call). */
+  function missionLines(runs: Cesium.Cartesian3[][], cssColor: string, alpha: number, width: number, dash: boolean) {
+    if (!viewer) return;
+    const instances = runs.filter((r) => r.length >= 2).map((positions) => new Cesium.GeometryInstance({
+      geometry: new Cesium.PolylineGeometry({
+        positions, width, arcType: Cesium.ArcType.NONE, vertexFormat: Cesium.PolylineMaterialAppearance.VERTEX_FORMAT,
+      }),
+    }));
+    if (instances.length === 0) return;
+    const color = Cesium.Color.fromCssColorString(cssColor).withAlpha(alpha);
+    const prim = new Cesium.Primitive({
+      geometryInstances: instances,
+      appearance: new Cesium.PolylineMaterialAppearance({
+        material: dash ? Cesium.Material.fromType('PolylineDash', { color, dashLength: 16 }) : Cesium.Material.fromType('Color', { color }),
+        translucent: true,
+        // @ts-expect-error — getDefaultRenderState is untyped in the Cesium typings
+        renderState: Cesium.Appearance.getDefaultRenderState(true, false, { depthTest: { enabled: false }, depthMask: false }),
+      }),
+      asynchronous: false,
+    });
+    viewer.scene.primitives.add(prim);
+    missionPrimitives.push(prim);
+  }
+
   function scheduleMissionRender() { void renderMission3D(); }
 
   // ── Unified mission overlay (INAV + ArduPilot) ── one renderer, geoid path and primitive set; a thin
@@ -5486,9 +5520,11 @@
     greyed: boolean;              // dimmed (beyond the mission end, INAV)
   }
   interface Mission3DLine { positions: P3[]; color: string; alpha: number; width: number; dashed: boolean; }
+  interface Mission3DLineSet { runs: P3[][]; color: string; alpha: number; width: number; dashed: boolean; }
   interface Mission3DModel {
     wps: Mission3DWp[];
     lines: Mission3DLine[];       // flight path + jump/RTH/launch connectors, pre-styled
+    lineSets: Mission3DLineSet[]; // terrain-following legs and their drop lines, one primitive per style
     launch: { lat: number; lon: number; groundMsl: number | null } | null; // orange "L" billboard (INAV)
     geoidRef: { lat: number; lon: number } | null; // reference point for the geoid offset
   }
@@ -5502,7 +5538,8 @@
     if (!viewer) return;
     const toCart = (p: P3) => Cesium.Cartesian3.fromDegrees(p.lon, p.lat, p.altMsl + geoidOffset);
 
-    // Lines (flight path, jump/RTH/launch connectors).
+    // Lines (flight path, jump/RTH/launch connectors). No depth test: drawn in this order, turn lines over the legs.
+    for (const set of model.lineSets) missionLines(set.runs.map((r) => r.map(toCart)), set.color, set.alpha, set.width, set.dashed);
     for (const ln of model.lines) {
       if (ln.positions.length < 2) continue;
       missionLine(ln.positions.map(toCart), ln.color, ln.alpha, ln.width, ln.dashed);
@@ -5590,6 +5627,14 @@
       for (const p of ln.positions) lp += `;${qc(p.lat)},${qc(p.lon)},${q(p.altMsl)}`;
       parts.push(lp);
     }
+    for (const set of m.lineSets) {
+      let lp = `s${set.color}${set.dashed ? 'd' : ''}${set.width}`;
+      for (const r of set.runs) {
+        lp += '/';
+        for (const p of r) lp += `;${qc(p.lat)},${qc(p.lon)},${q(p.altMsl)}`;
+      }
+      parts.push(lp);
+    }
     if (m.launch) parts.push(`L${qc(m.launch.lat)},${qc(m.launch.lon)},${q(m.launch.groundMsl ?? 0)}`);
     return parts.join('|');
   }
@@ -5633,7 +5678,7 @@
     const displayNums = buildDisplayNumbers(wps);
     const endIdx = findMissionEndIndex(wps);
     const model: Mission3DModel = {
-      wps: [], lines: [], launch: null,
+      wps: [], lines: [], lineSets: [], launch: null,
       geoidRef: { lat: toDeg(wps[firstGeoIdx].lat), lon: toDeg(wps[firstGeoIdx].lon) },
     };
 
@@ -5707,6 +5752,55 @@
       const positions = c.points.map((p, k) => ({ lat: p.lat, lon: p.lon, altMsl: h[k] }));
       model.lines.push({ positions, color: '#ffffff', alpha: 0.9, width: 1.5, dashed: approximate });
     }
+  }
+
+  /** Legs into a terrain-frame item along their flown path; null when superseded while sampling. */
+  async function arduFlownLegs(
+    wps: ArduWaypoint[], ctx: ArduPosContext, fp: P3[], fpIdx: number[], alts: Map<number, ArduWpAlt>, token: number,
+  ): Promise<(FlownPoint[] | null)[] | null> {
+    const tm = curTerrainModel3d;
+    const follows = fp.map((_, s) => !!tm && arduFollowsTerrain(wps[fpIdx[s]], curAutopilotSystem));
+    if (!tm || !follows.some((f) => f)) return fp.slice(1).map(() => null);
+    const cmds = arduRouteCommands(wps, ctx).cmds;
+    const nodes: RouteNode[] = fp.map((p, s) => ({
+      lat: p.lat, lon: p.lon, altMsl: p.altMsl, ground: alts.get(fpIdx[s])?.ground ?? null,
+      follows: follows[s], speedMs: cmds[fpIdx[s]]?.point?.legSpeedMs ?? null,
+    }));
+    const sig = JSON.stringify(tm) + nodes.map((n) => `${n.lat},${n.lon},${n.altMsl},${n.ground},${n.follows ? 1 : 0},${n.speedMs}`).join(';');
+    if (arduFlownCache?.sig === sig) return arduFlownCache.legs;
+    const legs = await flownRouteLegs(nodes, tm);
+    // Kept even when superseded: the next build may ask for the same legs.
+    arduFlownCache = { sig, legs };
+    if (token !== missionRenderToken) return null;
+    console.debug('[3d] terrain-following legs', { model: tm, legs: legs.filter((l) => l).length });
+    return legs;
+  }
+
+  // Above it a leg keeps every n-th sample; the section boundaries are interpolated either way.
+  const TERRAIN_LEG_MAX_VERTICES = 400;
+
+  function addLineRun(model: Mission3DModel, run: P3[], color: string, alpha: number, width: number, dashed: boolean) {
+    let set = model.lineSets.find((x) => x.color === color && x.alpha === alpha && x.width === width && x.dashed === dashed);
+    if (!set) { set = { runs: [], color, alpha, width, dashed }; model.lineSets.push(set); }
+    set.runs.push(run);
+  }
+
+  /** The 2D layer's pattern on the flown path, a thin drop line at each section boundary. */
+  function pushTerrainLeg(model: Mission3DModel, leg: FlownPoint[], dashed: boolean) {
+    const stride = Math.ceil(leg.length / TERRAIN_LEG_MAX_VERTICES);
+    const pts = stride > 1 ? leg.filter((_, i) => i % stride === 0 || i === leg.length - 1) : leg;
+    const lerp = (a: FlownPoint, b: FlownPoint, t: number): FlownPoint => ({
+      lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t, altMsl: a.altMsl + (b.altMsl - a.altMsl) * t,
+      ground: a.ground != null && b.ground != null ? a.ground + (b.ground - a.ground) * t : null, dist: a.dist + (b.dist - a.dist) * t,
+    });
+    const p3 = (p: FlownPoint): P3 => ({ lat: p.lat, lon: p.lon, altMsl: p.altMsl });
+    for (const run of legPatternRuns(pts, (p) => p.dist, lerp)) {
+      addLineRun(model, run.pts.map(p3), run.joint ? TERRAIN_LEG_JOINT_COLOR : MISSION_PATH_COLOR, 0.8, 3, dashed);
+    }
+    legSectionRuns(pts, (p) => p.dist, lerp).forEach((run, k) => {
+      const top = run[0];
+      if (k > 0 && top.ground != null) addLineRun(model, [p3(top), { lat: top.lat, lon: top.lon, altMsl: top.ground }], '#ffffff', 0.6, 1, false);
+    });
   }
 
   // ── ArduPilot mission adapter ──
@@ -5790,7 +5884,7 @@
       return a ? { lat: a.lat, lon: a.lon, altMsl: a.altMsl } : null;
     };
 
-    const model: Mission3DModel = { wps: [], lines: [], launch: null, geoidRef };
+    const model: Mission3DModel = { wps: [], lines: [], lineSets: [], launch: null, geoidRef };
     const fp: P3[] = [];
     const fpIdx: number[] = [];
 
@@ -5833,12 +5927,19 @@
       }
     }
 
+    const flown = await arduFlownLegs(wps, ctx, fp, fpIdx, alts, token);
+    if (!flown) return null;
     // A leg touching a take-off is dashed: on ArduPilot its position is an anchor estimate. Not a PX4 plane's,
     // whose path starts at the start reference.
     const looseEnd = (k: number) => cmdIsTakeoff(wps[k]?.command) && !isClimbOutTakeoff(k, ctx);
     for (let s = 0; s < fp.length - 1; s++) {
       const loose = looseEnd(fpIdx[s]) || looseEnd(fpIdx[s + 1]);
-      model.lines.push({ positions: [fp[s], fp[s + 1]], color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: loose });
+      const leg = flown[s];
+      if (leg) { pushTerrainLeg(model, leg, loose); continue; }
+      // After a flown leg the vehicle is where that leg ended, as the profile draws it.
+      const prev = s > 0 ? flown[s - 1] : null;
+      const from = prev ? { ...fp[s], altMsl: prev[prev.length - 1].altMsl } : fp[s];
+      model.lines.push({ positions: [from, fp[s + 1]], color: MISSION_PATH_COLOR, alpha: 0.8, width: 3, dashed: loose });
     }
 
     const lp = curStartMarker3d;

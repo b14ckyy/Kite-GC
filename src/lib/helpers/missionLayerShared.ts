@@ -5,11 +5,12 @@
 // layers drawn at the take-off anchor in place. Placement, visibility and identities stay in the layers.
 
 import L from 'leaflet';
-import { segmentDistanceDeg } from '$lib/utils/geo';
+import { haversineDistance, segmentDistanceDeg } from '$lib/utils/geo';
 import { focusWaypointOnMap } from '$lib/stores/mapCamera';
 import { batchEditOpen, openBatchEdit, closeBatchEdit, type BatchOwner } from '$lib/stores/batchEdit';
 import { editorMarkerTarget } from '$lib/helpers/missionEditorPopup.svelte';
-import { launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
+import { MISSION_PATH_COLOR, launchMarkerIcon } from '$lib/helpers/missionIconPrimitives';
+import { legPatternRuns, TERRAIN_LEG_JOINT_COLOR } from '$lib/helpers/terrainLegPath';
 import type { StartMarker } from '$lib/helpers/startPoint';
 import type { WpDetailLine } from '$lib/helpers/missionWpDetails';
 import type { CornerPath } from '$lib/helpers/turnPreview';
@@ -119,6 +120,23 @@ export function nearestLeg(points: L.LatLng[], at: L.LatLng, skip: (s: number) =
     if (d < bestDist) { bestDist = d; best = s; }
   }
   return best;
+}
+
+/** A terrain-following leg in its pattern (`legPatternRuns`, as in 3D); `style.color` is replaced. Each piece
+ *  takes `onClick`. */
+export function terrainLegLines(
+  group: L.LayerGroup, a: L.LatLng, b: L.LatLng, style: L.PolylineOptions, onClick?: L.LeafletMouseEventHandlerFn,
+): L.Polyline[] {
+  interface P { ll: L.LatLng; d: number }
+  const len = haversineDistance(a.lat, a.lng, b.lat, b.lng);
+  const lerp = (p: P, q: P, t: number): P => ({
+    ll: L.latLng(p.ll.lat + (q.ll.lat - p.ll.lat) * t, p.ll.lng + (q.ll.lng - p.ll.lng) * t), d: p.d + (q.d - p.d) * t,
+  });
+  return legPatternRuns<P>([{ ll: a, d: 0 }, { ll: b, d: len }], (p) => p.d, lerp).map((run) => {
+    const line = L.polyline(run.pts.map((p) => p.ll), { ...style, color: run.joint ? TERRAIN_LEG_JOINT_COLOR : MISSION_PATH_COLOR }).addTo(group);
+    if (onClick) line.on('click', onClick);
+    return line;
+  });
 }
 
 export function startConnector(group: L.LayerGroup, from: L.LatLngExpression, to: L.LatLngExpression): L.Polyline {

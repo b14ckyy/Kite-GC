@@ -20,6 +20,7 @@ import {
 import type { ArduWaypoint } from '$lib/helpers/arduMissionTypes';
 import { arduAltRef } from '$lib/helpers/arduAltRef';
 import { arduMarkerPos, type ArduPosContext } from '$lib/helpers/arduTakeoffAnchor';
+import { flownLegHeights, withLegSpeed, type TerrainLegModel } from '$lib/helpers/terrainLegPath';
 
 /** Raw sample returned by the `terrain_profile` backend command. */
 interface RawSample {
@@ -59,12 +60,14 @@ export interface ProfileMarker {
   resume: boolean;
   /** The endpoint of a jump-back leg (the jump target) — shown with a distinct marker. */
   jumpTarget: boolean;
+  /** The leg into it is drawn as flown above the ground; `altMsl` stays the waypoint's own target. */
+  followsTerrain: boolean;
 }
 
 export interface ProfileData {
   source: 'waypoint' | 'track';
   terrain: TerrainSample[];
-  /** Flight/track altitude line (sparse: WP vertices or track points) */
+  /** Flight/track altitude line (WP vertices, every sample on a flown leg, or track points) */
   path: PathPoint[];
   /** Path MSL altitude interpolated at each terrain sample (aligned to `terrain`) */
   pathAtTerrain: (number | null)[];
@@ -87,6 +90,16 @@ export interface ProfileData {
 }
 
 export const PROFILE_SPACING_M = 30;
+
+/** The backend's cumulative distances and these agree to float rounding only. */
+const DIST_EPS_M = 0.01;
+
+/** Legs flown above the ground (`terrainLegPath.ts`); arrays by waypoint index, for the leg INTO that waypoint. */
+export interface TerrainLegInput {
+  follows: readonly boolean[];
+  legSpeedMs?: readonly (number | null)[];
+  model: TerrainLegModel;
+}
 
 const EARTH_R = 6371000;
 
@@ -125,22 +138,24 @@ function groundAt(terrain: TerrainSample[], dist: number): number | null {
   return best ? best.elev : null;
 }
 
-/** Linear interpolation of the (sparse) path altitude at an arbitrary distance. */
+/** Linear interpolation of the path altitude at an arbitrary distance; `path` is ordered by distance. */
 function pathAltAt(path: PathPoint[], dist: number): number | null {
   if (path.length === 0) return null;
   if (dist <= path[0].dist) return path[0].altMsl;
   const last = path[path.length - 1];
   if (dist >= last.dist) return last.altMsl;
-  for (let i = 1; i < path.length; i++) {
-    if (dist <= path[i].dist) {
-      const a = path[i - 1];
-      const b = path[i];
-      const span = b.dist - a.dist || 1;
-      const t = (dist - a.dist) / span;
-      return a.altMsl + (b.altMsl - a.altMsl) * t;
-    }
+  let i = 1;
+  let hi = path.length - 1;
+  while (i < hi) {
+    const m = (i + hi) >> 1;
+    if (path[m].dist < dist) i = m + 1;
+    else hi = m;
   }
-  return last.altMsl;
+  const a = path[i - 1];
+  const b = path[i];
+  const span = b.dist - a.dist || 1;
+  const t = (dist - a.dist) / span;
+  return a.altMsl + (b.altMsl - a.altMsl) * t;
 }
 
 /** Resolve a waypoint's alt_mode (falls back to P3 bit 0 for legacy data). */
@@ -231,16 +246,13 @@ export async function resolveArduMissionAltitudes(wps: ArduWaypoint[], homeRefMs
   return out;
 }
 
-/**
- * Max ground-relative climb angle (degrees) over a path.
- * Waypoint vertices are intentional → used as-is. Flown tracks carry altitude
- * jitter that spikes per-sample slopes toward 90°, so we low-pass the altitude
- * over a small window and only measure over segments of a minimum length.
- */
+/** Max climb angle (degrees). Waypoint vertices as they are, legs flown above the ground (`followRanges`) left out:
+ *  the angle is for straight legs. A track is low-passed first, its altitude jitter spikes per-sample slopes. */
 function computeMaxClimbAngle(
   path: PathPoint[],
   source: 'waypoint' | 'track',
   cuts: number[],
+  followRanges: readonly { start: number; end: number }[],
 ): number | null {
   if (path.length < 2) return null;
 
@@ -250,6 +262,7 @@ function computeMaxClimbAngle(
       const dd = path[i].dist - path[i - 1].dist;
       // skip legs that straddle a jump cut (not a real flight leg)
       if (cuts.some((c) => c > path[i - 1].dist && c < path[i].dist)) continue;
+      if (followRanges.some((r) => path[i - 1].dist >= r.start - DIST_EPS_M && path[i].dist <= r.end + DIST_EPS_M)) continue;
       if (dd > 0) {
         const ang = (Math.atan2(Math.abs(path[i].altMsl - path[i - 1].altMsl), dd) * 180) / Math.PI;
         if (max == null || ang > max) max = ang;
@@ -258,7 +271,6 @@ function computeMaxClimbAngle(
     return max;
   }
 
-  // Track: low-pass altitude over a ±half-window, measure per ≥MIN_SEG_M segment.
   const HALF = 5; // 10-point window
   const MIN_SEG_M = 20;
   const n = path.length;
@@ -340,6 +352,7 @@ function finishProfile(
   cuts: number[],
   jumpLegs: { start: number; end: number }[],
   terrainRssi: (number | null)[] | null = null,
+  followRanges: readonly { start: number; end: number }[] = [],
 ): ProfileData {
   const pathAtTerrain = terrain.map((s) => (s.cut ? null : pathAltAt(path, s.dist)));
   const clearance = terrain.map((s, i) => {
@@ -358,7 +371,7 @@ function finishProfile(
     }
   }
 
-  const maxClimbAngle = computeMaxClimbAngle(path, source, cuts);
+  const maxClimbAngle = computeMaxClimbAngle(path, source, cuts, followRanges);
 
   let minElev = Infinity;
   let maxElev = -Infinity;
@@ -469,11 +482,11 @@ export async function buildWaypointProfile(
   waypoints: Waypoint[],
   launch: { lat: number; lng: number } | null,
   markerNumbers?: number[],
+  terrainLegs?: TerrainLegInput | null,
 ): Promise<ProfileData | null> {
   const route = expandRoute(waypoints, markerNumbers);
   if (route.filter((e) => !e.repeat).length < 2) return null;
 
-  // Split into continuous segments at jump cuts
   const segments: RouteEntry[][] = [];
   let cur: RouteEntry[] = [];
   for (const e of route) {
@@ -490,7 +503,6 @@ export async function buildWaypointProfile(
     launchGround = await invoke<number | null>('terrain_elevation', { lat: launch.lat, lon: launch.lng });
   }
 
-  // Sample terrain per segment, stitching distances with a gap at each cut
   const entryDist: number[] = new Array(route.length);
   const terrain: TerrainSample[] = [];
   const cuts: number[] = [];
@@ -543,13 +555,42 @@ export async function buildWaypointProfile(
       repeat: e.repeat,
       resume: e.resume,
       jumpTarget: e.jumpTarget,
+      followsTerrain: !!terrainLegs?.follows[e.index],
     });
-    path.push({ dist: entryDist[k], altMsl });
     // the leg from the WP before the jump (k-1) to its branch target (k)
     if (e.jumpTarget && k > 0) jumpLegs.push({ start: entryDist[k - 1], end: entryDist[k] });
   }
 
-  return finishProfile('waypoint', terrain, path, markers, totalDist, cuts, jumpLegs);
+  // A leg flown above the ground starts where the one before it ended; its destination is its last sample.
+  const followRanges: { start: number; end: number }[] = [];
+  let flownEnd: number | null = null;
+  for (let k = 0; k < route.length; k++) {
+    const m = markers[k];
+    const flown: PathPoint[] | null = terrainLegs && k > 0 && !route[k].cutBefore && m.followsTerrain
+      ? flownLeg(terrain, markers[k - 1], m, flownEnd ?? markers[k - 1].altMsl, withLegSpeed(terrainLegs.model, terrainLegs.legSpeedMs?.[m.index]))
+      : null;
+    if (flown) {
+      for (let j = 1; j < flown.length; j++) path.push(flown[j]);
+      followRanges.push({ start: markers[k - 1].dist, end: m.dist });
+      flownEnd = flown[flown.length - 1].altMsl;
+    } else {
+      path.push({ dist: m.dist, altMsl: m.altMsl });
+      flownEnd = null;
+    }
+  }
+  if (terrainLegs && followRanges.length) console.debug('[terrain] flown legs', { model: terrainLegs.model, legs: followRanges.length });
+
+  return finishProfile('waypoint', terrain, path, markers, totalDist, cuts, jumpLegs, null, followRanges);
+}
+
+/** The flown path from marker `a` to `b` over the profile's samples; null without terrain on the leg. */
+function flownLeg(terrain: TerrainSample[], a: ProfileMarker, b: ProfileMarker, startMsl: number, model: TerrainLegModel): PathPoint[] | null {
+  const samples = terrain.filter((s) => !s.cut && s.dist >= a.dist - DIST_EPS_M && s.dist <= b.dist + DIST_EPS_M);
+  const g0 = a.ground ?? samples.find((s) => s.elev != null)?.elev;
+  const g1 = b.ground ?? [...samples].reverse().find((s) => s.elev != null)?.elev;
+  if (g0 == null || g1 == null) return null;
+  const h = flownLegHeights(samples, a.altMsl - g0, b.altMsl - g1, startMsl, model);
+  return h ? samples.map((s, i) => ({ dist: s.dist, altMsl: h[i] })) : null;
 }
 
 /** A flown-track point (subset of TelemetryRecord). */

@@ -68,10 +68,12 @@ interface Cell {
   correctable: boolean;
 }
 
-// A point along the expanded route (order incl. jump revisits).
+// A point along the expanded route (order incl. jump revisits). `follows`: the leg into it is flown above
+// the ground, so the straight-line passes leave it alone.
 interface Pt {
   dist: number;
   cell: Cell;
+  follows: boolean;
 }
 
 function isCorrectableAction(action: WpAction): boolean {
@@ -220,7 +222,6 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
   const climbAngle = fixedWing ? params.climbAngle : 0;
   const descentAngle = fixedWing ? params.descentAngle : 0;
 
-  // Resolve the WP-number range (0 = auto)
   let lo = params.rangeStart;
   let hi = params.rangeEnd;
   if (markers.length > 0) {
@@ -246,14 +247,12 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
       };
       cells.set(m.index, cell);
     }
-    pts.push({ dist: m.dist, cell });
+    pts.push({ dist: m.dist, cell, follows: m.followsTerrain });
   }
 
-  // A leg is "real" unless a jump cut falls between its endpoints
   const cuts = data.cuts;
   const isCut = (a: number, b: number) => cuts.some((c) => c > a && c < b);
 
-  // Terrain Follow: set every correctable WP to the target clearance AGL
   if (mode === 'follow') {
     for (const c of cells.values()) if (c.correctable) c.alt = c.ground + clr;
   }
@@ -263,7 +262,6 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
   for (let iter = 0; iter < MAX_ITER; iter++) {
     let changed = false;
 
-    // WP clearance (Clearance Check raises below-clearance WPs; Follow already at target)
     for (const c of cells.values()) {
       if (c.correctable && c.alt < c.ground + clr - EPS) {
         c.alt = c.ground + clr;
@@ -271,18 +269,16 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
       }
     }
 
-    // Leg clearance (skip cut legs)
     for (let i = 0; i < pts.length - 1; i++) {
-      if (isCut(pts[i].dist, pts[i + 1].dist)) continue;
+      if (isCut(pts[i].dist, pts[i + 1].dist) || pts[i + 1].follows) continue;
       const r = raiseLeg(terrain, pts[i], pts[i + 1], clr);
       if (r.changed) changed = true;
       if (r.unresolvable) unresolvableLeg = true;
     }
 
-    // Climb/descent angle limit
     if (climbAngle > 0 || descentAngle > 0) {
       for (let i = 0; i < pts.length - 1; i++) {
-        if (isCut(pts[i].dist, pts[i + 1].dist)) continue;
+        if (isCut(pts[i].dist, pts[i + 1].dist) || pts[i + 1].follows) continue;
         if (anglePass(pts[i], pts[i + 1], climbAngle, descentAngle)) changed = true;
       }
     }
@@ -290,7 +286,6 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
     if (!changed) break;
   }
 
-  // Detect whether the angle limit pushed any WP above the target clearance
   let climbForcedAboveClearance = false;
   for (const c of cells.values()) {
     if (c.correctable && c.alt > c.ground + clr + EPS) {
@@ -299,7 +294,6 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
     }
   }
 
-  // Collect changes (unique WPs)
   const changes: CorrectionChange[] = [];
   for (const c of cells.values()) {
     if (c.correctable && Math.abs(c.alt - c.origAlt) > EPS) {
@@ -307,13 +301,21 @@ export function computeCorrection(data: ProfileData, params: CorrectionParams): 
     }
   }
 
-  // Preview path (incl. jump revisits) + min clearance after (over real legs)
-  const previewPath = pts.map((p) => ({ dist: p.dist, altMsl: p.cell.alt }));
+  // The preview keeps the profile's flown path on a leg flown above the ground.
+  const previewPath: { dist: number; altMsl: number }[] = [];
+  pts.forEach((p, i) => {
+    if (p.follows && i > 0 && !isCut(pts[i - 1].dist, p.dist)) {
+      const from = pts[i - 1].dist;
+      for (const q of data.path) if (q.dist > from && q.dist < p.dist) previewPath.push(q);
+    }
+    previewPath.push({ dist: p.dist, altMsl: p.cell.alt });
+  });
+  // Min clearance after: over the legs the correction may move.
   let minClearanceAfter: number | null = null;
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
     const b = pts[i + 1];
-    if (isCut(a.dist, b.dist)) continue;
+    if (isCut(a.dist, b.dist) || b.follows) continue;
     if (!a.cell.correctable && !b.cell.correctable) continue;
     const span = b.dist - a.dist || 1;
     for (let k = lowerBound(terrain, a.dist); k < terrain.length && terrain[k].dist <= b.dist; k++) {

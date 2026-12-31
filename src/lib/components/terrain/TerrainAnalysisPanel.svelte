@@ -46,6 +46,7 @@
   import { convertArduAltM } from '$lib/helpers/altConvert';
   import { cmdIsTakeoff } from '$lib/helpers/arduCommandCatalog';
   import { arduTerrainInput } from '$lib/helpers/arduTerrainInput';
+  import { terrainLegModel } from '$lib/stores/terrainLegs';
   import { startReference, arduClimbOut } from '$lib/stores/startPoint';
   import { arduTakeoffAnchorCoarse, arduTakeoffFallback } from '$lib/stores/arduTakeoffAnchor';
   import { arduPosContext, firstTakeoffPos } from '$lib/helpers/arduTakeoffAnchor';
@@ -65,6 +66,7 @@
     buildTrackProfile,
     LiveTrackProfiler,
     type ProfileData,
+    type TerrainLegInput,
     type TrackPoint,
   } from '$lib/helpers/terrainProfile';
   import { liveTrack } from '$lib/stores/liveTrack';
@@ -113,6 +115,11 @@
   // `srcIdx` maps each profile waypoint to its arduMission index: edits are written through it.
   const arduInput = $derived(arduCtx ? arduTerrainInput($arduMission, arduCtx) : null);
   const effWaypoints = $derived(isInav ? $mission.waypoints : (arduInput?.waypoints ?? []));
+  const terrainLegs = $derived<TerrainLegInput | null>(
+    arduInput && $terrainLegModel && arduInput.follows.some((f) => f)
+      ? { follows: arduInput.follows, legSpeedMs: arduInput.legSpeedMs, model: $terrainLegModel }
+      : null,
+  );
   const startRef = $derived($startReference ? { lat: $startReference.lat, lng: $startReference.lon } : null);
   // Relative altitudes are home-referenced. ArduPilot without an FC home: the first take-off where the map
   // shows it, else the start reference.
@@ -157,6 +164,7 @@
     // ArduPilot/PX4: keep the original mission-item numbers for the markers (dropped DO_ commands leave
     // gaps), so the analyzer numbering matches the mission panel. INAV uses the default geo-only count.
     const markerNums = arduInput ? arduInput.srcIdx.map((i) => i + 1) : undefined;
+    const legs = terrainLegs;
     if (!st.open) return;
     const mode = st.viewMode;
     if (live && mode === 'track') return; // the live poll owns Track mode while connected
@@ -167,7 +175,8 @@
           `t:${trk.length}:${trk.length ? trk[trk.length - 1].timestamp_ms ?? '' : ''}:${trk.length ? trk[trk.length - 1].height_msl ?? '' : ''}`
         : `w:${wps.length}:${wps
             .map((w) => `${w.lat},${w.lon},${w.altitude},${w.alt_mode ?? ''}`)
-            .join('|')}:${lp ? `${lp.lat},${lp.lng}` : '-'}:n${markerNums ? markerNums.join(',') : '-'}`;
+            .join('|')}:${lp ? `${lp.lat},${lp.lng}` : '-'}:n${markerNums ? markerNums.join(',') : '-'}` +
+          (legs ? `:f${legs.follows.map((f) => (f ? 1 : 0)).join('')}:v${legs.legSpeedMs?.join(',')}:${JSON.stringify(legs.model)}` : '');
 
     const cached = profileCache.get(mode);
     if (cached && cached.sig === sig) {
@@ -187,7 +196,7 @@
           result = await buildTrackProfile(trk);
           kind = result ? 'none' : 'noTrack';
         } else {
-          result = await buildWaypointProfile(wps, lp ? { lat: lp.lat, lng: lp.lng } : null, markerNums);
+          result = await buildWaypointProfile(wps, lp ? { lat: lp.lat, lng: lp.lng } : null, markerNums, legs);
           kind = result ? 'none' : 'insufficient';
         }
         if (token === computeToken) {
@@ -456,7 +465,8 @@
             const srcIdx = map[ch.index];
             const wp = before[srcIdx];
             if (!wp) continue;
-            if (!cmdIsTakeoff(wp.command)) { edits.push({ i: srcIdx, wp: withArduRef(wp, 'agl', ch.aglValue) }); continue; }
+            // A terrain-frame item stays one: the FC keeps following the ground, only the height changes.
+            if (!cmdIsTakeoff(wp.command)) { edits.push({ i: srcIdx, wp: withArduRef(wp, arduAltRef(wp) === 'trn' ? 'trn' : 'agl', ch.aglValue) }); continue; }
             const ref = arduAltRef(wp) === 'amsl' ? 'amsl' : 'rel';
             const probe = before.map((w, k) => (k === srcIdx ? withArduRef(w, 'agl', ch.aglValue) : w));
             const alt = await convertArduAltM(probe, srcIdx, ref, ctx);
@@ -511,7 +521,9 @@
       }
     }
     if (leftIdx < 0) return;
-    const altMsl = pathAltAtDist(placedDist) ?? m[leftIdx].altMsl;
+    // The drawn line's height there, a flown leg's too.
+    const ti = data.terrain.findIndex((s) => !s.cut && s.dist === placedDist);
+    const altMsl = (ti >= 0 ? data.pathAtTerrain[ti] : null) ?? pathAltAtDist(placedDist) ?? m[leftIdx].altMsl;
 
     if (isInav) {
       if (getTotalWpCount() >= MAX_WAYPOINTS_TOTAL) {
