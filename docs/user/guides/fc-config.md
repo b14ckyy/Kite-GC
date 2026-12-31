@@ -69,7 +69,9 @@ radio link a full read takes a while. A progress bar with **Cancel** shows while
 
 Each row shows the name, the value with its unit, the range and the default, and the first line of
 the description. Click a row for the full description, the **Reboot required** and **Read-only**
-tags and, for long value lists and bitmasks, what each value or bit means.
+tags and, for long value lists and bitmasks, what each value or bit means. In a narrow panel (a
+phone, a small window) the row shows name and value only; range, default and description are in the
+opened row.
 
 ### Changing values
 
@@ -82,7 +84,8 @@ After sending, the row shows the value the flight controller confirmed. When tha
 row says why:
 
 - **Rejected**: the flight controller refused the value, and the row shows the value it kept.
-- **No answer**: the flight controller did not confirm, so the value shown may be out of date.
+- **No answer**: the flight controller did not confirm; it may or may not hold the value. Your change
+  stays in the row, and **Set** sends it again.
 - Other errors (**Invalid**, **Not supported**, …) keep your change in the row so you can correct it.
 
 A change to a parameter tagged **Reboot required** brings up a banner saying so; Kite does not
@@ -99,7 +102,7 @@ The firmwares differ in how values are kept and checked:
 
 **Search parameters** finds a text in the name, the descriptive name and the description.
 **Unsent** shows the rows with changes you have not sent yet. **Non-default** shows the
-values that differ from their default; the switch appears only when defaults are known. On INAV it
+values that differ from their default; the button appears only when defaults are known. On INAV it
 filters only the values loaded so far, and a banner offers **Load all**.
 
 ### When parameter access is locked
@@ -130,7 +133,7 @@ Without them the list works as well, only without descriptions, and a banner wit
 On INAV and ArduPilot, when there is no set for exactly your firmware version (a version not
 published yet, and always for a pre-release), Kite uses the set of a neighbouring version and shows
 **Descriptions are from a neighbouring firmware version**. **Refresh** downloads them again, for
-example once your version is published.
+example once your version is published; the close button hides the notice for this session.
 
 ## Where to go next
 
