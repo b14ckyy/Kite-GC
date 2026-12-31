@@ -381,10 +381,12 @@ impl TerrainProvider {
             Ok(Ok(t)) => Ok(Arc::new(t)),
             Ok(Err(e)) => {
                 eprintln!("[terrain] decode failed for {key_owned}: {e}");
+                log::warn!("Terrain tile {key_owned} not decoded: {e}");
                 Err(TileMiss::Failed)
             }
             Err(e) => {
                 eprintln!("[terrain] decode task failed for {key_owned}: {e}");
+                log::warn!("Terrain tile {key_owned} not decoded: {e}");
                 Err(TileMiss::Failed)
             }
         }
@@ -404,16 +406,21 @@ impl TerrainProvider {
 
         let url = format!("{BASE_URL}/{key}/{key}.tif");
         eprintln!("[terrain] fetching {url}");
-        let resp = self.client.get(&url).send().await.map_err(|_| TileMiss::Failed)?;
+        // The error text without its URL: the tile name says which one.
+        let failed = |cause: &dyn std::fmt::Display| {
+            log::warn!("Terrain tile {key} not fetched: {cause}");
+            TileMiss::Failed
+        };
+        let resp = self.client.get(&url).send().await.map_err(|e| failed(&e.without_url()))?;
         let status = resp.status();
         if !status.is_success() {
             // The bucket answers 404 for a degree without a tile (ocean); a 403 is a proxy or a blocked host.
             if status == reqwest::StatusCode::NOT_FOUND {
                 return Err(TileMiss::NoTile);
             }
-            return Err(TileMiss::Failed);
+            return Err(failed(&format_args!("HTTP {status}")));
         }
-        let bytes = resp.bytes().await.map_err(|_| TileMiss::Failed)?.to_vec();
+        let bytes = resp.bytes().await.map_err(|e| failed(&e.without_url()))?.to_vec();
 
         let write_path = path.clone();
         let write_bytes = bytes.clone();

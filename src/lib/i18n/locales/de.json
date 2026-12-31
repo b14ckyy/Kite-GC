@@ -2489,7 +2489,7 @@
     "errDisabled": "Geländedaten-Sync: Gelände ist auf dem Flugcontroller ausgeschaltet (TERRAIN_ENABLE)",
     "errNoReply": "Geländedaten-Sync: der Flugcontroller beantwortet keine Gelände-Abfragen",
     "errNoStorage": "Geländedaten-Sync: keine SD-Karte, oder der Flugcontroller kann keine Geländedaten speichern",
-    "errNoTerrain": "Geländedaten-Sync: keine Geländedaten für dieses Gebiet (offline?)",
+    "errNoTerrain": "Geländedaten-Sync: keine Geländedaten für dieses Gebiet",
     "errBlockTimeout": "Geländedaten-Sync: der Flugcontroller hat einen Geländeblock nicht fertig bekommen",
     "errSpacingChanged": "Geländedaten-Sync: TERRAIN_SPACING des Flugcontrollers hat sich während des Syncs geändert. Lade die Mission erneut hoch.",
     "errDownloadDisabled": "Geländedaten-Sync: der Download von Geländedaten ist auf dem Flugcontroller ausgeschaltet (TERRAIN_OPTIONS)"

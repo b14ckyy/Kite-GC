@@ -2489,7 +2489,7 @@
     "errDisabled": "Terrain sync: terrain is disabled on the flight controller (TERRAIN_ENABLE)",
     "errNoReply": "Terrain sync: the flight controller does not answer terrain checks",
     "errNoStorage": "Terrain sync: no SD card, or the flight controller cannot store terrain data",
-    "errNoTerrain": "Terrain sync: no terrain data for this area (offline?)",
+    "errNoTerrain": "Terrain sync: no terrain data for this area",
     "errBlockTimeout": "Terrain sync: the flight controller did not finish a terrain block",
     "errSpacingChanged": "Terrain sync: the flight controller's TERRAIN_SPACING changed during the sync. Upload the mission again.",
     "errDownloadDisabled": "Terrain sync: terrain download is switched off on the flight controller (TERRAIN_OPTIONS)"

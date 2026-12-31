@@ -21,7 +21,7 @@ import type { LibraryMission } from '$lib/stores/flightlogTypes';
 import { missionDbGet } from '$lib/stores/flightlog';
 import { saveToLibrary } from './missionLibrarySave';
 import { missionDialogs } from './missionDialogs';
-import { transferRunning } from '$lib/stores/missionTransfer';
+import { transferLocksEditing } from '$lib/stores/missionTransfer';
 
 type Scope = 'screen' | 'all';
 
@@ -30,7 +30,7 @@ export type Prepare = () => boolean | Promise<boolean>;
 
 /** Checked after the question: a transfer started under it would write its result over the load. */
 async function prepared(prepare?: Prepare): Promise<boolean> {
-  if (get(transferRunning)) throw get(t)('mission.transferLocked');
+  if (get(transferLocksEditing)) throw get(t)('mission.transferLocked');
   return !prepare || (await prepare());
 }
 
@@ -142,7 +142,7 @@ export async function loadMavFileToMap(file: ArduMissionFile, opts?: MavFileOpti
   if (opts?.libraryId != null) {
     // Read after `prepare`: it may have found another entry, a "Save" in the question may have written this one.
     const row = await missionDbGet(opts.libraryId, get(settings).flightLogDbPath).catch(() => null);
-    if (get(transferRunning)) throw get(t)('mission.transferLocked');
+    if (get(transferLocksEditing)) throw get(t)('mission.transferLocked');
     load = { ...opts, entry: mavEntryForm(row, file.wps) };
   }
   editor.loadFile(file, load);

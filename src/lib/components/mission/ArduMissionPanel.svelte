@@ -21,7 +21,7 @@
     type ArduWaypoint,
     arduTempEditWp, arduWpListPick,
   } from '$lib/stores/missionArdupilot';
-  import { transferRunning } from '$lib/stores/missionTransfer';
+  import { transferLocksEditing } from '$lib/stores/missionTransfer';
   import { cmdName, cmdShort, cmdHasLocation, cmdParams, paramValue, paramDisplay, paramUnit, cmdValidForVehicle, cmdValidForPx4, enumLabel, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
   import { openFilters } from '$lib/helpers/fileFilters';
   import { exportFile } from '$lib/helpers/exportFile';
@@ -172,7 +172,7 @@
         filters: openFilters('Missions', ['waypoints', 'txt', 'plan']),
       });
       if (!path) return;
-      if (get(transferRunning)) { setStatus($t('mission.transferLocked')); return; } // started under the file dialog
+      if (get(transferLocksEditing)) { setStatus($t('mission.transferLocked')); return; } // started under the file dialog
       const file = parseArduMissionFile(await invoke<string>('read_text_file', { path }));
       if (!(await loadMavFileToMap(file))) return;
       setStatus($t('mission.loaded', { values: { count: file.wps.length } }), true);
@@ -203,7 +203,7 @@
       buttons: [{ label: $t('mission.clearConfirmYes'), value: 'clear', danger: true }],
     });
     if (ans !== 'clear') return;
-    if (get(transferRunning)) { setStatus($t('mission.transferLocked')); return; } // started under the question
+    if (get(transferLocksEditing)) { setStatus($t('mission.transferLocked')); return; } // started under the question
     arduMissionClear();
     setStatus($t('mission.missionCleared'), true);
   }
@@ -309,8 +309,8 @@
       lines: arduWpDetailLines(wp, $t, currentSystem === 'px4' ? 'px4' : 'ardupilot', currentVehicle, units),
       pencil: pencilOn ? {
         active: $arduTempEditWp === i,
-        disabled: $transferRunning,
-        title: $transferRunning ? $t('mission.transferLocked') : $t('mission.editWpTemp'),
+        disabled: $transferLocksEditing,
+        title: $transferLocksEditing ? $t('mission.transferLocked') : $t('mission.editWpTemp'),
         onclick: () => { const on = $arduTempEditWp !== i; arduTempEditWp.set(on ? i : null); if (on) { requestMapAccess(); focusRowOnMap(i, 'edit'); } },
       } : null,
     };

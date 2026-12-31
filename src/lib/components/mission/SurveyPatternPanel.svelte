@@ -20,7 +20,7 @@
     type ArduAction,
   } from '$lib/stores/surveyPattern.svelte';
   import { get } from 'svelte/store';
-  import { transferRunning } from '$lib/stores/missionTransfer';
+  import { transferLocksEditing } from '$lib/stores/missionTransfer';
   import {
     computeRectangleCorners,
     generateRectangleZigzag,
@@ -178,7 +178,7 @@
   }
 
   async function handleGenerate() {
-    if (get(transferRunning)) return;
+    if (get(transferLocksEditing)) return;
     const cfg = activeSurveyPattern.config;
     if (!cfg) {
       exitPatternMode();
@@ -841,7 +841,7 @@
 
   <!-- Generate & Append + Load/Save buttons -->
   <div class="pattern-bottom-actions">
-    <button class="btn-primary" disabled={$transferRunning} title={$transferRunning ? $t('mission.transferLocked') : ''} onclick={handleGenerate}>
+    <button class="btn-primary" disabled={$transferLocksEditing} title={$transferLocksEditing ? $t('mission.transferLocked') : ''} onclick={handleGenerate}>
       ➕ {$t('survey.generateAppend')}
     </button>
     <div class="pattern-file-row">

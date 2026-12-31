@@ -31,7 +31,7 @@ pub(crate) type BlockKey = (i32, i32, u16);
 #[allow(clippy::large_enum_variant)]
 pub(crate) enum SupplyOut {
     Send(MavMessage),
-    /// Kite cannot get terrain for part of this block: those sub-grids stay unanswered.
+    /// Kite has no terrain for part of this block (fetch failed, or no real height in it): those sub-grids stay unanswered.
     Unavailable(BlockKey),
 }
 
@@ -134,17 +134,22 @@ fn cell_index(i: u32, j: u32) -> usize {
     (i * BLOCK_SIZE_Y + j) as usize
 }
 
+/// Only a real height counts. A point without a tile is bridged like a void: at a coast the neighbours err high, the
+/// safe side, and a land area the data set lacks gets its neighbours' heights instead of sea level.
 fn known(s: TerrainSample) -> Option<f64> {
     match s {
         TerrainSample::Height(h) => Some(h as f64),
-        TerrainSample::NoTile => Some(0.0),
-        TerrainSample::Void | TerrainSample::Unavailable => None,
+        TerrainSample::NoTile | TerrainSample::Void | TerrainSample::Unavailable => None,
     }
 }
 
-/// The 16 heights of sub-grid `bit` in TERRAIN_DATA order, whole metres. None when part of it could not be fetched.
-/// A void takes the inverse-distance mean of the sub-grid's known points, else the block's nearest known point.
+/// The 16 heights of sub-grid `bit` in TERRAIN_DATA order, whole metres. None when part of it could not be fetched
+/// or the block holds no real height at all. A gap takes the inverse-distance mean of the sub-grid's known points,
+/// else the block's nearest known point.
 pub(crate) fn subgrid_heights(cells: &[TerrainSample], bit: u8) -> Option<[i16; 16]> {
+    if !cells.iter().any(|s| known(*s).is_some()) {
+        return None;
+    }
     let (row, col) = (bit as u32 / SUBGRIDS_Y, bit as u32 % SUBGRIDS_Y);
     let at = |x: u32, y: u32| cells[cell_index(SUBGRID * row + x, SUBGRID * col + y)];
     let mut sub = [(0u32, 0u32, TerrainSample::Void); 16];
@@ -158,21 +163,24 @@ pub(crate) fn subgrid_heights(cells: &[TerrainSample], bit: u8) -> Option<[i16; 
     }
     let mut out = [0i16; 16];
     for (k, &(x, y, s)) in sub.iter().enumerate() {
-        let h = known(s).unwrap_or_else(|| {
-            let (mut wsum, mut vsum) = (0.0, 0.0);
-            for &(x2, y2, s2) in &sub {
-                if let Some(v) = known(s2) {
-                    let w = 1.0 / ((x2 as f64 - x as f64).powi(2) + (y2 as f64 - y as f64).powi(2));
-                    wsum += w;
-                    vsum += w * v;
+        let h = match known(s) {
+            Some(h) => h,
+            None => {
+                let (mut wsum, mut vsum) = (0.0, 0.0);
+                for &(x2, y2, s2) in &sub {
+                    if let Some(v) = known(s2) {
+                        let w = 1.0 / ((x2 as f64 - x as f64).powi(2) + (y2 as f64 - y as f64).powi(2));
+                        wsum += w;
+                        vsum += w * v;
+                    }
+                }
+                if wsum > 0.0 {
+                    vsum / wsum
+                } else {
+                    nearest_known(cells, SUBGRID * row + x, SUBGRID * col + y)?
                 }
             }
-            if wsum > 0.0 {
-                vsum / wsum
-            } else {
-                nearest_known(cells, SUBGRID * row + x, SUBGRID * col + y).unwrap_or(0.0)
-            }
-        });
+        };
         out[k] = h.round().clamp(i16::MIN as f64, i16::MAX as f64) as i16;
     }
     Some(out)
@@ -352,7 +360,7 @@ async fn run(
                 tokio::time::sleep(period).await;
             }
             None => {
-                // Every unfetchable sub-grid of this request at once; the FC asks again in 2 s.
+                // Every sub-grid of this request Kite cannot answer, at once; the FC asks again in 2 s.
                 let missing = (0..56u8)
                     .filter(|b| st.queue.mask(key) & (1 << b) != 0 && subgrid_heights(&cells, *b).is_none())
                     .fold(0u64, |m, b| m | (1 << b));
@@ -438,10 +446,33 @@ mod tests {
     }
 
     #[test]
-    fn sea_is_zero_and_heights_clamp() {
-        let cells = block_of(|i, _| if i < 4 { TerrainSample::NoTile } else { TerrainSample::Height(99_999.0) });
-        assert_eq!(subgrid_heights(&cells, 0).unwrap(), [0; 16]);
+    fn heights_clamp() {
+        let cells = block_of(|_, _| TerrainSample::Height(99_999.0));
         assert_eq!(subgrid_heights(&cells, 8).unwrap(), [i16::MAX; 16]);
+        let cells = block_of(|_, _| TerrainSample::Height(-99_999.0));
+        assert_eq!(subgrid_heights(&cells, 8).unwrap(), [i16::MIN; 16]);
+    }
+
+    #[test]
+    fn a_half_tileless_block_is_bridged_from_the_known_half() {
+        // West half (j < 16) lies in a degree without a tile.
+        let cells = block_of(|_, j| if j < 16 { TerrainSample::NoTile } else { TerrainSample::Height(400.0 + j as f32) });
+        let deep = subgrid_heights(&cells, 0).unwrap();
+        assert_eq!(deep[3], 416, "(0,3) takes the nearest known point, (0,16)");
+        assert!(deep.iter().all(|h| *h >= 416), "no zero anywhere: {deep:?}");
+        // A sub-grid straddling nothing known in it still gets the nearest real height.
+        assert!(subgrid_heights(&cells, 3).unwrap().iter().all(|h| *h == 416), "column 3 ends at j = 15");
+        assert_eq!(subgrid_heights(&cells, 4).unwrap()[0], 416);
+    }
+
+    #[test]
+    fn a_block_without_one_real_height_is_not_answered() {
+        for gap in [TerrainSample::Void, TerrainSample::NoTile] {
+            let cells = block_of(|_, _| gap);
+            assert!((0..56u8).all(|b| subgrid_heights(&cells, b).is_none()), "{gap:?}");
+        }
+        let mixed = block_of(|i, _| if i % 2 == 0 { TerrainSample::NoTile } else { TerrainSample::Void });
+        assert!(subgrid_heights(&mixed, 0).is_none());
     }
 
     #[test]
@@ -454,8 +485,6 @@ mod tests {
     fn a_void_subgrid_takes_the_nearest_known_point() {
         let cells = block_of(|i, j| if i < 4 && j < 4 { TerrainSample::Void } else if j == 4 { TerrainSample::Height(321.0) } else { TerrainSample::Height(999.0) });
         assert_eq!(subgrid_heights(&cells, 0).unwrap()[3], 321, "(0,3) is next to column 4");
-        let all_void = block_of(|_, _| TerrainSample::Void);
-        assert_eq!(subgrid_heights(&all_void, 0).unwrap(), [0; 16]);
     }
 
     #[test]

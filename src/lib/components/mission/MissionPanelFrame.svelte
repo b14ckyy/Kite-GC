@@ -91,7 +91,7 @@
   // across system switches; the protocol panel in `children` attaches its content. Editing is locked while a transfer runs.
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { transferRunning } from '$lib/stores/missionTransfer';
+  import { transferLocksEditing } from '$lib/stores/missionTransfer';
   import { missionManagerOpen } from '$lib/stores/missionManager';
   import { safeHomeManagerOpen } from '$lib/stores/safehome';
   import { requestMapAccess } from '$lib/stores/panelYield';
@@ -189,7 +189,7 @@
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tgt?.isContentEditable) return;
     const k = e.key.toLowerCase();
     if (k === 'a') { e.preventDefault(); c.selection.all(); return; }
-    if ($transferRunning) return;
+    if ($transferLocksEditing) return;
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); c.onundo(); }
     else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); c.onredo(); }
   }
@@ -242,8 +242,8 @@
       {c.editing ? $t('mission.editing') : $t('mission.edit')}
     </Button>
     {#if c.editing}
-      <Button variant="mode" active={showPatternPanel} icon="map" disabled={$transferRunning && !showPatternPanel}
-        title={$transferRunning && !showPatternPanel ? lockText : undefined} onclick={togglePattern}>{$t('survey.pattern')}</Button>
+      <Button variant="mode" active={showPatternPanel} icon="map" disabled={$transferLocksEditing && !showPatternPanel}
+        title={$transferLocksEditing && !showPatternPanel ? lockText : undefined} onclick={togglePattern}>{$t('survey.pattern')}</Button>
     {:else}
       <Button variant="standard" icon="library" onclick={() => missionManagerOpen.set(true)} title={$t('mission.missionManager')}>
         {$t('mission.manager')}
@@ -255,11 +255,11 @@
     <div class="tb-spacer"></div>
     {@render c.toolbarEnd?.()}
     {#if c.editing && c.selectionSize > 0}
-      <Button variant="danger" icon="close" disabled={$transferRunning} onclick={c.onremoveselected}
-        title={$transferRunning ? lockText : $t('mission.removeWp')} />
+      <Button variant="danger" icon="close" disabled={$transferLocksEditing} onclick={c.onremoveselected}
+        title={$transferLocksEditing ? lockText : $t('mission.removeWp')} />
     {/if}
-    <Button variant="danger" icon="delete" disabled={(c.clearDisabled ?? false) || $transferRunning} onclick={c.onclear}
-      title={$transferRunning ? lockText : $t('mission.clearMission')} />
+    <Button variant="danger" icon="delete" disabled={(c.clearDisabled ?? false) || $transferLocksEditing} onclick={c.onclear}
+      title={$transferLocksEditing ? lockText : $t('mission.clearMission')} />
   </div>
 {/snippet}
 
@@ -304,7 +304,7 @@
         <Button variant="data" icon="library" full disabled={c.libraryDisabled} onclick={c.onsavelibrary}>{$t('mission.saveToLibrary')}</Button>
       </div>
       <div class="ctrl-row">
-        <Button variant="standard" icon="folder" full disabled={$transferRunning} title={$transferRunning ? lockText : undefined}
+        <Button variant="standard" icon="folder" full disabled={$transferLocksEditing} title={$transferLocksEditing ? lockText : undefined}
           onclick={c.onopenfile}>{$t('mission.open')}</Button>
         <Button variant="standard" icon="save" full disabled={c.saveFileDisabled ?? false} title={c.saveFileTitle ?? ''} onclick={c.onsavefile}>{$t('mission.save')}</Button>
       </div>
@@ -324,8 +324,8 @@
       {#snippet headerActions()}
         <!-- In the title row: the toolbar row is full while editing. -->
         {#if c.editing && !showPatternPanel}
-          <Button variant="standard" icon="undo" disabled={!c.canUndo || $transferRunning} onclick={c.onundo} title={$t('mission.undo')} />
-          <Button variant="standard" icon="redo" disabled={!c.canRedo || $transferRunning} onclick={c.onredo} title={$t('mission.redo')} />
+          <Button variant="standard" icon="undo" disabled={!c.canUndo || $transferLocksEditing} onclick={c.onundo} title={$t('mission.undo')} />
+          <Button variant="standard" icon="redo" disabled={!c.canRedo || $transferLocksEditing} onclick={c.onredo} title={$t('mission.redo')} />
         {/if}
         <AutopilotSelect />
       {/snippet}
