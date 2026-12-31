@@ -23,7 +23,7 @@ from:
 | **ArduPilot** | MAVLink |
 | **PX4** | MAVLink |
 
-It is not there on a telemetry-only link, and not on a phone (tablets have it). It is on by default;
+It is not there on a telemetry-only link. It is on by default;
 the **FC Config** switch in
 **[Settings → Data → Telemetry](../reference/settings.md#telemetry)** removes it from the rail.
 
@@ -44,7 +44,7 @@ A live overview of the flight controller:
   marked.
 - **Ports**: the serial ports and what each one is used for.
 - **Attitude**: a 3D model of the aircraft, seen from behind, that follows roll and pitch, with a
-  compass for the heading and the three values below. On a tablet, and where the 3D view cannot
+  compass for the heading and the three values below. On a phone or tablet, and where the 3D view cannot
   start, a 2D top view shows the same.
 
 A card or row the firmware does not report is left out.
@@ -75,7 +75,7 @@ tags and, for long value lists and bitmasks, what each value or bit means.
 
 Change a value in its row: the row is marked, **Set** sends this one parameter, and the undo button
 next to it brings back the value the flight controller holds. **Set All** sends every change in list
-order; a change that fails keeps its error and the rest still go out. The footer then shows how many
+order; a change that fails keeps its error and the rest still go out. A line above the list then shows how many
 were set and how many failed.
 
 After sending, the row shows the value the flight controller confirmed. When that goes wrong, the
@@ -92,13 +92,13 @@ The firmwares differ in how values are kept and checked:
 
 | | INAV | ArduPilot, PX4 |
 |---|---|---|
-| **Storing** | A set value is active at once, but held only in the flight controller's working memory: **Changes are active but not saved** in the footer. **Save to EEPROM** stores it; a restart without saving discards it. Saving works only while disarmed. | The flight controller stores every value as it is set; there is no save button. |
+| **Storing** | A set value is active at once, but held only in the flight controller's working memory: the **Save to EEPROM** button turns amber. Pressing it stores the values; a restart without saving discards it. Saving works only while disarmed. | The flight controller stores every value as it is set; there is no save button. |
 | **Range** | The number field stays inside the range the flight controller reports. | The range is a recommendation from the descriptions. A value outside it is marked **Outside the recommended range** and can still be set. |
 
 ### Search and filters
 
 **Search parameters** finds a text in the name, the descriptive name and the description.
-**Modified only** shows the rows with changes you have not sent yet. **Non-default only** shows the
+**Unsent** shows the rows with changes you have not sent yet. **Non-default** shows the
 values that differ from their default; the switch appears only when defaults are known. On INAV it
 filters only the values loaded so far, and a banner offers **Load all**.
 
