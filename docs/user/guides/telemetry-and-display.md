@@ -216,11 +216,16 @@ Position** rate (map, speed, altitude) in
 **[Settings → Data → Telemetry](../reference/settings.md#telemetry)**. Higher rates look smoother but
 use more link bandwidth; the defaults are safe on a slow radio link.
 
-On **MAVLink**, Kite requests only the messages it needs at those rates and turns the firmware's other
-high-rate streams down, so a narrow telemetry radio is not flooded. **Full MAVLink Telemetry** hands
-rate control back to the **flight controller**, which then streams what it is configured for. Use it
-on a fast link (USB, Wi-Fi, a high-bandwidth radio) or for a complete `.tlog` recording. The rate
-requests stay on the flight controller until it reboots.
+On **MAVLink**, Kite requests only the messages it needs at those rates and switches off the other
+streams the flight controller sends, so a narrow telemetry radio is not flooded. **Full MAVLink
+Telemetry** hands rate control back to the **flight controller**, which then streams what it is
+configured for. Use it on a fast link (USB, Wi-Fi, a high-bandwidth radio) or for a complete `.tlog`
+recording.
+
+- The rate requests stay on the flight controller until it reboots. If it reboots while Kite is
+  connected, reconnect so Kite sets the rates again.
+- Kite is built to be the primary ground station. A second ground station on the **same** telemetry
+  port gets the reduced streams too; turn **Full MAVLink Telemetry** on if it needs the full set.
 
 ## UAV Info panel
 
