@@ -744,7 +744,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       newly saved library missions are left out when the waypoints mix relative, sea-level or terrain heights, and so is
       the library's altitude range. An INAV *Set POI* no longer counts as a flown point in distance and climb. [#527]
     - **Android: importing a vehicle (`.kvehicle`) or a battery pack (`.kbatt`) failed** with a read error:
-      the file picked on the device could not be opened. [#PRNUM]
+      the file picked on the device could not be opened. [#530]
     - **PX4: no more waypoints in the terrain frame.** PX4 does not take them and refused the whole upload.
       The reference switch goes between REL and AMSL there, the terrain correction writes AMSL, and the survey
       patterns do not offer "Ground". [#491]
