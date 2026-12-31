@@ -1443,3 +1443,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#523]: https://github.com/b14ckyy/Kite-GC/pull/523
 [#526]: https://github.com/b14ckyy/Kite-GC/pull/526
 [#527]: https://github.com/b14ckyy/Kite-GC/pull/527
+[#530]: https://github.com/b14ckyy/Kite-GC/pull/530
