@@ -441,7 +441,10 @@ fn handler_loop(
     let mut primary_ctx = VehicleCtx::new(fc_compid, fc_variant.clone(), fc_identity.0, fc_identity.1, app_handle.clone());
     primary_ctx.identity_done = true; // the handshake asked it already
     if primary_configured {
-        primary_ctx.streams = Some(arm_streams(&fc_variant, &rates));
+        // A valid uid2 rules INAV out, so the ACK gate is not needed (burst ACKs can all be lost).
+        let mut listener = arm_streams(&fc_variant, &rates);
+        listener.on_interval_accepted();
+        primary_ctx.streams = Some(listener);
     }
     vehicles.insert(fc_sysid, primary_ctx);
     let mut last_sweep = Instant::now();

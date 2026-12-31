@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
 // Paced SET_MESSAGE_INTERVAL work after the connect rates (ADR-043). Reduced mode: switches off what the
-// autopilot streams that Kite neither requested nor reads; no ACK tracking, an id that keeps arriving is
-// asked again, at most MAX_ASKS times. Full mode: the rest of the reset to the FC defaults.
+// autopilot streams and Kite neither requested nor reads, once the FC accepted one interval; no per-command
+// ACK, an id that keeps arriving is asked again, at most MAX_ASKS times. Full mode: the rest of the reset.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -17,7 +17,7 @@ const WINDOW: Duration = Duration::from_secs(5);
 /// First look after the wanted rates went out, then this often for the whole connection.
 const FIRST_EVAL: Duration = Duration::from_secs(5);
 const EVAL_INTERVAL: Duration = Duration::from_secs(10);
-/// One disable per gap, so a slow uplink is not flooded.
+/// One command per vehicle per gap, so a slow uplink is not flooded.
 const SEND_GAP: Duration = Duration::from_millis(150);
 /// An id still arriving after this many asks is left alone: the FC cannot or will not stop it.
 pub(crate) const MAX_ASKS: u8 = 3;
@@ -26,7 +26,7 @@ pub(crate) const MAX_ASKS: u8 = 3;
 const PROTECTED: &[u32] = &[
     // HEARTBEAT: ArduPilot stops its heartbeat on the link.
     0,
-    // Answers to Kite's requests: parameter protocol, COMMAND_ACK, FTP, TIMESYNC, AUTOPILOT_VERSION,
+    // Protocol traffic, not streams: parameters, COMMAND_ACK, FTP, TIMESYNC, AUTOPILOT_VERSION,
     // MESSAGE_INTERVAL, the INAV MSP tunnel.
     20, 21, 22, 23, 320, 321, 322, 323, 324, 77, 110, 111, 148, 244, 385,
     // Mission protocol (fence and rally ride on it).
@@ -46,9 +46,16 @@ const ARDUPILOT_ADDRESSABLE: &[u32] = &[
     280, 281, 285, 286, 295, 301, 373, 376, 435, 437, 9005, 10008, 11020, 11030, 11038, 11039,
 ];
 
-/// Addressable from 4.6 only: asked from the second look on. 4.5 sends TERRAIN_REPORT in TERRAIN_REQUEST's
-/// slot, so it stops with that one before it would be asked.
+/// Addressable from 4.6 only: asked from the second look on. 4.5 carries TERRAIN_REPORT in TERRAIN_REQUEST's
+/// slot, so 136 also waits until 133 is neither streaming nor queued.
 const ARDUPILOT_FROM_46: &[u32] = &[105, 136, 264, 269, 277, 295];
+const TERRAIN_REQUEST: u32 = 133;
+const TERRAIN_REPORT: u32 = 136;
+
+fn streaming(times: &VecDeque<Instant>, now: Instant) -> bool {
+    let (Some(&first), Some(&last)) = (times.front(), times.back()) else { return false };
+    times.len() >= MIN_ARRIVALS && now.duration_since(last) <= WINDOW && last.duration_since(first) <= WINDOW
+}
 
 /// Whether the listener may switch `msg_id` off: neither protected nor set by the connect plan.
 pub(crate) fn may_disable(msg_id: u32) -> bool {
@@ -64,7 +71,6 @@ pub(crate) struct Evaluation {
     pub idle: bool,
 }
 
-/// One vehicle's listener on one link.
 pub(crate) struct StreamListener {
     /// False for a full-mode reset: nothing is observed, the queue only drains.
     observe: bool,
@@ -145,12 +151,10 @@ impl StreamListener {
             return Some(Evaluation { idle: true, ..Evaluation::default() });
         }
         let mut ev = Evaluation::default();
+        let terrain_request_live = self.arrivals.get(&TERRAIN_REQUEST).is_some_and(|t| streaming(t, now));
         for (&id, times) in &self.arrivals {
-            let (Some(&first), Some(&last)) = (times.front(), times.back()) else { continue };
-            let streaming = times.len() >= MIN_ARRIVALS
-                && now.duration_since(last) <= WINDOW
-                && last.duration_since(first) <= WINDOW;
-            if !streaming || self.gave_up.contains(&id) || self.queue.iter().any(|q| q.0 == id) {
+            let Some(&first) = times.front() else { continue };
+            if !streaming(times, now) || self.gave_up.contains(&id) || self.queue.iter().any(|q| q.0 == id) {
                 continue;
             }
             if self.ardupilot {
@@ -158,6 +162,11 @@ impl StreamListener {
                     continue;
                 }
                 if ARDUPILOT_FROM_46.contains(&id) && self.deferred.insert(id) {
+                    continue;
+                }
+                if id == TERRAIN_REPORT
+                    && (terrain_request_live || self.queue.iter().any(|q| q.0 == TERRAIN_REQUEST))
+                {
                     continue;
                 }
             }
@@ -191,7 +200,7 @@ impl StreamListener {
         Some((id, interval))
     }
 
-    /// After an FC reboot its streams are back at their defaults: the asks start from zero.
+    /// After a reboot-length silence the FC may be back at its default streams: the asks start from zero.
     pub(crate) fn forget_asks(&mut self) {
         self.asked.clear();
         self.gave_up.clear();
@@ -389,6 +398,18 @@ mod tests {
             feed(&mut l, id, 5, t);
         }
         assert_eq!(l.evaluate(t, true).expect("due").queued, vec![136]);
+        // While TERRAIN_REQUEST still streams (its disable was lost), 136 keeps waiting.
+        let mut l = StreamListener::new(t0, true);
+        l.on_interval_accepted();
+        let mut t = t0 + FIRST_EVAL;
+        feed(&mut l, 133, 5, t);
+        feed(&mut l, 136, 5, t);
+        l.evaluate(t, true);
+        drain(&mut l, t);
+        t += EVAL_INTERVAL;
+        feed(&mut l, 133, 5, t);
+        feed(&mut l, 136, 5, t);
+        assert_eq!(l.evaluate(t, true).expect("due").queued, vec![133]);
         // On 4.5 it stopped with TERRAIN_REQUEST and is never asked.
         let mut l = StreamListener::new(t0, true);
         l.on_interval_accepted();
