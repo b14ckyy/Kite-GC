@@ -667,7 +667,8 @@ pub fn battery_file_read(path: String) -> Result<BatteryFile, String> {
     refuse_foreign_document(&path, "kbatt", "battery")?;
     let text = crate::user_file::with_read_path(&path, |p| {
         std::fs::read_to_string(p).map_err(|e| format!("Read error: {}", e))
-    })?;
+    })
+    .inspect_err(|e| log::warn!("[logbook] {} not read: {e}", crate::user_file::picked_name(&path)))?;
     let file: BatteryFile =
         serde_json::from_str(&text).map_err(|e| format!("Parse error: {}", e))?;
     if file.format != "kbatt" {
@@ -846,7 +847,8 @@ pub fn vehicle_file_read(path: String) -> Result<VehicleFile, String> {
     refuse_foreign_document(&path, "kvehicle", "vehicle")?;
     let text = crate::user_file::with_read_path(&path, |p| {
         std::fs::read_to_string(p).map_err(|e| format!("Read error: {}", e))
-    })?;
+    })
+    .inspect_err(|e| log::warn!("[logbook] {} not read: {e}", crate::user_file::picked_name(&path)))?;
     let file: VehicleFile =
         serde_json::from_str(&text).map_err(|e| format!("Parse error: {}", e))?;
     if file.format != "kvehicle" {
