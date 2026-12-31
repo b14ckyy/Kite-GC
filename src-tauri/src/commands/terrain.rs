@@ -24,8 +24,9 @@ pub async fn terrain_presync_start(
 ) -> Result<PresyncResult, String> {
     let t = state.mav_target(vehicle_id.as_deref())?;
     let vehicle = t.vehicle_id();
+    let guard = presync::begin()?;
     tauri::async_runtime::spawn_blocking(move || {
-        presync::run(&t, &paths, |current, total, on_card| {
+        presync::run(guard, &t, &paths, |current, total, on_card| {
             let mut v = serde_json::json!({ "current": current, "total": total, "onCard": on_card });
             v[FIELD_VEHICLE] = vehicle.to_key().into();
             v[FIELD_LINK] = vehicle.link.into();

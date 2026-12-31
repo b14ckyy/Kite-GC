@@ -2379,8 +2379,7 @@
     "cmdInvalidForVehicle": "Command not available for the selected vehicle type",
     "cmdInvalidCount": "{count, plural, one {# command not valid for this vehicle type: the FC may reject or ignore it} other {# commands not valid for this vehicle type: the FC may reject or ignore them}}",
     "itemAtZero": "Item at 0°/0°: PX4 flies there. Give it a position.",
-    "terrainFrameArdu": "TRN waypoints are flown from the flight controller's terrain data on its SD card. Kite sends it when the flight controller asks, and after an upload it can load it ahead of the flight. Without it the flight controller will not arm.",
-    "terrainFramePlane": "A plane flies such a waypoint as height above home when the data is missing.",
+    "terrainFrameArdu": "TRN needs terrain data on the flight controller's SD card, streamed or synced from Kite.",
     "terrainFramePx4": "TRN waypoints: PX4 does not take the terrain frame and refuses the upload. Switch them to AGL, REL or AMSL.",
     "px4NeedsTakeoff": "This PX4 requires a take-off item (MIS_TKO_LAND_REQ): it will not arm for this mission.",
     "px4NeedsLanding": "This PX4 requires a landing item (MIS_TKO_LAND_REQ): it will not arm for this mission.",
@@ -2490,7 +2489,10 @@
     "errDisabled": "Terrain sync: terrain is disabled on the flight controller (TERRAIN_ENABLE)",
     "errNoReply": "Terrain sync: the flight controller does not answer terrain checks",
     "errNoStorage": "Terrain sync: no SD card, or the flight controller cannot store terrain data",
-    "errNoTerrain": "Terrain sync: no terrain data for this area (offline?)"
+    "errNoTerrain": "Terrain sync: no terrain data for this area (offline?)",
+    "errBlockTimeout": "Terrain sync: the flight controller did not finish a terrain block",
+    "errSpacingChanged": "Terrain sync: the flight controller's TERRAIN_SPACING changed during the sync. Upload the mission again.",
+    "errDownloadDisabled": "Terrain sync: terrain download is switched off on the flight controller (TERRAIN_OPTIONS)"
   },
   "debug": {
     "tabCustomMaps": "Custom maps",

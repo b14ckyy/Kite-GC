@@ -54,7 +54,7 @@ pub(crate) fn stream_requests(sysid: u8) -> [MavMessage; 1] {
     [cmd(MSG_TERRAIN_REQUEST, 2_000_000.0)]
 }
 
-/// The handler's side of the link's responder task.
+/// The handler's side of the link's responder task, spawned by the first request; the task ends when this is dropped.
 pub(crate) struct TerrainSupply {
     emitter: VehicleEmitter,
     req_tx: Option<tokio_mpsc::UnboundedSender<TERRAIN_REQUEST_DATA>>,
@@ -66,7 +66,6 @@ impl TerrainSupply {
         Self { emitter, req_tx: None, out_rx: None }
     }
 
-    /// The task ends when the handler drops this (its request channel closes).
     pub(crate) fn on_request(&mut self, req: &TERRAIN_REQUEST_DATA) {
         if self.req_tx.is_none() {
             let (req_tx, req_rx) = tokio_mpsc::unbounded_channel();
@@ -273,12 +272,16 @@ impl Responder {
         self.stats.messages += 1;
         let sent = self.sent.entry(key).or_default();
         *sent |= 1 << bit;
-        if *sent == grid::ALL_BITS && self.completed.insert(key) {
-            self.sent.remove(&key);
-            self.stats.blocks_completed += 1;
-            return true;
+        if *sent != grid::ALL_BITS {
+            return false;
         }
-        false
+        // Also for a block answered in full before (requested again): its entry must not linger.
+        self.sent.remove(&key);
+        let first = self.completed.insert(key);
+        if first {
+            self.stats.blocks_completed += 1;
+        }
+        first
     }
 }
 
@@ -391,6 +394,17 @@ mod tests {
         assert_eq!(q.next(), Some((KEY_B, 0)), "other blocks queue behind");
         q.accept(KEY_B, 0);
         assert!(q.is_empty(), "an empty mask drops the block");
+    }
+
+    #[test]
+    fn a_block_answered_again_is_counted_once_and_leaves_no_entry() {
+        let mut r = Responder::default();
+        let all = |r: &mut Responder| (0..56u8).map(|b| r.note_sent(KEY_A, b)).filter(|d| *d).count();
+        assert_eq!(all(&mut r), 1);
+        assert!(r.sent.is_empty());
+        assert_eq!(all(&mut r), 0, "a second full pass is no new block");
+        assert!(r.sent.is_empty());
+        assert_eq!((r.stats.blocks_completed, r.stats.messages), (1, 112));
     }
 
     #[test]

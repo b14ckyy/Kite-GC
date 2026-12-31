@@ -23,11 +23,15 @@ export function forgetTerrainSync(uid: string | null): void {
   if (uid) synced.delete(uid);
 }
 
-/** The FC hardware id of `vehicleId`, else of the connected FC; null when it reports none. */
+/** The FC hardware id of `vehicleId` (the primary's entry carries the handshake's); with no vehicle, the connected
+ *  FC's. null when none is reported. */
 export function fcUidFor(vehicleId: string | null): string | null {
-  const v = vehicleId ? get(vehicles).get(vehicleId) : undefined;
-  return v?.fcUid ?? get(connection).fcInfo?.fc_uid ?? null;
+  if (vehicleId) return get(vehicles).get(vehicleId)?.fcUid ?? null;
+  return get(connection).fcInfo?.fc_uid ?? null;
 }
+
+/** The plan (by identity) whose terrain legs are on the FC's card after a pre-sync; an edit replaces the plan. */
+export const terrainSyncedPlan = writable<readonly unknown[] | null>(null);
 
 export interface TerrainSyncDebug {
   state: 'idle' | 'running' | 'done' | 'cancelled' | 'armed' | 'disconnected' | 'failed' | 'skipped';

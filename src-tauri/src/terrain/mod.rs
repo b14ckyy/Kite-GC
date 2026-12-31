@@ -17,8 +17,10 @@ use tiff::tags::Tag;
 const BASE_URL: &str = "https://copernicus-dem-30m.s3.amazonaws.com";
 /// Max decoded tiles kept in memory. Each GLO-30 tile is ~3600×3600 f32 ≈ 52 MB.
 const MAX_CACHED_TILES: usize = 4;
-/// `sample` tries a tile whose fetch or decode failed again after this long (a 404 counts as sea for the session).
+/// `sample` tries a tile whose fetch or decode failed again after this long, doubled per further failure up to
+/// `FAILED_RETRY_MAX_SHIFT` times (a 404 counts as sea for the session).
 const FAILED_RETRY_AFTER: Duration = Duration::from_secs(30);
+const FAILED_RETRY_MAX_SHIFT: u32 = 5;
 /// Below this a sample is a no-data value, not a height.
 const NODATA_BELOW_M: f32 = -1000.0;
 
@@ -84,9 +86,14 @@ impl TileData {
     }
 }
 
+/// The wait after the `failures`-th failed load (1-based): 30 s, 60 s, … up to 16 min.
+fn retry_after(failures: u32) -> Duration {
+    FAILED_RETRY_AFTER * (1 << failures.saturating_sub(1).min(FAILED_RETRY_MAX_SHIFT))
+}
+
 /// Why a tile load gave no tile.
 enum TileMiss {
-    /// 403 / 404: the degree has no tile (sea).
+    /// 404: the degree has no tile (sea).
     NoTile,
     /// Network, server or decode failure.
     Failed,
@@ -116,7 +123,7 @@ pub struct TerrainFan {
 struct CacheState {
     tiles: HashMap<String, Arc<TileData>>,
     missing: HashSet<String>, // tiles known to not exist (ocean)
-    failed: HashMap<String, Instant>, // last failed fetch / decode, see FAILED_RETRY_AFTER
+    failed: HashMap<String, (Instant, u32)>, // last failed fetch / decode and the failures so far
     order: VecDeque<String>,  // insertion order for simple eviction
 }
 
@@ -164,7 +171,7 @@ impl TerrainProvider {
         if st.missing.contains(key) {
             return Some(TileMiss::NoTile);
         }
-        st.failed.get(key).filter(|t| !retry || t.elapsed() < FAILED_RETRY_AFTER).map(|_| TileMiss::Failed)
+        st.failed.get(key).filter(|(at, n)| !retry || at.elapsed() < retry_after(*n)).map(|_| TileMiss::Failed)
     }
 
     fn insert_tile(&self, key: String, tile: Arc<TileData>) {
@@ -195,7 +202,7 @@ impl TerrainProvider {
     }
 
     async fn tile(&self, key: &str, retry: bool) -> Result<Arc<TileData>, TileMiss> {
-        // Fast path: already cached or known-missing (no blocking, no await)
+        // Fast path: cached, sea, or failed inside its retry window (no blocking, no await)
         if let Some(t) = self.cached(key) {
             return Ok(t);
         }
@@ -227,7 +234,8 @@ impl TerrainProvider {
                 Err(TileMiss::NoTile)
             }
             Err(TileMiss::Failed) => {
-                st.failed.insert(key.to_string(), Instant::now());
+                let n = st.failed.get(key).map_or(0, |(_, n)| *n);
+                st.failed.insert(key.to_string(), (Instant::now(), n.saturating_add(1)));
                 Err(TileMiss::Failed)
             }
         }
@@ -264,7 +272,7 @@ impl TerrainProvider {
                 }
             }
         }
-        // Drop decoded tiles + the known-missing set so cleared tiles re-download on demand.
+        // Drop decoded tiles and the sea / failed marks so cleared tiles re-download on demand.
         if let Ok(mut st) = self.state.lock() {
             st.tiles.clear();
             st.missing.clear();
@@ -399,8 +407,8 @@ impl TerrainProvider {
         let resp = self.client.get(&url).send().await.map_err(|_| TileMiss::Failed)?;
         let status = resp.status();
         if !status.is_success() {
-            // The bucket answers 403 / 404 for a degree without a tile (ocean).
-            if status == reqwest::StatusCode::NOT_FOUND || status == reqwest::StatusCode::FORBIDDEN {
+            // The bucket answers 404 for a degree without a tile (ocean); a 403 is a proxy or a blocked host.
+            if status == reqwest::StatusCode::NOT_FOUND {
                 return Err(TileMiss::NoTile);
             }
             return Err(TileMiss::Failed);
@@ -612,6 +620,13 @@ mod tests {
         t.grid[5] = f32::NAN;
         assert_eq!(t.sample_checked(47.7, 11.3), Some(TerrainSample::Void));
         assert_eq!(t.sample_checked(46.5, 11.3), None, "outside the tile");
+    }
+
+    #[test]
+    fn failed_tiles_back_off_up_to_a_cap() {
+        let secs: Vec<u64> = (1..=8).map(|n| retry_after(n).as_secs()).collect();
+        assert_eq!(secs, vec![30, 60, 120, 240, 480, 960, 960, 960]);
+        assert_eq!(retry_after(0).as_secs(), 30, "no failure yet counts as the first");
     }
 
     #[test]

@@ -20,9 +20,14 @@ use crate::state::MavTarget;
 
 /// The FC answers a check at once but may still be reading its card: checked again at this pace.
 const RECHECK: Duration = Duration::from_millis(500);
+/// No TERRAIN_REPORT for a block's check this long after the block started: the FC does not answer checks.
 const NO_REPORT_AFTER: Duration = Duration::from_secs(5);
 /// No request for the block and no growth of `loaded` this long while something is pending: no card.
 const STALL_AFTER: Duration = Duration::from_secs(20);
+/// A block not done this long is given up, also while it keeps showing progress (answers lost on the link).
+const BLOCK_CEILING: Duration = Duration::from_secs(90);
+/// `TERRAIN_OPTIONS` bit 0: the FC requests no terrain data from the GCS.
+const OPTION_DISABLE_DOWNLOAD: i32 = 1;
 /// Sample points along a leg lie at most this many grid spacings apart.
 const SAMPLE_STEP_SPACINGS: f64 = 10.0;
 /// `update_surrounding_tiles`: the FC keeps the blocks 0.7 block lengths around the vehicle.
@@ -32,7 +37,7 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 static CANCEL: AtomicBool = AtomicBool::new(false);
 static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
 
-/// `status`: done, cancelled, armed, disconnected or failed; `error` is the code of a failure (frontend i18n key).
+/// `status`: done, cancelled, armed, disconnected or failed; `error`: the failure code (mapped to a locale key in terrainSync.ts).
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PresyncResult {
@@ -56,6 +61,29 @@ pub fn cancel() {
     if RUNNING.load(Ordering::SeqCst) {
         CANCEL.store(true, Ordering::SeqCst);
     }
+}
+
+/// The one running pre-sync. Taken by the command before its worker starts, so a cancel that comes before `run`
+/// is kept; dropping it clears both flags.
+pub struct RunGuard(());
+
+pub fn begin() -> Result<RunGuard, String> {
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return Err("a terrain sync is already running".into());
+    }
+    CANCEL.store(false, Ordering::SeqCst);
+    Ok(RunGuard(()))
+}
+
+impl Drop for RunGuard {
+    fn drop(&mut self) {
+        CANCEL.store(false, Ordering::SeqCst);
+        RUNNING.store(false, Ordering::SeqCst);
+    }
+}
+
+fn cancelled() -> bool {
+    CANCEL.load(Ordering::SeqCst)
 }
 
 fn haversine_m(a: (f64, f64), b: (f64, f64)) -> f64 {
@@ -152,36 +180,42 @@ fn send_check(cmd_tx: &mpsc::Sender<MavlinkCommand>, (lat, lon): (i32, i32)) -> 
 
 /// Runs to the end (blocking). `progress(done, total, on_card)`: `on_card` = the block was complete without a
 /// request for it.
-pub fn run(target: &MavTarget, paths: &[Vec<(f64, f64)>], mut progress: impl FnMut(u32, u32, bool)) -> Result<PresyncResult, String> {
-    if RUNNING.swap(true, Ordering::SeqCst) {
-        return Err("a terrain sync is already running".into());
-    }
-    struct Running;
-    impl Drop for Running {
-        fn drop(&mut self) {
-            RUNNING.store(false, Ordering::SeqCst);
-        }
-    }
-    let _running = Running;
-    CANCEL.store(false, Ordering::SeqCst);
-
+pub fn run(
+    _guard: RunGuard,
+    target: &MavTarget,
+    paths: &[Vec<(f64, f64)>],
+    mut progress: impl FnMut(u32, u32, bool),
+) -> Result<PresyncResult, String> {
     if target.is_px4() || !target.fc_variant.starts_with("Ardu") {
         return Ok(PresyncResult::failed("not_ardupilot", 0, 0));
     }
     let session = Session::open(target)?;
     match session.rx.recv_timeout(Duration::from_secs(2)) {
         Ok(TerrainEvent::Capable(true)) => {}
+        Ok(TerrainEvent::Capable(false)) => return Ok(PresyncResult::failed("not_ardupilot", 0, 0)),
         Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(PresyncResult::end("disconnected", 0, 0)),
-        _ => return Ok(PresyncResult::failed("not_ardupilot", 0, 0)),
+        _ => {
+            log::warn!("Terrain sync: the MAVLink handler did not take the terrain receiver within 2 s");
+            return Ok(PresyncResult::failed("no_check_reply", 0, 0));
+        }
     }
 
-    let params = crate::mavlink_proto::params_rt::read_params(&target.cmd_tx, target.sysid, &["TERRAIN_ENABLE", "TERRAIN_SPACING"]);
+    let params = crate::mavlink_proto::params_rt::read_params(
+        &target.cmd_tx, target.sysid, &["TERRAIN_ENABLE", "TERRAIN_SPACING", "TERRAIN_OPTIONS"],
+    );
+    if cancelled() {
+        return Ok(PresyncResult::end("cancelled", 0, 0));
+    }
     let (Some(enable), Some(spacing)) = (params.get("TERRAIN_ENABLE"), params.get("TERRAIN_SPACING")) else {
         log::warn!("Terrain sync: TERRAIN_ENABLE / TERRAIN_SPACING not reported by sysid={}", target.sysid);
         return Ok(PresyncResult::failed("params_unreadable", 0, 0));
     };
     if enable.round() as i32 == 0 {
         return Ok(PresyncResult::failed("terrain_disabled", 0, 0));
+    }
+    // Older firmware has no TERRAIN_OPTIONS: then nothing is switched off.
+    if params.get("TERRAIN_OPTIONS").is_some_and(|o| o.round() as i32 & OPTION_DISABLE_DOWNLOAD != 0) {
+        return Ok(PresyncResult::failed("download_disabled", 0, 0));
     }
     let spacing = spacing.round();
     if !(1.0..=u16::MAX as f32).contains(&spacing) {
@@ -195,17 +229,20 @@ pub fn run(target: &MavTarget, paths: &[Vec<(f64, f64)>], mut progress: impl FnM
     progress(0, total, false);
 
     let started = Instant::now();
-    let mut any_report = false;
     let mut on_card_count = 0u32;
+    // Corners this vehicle asked for during the run: only for those does a "no terrain in Kite" end it.
+    let mut asked: HashSet<(i32, i32, u16)> = HashSet::new();
     for (n, block) in blocks.iter().enumerate() {
         let check = block.check_point();
-        let mut next_check = Instant::now();
-        let mut progress_at = Instant::now();
+        let block_start = Instant::now();
+        let mut next_check = block_start;
+        let mut progress_at = block_start;
+        let mut reported = false;
         let mut prev_loaded: Option<u16> = None;
         let mut pending: u16 = 0;
         let mut requested = false;
         loop {
-            if CANCEL.load(Ordering::SeqCst) {
+            if cancelled() {
                 log::info!("Terrain sync: cancelled after {} of {} blocks", n, total);
                 return Ok(PresyncResult::end("cancelled", spacing, n as u32));
             }
@@ -218,7 +255,11 @@ pub fn run(target: &MavTarget, paths: &[Vec<(f64, f64)>], mut progress: impl FnM
             }
             match session.rx.recv_timeout(next_check.saturating_duration_since(Instant::now())) {
                 Ok(TerrainEvent::Report(r)) if (r.lat, r.lon) == check => {
-                    any_report = true;
+                    reported = true;
+                    if r.spacing != 0 && r.spacing != spacing {
+                        log::warn!("Terrain sync: TERRAIN_SPACING changed from {} to {} m during the sync", spacing, r.spacing);
+                        return Ok(PresyncResult::failed("spacing_changed", spacing, n as u32));
+                    }
                     if prev_loaded.is_some_and(|l| r.loaded > l) {
                         progress_at = Instant::now();
                     }
@@ -228,11 +269,14 @@ pub fn run(target: &MavTarget, paths: &[Vec<(f64, f64)>], mut progress: impl FnM
                         break;
                     }
                 }
-                Ok(TerrainEvent::Request(q)) if block.matches_corner(q.lat, q.lon, q.grid_spacing) => {
-                    requested = true;
-                    progress_at = Instant::now();
+                Ok(TerrainEvent::Request(q)) => {
+                    asked.insert((q.lat, q.lon, q.grid_spacing));
+                    if block.matches_corner(q.lat, q.lon, q.grid_spacing) {
+                        requested = true;
+                        progress_at = Instant::now();
+                    }
                 }
-                Ok(TerrainEvent::Unavailable(lat, lon, s)) => {
+                Ok(TerrainEvent::Unavailable(lat, lon, s)) if asked.contains(&(lat, lon, s)) => {
                     log::warn!("Terrain sync: stopped, no terrain data in Kite for the block at {:.5},{:.5} (spacing {} m)", lat as f64 * 1e-7, lon as f64 * 1e-7, s);
                     return Ok(PresyncResult::failed("no_terrain_data", spacing, n as u32));
                 }
@@ -243,11 +287,15 @@ pub fn run(target: &MavTarget, paths: &[Vec<(f64, f64)>], mut progress: impl FnM
                 Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(PresyncResult::end("disconnected", spacing, n as u32)),
             }
-            if !any_report && started.elapsed() >= NO_REPORT_AFTER {
-                log::warn!("Terrain sync: sysid={} sent no TERRAIN_REPORT within {} s", target.sysid, NO_REPORT_AFTER.as_secs());
+            if !reported && block_start.elapsed() >= NO_REPORT_AFTER {
+                log::warn!("Terrain sync: sysid={} sent no TERRAIN_REPORT for block {} within {} s", target.sysid, n + 1, NO_REPORT_AFTER.as_secs());
                 return Ok(PresyncResult::failed("no_check_reply", spacing, n as u32));
             }
-            if any_report && pending > 0 && progress_at.elapsed() >= STALL_AFTER {
+            if block_start.elapsed() >= BLOCK_CEILING {
+                log::warn!("Terrain sync: block {} of {} not done after {} s ({} pending)", n + 1, total, BLOCK_CEILING.as_secs(), pending);
+                return Ok(PresyncResult::failed("block_timeout", spacing, n as u32));
+            }
+            if reported && pending > 0 && progress_at.elapsed() >= STALL_AFTER {
                 log::warn!(
                     "Terrain sync: no progress for {} s at block {} of {} ({} pending, no request) — no SD card?",
                     STALL_AFTER.as_secs(), n + 1, total, pending,

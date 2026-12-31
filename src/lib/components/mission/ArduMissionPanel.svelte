@@ -50,6 +50,7 @@
   import { resolveArduAgl } from '$lib/helpers/arduAglResolve';
   import { arduAglTerrainGaps } from '$lib/stores/arduMissionTerrain';
   import { offerTerrainSync } from '$lib/controllers/terrainSync';
+  import { terrainSyncedPlan } from '$lib/stores/terrainSync';
 
   let currentMission  = $state<ArduWaypoint[]>(get(arduMission));
   let currentSelIdx   = $state<number>(get(arduSelectedWpIndex));
@@ -130,9 +131,11 @@
     : '');
   // The firmware's terrain frame: flown from the FC's terrain data, which Kite supplies on request.
   const terrainFrameUsed = $derived(currentMission.some(isArduTerrainFrame));
+  // ArduPilot: an armed FC has its terrain, and so has one a pre-sync of this plan ran through on.
+  const terrainFrameNote = $derived(terrainFrameUsed && (currentSystem === 'px4' || (!$isArmed && $terrainSyncedPlan !== currentMission)));
   const terrainFrameText = $derived(currentSystem === 'px4'
     ? $t('arduMission.terrainFramePx4')
-    : `${$t('arduMission.terrainFrameArdu')}${currentVehicle === 'plane' ? ` ${$t('arduMission.terrainFramePlane')}` : ''}`);
+    : $t('arduMission.terrainFrameArdu'));
 
   onDestroy(() => { unsubMission(); unsubSelIdx(); unsubSel(); unsubEditMode(); unsubConn(); unsubVehicle(); unsubSystem(); });
 
@@ -237,7 +240,7 @@
       setStatus($t('mission.uploadFailed', { values: { error: String(e) } }));
       return;
     }
-    await offerTerrainSync({ wps, vehicleId, ctx, vehicle: currentVehicle, confirm: (o) => frame.confirm(o), setStatus });
+    await offerTerrainSync({ wps, vehicleId, ctx, vehicle: currentVehicle, confirm: (o) => frame?.confirm(o) ?? Promise.resolve(null), setStatus });
   }
 
   async function handleFcClear() {
@@ -334,7 +337,7 @@
   {#if px4ItemAtZero}<div class="top-warn">{$t('arduMission.itemAtZero')}</div>{/if}
   {#if invalidCount > 0}<div class="top-warn">⚠ {$t('arduMission.cmdInvalidCount', { values: { count: invalidCount } })}</div>{/if}
   {#if px4ReqGap}<div class="top-warn">⚠ {$t(PX4_REQ_KEY[px4ReqGap])}</div>{/if}
-  {#if terrainFrameUsed}<div class="top-warn">⚠ {terrainFrameText}</div>{/if}
+  {#if terrainFrameNote}<div class="top-warn">⚠ {terrainFrameText}</div>{/if}
 {/snippet}
 
 {#snippet rows(ctl: RowCtl)}

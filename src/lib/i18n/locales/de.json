@@ -2379,8 +2379,7 @@
     "cmdInvalidForVehicle": "Befehl für den gewählten Fahrzeugtyp nicht verfügbar",
     "cmdInvalidCount": "{count, plural, one {# Befehl nicht gültig für diesen Fahrzeugtyp: Der FC kann ihn ablehnen oder ignorieren} other {# Befehle nicht gültig für diesen Fahrzeugtyp: Der FC kann sie ablehnen oder ignorieren}}",
     "itemAtZero": "Missionspunkt auf 0°/0°: PX4 fliegt dorthin. Position setzen.",
-    "terrainFrameArdu": "TRN-Wegpunkte fliegt der Flugcontroller mit den Geländedaten auf seiner SD-Karte. Kite sendet sie, wenn der Flugcontroller sie anfragt, und kann sie nach einem Upload schon vor dem Flug laden. Ohne sie lässt er sich nicht scharf schalten.",
-    "terrainFramePlane": "Ein Flächenflugzeug fliegt einen solchen Wegpunkt ohne die Daten als Höhe über Home.",
+    "terrainFrameArdu": "TRN braucht Geländedaten auf der SD-Karte des Flugcontrollers, von Kite gestreamt oder vorab synchronisiert.",
     "terrainFramePx4": "TRN-Wegpunkte: PX4 nimmt den Gelände-Frame nicht an und lehnt den Upload ab. Stelle sie auf AGL, REL oder AMSL um.",
     "px4NeedsTakeoff": "Dieses PX4 verlangt ein Start-Item (MIS_TKO_LAND_REQ): mit dieser Mission armt es nicht.",
     "px4NeedsLanding": "Dieses PX4 verlangt ein Lande-Item (MIS_TKO_LAND_REQ): mit dieser Mission armt es nicht.",
@@ -2490,7 +2489,10 @@
     "errDisabled": "Geländedaten-Sync: Gelände ist auf dem Flugcontroller ausgeschaltet (TERRAIN_ENABLE)",
     "errNoReply": "Geländedaten-Sync: der Flugcontroller beantwortet keine Gelände-Abfragen",
     "errNoStorage": "Geländedaten-Sync: keine SD-Karte, oder der Flugcontroller kann keine Geländedaten speichern",
-    "errNoTerrain": "Geländedaten-Sync: keine Geländedaten für dieses Gebiet (offline?)"
+    "errNoTerrain": "Geländedaten-Sync: keine Geländedaten für dieses Gebiet (offline?)",
+    "errBlockTimeout": "Geländedaten-Sync: der Flugcontroller hat einen Geländeblock nicht fertig bekommen",
+    "errSpacingChanged": "Geländedaten-Sync: TERRAIN_SPACING des Flugcontrollers hat sich während des Syncs geändert. Lade die Mission erneut hoch.",
+    "errDownloadDisabled": "Geländedaten-Sync: der Download von Geländedaten ist auf dem Flugcontroller ausgeschaltet (TERRAIN_OPTIONS)"
   },
   "debug": {
     "tabCustomMaps": "Eigene Karten",

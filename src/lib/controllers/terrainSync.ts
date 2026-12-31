@@ -13,7 +13,7 @@ import { activeVehicleId, vehicles } from '$lib/stores/vehicles';
 import { autopilotSystem } from '$lib/stores/autopilotSystem';
 import { runMissionTransfer, transferRunning } from '$lib/stores/missionTransfer';
 import { fcLoiterRadius, isArmed } from '$lib/controllers/vehicleControl';
-import { fcUidFor, rememberTerrainSync, terrainSyncDebug, terrainSyncRemembered, type TerrainSyncDebug } from '$lib/stores/terrainSync';
+import { fcUidFor, rememberTerrainSync, terrainSyncDebug, terrainSyncedPlan, terrainSyncRemembered, type TerrainSyncDebug } from '$lib/stores/terrainSync';
 import { terrainSyncPaths, terrainSyncSignature, type SyncPath } from '$lib/helpers/terrainSyncPaths';
 import type { ArduWaypoint } from '$lib/helpers/arduMissionTypes';
 import type { ArduPosContext } from '$lib/helpers/arduTakeoffAnchor';
@@ -35,10 +35,13 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   no_check_reply: 'terrainSync.errNoReply',
   no_storage: 'terrainSync.errNoStorage',
   no_terrain_data: 'terrainSync.errNoTerrain',
+  block_timeout: 'terrainSync.errBlockTimeout',
+  spacing_changed: 'terrainSync.errSpacingChanged',
+  download_disabled: 'terrainSync.errDownloadDisabled',
 };
 
 export interface TerrainSyncOffer {
-  /** The plan as uploaded. */
+  /** The plan as edited; the upload form (`missionForUpload`) keeps its TRN items. */
   wps: ArduWaypoint[];
   vehicleId: string | null;
   ctx: ArduPosContext;
@@ -73,6 +76,7 @@ export async function offerTerrainSync(o: TerrainSyncOffer): Promise<void> {
     const spacing = await invoke<number | null>('mav_read_param', { vehicleId: o.vehicleId, name: 'TERRAIN_SPACING' }).catch(() => null);
     if (spacing != null && terrainSyncSignature(paths, Math.round(spacing)) === last) {
       setDebug('skipped', 'track unchanged since the last pre-sync');
+      terrainSyncedPlan.set(o.wps);
       return;
     }
   }
@@ -85,10 +89,11 @@ export async function offerTerrainSync(o: TerrainSyncOffer): Promise<void> {
   });
   // Armed, switched or another transfer started under the question.
   if (ans !== 'presync' || !eligible(o.vehicleId)) return;
-  await runTerrainSync(paths, o.vehicleId, uid, o.setStatus);
+  if (await runTerrainSync(paths, o.vehicleId, uid, o.setStatus)) terrainSyncedPlan.set(o.wps);
 }
 
-async function runTerrainSync(paths: SyncPath[], vehicleId: string | null, uid: string | null, setStatus: (text: string, ok?: boolean) => void): Promise<void> {
+/** True when the sync ran to its end. */
+async function runTerrainSync(paths: SyncPath[], vehicleId: string | null, uid: string | null, setStatus: (text: string, ok?: boolean) => void): Promise<boolean> {
   const tr = get(t);
   let unlisten: (() => void) | undefined;
   if (import.meta.env.DEV) {
@@ -107,7 +112,7 @@ async function runTerrainSync(paths: SyncPath[], vehicleId: string | null, uid: 
       case 'done':
         if (uid) rememberTerrainSync(uid, terrainSyncSignature(paths, r.spacing));
         setStatus(tr('terrainSync.done', { values: { count: r.blocks } }), true);
-        break;
+        return true;
       case 'cancelled':
         setStatus(tr('terrainSync.cancelled'));
         break;
@@ -124,6 +129,7 @@ async function runTerrainSync(paths: SyncPath[], vehicleId: string | null, uid: 
   } finally {
     unlisten?.();
   }
+  return false;
 }
 
 /** Ends the running pre-sync after the message in flight; what reached the card stays there. */
