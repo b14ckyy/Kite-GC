@@ -132,7 +132,8 @@
   // The firmware's terrain frame: flown from the FC's terrain data, which Kite supplies on request.
   const terrainFrameUsed = $derived(currentMission.some(isArduTerrainFrame));
   // ArduPilot: an armed FC has its terrain, and so has one a pre-sync of this plan ran through on.
-  const terrainFrameNote = $derived(terrainFrameUsed && (currentSystem === 'px4' || (!$isArmed && $terrainSyncedPlan !== currentMission)));
+  // Compared against the store's array: `currentMission` is a $state proxy and never identical to it.
+  const terrainFrameNote = $derived(terrainFrameUsed && (currentSystem === 'px4' || (!$isArmed && $terrainSyncedPlan !== $arduMission)));
   const terrainFrameText = $derived(currentSystem === 'px4'
     ? $t('arduMission.terrainFramePx4')
     : $t('arduMission.terrainFrameArdu'));
