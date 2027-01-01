@@ -546,6 +546,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#test-builds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test builds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-your-data-is-stored" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2040,6 +2051,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#test-builds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test builds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-your-data-is-stored" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2196,6 +2218,25 @@ follows later. It needs <strong>iOS / iPadOS 16 or newer</strong>. See <a href="
 <p>Delete the <code>.portable</code> file to turn a portable copy into a normal install (your data stays in
 <code>data/</code>); add one next to the executable to do the opposite. On macOS the app always runs as a normal
 install.</p>
+<h2 id="test-builds">Test builds<a class="headerlink" href="#test-builds" title="Permanent link">¶</a></h2>
+<p>Between releases, automatic builds are published in a repository of their own:
+<a href="https://github.com/b14ckyy/Kite-GC-nightly/releases">Kite-GC-nightly</a>. They are for trying a fix or
+a new feature early, not for flying: nobody has tested them before they appear.</p>
+<ul>
+<li><strong>Pre-release build</strong> (marked <em>Latest</em>): while a version is in its release-candidate phase, the
+  release candidate plus every fix merged since. Take this one to check a fix you reported.</li>
+<li><strong>Nightly</strong> (marked <em>Pre-release</em>): the development branch with the features of the version after
+  that. Features can be unfinished or broken.</li>
+</ul>
+<p>Both exist only as <a href="#installed-vs-portable-mode">portable</a> ZIPs for Windows (x64) and Linux (x64,
+arm64), built in the night after a change. Unpacked into a folder of its own, a test build leaves an
+installed Kite and its data alone.</p>
+<ul>
+<li><strong>Do not copy a flight database from a test build back into a released version.</strong> A newer build can
+  change the database so that the release no longer opens it.</li>
+<li><strong>When you report a bug, name the build</strong>: the date and the commit from its title. A pre-release
+  build shows the same version number in the program as the release candidate before it.</li>
+</ul>
 <h2 id="where-your-data-is-stored">Where your data is stored<a class="headerlink" href="#where-your-data-is-stored" title="Permanent link">¶</a></h2>
 <p>In a normal install Kite follows each OS's conventions; in portable mode everything lives under
 <code>data/</code> next to the executable.</p>
