@@ -53,7 +53,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     **Improved**
 
     - **System messages keep a history** — the messages hang in a frame below the top bar; a click opens the last 50
-      of the session with their times. See [System messages](guides/telemetry-and-display.md#system-messages). [#PRNUM]
+      of the session with their times. See [System messages](guides/telemetry-and-display.md#system-messages). [#547]
     - **Mission badges show an edited plan** — FC, FILE and DB stay as a dashed outline when the plan came from there and
       was changed since, so it is clear what an upload or a save will replace. See [Files & the mission library](guides/missions.md#files-the-mission-library). [#546]
     - **3D map: airspaces, obstacles and airfields stay through a turn** — with a free camera their range window sits
@@ -1626,3 +1626,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#544]: https://github.com/b14ckyy/Kite-GC/pull/544
 [#545]: https://github.com/b14ckyy/Kite-GC/pull/545
 [#546]: https://github.com/b14ckyy/Kite-GC/pull/546
+[#547]: https://github.com/b14ckyy/Kite-GC/pull/547
