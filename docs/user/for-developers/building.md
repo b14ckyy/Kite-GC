@@ -357,7 +357,10 @@ checks: the **Release build** workflow builds the packages on demand.
 **Nightly builds.** The `development` branch is built once per night when it has new commits, through
 the same workflow, and published as portable downloads for Windows and Linux in a repository of its
 own: [b14ckyy/Kite-GC-nightly](https://github.com/b14ckyy/Kite-GC-nightly/releases). They are
-untested builds for trying what is coming, not for flying.
+untested builds for trying what is coming, not for flying. While a version is in its
+release-candidate phase, a second workflow there builds that release line the same way (*pre-release
+build*, marked *Latest*; the nightlies are marked *Pre-release*), so a fix can be tried before the
+next candidate.
 
 ## Troubleshooting
 
