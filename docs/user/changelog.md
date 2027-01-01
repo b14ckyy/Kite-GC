@@ -849,6 +849,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Replay of imported ArduPilot logs showed the wrong GPS fix type** — a plain 3D fix
       read as "3D DGPS". Logs imported from now on are right; re-import an older one to correct
       it. [#322]
+    - **Logbook: a flight imported from a `.tlog` had no battery percentage**, and with a second battery
+      monitor its used capacity was wrong or missing. Logs imported from now on are right. [#PRNUM]
     - **Full-width buttons were too flat** where they stood alone in a column (Set Home Here and
       Download Mission in Vehicle Control, Add Source and Add Local Source in the radar settings). [#301]
     - **Dialogs taller than the window were cut off** at the top and the bottom, with their buttons
