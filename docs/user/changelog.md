@@ -47,6 +47,8 @@ inside the box of the feature release they belong to, so the notes for one relea
       holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. [#500]
     - **MAVLink telemetry levels** — Full, Standard or Low Bandwidth for very slow links; at Standard, Kite switches to
       Low Bandwidth by itself while the link cannot keep up, and back once it can. [#538]
+    - **Recent network connections** — a button next to the transport dropdown lists the last five hosts and ports that
+      connected, one list for TCP and one for UDP. See [TCP and UDP](guides/connecting.md#tcp-and-udp-network-links). [#PRNUM]
 
     **Improved**
 
