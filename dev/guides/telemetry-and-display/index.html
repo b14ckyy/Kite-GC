@@ -2249,11 +2249,11 @@ top button of the map controls.</p>
 <p>The <strong>status bar</strong> along the very bottom repeats the arming state at its right end, next to the
 connection dot, firmware, version and port.</p>
 <h2 id="system-messages">System messages<a class="headerlink" href="#system-messages" title="Permanent link">¶</a></h2>
-<p>Text messages from the flight controller appear in a banner at the top of the map, below the top bar
-and beside an open panel rather than over it. They arrive over a <strong>MAVLink</strong> link: from ArduPilot and PX4, and
+<p>Text messages from the flight controller appear in a frame that hangs from the top bar over the map,
+beside an open panel where there is room for it, else behind the panel. They arrive over a <strong>MAVLink</strong> link: from ArduPilot and PX4, and
 from INAV when it is connected over MAVLink (MSP/MAV included). INAV sends the system message of its
 OSD this way, on boards with an OSD; from INAV 10.0 also why arming is blocked and flight-mode
-changes. An INAV connected over MSP sends none. Kite's own notices use the same banner, for example a geozone or geofence breach it
+changes. An INAV connected over MSP sends none. Kite's own notices use the same frame, for example a geozone or geofence breach it
 detects while the aircraft is armed.</p>
 <table>
 <thead>
@@ -2277,7 +2277,7 @@ detects while the aircraft is armed.</p>
 <tr>
 <td><strong>ⓘ</strong></td>
 <td>info</td>
-<td>the first time only</td>
+<td>not while the line is still shown</td>
 </tr>
 <tr>
 <td><strong>⋯</strong></td>
@@ -2287,16 +2287,21 @@ detects while the aircraft is armed.</p>
 </tbody>
 </table>
 <ul>
-<li>The banner shows about five lines and scrolls to the newest. A line disappears after <strong>20 seconds</strong>.</li>
-<li>A text that arrives again while it is still shown is not repeated: a <strong>×N</strong> counter counts the
-  repeats, and its 20 seconds start over.</li>
+<li>The frame shows the three newest lines. A line disappears after <strong>20 seconds</strong>, and the frame shrinks
+  with it down to a narrow strip with an arrow.</li>
+<li><strong>Click the strip or a message</strong> to open the history: the last 50 messages since you connected, each with
+  the time it last arrived, ten at a time. A click anywhere else or <strong>Esc</strong> closes it. The history stays after
+  a disconnect and starts empty with the next connection; the strip appears with the first message. While a
+  flight is replayed the strip is hidden, so it does not cover the player.</li>
+<li>A text that arrives again is not repeated: a <strong>×N</strong> counter counts the arrivals, it moves to the end of
+  the history, and its 20 seconds start over.</li>
 <li><strong>System Messages</strong> in <strong><a href="../../reference/settings/#alerts">Settings → Interface → Alerts</a></strong> sets which
   severities are shown (default <em>Warnings</em>, <em>Off</em> shows none). The tones follow the lines shown;
   <strong>System Message Sound</strong> below it switches them off.</li>
 </ul>
-<p><strong>A red line pinned at the top</strong>, <strong>Telemetry lost — no data for …</strong> with a running timer, is Kite's
+<p><strong>A red line below the frame</strong>, <strong>Telemetry lost — no data for …</strong> with a running timer, is Kite's
 notice that a connected link has gone silent. It ignores both System Messages settings and sounds an
-alarm every minute until data returns or you disconnect; see
+alarm every minute until data returns or you disconnect. It is not part of the history; see
 <strong><a href="../connecting/#reconnecting">Reconnecting</a></strong>.</p>
 <figure>
 <p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../assets/guides/telemetry/system_messages.webp" data-desc-position="bottom"><img alt="The system-message banner" src="../../assets/guides/telemetry/system_messages.webp"></a></p>
