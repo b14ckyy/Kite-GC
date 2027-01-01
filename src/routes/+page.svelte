@@ -3525,7 +3525,7 @@
         const choice = await disconnectArmedDialog.show({
           durationSec: armStartMs ? Math.round((Date.now() - armStartMs) / 1000) : null,
         });
-        if (choice === 'cancel') return; // stay connected
+        if (choice === 'cancel') return;
         // The vehicle whose session gets stashed — read before the disconnect clears the active one.
         // Only a link's PRIMARY recorder parks a pending session (secondaries auto-commit), so a selected
         // secondary maps to its link's primary; an unknown active vehicle falls back to "the only one".

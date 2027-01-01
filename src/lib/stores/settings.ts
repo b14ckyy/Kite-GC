@@ -743,7 +743,7 @@ function load(): AppSettings {
       };
     }
   } catch {
-    // Ignore parse errors, use defaults
+    // Any throw above drops the whole profile to defaults: the normalizers must never throw.
   }
   return { ...defaults };
 }

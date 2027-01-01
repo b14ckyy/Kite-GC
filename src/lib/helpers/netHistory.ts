@@ -47,7 +47,7 @@ export function normalizeNetHistory(raw: unknown): NetHistory {
     for (const e of list as unknown[]) {
       const c = e as Partial<NetHistoryEntry> | null;
       if (!c || typeof c.host !== 'string' || !c.host.trim() || !validPort(c.port)) continue;
-      const entry = { host: c.host.trim(), port: c.port };
+      const entry = { host: netHostOrLocal(c.host), port: c.port };
       if (!kept.some((k) => sameLink(k, entry))) kept.push(entry);
     }
     if (kept.length) out[key] = kept.slice(0, NET_HISTORY_MAX);

@@ -28,7 +28,7 @@
     onPick: (entry: NetHistoryEntry) => void;
   } = $props();
 
-  /** Keep in sync with `.ch-pop`: border + padding, and the empty leading column of every row. */
+  /** EDGE must match `.ch-pop` border + padding. */
   const EDGE = 5;
   const TAG_COL = 44;
 

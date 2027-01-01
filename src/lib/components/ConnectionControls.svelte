@@ -131,11 +131,11 @@
   let hostEl = $state<HTMLInputElement>();
   let portEl = $state<HTMLInputElement>();
 
-  /** A recent link fills the fields as if typed: the port goes through `notePortEdit` like a keyed-in one. */
+  /** A picked port is the pilot's even when it is a standard one: the same address serves another protocol next. */
   function pickRecent(e: NetHistoryEntry) {
     tcpHost = e.host;
     tcpPort = e.port;
-    notePortEdit(e.port);
+    portIsAuto = false;
   }
 </script>
 
