@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Marc Hoffmann (b14ckyy)
 
-// FC system messages (MAVLink STATUSTEXT, `mavlink-statustext`) as top-of-screen toasts, each expiring 20 s after
-// it arrived, with a severity-tiered audio cue; plus pinned GCS notices (`setPinnedStatus`) that stay until
-// cleared. Severity = MAV_SEVERITY (0 = emergency … 7 = debug).
+// FC system messages (MAVLink STATUSTEXT, `mavlink-statustext`): live lines expiring 20 s after they arrived, a
+// session history behind them, a severity-tiered audio cue; plus pinned GCS notices (`setPinnedStatus`) that stay
+// until cleared. Severity = MAV_SEVERITY (0 = emergency … 7 = debug).
 
 import { writable, get } from 'svelte/store';
 import { isActive, vehicles } from '$lib/stores/vehicles';
@@ -27,14 +27,16 @@ export interface StatusTextMsg {
   severity: number;      // MAV_SEVERITY 0..7
   level: StatusTextLevel; // collapsed for colour/sound
   text: string;
+  at: number;            // epoch ms of the last arrival
   expiresAt: number;     // epoch ms when this line fades out (per-message lifetime)
-  repeats: number;       // how many times this identical text has arrived while on screen (1 = once)
+  repeats: number;       // arrivals of this identical text since the history was cleared (1 = once)
   vehicle?: StatusTextVehicle;
   /** A GCS notice that stays until its owner clears it (`setPinnedStatus`); `pinned` is the owner's key. */
   pinned?: string;
 }
 
-const MAX_BUFFER = 12;          // lines kept (the banner shows a few and scrolls to the newest)
+const MAX_BUFFER = 12;          // live lines kept (the frame shows the newest three)
+const MAX_HISTORY = 50;         // history entries; a repeated text stays one entry
 const CLEAR_AFTER_MS = 20_000;  // each message fades out 20 s after it individually arrived
 const SOUND_MIN_GAP_MS = 1200;  // don't let an INFO flood machine-gun the speaker
 
@@ -60,6 +62,10 @@ function levelAllowed(level: StatusTextLevel): boolean {
 }
 
 export const statusTexts = writable<StatusTextMsg[]>([]);
+
+/** Every line shown since the last `clearStatusHistory`, oldest first. A live line and its history entry share
+ *  the id; pinned notices never enter. */
+export const statusHistory = writable<StatusTextMsg[]>([]);
 
 /** Recent ArduPilot/PX4 "PreArm: …" reasons (newline-joined) for the arming tooltip, independent of the toast
  *  filter. The red "not ready" STATE comes from SYS_STATUS PREARM_CHECK, not this. Lines accumulate during a
@@ -114,21 +120,28 @@ function push(severity: number, text: string, vehicle?: StatusTextVehicle): bool
   const level = statusLevel(severity);
   if (!levelAllowed(level)) return false; // filtered out by the "System Messages" setting
 
-  const expiresAt = Date.now() + CLEAR_AFTER_MS;
+  const at = Date.now();
+  const expiresAt = at + CLEAR_AFTER_MS;
+  // De-dup against the WHOLE history: an FC nagging with two alternating messages never repeats its last line, and
+  // a spamming text cannot push older entries out. Keyed by vehicle too: the same text from two craft is two lines.
+  let entry: StatusTextMsg = { id: nextId++, severity, level, text: clean, at, expiresAt, repeats: 1, vehicle };
+  statusHistory.update((list) => {
+    const prev = list.find((m) => m.text === clean && (m.vehicle?.vehicleId ?? null) === (vehicle?.vehicleId ?? null));
+    if (prev) entry = { ...entry, id: prev.id, repeats: prev.repeats + 1, vehicle: vehicle ?? prev.vehicle };
+    return [...list.filter((m) => m !== prev), entry].slice(-MAX_HISTORY);
+  });
   let repeated = false;
   statusTexts.update((list) => {
-    // De-dup against the WHOLE buffer: an FC nagging with two alternating messages never repeats its last line.
-    // A repeat refreshes the existing line's lifetime and counter in place (no reshuffle). Keyed by vehicle too,
-    // so the same text from two craft is two lines.
-    const idx = list.findIndex((m) => m.text === clean && (m.vehicle?.vehicleId ?? null) === (vehicle?.vehicleId ?? null));
+    // A line still on screen is refreshed in place (no reshuffle).
+    const idx = list.findIndex((m) => m.id === entry.id);
     if (idx !== -1) {
       repeated = true;
       const refreshed = [...list];
-      refreshed[idx] = { ...refreshed[idx], severity, level, expiresAt, repeats: refreshed[idx].repeats + 1, vehicle: vehicle ?? refreshed[idx].vehicle };
+      refreshed[idx] = entry;
       return refreshed;
     }
     const pinned = list.filter((m) => m.pinned);
-    const rest = [...list.filter((m) => !m.pinned), { id: nextId++, severity, level, text: clean, expiresAt, repeats: 1, vehicle }];
+    const rest = [...list.filter((m) => !m.pinned), entry];
     return [...pinned, ...rest.slice(-(MAX_BUFFER - pinned.length))];
   });
   scheduleSweep();
@@ -192,12 +205,12 @@ export function pushLocalStatus(severity: number, text: string): boolean {
   return push(severity, text);
 }
 
-/** Show or update the GCS notice `key`: a red line above the messages that never expires and ignores the
+/** Show or update the GCS notice `key`: a red line below the messages that never expires and ignores the
  *  "System Messages" filter (it is not an FC message). No sound — see `playAlarm`. */
 export function setPinnedStatus(key: string, text: string): void {
   statusTexts.update((list) => {
     const idx = list.findIndex((m) => m.pinned === key);
-    if (idx === -1) return [{ id: nextId++, severity: 2, level: 'error', text, expiresAt: Infinity, repeats: 1, pinned: key }, ...list];
+    if (idx === -1) return [{ id: nextId++, severity: 2, level: 'error', text, at: Date.now(), expiresAt: Infinity, repeats: 1, pinned: key }, ...list];
     if (list[idx].text === text) return list;
     const next = [...list];
     next[idx] = { ...next[idx], text };
@@ -207,6 +220,13 @@ export function setPinnedStatus(key: string, text: string): void {
 
 export function clearPinnedStatus(key: string): void {
   statusTexts.update((list) => (list.some((m) => m.pinned === key) ? list.filter((m) => m.pinned !== key) : list));
+}
+
+/** Empty the history and the live lines for a new session; pinned notices stay with their owners. */
+export function clearStatusHistory(): void {
+  statusHistory.set([]);
+  statusTexts.update((list) => list.filter((m) => m.pinned));
+  scheduleSweep();
 }
 
 /** The loudest cue: three falling notes, for a pinned notice. */
@@ -246,5 +266,6 @@ export function stopStatusText(): void {
   if (prearmTimer) { clearTimeout(prearmTimer); prearmTimer = null; }
   prearmLines = [];
   statusTexts.set([]);
+  statusHistory.set([]);
   prearmReason.set(null);
 }

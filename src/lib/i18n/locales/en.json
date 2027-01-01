@@ -3116,5 +3116,9 @@
       "lazyStart": "The list comes from the descriptions. Values are read from the FC once you start loading; after that the rows on screen load as you scroll.",
       "nonDefaultPartial": "Only loaded values are filtered. Load all to include every parameter."
     }
+  },
+  "systemMessages": {
+    "showHistory": "Show earlier messages",
+    "hideHistory": "Hide earlier messages"
   }
 }

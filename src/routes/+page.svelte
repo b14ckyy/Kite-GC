@@ -98,7 +98,7 @@
   import { rallyWorking } from "$lib/stores/rally";
   import RadarAlertBanner from "$lib/components/RadarAlertBanner.svelte";
   import StatusTextToasts from "$lib/components/StatusTextToasts.svelte";
-  import { startStatusText } from "$lib/stores/statusText";
+  import { startStatusText, clearStatusHistory } from "$lib/stores/statusText";
   import { panelDockRight, panelAlertLevel } from "$lib/stores/panelDock";
   import { onMapAccessRequested, PANEL_YIELD_MAP_FRACTION } from "$lib/stores/panelYield";
   import SettingsPanel from "$lib/components/SettingsPanel.svelte";
@@ -3584,6 +3584,8 @@
     isConnecting = true;
     errorMsg = "";
     connection.update((c) => ({ ...c, status: "connecting" }));
+    // A further fleet vehicle joins the running session and keeps its messages.
+    if ($vehicles.size === 0) clearStatusHistory();
     settings.patch({ lastPort: selectedPort, lastBaud: selectedBaud, lastProtocol: selectedProtocol, lastTransport: selectedTransport, lastHost: tcpHost, lastTcpPort: tcpPort, lastPortIsAuto: portIsAuto, lastBleDevice: selectedBleDevice, flightLoggingEnabled, flightRecordingEnabled, flightLogDbPath, flightLogRawPath, flightLogRawEnabled, flightLogRawAlways });
     // Taken now: protocol, host and port stay editable while the link comes up.
     const netLink = { protocol: selectedProtocol, transport: selectedTransport, host: tcpHost, port: tcpPort };
@@ -4646,7 +4648,7 @@
   <div class="app-toasts" inert={dbCompacting} style:--toast-dock-inset="{panelHidden ? 0 : $panelDockRight}px">
     <!-- Conflict-alert banner (renders nothing when idle). -->
     <RadarAlertBanner {interfaceSettings} />
-    <!-- FC system messages (MAVLink STATUSTEXT) as top-edge toasts (renders nothing when idle). -->
+    <!-- FC system messages (MAVLink STATUSTEXT) with their session history (renders nothing before the first). -->
     <StatusTextToasts />
   </div>
   <!-- Multi-vehicle group commands, bottom-centre (renders nothing with fewer than 2 MAVLink vehicles;
