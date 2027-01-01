@@ -4719,16 +4719,18 @@
 
     // ── Live Trail (Flightmode-colored segments) ──
 
-  /** Track line look shared by the live trail and the replay track: CSS colour with a black outline
-   *  (FPV-dimmed alpha). Used on a polyline of TRACK_LINE_WIDTH. */
+  /** Outline material of the live trail and the replay track (FPV-dimmed alpha), for a polyline of
+   *  TRACK_LINE_WIDTH. */
   function trailMaterial(color: string): Cesium.PolylineOutlineMaterialProperty {
     return new Cesium.PolylineOutlineMaterialProperty({
-      color: Cesium.Color.fromCssColorString(color).withAlpha(fpvAlpha(0.95)),
-      outlineColor: Cesium.Color.BLACK.withAlpha(fpvAlpha(0.9)),
+      color: Cesium.Color.fromCssColorString(color).withAlpha(fpvAlpha(TRACK_ALPHA)),
+      outlineColor: Cesium.Color.BLACK.withAlpha(fpvAlpha(TRACK_OUTLINE_ALPHA)),
       outlineWidth: 2,
     });
   }
   const TRACK_LINE_WIDTH = 5;
+  const TRACK_ALPHA = 0.95;
+  const TRACK_OUTLINE_ALPHA = 0.9;
 
   /** Bake the current growing run into a static polyline (on a colour change, and every
    *  TRAIL_CHUNK_POINTS — see there). */
@@ -6268,7 +6270,7 @@
     };
     const setLine = (ent?: Cesium.Entity) => {
       const m = ent?.polyline?.material as Cesium.PolylineOutlineMaterialProperty | undefined;
-      if (m) { setA(m.color, fpv ? FPV_TRACK_ALPHA : 0.95); setA(m.outlineColor, fpv ? FPV_TRACK_ALPHA : 0.9); }
+      if (m) { setA(m.color, fpv ? FPV_TRACK_ALPHA : TRACK_ALPHA); setA(m.outlineColor, fpv ? FPV_TRACK_ALPHA : TRACK_OUTLINE_ALPHA); }
     };
     for (const e of playbackTrackParts) setLine(e);
     for (const s of trailSegments3D) setLine(s.entity);

@@ -306,10 +306,9 @@
   let preArmTrailLine: L.Polyline | undefined;
   let preArmPositions: L.LatLng[] = [];
 
-  // ── Per-vehicle trail ownership ── the live trail variables belong to ONE vehicle (`trailOwner`). On a switch
-  // the segment is finalised and its layers parked in `trailStash` (history, never fed by another vehicle); the
-  // new owner's parked layers come back (so the arm-edge clear still removes them) and the smoother resets,
-  // unless the last link went while armed.
+  // ── Per-vehicle trail ownership ── the live trail variables belong to ONE vehicle (`trailOwner`). On a switch its
+  // lines are parked in `trailStash` (never fed by another vehicle); the new owner's come back, so the arm-edge clear
+  // still removes them, and the smoother resets unless the last link went while armed.
   interface TrailState { segments: L.Polyline[]; preArms: L.Polyline[]; wasArmed: boolean }
   const trailStash = new Map<string, TrailState>();
   let trailOwner: string | null = null;
@@ -2262,7 +2261,7 @@
     }
   }
 
-  // While set, the active polyline is not redrawn per point (a redraw walks the whole run).
+  // While set, the active chunk is not redrawn per point: it is synced when it closes and after the batch.
   let trailBatch = false;
 
   function updateTrail(lat: number, lon: number, modePrimary: string) {
@@ -2276,7 +2275,7 @@
 
     const color = modeColor(modePrimary);
 
-    // A new chunk starts on a colour change and every TRAIL_CHUNK points, from the last point of the old one.
+    // The next chunk starts on the old one's last point, so the line stays continuous.
     const full = trailCurrentPositions.length > TRAIL_CHUNK;
     if ((full || color !== trailCurrentColor) && trailCurrentPositions.length >= 2) {
       if (trailBatch) syncActiveTrail();
@@ -2373,7 +2372,8 @@
     playbackLayerGroup = group;
     const chunk = trackChunk(validTrack.length);
     const addRun = (seg: { points: L.LatLngExpression[]; color: string }) => {
-      for (const line of outlinedRun(seg.points, { color: seg.color, weight: 3, opacity: TRACK_OPACITY }, chunk)) group.addLayer(line);
+      const pts = seg.points.map((p) => L.latLng(p)); // shared by casing and colour line
+      for (const line of outlinedRun(pts, { color: seg.color, weight: 3, opacity: TRACK_OPACITY }, chunk)) group.addLayer(line);
     };
 
     if (colorMode === 'flightmode') {
@@ -2397,6 +2397,7 @@
     } else {
       // 'none', or AGL without terrain (yet): single orange line
       const positions = validTrack.map((p) => L.latLng(p.lat!, p.lon!));
+      trackCasing(positions).addTo(group);
       L.polyline(positions, { color: "#f5a623", weight: 3, opacity: 0.9, dashArray: "6 5" }).addTo(group);
     }
 
