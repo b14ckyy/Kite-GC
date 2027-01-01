@@ -2372,7 +2372,9 @@ other program's MAVLink forward) at a port Kite can own.</p>
 <p>With TCP or UDP selected, a button with a clock symbol sits next to the transport dropdown. It opens a list of the
 last five hosts and ports that connected successfully, newest first. Pick one to fill in host and port, then press
 <strong>Connect</strong>. TCP and UDP each keep their own list; the protocol makes no difference, so an address that served
-MAVLink yesterday is offered for MSP as well.</p>
+MAVLink yesterday is offered for MSP as well. The short tag in front of an entry is a reminder of what answered
+there at the last connection: INAV, ARDU, PX4, MAV for another MAVLink autopilot, or TLM for passive
+telemetry. Picking the entry does not change the protocol.</p>
 <h2 id="ble-bluetooth-low-energy">BLE (Bluetooth Low Energy)<a class="headerlink" href="#ble-bluetooth-low-energy" title="Permanent link">¶</a></h2>
 <p>For BLE-to-serial adapters, the same kind INAV Configurator supports.</p>
 <ol>
