@@ -11,7 +11,7 @@ import { connection, connectionProtocol, connectProgress, fcLinkAlive, available
 import { PLATFORM_AIRPLANE, PLATFORM_VTOL } from '$lib/helpers/uavIcons';
 import { platformForVehicleType } from '$lib/helpers/vehicleTypes';
 import { vehicleDbFindByFcUid } from '$lib/stores/flightlog';
-import { settings } from '$lib/stores/settings';
+import { settings, type MavlinkTelemetryLevel } from '$lib/stores/settings';
 import { trainerRadioId } from '$lib/stores/trainer';
 import { isQuadplane } from '$lib/stores/missionArdupilot';
 import { startTelemetryListeners, stopTelemetryListeners, startConnectListeners, stopConnectListeners, blackboxOf, resetTelemetry, setFcVariant } from '$lib/stores/telemetry';
@@ -155,7 +155,7 @@ export interface ConnectParams {
   positionRateHz: number;
   airspeedEnabled: boolean;
   windEnabled: boolean;
-  mavlinkFullTelemetry: boolean;
+  mavlinkTelemetryLevel: MavlinkTelemetryLevel;
   flightLogEnabled: boolean;
   flightLogDbEnabled: boolean;
   flightLogPath: string;
@@ -187,7 +187,7 @@ function connectArgs(params: ConnectParams): Record<string, unknown> {
     positionRateHz: params.positionRateHz,
     airspeedEnabled: params.airspeedEnabled,
     windEnabled: params.windEnabled,
-    mavlinkFullTelemetry: params.mavlinkFullTelemetry,
+    mavlinkTelemetryLevel: params.mavlinkTelemetryLevel,
     flightLogEnabled: params.flightLogEnabled,
     flightLogDbEnabled: params.flightLogDbEnabled,
     flightLogPath: params.flightLogPath,
@@ -195,6 +195,11 @@ function connectArgs(params: ConnectParams): Record<string, unknown> {
     flightLogRaw: params.flightLogRaw,
     flightLogRawAlways: params.flightLogRawAlways,
   };
+}
+
+/** A level changed while the connect ran reached no link yet: send the stored one (the handler ignores an equal level). */
+function syncTelemetryLevel(): void {
+  void invoke('mavlink_set_telemetry_level', { level: get(settings).mavlinkTelemetryLevel }).catch(() => {});
 }
 
 /** Bumped by every primary connect and by a disconnect: progress of an older attempt (late handshake
@@ -254,6 +259,7 @@ async function openPrimaryLink(params: ConnectParams, gen: number): Promise<FcIn
   } finally {
     unlistenProgress();
   }
+  if (params.protocolType === 'mavlink') syncTelemetryLevel();
   void refreshLinks().catch(() => {});
   const info = res.fcInfo;
   // The singleton UI follows the newest link's primary (local store; the backend activated it if nothing was active).
@@ -346,6 +352,7 @@ export async function connectLink(params: ConnectParams): Promise<ConnectResult>
   await startFcModeListeners();
   await startConnectListeners();
   const res = await invoke<ConnectResult>("connect", connectArgs(params));
+  if (params.protocolType === 'mavlink') syncTelemetryLevel();
   await refreshLinks();
   return res;
 }

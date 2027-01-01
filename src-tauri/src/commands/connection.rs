@@ -210,8 +210,8 @@ pub async fn connect(
     position_rate_hz: Option<f64>,
     airspeed_enabled: Option<bool>,
     wind_enabled: Option<bool>,
-    // MAVLink: when true, request no stream rates — FC streams per its own SRn_* params (ADR-043)
-    mavlink_full_telemetry: Option<bool>,
+    // MAVLink stream plan (ADR-043); Full leaves the rates to the FC.
+    mavlink_telemetry_level: Option<mavlink_proto::streamrates::TelemetryLevel>,
     flight_log_enabled: Option<bool>,
     flight_log_db_enabled: Option<bool>,
     flight_log_path: Option<String>,
@@ -319,7 +319,7 @@ pub async fn connect(
                 position_rate_hz,
                 airspeed_enabled,
                 wind_enabled,
-                mavlink_full_telemetry,
+                mavlink_telemetry_level,
                 flight_log_enabled,
                 flight_log_db_enabled,
                 flight_log_path,
@@ -544,7 +544,7 @@ fn connect_mavlink(
     position_rate_hz: Option<f64>,
     airspeed_enabled: Option<bool>,
     wind_enabled: Option<bool>,
-    mavlink_full_telemetry: Option<bool>,
+    mavlink_telemetry_level: Option<mavlink_proto::streamrates::TelemetryLevel>,
     flight_log_enabled: Option<bool>,
     flight_log_db_enabled: Option<bool>,
     flight_log_path: Option<String>,
@@ -568,16 +568,16 @@ fn connect_mavlink(
 
     // Also handed to the handler: vehicles it discovers later on this link get the same shaping (ADR-043).
     let rates = mavlink_proto::handler::StreamRateConfig {
-        full_telemetry: mavlink_full_telemetry.unwrap_or(false),
+        level: mavlink_telemetry_level.unwrap_or(mavlink_proto::streamrates::TelemetryLevel::Standard),
         attitude_hz: attitude_rate_hz.unwrap_or(5.0),
         position_hz: position_rate_hz.unwrap_or(2.0),
         airspeed_enabled: airspeed_enabled.unwrap_or(false),
         wind_enabled: wind_enabled.unwrap_or(false),
     };
-    // A tunnel candidate gets them AFTER the probe: ~35 commands queue for seconds on a slow uplink
-    // (ELRS), and the probe behind them would time out.
+    // A tunnel candidate gets its connect requests AFTER the probe, which would time out queued behind them on a slow
+    // uplink (ELRS). The stream plan follows from the handler.
     if uid2_valid {
-        mavlink_proto::handler::configure_primary(&mut *byte_transport, fc_sysid, &fc_info.fc_variant, &rates);
+        mavlink_proto::handler::configure_primary(&mut *byte_transport, fc_sysid, &fc_info.fc_variant);
     }
 
     let flight_log_settings = FlightLogSettings {
@@ -635,7 +635,7 @@ fn connect_mavlink(
     };
     let link_desc = byte_transport.description();
     let probe_recorder = recorder_handle.clone();
-    let mut handle = mavlink_proto::handler::start(byte_transport, fc_sysid, fc_compid, fc_info.fc_variant.clone(), (fc_info.platform_type, fc_info.mav_type), emitter.clone(), recorder_handle, state.rc_tx.clone(), rates, secondary_recording, uid2_valid);
+    let mut handle = mavlink_proto::handler::start(byte_transport, fc_sysid, fc_compid, fc_info.fc_variant.clone(), (fc_info.platform_type, fc_info.mav_type), fc_info.fc_version.clone(), emitter.clone(), recorder_handle, state.rc_tx.clone(), rates, secondary_recording, uid2_valid);
     handle.capabilities = capabilities;
 
     // INAV MSP over MAVLink: INAV's AUTOPILOT_VERSION has an all-zero uid2 (and a fake ArduPilot 4.7.0),
@@ -661,7 +661,7 @@ fn connect_mavlink(
             }
             // An `Up` probe has sent them itself, ahead of the tunnel scheduler.
             TunnelProbe::NoTunnel => {
-                let _ = handle.cmd_tx_clone().send(mavlink_proto::handler::MavlinkCommand::ConfigurePrimary);
+                let _ = handle.cmd_tx_clone().send(mavlink_proto::handler::MavlinkCommand::ConfigurePrimary { burst: false });
             }
             TunnelProbe::LinkLost => {
                 // The handler already emitted `connection-lost` for this unregistered link (the frontend ignores an
@@ -856,10 +856,10 @@ fn probe_msp_tunnel(
         ),
     );
 
-    // The connect requests go out now, and one request behind them returns once the uplink has drained:
-    // the scheduler's first reads would time out queued behind ~35 commands on a slow link.
+    // The connect requests and the plan go out now, and one request behind them returns once the uplink has drained:
+    // the scheduler's first reads would time out queued behind them on a slow link.
     const DRAIN_MAX_MS: u64 = 10_000;
-    let _ = handle.cmd_tx_clone().send(mavlink_proto::handler::MavlinkCommand::ConfigurePrimary);
+    let _ = handle.cmd_tx_clone().send(mavlink_proto::handler::MavlinkCommand::ConfigurePrimary { burst: true });
     let drain = Instant::now();
     if let Err(e) = msp.msp_request_timeout(MSP_API_VERSION, &[], DRAIN_MAX_MS) {
         if msp.is_connection_lost() {
@@ -1097,6 +1097,18 @@ fn store_recorder(state: &State<'_, AppState>, key: &str, rec: &Option<crate::fl
     if let Some(r) = rec {
         state.groups.register(r);
     }
+}
+
+/// The user's MAVLink telemetry level, applied live on every MAVLink link (connects read it from their arguments).
+#[tauri::command]
+pub fn mavlink_set_telemetry_level(level: mavlink_proto::streamrates::TelemetryLevel, state: State<'_, AppState>) -> Result<(), String> {
+    let reg = state.links.lock().map_err(|e| e.to_string())?;
+    for entry in reg.iter() {
+        if let ActiveProtocol::Mavlink(h) = &entry.protocol {
+            h.set_telemetry_level(level);
+        }
+    }
+    Ok(())
 }
 
 /// Override the connected vehicle's platform type for this session (RAM only): the stored FC info and

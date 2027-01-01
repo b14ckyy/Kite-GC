@@ -1119,8 +1119,6 @@
     "windHint": "Interroger l'estimation du vent en direct (message supplémentaire). En direct sur ArduPilot et PX4 ; INAV à partir de 10.0. Le replay/blackbox affiche toujours le vent.",
     "directionLines": "Indicateurs de direction",
     "directionLinesHint": "Lignes de cap, de route sur le sol et de virage prévu au niveau de l'appareil sur la carte",
-    "mavlinkFullTelemetry": "Télémétrie MAVLink complète",
-    "mavlinkFullTelemetryHint": "MAVLink uniquement : diffuse tout ce que le FC envoie à ses propres fréquences configurées (ignore les réglages de fréquence Attitude/GPS). Pour les liaisons à haut débit et pour capturer toutes les données dans le .tlog. Désactivé par défaut — Kite demande un ensemble de fréquences réduit adapté aux liaisons RC lentes.",
     "telemetryApi": "API de télémétrie",
     "telemetryApiHint": "Fournit la télémétrie en direct de Kite à d'autres programmes au format JSON — en lecture seule. Flux TCP sur le port 27300, instantané HTTP sur le port 27301, abonnés UDP sur le port 27300. Fonctionne en arrière-plan, y compris sur le téléphone. Voir la référence de l'API de télémétrie dans la documentation.",
     "telemetryApiTcp": "Flux TCP (port 27300)",

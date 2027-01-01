@@ -145,7 +145,7 @@
         positionRateHz: s.positionRateHz,
         airspeedEnabled: s.airspeedEnabled,
         windEnabled: s.windEnabled,
-        mavlinkFullTelemetry: s.mavlinkFullTelemetry,
+        mavlinkTelemetryLevel: s.mavlinkTelemetryLevel,
         flightLogEnabled: s.flightRecordingEnabled,
         flightLogDbEnabled: s.flightLoggingEnabled && s.flightRecordingEnabled,
         flightLogPath: s.flightLogDbPath,

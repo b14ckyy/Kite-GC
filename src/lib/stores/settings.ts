@@ -389,6 +389,15 @@ export const DEFAULT_UPDATE_CHECK: UpdateCheckSettings = {
 /** FC system-message (STATUSTEXT) toast verbosity: off, errors only, warnings+errors, or everything. */
 export type SystemMessagesLevel = 'off' | 'error' | 'warning' | 'all' | 'debug';
 
+/** MAVLink stream plan (backend `streamrates::TelemetryLevel`): the FC's own rates, Kite's set, or Kite's slow set. */
+export type MavlinkTelemetryLevel = 'full' | 'standard' | 'low';
+
+/** The stored level; profiles of earlier versions carry the switch `mavlinkFullTelemetry` (on = full). */
+export function normalizeTelemetryLevel(raw: unknown, legacyFull: unknown): MavlinkTelemetryLevel {
+  if (raw === 'full' || raw === 'standard' || raw === 'low') return raw;
+  return legacyFull === true ? 'full' : 'standard';
+}
+
 /** Backend diagnostic file-log verbosity. "debug" also captures info-level connection milestones.
  *  Written to `<AppData>/kite-gc/kite-gc.log` (portable: `data/`). See src-tauri/src/logging. */
 export type LogLevel = 'off' | 'error' | 'warning' | 'debug';
@@ -442,9 +451,8 @@ export interface AppSettings {
   terrainRadarScaleM: number;
   /** Terrain Radar widget — colour reference: predictive (sink-angle) vs flat current altitude. */
   terrainRadarPredictive: boolean;
-  // MAVLink only: stream everything the FC sends (per its SRn_* params) instead of requesting our
-  // reduced rate set — ignores the two rate knobs. For high-bandwidth links + full .tlog capture.
-  mavlinkFullTelemetry: boolean;
+  /** MAVLink only; Full ignores the two rate selectors and the wind switch. */
+  mavlinkTelemetryLevel: MavlinkTelemetryLevel;
   // Flight logging
   flightLoggingEnabled: boolean;
   flightRecordingEnabled: boolean;
@@ -569,7 +577,7 @@ const defaults: AppSettings = {
   showSafehomes: true,
   terrainRadarScaleM: 120,
   terrainRadarPredictive: false,
-  mavlinkFullTelemetry: false,
+  mavlinkTelemetryLevel: 'standard',
   flightLoggingEnabled: true,
   flightRecordingEnabled: true,
   flightLogDbPath: '',
@@ -634,10 +642,11 @@ function load(): AppSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AppSettings>;
+      const { mavlinkFullTelemetry: legacyFull, ...parsed } = JSON.parse(raw) as Partial<AppSettings> & { mavlinkFullTelemetry?: unknown };
       return {
         ...defaults,
         ...parsed,
+        mavlinkTelemetryLevel: normalizeTelemetryLevel(parsed.mavlinkTelemetryLevel, legacyFull),
         // A map provider that no longer exists is replaced by its successor.
         mapProvider: currentProviderId(parsed.mapProvider ?? defaults.mapProvider),
         // Every map view resolves these on mount — drop anything a hand-edited profile broke: a wrong

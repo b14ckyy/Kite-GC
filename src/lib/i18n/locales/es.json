@@ -1119,8 +1119,6 @@
     "windHint": "Consulta la estimación del viento en vivo (un mensaje adicional). En vivo en ArduPilot y PX4; INAV necesita 10.0+. Blackbox/reproducción siempre muestra el viento.",
     "directionLines": "Indicadores de dirección",
     "directionLinesHint": "Líneas de rumbo, curso sobre el suelo y giro previsto en la aeronave sobre el mapa",
-    "mavlinkFullTelemetry": "Telemetría MAVLink completa",
-    "mavlinkFullTelemetryHint": "Solo MAVLink: transmite todo lo que envía la FC con sus propias tasas configuradas (ignora los ajustes de tasa de Actitud/GPS). Para enlaces de gran ancho de banda y para capturar todos los datos en el .tlog. Desactivado por defecto — Kite solicita un conjunto de tasas reducido adecuado para enlaces RC lentos.",
     "telemetryApi": "API de telemetría",
     "telemetryApiHint": "Ofrece la telemetría en vivo de Kite a otros programas como JSON — solo lectura. Stream TCP en el puerto 27300, instantánea HTTP en el puerto 27301, suscriptores UDP en el puerto 27300. Funciona en segundo plano, también en el teléfono. Consulta la referencia de la API de telemetría en la documentación.",
     "telemetryApiTcp": "Stream TCP (puerto 27300)",

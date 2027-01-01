@@ -216,16 +216,26 @@ Position** rate (map, speed, altitude) in
 **[Settings → Data → Telemetry](../reference/settings.md#telemetry)**. Higher rates look smoother but
 use more link bandwidth; the defaults are safe on a slow radio link.
 
-On **MAVLink**, Kite requests only the messages it needs at those rates and switches off the other
-streams the flight controller sends, so a narrow telemetry radio is not flooded. **Full MAVLink
-Telemetry** hands rate control back to the **flight controller**, which then streams what it is
-configured for. Use it on a fast link (USB, Wi-Fi, a high-bandwidth radio) or for a complete `.tlog`
-recording.
+On **MAVLink**, the **MAVLink Telemetry** level in the same group decides how much the flight
+controller sends:
 
-- The rate requests stay on the flight controller until it reboots. If it reboots while Kite is
-  connected, reconnect so Kite sets the rates again.
+| Level | What you get | Use it for |
+|---|---|---|
+| **Standard** | Attitude and position at the two rates, the status messages about once a second. Kite switches off the streams it does not use. | RC telemetry links (the default) |
+| **Low Bandwidth** | Attitude and position at the two rates, everything else slower: battery, GPS status, system status and mission every 2 to 4 seconds, home and wind every 30 seconds. A second GPS receiver is not shown. | Very slow links, such as MAVLink over a low-rate ELRS link |
+| **Full** | The flight controller streams what it is configured for; the two rates and the wind switch have no effect. | Fast links (USB, Wi-Fi, a high-bandwidth radio) and a complete `.tlog` recording |
+
+A change of the level reaches a connected vehicle at once. The two rates apply at the next connect.
+
+At **Standard**, Kite watches the attitude rate. When the link delivers less than half of the selected
+rate for 30 seconds, Kite switches to Low Bandwidth by itself and shows a message; the setting then
+reads **Low Bandwidth (automatic)**. When the link recovers, Kite tries Standard again every five
+minutes and stays there if the rate holds. Your stored setting is not changed.
+
+- The rate requests stay on the flight controller until it reboots. After a reboot during a
+  connection, Kite sends them again.
 - Kite is built to be the primary ground station. A second ground station on the **same** telemetry
-  port gets the reduced streams too; turn **Full MAVLink Telemetry** on if it needs the full set.
+  port gets the reduced streams too; select **Full** if it needs the full set.
 
 ## UAV Info panel
 

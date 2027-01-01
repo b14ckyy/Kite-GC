@@ -19,6 +19,7 @@
   import { aeroCacheStats, refreshAeroCacheStats, clearAeroCache } from '$lib/stores/airspace';
   import { formatBackupSize, type DbBackupInfo } from '$lib/controllers/dbBackupPrompt';
   import { connection } from '$lib/stores/connection';
+  import { autoLowBandwidthLinks } from '$lib/controllers/telemetryLevelNotice';
   import UserMapsDialog from '$lib/components/UserMapsDialog.svelte';
   import {
     customMaps, ensureCustomMapsLoaded, chooseCustomMapsFolder, resetCustomMapsFolder, rescanCustomMaps,
@@ -28,7 +29,7 @@
   import { DEFAULT_RADAR, DEFAULT_AIRSPACE, DEFAULT_RC_CONTROL, DEFAULT_UPDATE_CHECK, DEFAULT_TELEMETRY_API, DEFAULT_DETAIL_3D } from '$lib/stores/settings';
   import { panelState, type SettingsTab } from '$lib/stores/panelState';
   import { resetGcsManual, gcsManuallySet } from '$lib/stores/gcsLocation';
-  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, Detail3D, AirspaceSettings, AirspaceProvider, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol } from '$lib/stores/settings';
+  import type { AppSettings, InterfaceSettings, RadarSettings, GcsMode, Detail3D, AirspaceSettings, AirspaceProvider, SystemMessagesLevel, LogLevel, RcControlSettings, TelemetryApiSettings, UpdateCheckSettings, UpdateCheckMode, DefaultProtocol, MavlinkTelemetryLevel } from '$lib/stores/settings';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { isAndroid, isMobile, hasDbCompact, hasCustomMaps, hasRcControl } from '$lib/platform';
   import { updatesSupported, updateKind } from '$lib/controllers/updateCheck';
@@ -69,7 +70,8 @@
     windEnabled = false,
     directionLines = true,
     turnPreview = true,
-    mavlinkFullTelemetry = false,
+    mavlinkTelemetryLevel = 'standard',
+    mavlinkContext = false,
     flightLoggingEnabled = false,
     flightRecordingEnabled = false,
     flightLogRawEnabled = false,
@@ -131,7 +133,9 @@
     windEnabled?: boolean;
     directionLines?: boolean;
     turnPreview?: boolean;
-    mavlinkFullTelemetry?: boolean;
+    mavlinkTelemetryLevel?: MavlinkTelemetryLevel;
+    /** The connected link, or the protocol picked for the next connect, is MAVLink. */
+    mavlinkContext?: boolean;
     flightLoggingEnabled?: boolean;
     flightRecordingEnabled?: boolean;
     flightLogRawEnabled?: boolean;
@@ -437,6 +441,12 @@
     const value = Number((event.target as HTMLSelectElement).value);
     onPatch({ mapCacheMaxMB: value });
     onSetCacheMaxMB(value);
+  }
+  // Full leaves the MAVLink rates to the FC; the airspeed switch still decides the speed widget's readout.
+  const fullRates = $derived(mavlinkContext && mavlinkTelemetryLevel === 'full');
+  const autoLowBandwidth = $derived($autoLowBandwidthLinks.size > 0);
+  function handleTelemetryLevelChange(event: Event) {
+    onPatch({ mavlinkTelemetryLevel: (event.target as HTMLSelectElement).value as MavlinkTelemetryLevel });
   }
   function handleAttitudeRateChange(event: Event) {
     onPatch({ attitudeRateHz: Number((event.target as HTMLSelectElement).value) });
@@ -891,18 +901,32 @@
     <!-- ── Telemetry ─────────────────────────────────── -->
     <div class="s-group">
       <h4 class="s-head">{$t('settings.telemetry')}</h4>
-      <div class="s-row">
+      <div class="s-row" title={$t('settings.mavlinkTelemetryLevelHint')}>
+        <label class="s-label" for="mav-telem-level">{$t('settings.mavlinkTelemetryLevel')}</label>
+        <div class="s-level">
+          {#if autoLowBandwidth && mavlinkTelemetryLevel === 'standard'}
+            <span class="s-level-auto">{$t('settings.telemetryLevelAuto')}</span>
+          {/if}
+          <select id="mav-telem-level" class="s-select" value={mavlinkTelemetryLevel} onchange={handleTelemetryLevelChange}>
+            <option value="full">{$t('settings.telemetryLevelFull')}</option>
+            <option value="standard">{$t('settings.telemetryLevelStandard')}</option>
+            <option value="low">{$t('settings.telemetryLevelLow')}</option>
+          </select>
+        </div>
+      </div>
+      <!-- Shared with MSP: greyed out only where Full leaves the rates to the FC. -->
+      <div class="s-row" class:s-inactive={fullRates} title={fullRates ? $t('settings.telemetryLevelNoEffect') : undefined}>
         <label class="s-label" for="attitude-rate">{$t('settings.attitude')}</label>
-        <select id="attitude-rate" class="s-select" value={attitudeRateHz} onchange={handleAttitudeRateChange}>
+        <select id="attitude-rate" class="s-select" value={attitudeRateHz} disabled={fullRates} onchange={handleAttitudeRateChange}>
           <option value={1}>1 Hz</option>
           <option value={2}>2 Hz</option>
           <option value={3}>3 Hz</option>
           <option value={5}>5 Hz</option>
         </select>
       </div>
-      <div class="s-row">
+      <div class="s-row" class:s-inactive={fullRates} title={fullRates ? $t('settings.telemetryLevelNoEffect') : undefined}>
         <label class="s-label" for="position-rate">{$t('settings.gpsPosition')}</label>
-        <select id="position-rate" class="s-select" value={positionRateHz} onchange={handlePositionRateChange}>
+        <select id="position-rate" class="s-select" value={positionRateHz} disabled={fullRates} onchange={handlePositionRateChange}>
           <option value={1}>1 Hz</option>
           <option value={2}>2 Hz</option>
           <option value={3}>3 Hz</option>
@@ -913,18 +937,14 @@
         <label class="s-label" for="airspeed-toggle">{$t('settings.airspeed')}</label>
         <Toggle checked={airspeedEnabled} id="airspeed-toggle" onchange={(c) => onPatch({ airspeedEnabled: c })} />
       </div>
-      <div class="s-row" title={$t('settings.windHint')}>
-        <label class="s-label" for="wind-toggle">{$t('settings.wind')}</label>
-        <Toggle checked={windEnabled} id="wind-toggle" onchange={(c) => onPatch({ windEnabled: c })} />
+      <div class="s-row" title={fullRates ? $t('settings.telemetryLevelNoEffect') : $t('settings.windHint')}>
+        <!-- The Toggle dims itself when disabled: only the label here. -->
+        <label class="s-label" class:s-inactive={fullRates} for="wind-toggle">{$t('settings.wind')}</label>
+        <Toggle checked={windEnabled} id="wind-toggle" disabled={fullRates} onchange={(c) => onPatch({ windEnabled: c })} />
       </div>
       <div class="s-row" title={$t('settings.directionLinesHint')}>
         <label class="s-label" for="direction-lines-toggle">{$t('settings.directionLines')}</label>
         <Toggle checked={directionLines} id="direction-lines-toggle" onchange={(c) => onPatch({ directionLines: c })} />
-      </div>
-      <!-- MAVLink-only: stream everything the FC sends (ignores the two rate knobs above). -->
-      <div class="s-row" title={$t('settings.mavlinkFullTelemetryHint')}>
-        <label class="s-label" for="mav-full-telem">{$t('settings.mavlinkFullTelemetry')}</label>
-        <Toggle checked={mavlinkFullTelemetry} id="mav-full-telem" onchange={(c) => onPatch({ mavlinkFullTelemetry: c })} />
       </div>
 
       <!-- Telemetry API: read-only live telemetry for external programs (Dev-Docs active/TELEMETRY_API.md).
@@ -1200,6 +1220,10 @@
   }
   .s-row-stack { flex-direction: column; align-items: stretch; gap: 6px; }
   .s-disabled { opacity: 0.4; pointer-events: none; }
+  /* Disabled controls whose row keeps its tooltip. */
+  .s-inactive { opacity: 0.4; }
+  .s-level { display: flex; align-items: center; gap: 8px; }
+  .s-level-auto { color: #f5a623; font-size: 11px; white-space: nowrap; }
   .s-indent { padding-left: 16px; }
 
   .s-label { font-size: 12px; color: #e0e0e0; }

@@ -78,8 +78,8 @@ function activeSystem(): AutopilotSystem | null {
 function setLandedStream(on: boolean): void {
   const id = get(activeVehicleId);
   if (!id || activeSystem() == null || landedStreamOff.has(id) === !on) return;
-  // "Full MAVLink Telemetry" leaves the stream rates to the FC.
-  if (!on && get(settings).mavlinkFullTelemetry) return;
+  // Full leaves the stream rates to the FC.
+  if (!on && get(settings).mavlinkTelemetryLevel === 'full') return;
   if (on) landedStreamOff.delete(id);
   else landedStreamOff.add(id);
   invoke('mav_landed_state_stream', targeted({ on })).catch(() => {

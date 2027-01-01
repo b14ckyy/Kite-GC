@@ -1119,8 +1119,6 @@
     "windHint": "Dopytovať živý odhad vetra (správa navyše). Naživo v ArduPilot a PX4, INAV potrebuje 10.0+. Blackbox/prehrávanie zobrazuje vietor vždy.",
     "directionLines": "Ukazovatele smeru",
     "directionLinesHint": "Čiary kurzu, smeru voči zemi a predpokladanej zákruty pri lietadle na mape",
-    "mavlinkFullTelemetry": "Úplná telemetria MAVLink",
-    "mavlinkFullTelemetryHint": "Iba MAVLink: streamuje všetko, čo FC posiela, vo frekvenciách nastavených v FC (ignoruje nastavenia frekvencie letovej polohy/GPS). Pre spojenia s veľkou šírkou pásma a zachytenie všetkých dát do .tlog. Predvolene vypnuté: Kite si vyžiada zníženú sadu frekvencií vhodnú pre pomalé RC spojenia.",
     "telemetryApi": "Telemetry API",
     "telemetryApiHint": "Poskytuje živú telemetriu Kite iným programom ako JSON, iba na čítanie. TCP stream na porte 27300, HTTP snímka na porte 27301, UDP odberatelia na porte 27300. Beží na pozadí, aj na telefóne. Pozrite si referenciu Telemetry API v dokumentácii.",
     "telemetryApiTcp": "TCP stream (port 27300)",
