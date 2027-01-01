@@ -443,7 +443,7 @@ vehicle type.
 **Open** and **Save** in the mission panel read and write files; you can also drag a file onto the map.
 
 Before a file, a library entry, a download from the flight controller or the linked mission of a logbook
-flight replaces a mission that is saved nowhere (it has no **FILE**, **DB** or **FC** badge), Kite asks
+flight replaces a mission that is saved nowhere (it has no filled **FILE**, **DB** or **FC** badge), Kite asks
 first: **Discard**, **Save to library** or **Cancel**.
 
 | Format | For | |
@@ -469,11 +469,20 @@ in with these limits:
   controller from QGroundControl, then use **FC Download** in Kite.
 - Embedded geofence and rally sections are ignored.
 
-**Provenance badges** show where the loaded plan came from: **FC** (downloaded), **FILE** (opened from
-disk) or **DB** (from the library), plus **Modified** once you've edited it. The **FC** badge is also
-the confirmation of a transfer: it appears after a download or an upload that went through, goes out
-when an upload fails or the connection ends, and stays lit only while the plan is unchanged since then. It
-compares with the last transfer, not live with the flight controller. A download from a flight
+**Provenance badges** show where the plan on screen is held: **FC** (downloaded or uploaded), **FILE**
+(opened from or saved to disk) and **DB** (the library). Each badge has two looks:
+
+- **Filled**: the plan is identical to that source.
+- **Dashed outline**: the plan came from there and was edited since. A dashed **FC** badge means an upload
+  is due; saving with a dashed **DB** badge asks whether to overwrite the entry or create a new one.
+
+Undoing back to the synced plan fills the badge again. Loading another plan or downloading from the flight
+controller replaces the plan, so the badges of the old one go instead of turning dashed. **Modified** marks
+a plan that has no source at all: drawn fresh and not yet saved or uploaded.
+
+The **FC** badge is also the confirmation of a transfer: it appears after a download or an upload that went
+through and goes out when an upload fails or the connection ends. It compares with the last transfer, not
+live with the flight controller. A download from a flight
 controller without a mission leaves the planner empty and says so in a line below the buttons.
 
 ### The mission library (Mission Manager)
