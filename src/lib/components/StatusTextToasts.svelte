@@ -7,21 +7,31 @@
      history when opened (expiry, filter and sound live in the store). Pinned GCS notices sit below the frame. -->
 <script lang="ts">
   import { slide } from 'svelte/transition';
+  import { flip } from 'svelte/animate';
   import { t } from 'svelte-i18n';
   import { statusTexts, statusHistory, type StatusTextLevel } from '$lib/stores/statusText';
 
   const ICON: Record<StatusTextLevel, string> = { error: '⚠', warning: '▲', info: 'ⓘ', debug: '⋯' };
+
+  /** A replay player hangs where the idle strip would: only live lines show the frame then. */
+  let { replay = false }: { replay?: boolean } = $props();
 
   let pinned = $derived($statusTexts.filter((m) => m.pinned));
   let live = $derived($statusTexts.filter((m) => !m.pinned));
 
   let open = $state(false);
   let dock = $state<HTMLDivElement | undefined>(undefined);
+  let scroller = $state<HTMLDivElement | undefined>(undefined);
   let lines = $derived(open ? $statusHistory : live);
-  let hasFrame = $derived($statusHistory.length > 0);
+  let hasFrame = $derived($statusHistory.length > 0 && (!replay || live.length > 0));
 
   $effect(() => {
     if (!hasFrame) open = false;
+  });
+
+  // A closed box cannot scroll but keeps its offset: back to the newest line.
+  $effect(() => {
+    if (!open && scroller) scroller.scrollTop = 0;
   });
 
   // Capture phase: the maps stop pointer events before they bubble.
@@ -51,10 +61,10 @@
     {#if hasFrame}
       <div class="msg-frame" class:open class:live={!open && live.length > 0} role="log">
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="msg-scroll" onclick={() => (open = !open)}>
+        <div class="msg-scroll" bind:this={scroller} onclick={() => (open = true)}>
           <div class="msg-lines">
             {#each lines as msg (msg.id)}
-              <div class="msg-line {msg.level}" title={msg.text} transition:slide|global={{ duration: 160 }}>
+              <div class="msg-line {msg.level}" title={msg.text} animate:flip={{ duration: 160 }} transition:slide|global={{ duration: 160 }}>
                 {#if open}<span class="m-time">{clock(msg.at)}</span>{/if}
                 <span class="m-icon">{ICON[msg.level]}</span>
                 {#if msg.vehicle}
@@ -89,7 +99,7 @@
 <style>
   .msg-dock {
     position: absolute;
-    top: 53px;
+    top: calc(53px * var(--ui-scale, 1));
     /* --toast-dock-inset = viewport right edge of an open left-docked panel (0 when none). With 600px free
        beside it the dock centres in that band; with less --dock-shift is 0 and it stays frame-centred, under
        the panel. */
@@ -111,7 +121,7 @@
   /* Mobile: the wrapping toolbar's height varies, so track --toolbar-h; .app-toasts is already offset by
      --safe-top, which --toolbar-h includes too — subtract it to not count the status-bar strip twice. */
   :global(html.is-mobile) .msg-dock {
-    top: calc(var(--toolbar-h, 53px) - var(--safe-top, 0px));
+    top: calc(var(--toolbar-h, 53px) * var(--ui-scale, 1) - var(--safe-top, 0px));
   }
   /* Phone: the parent .app-toasts IS the band between the corner buttons (at --safe-top), so the band caps the
      width and --dock-shift, a viewport x, loses the band's left edge (--toast-band-left). */
@@ -136,12 +146,13 @@
   .msg-scroll {
     display: flex;
     flex-direction: column-reverse;
-    max-height: 69px; /* 3 lines */
+    max-height: 65px; /* 3 lines, the cut in the gap above them */
     overflow: hidden;
     cursor: pointer;
     transition: max-height 160ms ease;
   }
-  .msg-frame.open .msg-scroll { max-height: 222px; /* ~10 lines */ overflow-y: auto; }
+  .msg-frame.open .msg-scroll { max-height: 218px; /* 10 lines */ overflow-y: auto; }
+  .msg-frame.live, .msg-frame.open { padding-top: 4px; }
   .msg-frame.live { padding-bottom: 4px; }
   .msg-lines {
     display: flex;
@@ -149,7 +160,6 @@
     gap: 1px;
     padding: 0 6px;
   }
-  .msg-line:first-child { margin-top: 4px; }
 
   .msg-lip {
     display: flex;

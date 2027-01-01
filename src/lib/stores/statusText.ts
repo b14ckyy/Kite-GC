@@ -29,7 +29,7 @@ export interface StatusTextMsg {
   text: string;
   at: number;            // epoch ms of the last arrival
   expiresAt: number;     // epoch ms when this line fades out (per-message lifetime)
-  repeats: number;       // arrivals of this identical text since the history was cleared (1 = once)
+  repeats: number;       // arrivals of this text while it is in the history (1 = once)
   vehicle?: StatusTextVehicle;
   /** A GCS notice that stays until its owner clears it (`setPinnedStatus`); `pinned` is the owner's key. */
   pinned?: string;
@@ -63,8 +63,8 @@ function levelAllowed(level: StatusTextLevel): boolean {
 
 export const statusTexts = writable<StatusTextMsg[]>([]);
 
-/** Every line shown since the last `clearStatusHistory`, oldest first. A live line and its history entry share
- *  the id; pinned notices never enter. */
+/** The last MAX_HISTORY distinct lines shown since `clearStatusHistory`, oldest first. A live line and its entry
+ *  share the id; pinned notices never enter. */
 export const statusHistory = writable<StatusTextMsg[]>([]);
 
 /** Recent ArduPilot/PX4 "PreArm: …" reasons (newline-joined) for the arming tooltip, independent of the toast
@@ -127,18 +127,16 @@ function push(severity: number, text: string, vehicle?: StatusTextVehicle): bool
   let entry: StatusTextMsg = { id: nextId++, severity, level, text: clean, at, expiresAt, repeats: 1, vehicle };
   statusHistory.update((list) => {
     const prev = list.find((m) => m.text === clean && (m.vehicle?.vehicleId ?? null) === (vehicle?.vehicleId ?? null));
-    if (prev) entry = { ...entry, id: prev.id, repeats: prev.repeats + 1, vehicle: vehicle ?? prev.vehicle };
+    if (prev) entry = { ...entry, id: prev.id, repeats: prev.repeats + 1 };
     return [...list.filter((m) => m !== prev), entry].slice(-MAX_HISTORY);
   });
   let repeated = false;
   statusTexts.update((list) => {
-    // A line still on screen is refreshed in place (no reshuffle).
+    // A repeat moves to the end as in the history: only the newest lines are in view.
     const idx = list.findIndex((m) => m.id === entry.id);
     if (idx !== -1) {
       repeated = true;
-      const refreshed = [...list];
-      refreshed[idx] = entry;
-      return refreshed;
+      return [...list.slice(0, idx), ...list.slice(idx + 1), entry];
     }
     const pinned = list.filter((m) => m.pinned);
     const rest = [...list.filter((m) => !m.pinned), entry];
@@ -222,11 +220,19 @@ export function clearPinnedStatus(key: string): void {
   statusTexts.update((list) => (list.some((m) => m.pinned === key) ? list.filter((m) => m.pinned !== key) : list));
 }
 
-/** Empty the history and the live lines for a new session; pinned notices stay with their owners. */
-export function clearStatusHistory(): void {
+/** Empty the history and the live lines for a new session; pinned notices stay with their owners. Returns the
+ *  dropped history for `restoreStatusHistory`. */
+export function clearStatusHistory(): StatusTextMsg[] {
+  const dropped = get(statusHistory);
   statusHistory.set([]);
   statusTexts.update((list) => list.filter((m) => m.pinned));
   scheduleSweep();
+  return dropped;
+}
+
+/** Put a dropped history back when the session it was cleared for never started. */
+export function restoreStatusHistory(dropped: StatusTextMsg[]): void {
+  statusHistory.update((list) => (list.length ? list : dropped));
 }
 
 /** The loudest cue: three falling notes, for a pinned notice. */
