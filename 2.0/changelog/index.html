@@ -2571,6 +2571,8 @@ stays <em>Stable releases</em>. <a href="https://github.com/b14ckyy/Kite-GC/pull
 <li><strong>Replay of imported ArduPilot logs showed the wrong GPS fix type</strong> — a plain 3D fix
   read as "3D DGPS". Logs imported from now on are right; re-import an older one to correct
   it. <a href="https://github.com/b14ckyy/Kite-GC/pull/322">#322</a></li>
+<li><strong>Logbook: a flight imported from a <code>.tlog</code> had no battery percentage</strong>, and with a second battery
+  monitor its used capacity was wrong or missing. Logs imported from now on are right. <a href="https://github.com/b14ckyy/Kite-GC/pull/542">#542</a></li>
 <li><strong>Full-width buttons were too flat</strong> where they stood alone in a column (Set Home Here and
   Download Mission in Vehicle Control, Add Source and Add Local Source in the radar settings). <a href="https://github.com/b14ckyy/Kite-GC/pull/301">#301</a></li>
 <li><strong>Dialogs taller than the window were cut off</strong> at the top and the bottom, with their buttons
