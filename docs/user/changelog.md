@@ -52,6 +52,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 
     **Improved**
 
+    - **Flight track with a dark outline on the 2D map** — the live trail and the replay track stand out on any map, and
+      where the track crosses itself the later pass lies on top. The live trail in 3D has the outline too. [#PRNUM]
     - **System messages keep a history** — the messages hang in a frame below the top bar; a click opens the last 50
       of the session with their times. See [System messages](guides/telemetry-and-display.md#system-messages). [#547]
     - **Mission badges show an edited plan** — FC, FILE and DB stay as a dashed outline when the plan came from there and
