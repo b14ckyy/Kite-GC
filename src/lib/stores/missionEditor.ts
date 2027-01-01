@@ -4,11 +4,11 @@
 // One face for the INAV and the ArduPilot / PX4 mission editor (Dev-Docs active/MISSION_EDITOR_UNIFICATION.md).
 // Neither mission store may import it, and it never imports autopilotContext: both close a cycle.
 
-import { derived, get, type Readable, type Writable } from 'svelte/store';
+import { derived, get, type Readable } from 'svelte/store';
 import {
   mission, missionFlags, loadedMissionId, editMode, tempEditWp, launchPoint, missionWipe, missionLoadLibrary,
   loadWithLaunch, getTotalWpCount, activeMissionIndex, combinedMissionWaypoints,
-  missionSetSize, markMissionSynced, markAllMissionsSynced, hashWaypoints, missionModified, anyMissionModified,
+  missionSetSize, hashWaypoints, missionModified, anyMissionModified, linkMissionToLibrary, commonLibraryId,
   missionDownload, missionLoadFile, forgetMissionLibraryLinks, type Waypoint,
 } from './mission';
 import {
@@ -63,7 +63,8 @@ export interface MissionEditor {
   readonly flags: Readable<SyncFlags>;
   /** Items on screen (INAV: the open tab), modifiers included. */
   readonly count: Readable<number>;
-  readonly loadedId: Writable<number | null>;
+  /** INAV: the open tab's. */
+  readonly loadedId: Readable<number | null>;
   /** 'screen': the mission on screen; 'all': every INAV tab (the same thing on ArduPilot / PX4). */
   isEmpty(scope: 'screen' | 'all'): boolean;
   /** Filled and without an FC, file or library mark; on INAV the marks are per tab. */
@@ -144,7 +145,7 @@ function inavTabTarget(wps: Waypoint[]): LibraryTarget {
     async overwriteId(dbPath) {
       if (loadedId == null) return null;
       const row = await missionDbGet(loadedId, dbPath);
-      // A single tab never overwrites a set; its DB badge can stem from another entry than the loaded one.
+      // A single tab never overwrites a set. A DB-marked tab whose entry was saved over since (another tab) gets New.
       if (isSetRow(row)) return null;
       if (dbMarked && row?.content_hash !== (await missionContentHash(wps))) return null;
       return loadedId;
@@ -152,17 +153,17 @@ function inavTabTarget(wps: Waypoint[]): LibraryTarget {
     loadedEntry: (dbPath) => rowIfSame(loadedId, dbPath, (row) => rowHash(row) === key),
     link(id) {
       if (get(activeMissionIndex) !== tab || hashWaypoints(get(mission).waypoints) !== key) return;
-      loadedMissionId.set(id);
-      markMissionSynced('db');
+      linkMissionToLibrary(id);
     },
   };
 }
 
+/** Overwrites only the set entry every filled tab carries. */
 function inavSetTarget(): LibraryTarget {
   const wps = combinedMissionWaypoints();
   const key = hashWaypoints(wps);
   const home = get(launchPoint);
-  const loadedId = get(loadedMissionId);
+  const loadedId = commonLibraryId();
   return {
     empty: wps.length === 0,
     buildInput: (name, notes) => buildMissionInput(wps, { name, notes, home }),
@@ -173,8 +174,7 @@ function inavSetTarget(): LibraryTarget {
     loadedEntry: (dbPath) => rowIfSame(loadedId, dbPath, (row) => rowHash(row) === key),
     link(id) {
       if (hashWaypoints(combinedMissionWaypoints()) !== key) return;
-      loadedMissionId.set(id);
-      markAllMissionsSynced('db');
+      linkMissionToLibrary(id, true);
     },
   };
 }
@@ -224,10 +224,8 @@ function mavTarget(
 async function linkFileToLibrary(wps: Waypoint[], dbPath: string): Promise<void> {
   const entry = await findLibraryMission(wps, dbPath).catch(() => null);
   if (!entry) return;
-  if (!entry.sameForm) await missionLoadLibrary(entry.waypoints);
-  loadedMissionId.set(entry.id);
-  if (missionSetSize(wps) > 1) markAllMissionsSynced('db');
-  else markMissionSynced('db');
+  if (!entry.sameForm) await missionLoadLibrary(entry.waypoints, entry.id);
+  else linkMissionToLibrary(entry.id, missionSetSize(wps) > 1);
 }
 
 const inavEditor: InavMissionEditor = {
@@ -256,8 +254,7 @@ const inavEditor: InavMissionEditor = {
     const rowHome = row.home_lat != null && row.home_lon != null ? { lat: row.home_lat, lng: row.home_lon } : null;
     // In a replay the flight start stands in for a missing start point: no fresh seed.
     await loadWithLaunch(rowHome, !!opts?.replay, async () => {
-      await missionLoadLibrary(JSON.parse(row.waypoints_json));
-      loadedMissionId.set(row.id);
+      await missionLoadLibrary(JSON.parse(row.waypoints_json), row.id);
     });
     if (!opts?.replay) frameMissionOnMap();
   },

@@ -5,7 +5,7 @@
 // Frontend state for INAV waypoint missions.
 // Mirrors the Rust MissionStore, synced via Tauri invoke commands.
 
-import { writable, derived, get } from 'svelte/store';
+import { writable, derived, get, type Readable } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { connection } from './connection';
 import { homePosition } from './home';
@@ -39,12 +39,6 @@ function createEmptyMission(): Mission {
 }
 
 export const mission = writable<Mission>(createEmptyMission());
-
-/** DB id of the currently loaded/imported library mission (null = fresh / never saved).
- *  Set on DB-load, and on import when the content hash matches an existing row; drives the
- *  NEW vs OVERWRITE decision on save, and is the link target for arm-time recording saves.
- *  See docs/archive/MISSION_LIBRARY_AND_DB.md. */
-export const loadedMissionId = writable<number | null>(null);
 
 /** Geo-waypoints only (for map markers) */
 export const geoWaypoints = derived(mission, ($m) =>
@@ -122,6 +116,38 @@ export const activeMissionIndex = writable<number>(1);
 /** Number of mission slots currently in use (starts at 1) */
 export const missionCount = writable<number>(1);
 
+/** Library entry per slot, set and dropped with its DB ref; every slot of a loaded set carries the set's id. */
+const libraryIds = writable<ReadonlyMap<number, number>>(new Map());
+
+/** The open tab's library entry (null = fresh / never saved): the Overwrite target on save, the link of a
+ *  recording save. */
+export const loadedMissionId: Readable<number | null> = derived(
+  [libraryIds, activeMissionIndex],
+  ([$ids, $idx]) => $ids.get($idx) ?? null,
+);
+
+function putLibraryId(slot: number, id: number | null): void {
+  libraryIds.update((ids) => {
+    const next = new Map(ids);
+    if (id == null) next.delete(slot);
+    else next.set(slot, id);
+    return next;
+  });
+}
+
+/** The entry every filled tab carries, null when one has none or they differ. */
+export function commonLibraryId(): number | null {
+  const ids = get(libraryIds);
+  let common: number | null = null;
+  for (let i = 1; i <= get(missionCount); i++) {
+    if (slotWaypoints(i).length === 0) continue;
+    const id = ids.get(i);
+    if (id == null || (common != null && id !== common)) return null;
+    common = id;
+  }
+  return common;
+}
+
 /** View mode: the selected waypoint whose editor the panel's pencil opened, else null. */
 export const tempEditWp = writable<number | null>(null);
 selectedWpIndex.subscribe((i) => { if (get(tempEditWp) !== i) tempEditWp.set(null); });
@@ -151,6 +177,19 @@ export function markAllMissionsSynced(flag: MissionFlag): void {
     prov.mark(i, flag, i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []));
   }
   prov.bump();
+}
+
+/** Library entry `id` with its DB mark on the open tab; `all`: on every tab, a set. */
+export function linkMissionToLibrary(id: number, all = false): void {
+  if (all) {
+    const ids = new Map<number, number>();
+    for (let i = 1; i <= get(missionCount); i++) ids.set(i, id);
+    libraryIds.set(ids);
+    markAllMissionsSynced('db');
+  } else {
+    putLibraryId(get(activeMissionIndex), id);
+    markMissionSynced('db');
+  }
 }
 
 /** Drop the FC flag from all slots: the FC's mission is unknown (link gone, transfer broken off). */
@@ -282,10 +321,11 @@ export async function removeMission(idx: number): Promise<number> {
     }
   }
 
-  // The sync snapshots are per slot: they move with their mission, or its badges are lost.
+  // The sync snapshots and library ids are per slot: they move with their mission, or its badges are lost.
   for (let i = idx; i < count; i++) prov.move(i + 1, i);
   prov.delete(count);
   prov.bump();
+  libraryIds.update((ids) => new Map([...ids].filter(([i]) => i !== idx).map(([i, id]) => [i > idx ? i - 1 : i, id])));
 
   const newCount = count - 1;
   missionCount.set(newCount);
@@ -402,10 +442,16 @@ export function missionSetSize(wps: Waypoint[]): number {
   return splitMultiMission(wps).length;
 }
 
-/** The database was replaced, its row ids mean nothing now: no library id and no DB ref on any slot. */
+/** The database was replaced, its row ids mean nothing now: no library id and no DB ref on any slot, nor in the
+ *  undo steps (an undo across a clear would bring one back). */
 export function forgetMissionLibraryLinks(): void {
-  loadedMissionId.set(null);
+  libraryIds.set(new Map());
   for (let i = 1; i <= get(missionCount); i++) prov.assign(i, {}, ['db']);
+  const { undo, redo } = undoHistory.stacks();
+  for (const snap of [...undo, ...redo]) {
+    snap.ids.clear();
+    for (const r of snap.refs.values()) delete r.db;
+  }
   prov.bump();
 }
 
@@ -417,7 +463,7 @@ export async function missionWipe(): Promise<void> {
   activeMissionIndex.set(1);
   mission.set(createEmptyMission());
   clearWpSelection();
-  loadedMissionId.set(null);
+  libraryIds.set(new Map());
   prov.clear();
   prov.bump();
   clearUndoHistory();
@@ -434,8 +480,10 @@ interface MissionSnapshot {
   count: number;
   /** 1-based mission index → deep-copied waypoints, for every slot in use */
   missions: Map<number, Waypoint[]>;
-  /** The slots' sync snapshots — put back only when a restore changes the number of slots. */
+  /** The slots' sync snapshots and library ids — put back when a restore changes the number of slots or
+   *  crosses a clear. */
   refs: Map<number, SyncRefs>;
+  ids: Map<number, number>;
   launch: LaunchPoint | null;
 }
 
@@ -457,7 +505,7 @@ function captureState(): MissionSnapshot {
     const wps = i === activeIdx ? get(mission).waypoints : (missionSlots.get(i) ?? []);
     missions.set(i, cloneWps(wps));
   }
-  return { activeIdx, count, missions, refs: prov.snapshotAll(), launch: get(launchPoint) };
+  return { activeIdx, count, missions, refs: prov.snapshotAll(), ids: new Map(get(libraryIds)), launch: get(launchPoint) };
 }
 
 /** Recording stays suspended across the backend await; the start point is held there and set from the snapshot
@@ -473,11 +521,16 @@ async function restoreState(snap: MissionSnapshot): Promise<void> {
       // Not `fc`: what the FC holds may have changed since (upload, disconnect), and that flag is trusted.
       prov.restoreAll(snap.refs, 'fc');
       prov.bump();
+      libraryIds.set(new Map(snap.ids));
     } else {
-      // Empty on one side: a clear, which dropped the file and library refs (or undone, brings them back).
+      // Empty on one side is a clear or its redo: the file and library refs and the id it dropped follow the step.
       let changed = false;
+      const ids = new Map(get(libraryIds));
       for (const [i, wps] of snap.missions) {
         if (wps.length > 0 && slotWaypoints(i).length > 0) continue;
+        const id = snap.ids.get(i);
+        if (id == null) ids.delete(i);
+        else ids.set(i, id);
         const from = snap.refs.get(i) ?? {};
         const cur = prov.snapshot(i);
         if (ORIGIN_FLAGS.every((f) => cur[f] === from[f])) continue;
@@ -485,6 +538,7 @@ async function restoreState(snap: MissionSnapshot): Promise<void> {
         changed = true;
       }
       if (changed) prov.bump();
+      libraryIds.set(ids);
     }
     missionSlots.clear();
     for (const [i, wps] of snap.missions) missionSlots.set(i, cloneWps(wps));
@@ -550,7 +604,7 @@ export async function missionClear(): Promise<void> {
   await invoke<Mission>('mission_clear');
   mission.set(createEmptyMission());
   clearWpSelection();
-  loadedMissionId.set(null);
+  putLibraryId(get(activeMissionIndex), null);
   dropOrigin(get(activeMissionIndex));
   prov.bump();
 }
@@ -743,6 +797,7 @@ async function loadSegments(segments: Waypoint[][], active: number): Promise<Mis
   const count = Math.max(1, segments.length);
   prov.deleteWhere((slot) => slot > count);
   for (let i = 1; i <= count; i++) dropOrigin(i);
+  libraryIds.set(new Map());
   segments.forEach((seg, i) => missionSlots.set(i + 1, seg));
   missionCount.set(count);
   const idx = Math.min(Math.max(1, active), count);
@@ -753,20 +808,20 @@ async function loadSegments(segments: Waypoint[][], active: number): Promise<Mis
   return m;
 }
 
-/** A plain mission goes into the active slot, a set replaces ALL slots. */
-export async function missionLoadLibrary(wps: Waypoint[]): Promise<Mission> {
+/** Library entry `id`: a plain mission goes into the active slot, a set replaces ALL slots. */
+export async function missionLoadLibrary(wps: Waypoint[], id: number): Promise<Mission> {
   const segments = splitMultiMission(wps);
   if (segments.length <= 1) {
     const m = await missionSetWaypoints(wps);
     clearWpSelection();
     clearUndoHistory();
     dropOrigin(get(activeMissionIndex));
-    markMissionSynced('db');
+    linkMissionToLibrary(id);
     return m;
   }
   const m = await loadSegments(segments, 1);
   clearUndoHistory();
-  markAllMissionsSynced('db');
+  linkMissionToLibrary(id, true);
   return m;
 }
 
@@ -800,8 +855,7 @@ async function downloadFromFc(fromEeprom: boolean): Promise<Mission> {
   });
   clearUndoHistory();
   markAllMissionsSynced('fc');
-  loadedMissionId.set(entry?.id ?? null);
-  if (entry) markAllMissionsSynced('db');
+  if (entry) linkMissionToLibrary(entry.id, true);
   frameMissionOnMap(); // loaded from the FC → frame it (free pan only)
   return m;
 }
@@ -930,9 +984,9 @@ async function adoptMissionFile(m: Mission): Promise<Waypoint[]> {
   if (isSet) markAllMissionsSynced('file');
   else {
     dropOrigin(get(activeMissionIndex));
+    putLibraryId(get(activeMissionIndex), null);
     markMissionSynced('file');
   }
-  loadedMissionId.set(null);
   frameMissionOnMap();
   return isSet ? combinedMissionWaypoints() : m.waypoints;
 }

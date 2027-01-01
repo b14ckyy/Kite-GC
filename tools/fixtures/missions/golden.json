@@ -27775,16 +27775,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            21
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            21
           ],
           [
             "launchPoint",
@@ -27841,6 +27841,10 @@
       {
         "events": [
           [
+            "inavLoadedId",
+            null
+          ],
+          [
             "inavCount",
             2
           ],
@@ -27853,16 +27857,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            22
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            22
           ],
           [
             "launchPoint",
@@ -27934,16 +27938,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            21
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            21
           ],
           [
             "launchPoint",
@@ -28000,6 +28004,10 @@
       {
         "events": [
           [
+            "inavLoadedId",
+            null
+          ],
+          [
             "inavCount",
             2
           ],
@@ -28012,16 +28020,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            22
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            22
           ],
           [
             "launchPoint",
@@ -28452,6 +28460,10 @@
             }
           ],
           [
+            "inavLoadedId",
+            null
+          ],
+          [
             "inavCount",
             0
           ],
@@ -28498,7 +28510,7 @@
           "canUndo": true,
           "editMode": false,
           "launchPoint": null,
-          "loadedMissionId": 22,
+          "loadedMissionId": null,
           "missionCount": 3,
           "missionFlags": {
             "db": false,
@@ -28576,7 +28588,7 @@
           "canUndo": true,
           "editMode": false,
           "launchPoint": null,
-          "loadedMissionId": 22,
+          "loadedMissionId": null,
           "missionCount": 3,
           "missionFlags": {
             "db": false,
@@ -28655,7 +28667,7 @@
           "canUndo": true,
           "editMode": false,
           "launchPoint": null,
-          "loadedMissionId": 22,
+          "loadedMissionId": null,
           "missionCount": 3,
           "missionFlags": {
             "db": false,
@@ -28689,6 +28701,10 @@
               "fc": false,
               "file": false
             }
+          ],
+          [
+            "inavLoadedId",
+            22
           ],
           [
             "inavFlags",
@@ -28852,16 +28868,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            33
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            33
           ]
         ],
         "result": {
@@ -29246,16 +29262,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            31
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            31
           ]
         ],
         "result": {
@@ -29320,16 +29336,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            32
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            32
           ]
         ],
         "result": {
