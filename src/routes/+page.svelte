@@ -1910,15 +1910,17 @@
 
   /** Row ids restart in every database and the hi-res cache is named by them: nothing of a replaced
    *  database may stay selected, loaded or cached. */
-  function forgetDatabaseContent() {
+  function forgetDatabaseContent(libraryToo = true) {
     resetPlayback();
     clearReplayHome();
     selectedFlight = null;
     selectedFlightId = null;
     selectedFlightTrack = [];
     selectedFlightTrackCount = 0;
-    editorFor('inav').loadedId.set(null);
-    editorFor('ardupilot').loadedId.set(null);
+    if (libraryToo) {
+      editorFor('inav').forgetLibrary();
+      editorFor('ardupilot').forgetLibrary();
+    }
     void hiresCleanup(flightLogDbPath).catch(() => {});
   }
 
@@ -5120,7 +5122,7 @@
               if (refusedDuringLogImport()) return;
               await removeOriginalLogs(flightLogDbPath, count, sizeBytes, dbTransferUi);
               // An open flight may have lost its original log: HI-RES is decided when a flight opens.
-              forgetDatabaseContent();
+              forgetDatabaseContent(false);
             }}
             onExportAllFlights={() => void exportAllFlights(flightLogDbPath, dbTransferUi)}
             onChooseFlightLogPath={chooseFlightLogPath}

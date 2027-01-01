@@ -19205,6 +19205,14 @@
               "fc": false,
               "file": false
             }
+          ],
+          [
+            "arduMissionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
           ]
         ],
         "state": {
@@ -19222,6 +19230,14 @@
       },
       {
         "events": [
+          [
+            "arduMissionFlags",
+            {
+              "db": true,
+              "fc": false,
+              "file": true
+            }
+          ],
           [
             "arduMissionFlags",
             {
@@ -19299,10 +19315,14 @@
           [
             "arduMissionFlags",
             {
-              "db": true,
+              "db": false,
               "fc": false,
-              "file": true
+              "file": false
             }
+          ],
+          [
+            "arduMissionModified",
+            true
           ],
           [
             "arduMissionFcSynced",
@@ -19313,8 +19333,12 @@
             {
               "db": true,
               "fc": false,
-              "file": true
+              "file": false
             }
+          ],
+          [
+            "arduMissionModified",
+            false
           ],
           [
             "arduLoadedMissionId",
@@ -19327,7 +19351,7 @@
           "arduMissionFlags": {
             "db": true,
             "fc": false,
-            "file": true
+            "file": false
           },
           "arduMissionModified": false,
           "mission": [
@@ -19351,6 +19375,14 @@
           [
             "arduMissionModified",
             true
+          ],
+          [
+            "arduMissionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
           ],
           [
             "arduLoadedMissionId",
@@ -19377,25 +19409,29 @@
           [
             "arduMissionFlags",
             {
-              "db": true,
+              "db": false,
               "fc": false,
-              "file": true
+              "file": false
             }
           ],
           [
-            "arduMissionModified",
-            false
+            "arduMissionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
           ]
         ],
         "state": {
           "arduLoadedMissionId": null,
           "arduMissionFcSynced": false,
           "arduMissionFlags": {
-            "db": true,
+            "db": false,
             "fc": false,
-            "file": true
+            "file": false
           },
-          "arduMissionModified": false,
+          "arduMissionModified": true,
           "mission": [
             "22/3 0,0,0,0 -353620000,1491640000,50",
             "16/3 0,0,0,0 -353619000,1491641000,50",
@@ -19413,6 +19449,10 @@
               "fc": false,
               "file": false
             }
+          ],
+          [
+            "arduMissionModified",
+            false
           ],
           [
             "arduMissionFlags",
@@ -19449,6 +19489,14 @@
           [
             "arduMissionModified",
             true
+          ],
+          [
+            "arduMissionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
           ]
         ],
         "state": {
@@ -26880,6 +26928,10 @@
             ]
           ],
           [
+            "arduLoadedMissionId",
+            null
+          ],
+          [
             "arduCanUndo",
             false
           ],
@@ -27033,7 +27085,7 @@
             "lat": -35.31,
             "lon": 149.11
           },
-          "arduLoadedMissionId": 11,
+          "arduLoadedMissionId": null,
           "arduMissionFlags": {
             "db": false,
             "fc": true,
@@ -27092,6 +27144,10 @@
               "16/3 0,0,0,0 -353619000,1491641000,50",
               "16/3 0,0,0,0 -353618000,1491642000,50"
             ]
+          ],
+          [
+            "arduLoadedMissionId",
+            11
           ],
           [
             "arduCanUndo",
@@ -27420,6 +27476,10 @@
             ]
           ],
           [
+            "arduLoadedMissionId",
+            null
+          ],
+          [
             "arduCanUndo",
             false
           ],
@@ -27573,7 +27633,7 @@
             "lat": -35.2,
             "lon": 149.2
           },
-          "arduLoadedMissionId": 11,
+          "arduLoadedMissionId": null,
           "arduMissionFlags": {
             "db": false,
             "fc": false,
@@ -27727,16 +27787,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            21
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            21
           ],
           [
             "launchPoint",
@@ -27793,6 +27853,10 @@
       {
         "events": [
           [
+            "inavLoadedId",
+            null
+          ],
+          [
             "inavCount",
             2
           ],
@@ -27805,16 +27869,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            22
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            22
           ],
           [
             "launchPoint",
@@ -27886,16 +27950,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            21
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            21
           ],
           [
             "launchPoint",
@@ -27952,6 +28016,10 @@
       {
         "events": [
           [
+            "inavLoadedId",
+            null
+          ],
+          [
             "inavCount",
             2
           ],
@@ -27964,16 +28032,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            22
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            22
           ],
           [
             "launchPoint",
@@ -28117,7 +28185,7 @@
           [
             "mavFlags",
             {
-              "db": true,
+              "db": false,
               "fc": false,
               "file": false
             }
@@ -28190,7 +28258,7 @@
           [
             "mavFlags",
             {
-              "db": true,
+              "db": false,
               "fc": false,
               "file": false
             }
@@ -28275,7 +28343,7 @@
           [
             "mavFlags",
             {
-              "db": true,
+              "db": false,
               "fc": false,
               "file": false
             }
@@ -28404,6 +28472,10 @@
             }
           ],
           [
+            "inavLoadedId",
+            null
+          ],
+          [
             "inavCount",
             0
           ],
@@ -28450,7 +28522,7 @@
           "canUndo": true,
           "editMode": false,
           "launchPoint": null,
-          "loadedMissionId": 22,
+          "loadedMissionId": null,
           "missionCount": 3,
           "missionFlags": {
             "db": false,
@@ -28528,7 +28600,7 @@
           "canUndo": true,
           "editMode": false,
           "launchPoint": null,
-          "loadedMissionId": 22,
+          "loadedMissionId": null,
           "missionCount": 3,
           "missionFlags": {
             "db": false,
@@ -28607,7 +28679,7 @@
           "canUndo": true,
           "editMode": false,
           "launchPoint": null,
-          "loadedMissionId": 22,
+          "loadedMissionId": null,
           "missionCount": 3,
           "missionFlags": {
             "db": false,
@@ -28641,6 +28713,10 @@
               "fc": false,
               "file": false
             }
+          ],
+          [
+            "inavLoadedId",
+            22
           ],
           [
             "inavFlags",
@@ -28804,16 +28880,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            33
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            33
           ]
         ],
         "result": {
@@ -29198,16 +29274,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            31
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            31
           ]
         ],
         "result": {
@@ -29272,16 +29348,16 @@
             }
           ],
           [
+            "inavLoadedId",
+            32
+          ],
+          [
             "inavFlags",
             {
               "db": true,
               "fc": false,
               "file": false
             }
-          ],
-          [
-            "inavLoadedId",
-            32
           ]
         ],
         "result": {
@@ -33746,6 +33822,14 @@
           [
             "selectedWpIndices",
             []
+          ],
+          [
+            "missionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
           ]
         ],
         "state": {
@@ -33779,6 +33863,14 @@
       },
       {
         "events": [
+          [
+            "missionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
           [
             "mission",
             [
@@ -33951,6 +34043,14 @@
           [
             "selectedWpIndices",
             []
+          ],
+          [
+            "missionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
           ]
         ],
         "result": 1,
@@ -33976,6 +34076,14 @@
       },
       {
         "events": [
+          [
+            "missionFlags",
+            {
+              "db": false,
+              "fc": false,
+              "file": false
+            }
+          ],
           [
             "mission",
             [

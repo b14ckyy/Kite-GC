@@ -23,7 +23,9 @@ import { MAV_FRAME_MISSION, detectVehicleClass, type ArduWaypoint } from '$lib/h
 import { arduContentText, wplHome, type WplHome } from '$lib/helpers/missionFileArdu';
 import { createWpSelection } from '$lib/helpers/missionSelection';
 import { createUndoHistory } from '$lib/helpers/missionUndo';
-import { createProvenance, dropFc, isModified, type SyncFlag, type SyncFlags, type SyncRefs } from '$lib/helpers/missionProvenance';
+import {
+  ORIGIN_FLAGS, createProvenance, dropFc, isModified, type SyncFlag, type SyncFlags, type SyncRefs, type SyncStates,
+} from '$lib/helpers/missionProvenance';
 import { arduVehicleClass, setArduVehicleClass } from './arduVehicleClass';
 import { autopilotSystem } from './autopilotSystem';
 import { fcUidFor, forgetTerrainSync } from './terrainSync';
@@ -135,6 +137,11 @@ export const arduMissionModified = derived(
   ([m, f]) => isModified(m.length, f),
 );
 
+export const arduMissionSyncStates = derived(
+  [arduMission, arduProvVersion],
+  ([m]): SyncStates => arduProv.states(LIVE, m),
+);
+
 /** Whether the current mission still matches what's on the FC — gates "Set active WP". */
 export const arduMissionFcSynced = derived(arduMissionFlags, (f) => f.fc);
 
@@ -194,13 +201,38 @@ export function groupEndIndex(g: ArduGroup): number {
 
 // ── Mutations ─────────────────────────────────────────────────────────
 
+/** Undoable, the confirm dialog promises Ctrl+Z. The FC ref stays: the FC still holds what was cleared. */
 export function arduMissionClear(): void {
-  // Undoable (the confirm dialog promises Ctrl+Z) — a clear is a big, easy-to-regret step.
   arduRecordUndo();
   seedHeld = false;
   arduWps.set([]);
   arduClearWpSelection();
   arduLoadedMissionId.set(null);
+  arduProv.assign(LIVE, {}, ORIGIN_FLAGS);
+  arduProv.bump();
+}
+
+/** The database was replaced, its row ids mean nothing now: no library id and no DB ref, in parked plans and
+ *  undo steps too (an undo across a clear would bring one back). */
+export function arduForgetLibraryLinks(): void {
+  arduLoadedMissionId.set(null);
+  arduProv.assign(LIVE, {}, ['db']);
+  const forget = (steps: ArduUndoStep[]) => {
+    for (const s of steps) {
+      s.origin.id = null;
+      delete s.origin.refs.db;
+    }
+  };
+  const live = arduHistory.stacks();
+  forget(live.undo);
+  forget(live.redo);
+  for (const slot of arduSlots.values()) {
+    slot.loadedId = null;
+    delete slot.syncRefs.db;
+    forget(slot.undo);
+    forget(slot.redo);
+  }
+  arduProv.bump();
 }
 
 /** "Clear" at a system switch: mission, selection, history and provenance (the start point goes with the
@@ -368,9 +400,14 @@ export function moveArduGroup(wps: ArduWaypoint[], from: number, before: number)
 // Mutators record BEFORE they change the array; a multi-step action (batch edit, terrain correction)
 // wraps them in a begin/end group to make one step. Undo and redo are synchronous.
 const cloneWps = (wps: ArduWaypoint[]): ArduWaypoint[] => wps.map(w => ({ ...w }));
-/** The start point rides along, a drag of it alone is no step. */
-interface ArduUndoStep { wps: ArduWaypoint[]; launch: LatLon | null }
-const arduHistory = createUndoHistory<ArduUndoStep>(() => ({ wps: cloneWps(get(arduMission)), launch: get(arduLaunchPoint) }));
+/** The start point rides along, a drag of it alone is no step. `origin`: the file / library refs and the
+ *  library id, put back only across a clear (`restoreArduStep`). */
+interface ArduUndoStep { wps: ArduWaypoint[]; launch: LatLon | null; origin: { refs: SyncRefs; id: number | null } }
+const arduHistory = createUndoHistory<ArduUndoStep>(() => ({
+  wps: cloneWps(get(arduMission)),
+  launch: get(arduLaunchPoint),
+  origin: { refs: arduProv.snapshot(LIVE), id: get(arduLoadedMissionId) },
+}));
 
 export const arduCanUndo = arduHistory.canUndo;
 export const arduCanRedo = arduHistory.canRedo;
@@ -388,13 +425,20 @@ export function arduEndUndoGroup(): void {
   arduHistory.endGroup();
 }
 
-/** The point goes in first: the mission's subscriber would seed over an unset one. */
+/** The point goes in first: the mission's subscriber would seed over an unset one. A plain edit keeps the current
+ *  refs (a sync made since holds); empty on one side is a clear, whose origin follows the step. */
 function restoreArduStep(snap: ArduUndoStep): void {
   arduHistory.suspend();
   const cur = get(arduLaunchPoint);
   if (snap.launch?.lat !== cur?.lat || snap.launch?.lon !== cur?.lon) arduLaunchPoint.set(snap.launch);
+  const acrossClear = snap.wps.length === 0 || get(arduMission).length === 0;
+  const now = arduProv.snapshot(LIVE);
+  const refsBack = acrossClear && ORIGIN_FLAGS.some((f) => now[f] !== snap.origin.refs[f]);
+  if (acrossClear) arduLoadedMissionId.set(snap.origin.id);
+  if (refsBack) arduProv.assign(LIVE, snap.origin.refs, ORIGIN_FLAGS);
   lastTakeoffStored = firstTakeoffStored(snap.wps);
   arduWps.set(snap.wps);
+  if (refsBack) arduProv.bump();
   arduHistory.resume();
   arduClearWpSelection();
   arduHistory.refresh();
@@ -600,15 +644,19 @@ export interface ArduAdoptOptions {
 }
 
 /** Waypoints go in before the start point: the other way round, a first take-off's stored coordinates would
- *  overwrite the home the source carried. `wps` is not cloned: the library lookup compares by identity. */
+ *  overwrite the home the source carried. `wps` is not cloned: the library lookup compares by identity.
+ *  The FC ref stays only when the FC holds exactly this content. */
 export function arduAdopt(wps: ArduWaypoint[], opts: ArduAdoptOptions): void {
   if (opts.vehicleClass) setArduVehicleClass(opts.vehicleClass);
   seedHeld = opts.seedStart === false;
+  arduProv.assign(LIVE, {}, ORIGIN_FLAGS);
+  arduProv.dropFcUnlessSame(LIVE, wps);
   arduWps.set(wps);
   arduResetLaunch(opts.home ?? null);
   arduClearWpSelection();
   arduClearUndoHistory();
-  if (opts.source !== 'none') markArduMissionSynced(opts.source, wps);
+  if (opts.source !== 'none') arduProv.mark(LIVE, opts.source, wps);
+  arduProv.bump();
   arduLoadedMissionId.set(opts.libraryId ?? null);
 }
 
@@ -664,17 +712,26 @@ arduProvVersion.subscribe(() => publishArduMissions());
 
 /** Record a plan for `vehicleId` (a group upload, or a download that ended after a vehicle switch): the live
  *  planner when it is the active vehicle, else its parked slot. `fcSynced` lights the FC badge for that vehicle.
- *  `fresh`: another mission than the slot held (a download): no library link. */
+ *  Another mission than the slot held (`fresh`, or different content) carries no library link and no file or
+ *  library ref. */
 export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fcSynced: boolean, fresh = false): void {
+  const held = vehicleId === arduSlotOwner ? get(arduMission) : arduSlots.get(vehicleId)?.wps;
+  fresh ||= held != null && arduContentText(held) !== arduContentText(wps);
   if (vehicleId === arduSlotOwner) {
     arduHistory.suspend();
+    if (fresh) {
+      arduProv.assign(LIVE, {}, ORIGIN_FLAGS);
+      arduLoadedMissionId.set(null);
+    }
     arduWps.set(cloneWps(wps));
     arduHistory.resume();
     if (fcSynced) markArduMissionSynced('fc', wps);
+    else if (fresh) arduProv.bump();
     return;
   }
   const prev = arduSlots.get(vehicleId);
   const refs: SyncRefs = { ...prev?.syncRefs };
+  if (fresh) for (const f of ORIGIN_FLAGS) delete refs[f];
   if (fcSynced) refs.fc = arduContentText(wps); else delete refs.fc;
   arduSlots.set(vehicleId, { wps: cloneWps(wps), syncRefs: refs, loadedId: fresh ? null : (prev?.loadedId ?? null), undo: [], redo: [] });
   publishArduMissions();
