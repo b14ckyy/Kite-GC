@@ -4,9 +4,9 @@
 // Recent network links, one list per transport (TCP / UDP) shared by all protocols, newest first; stored in
 // settings as `netHistory`.
 
-import { netHostOrLocal } from '$lib/stores/connection';
+import { netHostOrLocal, type ProtocolType } from '$lib/stores/connection';
 
-export const NET_TAGS = ['INAV', 'ARDU', 'PX4', 'TLM', 'MSP', 'MAV'] as const;
+export const NET_TAGS = ['INAV', 'ARDU', 'PX4', 'TLM', 'MAV'] as const;
 export type NetTag = (typeof NET_TAGS)[number];
 
 export interface NetHistoryEntry {
@@ -16,14 +16,14 @@ export interface NetHistoryEntry {
   tag?: NetTag;
 }
 
-/** MSP and MAV are the fallbacks for a firmware the variant string does not name. */
-export function netTagOf(protocol: string, fcVariant: string): NetTag {
+/** MAV = a MAVLink autopilot the variant does not name (INAV without the MSP tunnel reports Generic). */
+export function netTagOf(protocol: ProtocolType, fcVariant: string): NetTag {
   if (protocol === 'telemetry') return 'TLM';
   const v = fcVariant.toLowerCase();
   if (v === 'inav') return 'INAV';
   if (v === 'px4') return 'PX4';
   if (v.startsWith('ardu')) return 'ARDU';
-  return protocol === 'msp' ? 'MSP' : 'MAV';
+  return 'MAV';
 }
 
 export type NetTransport = 'tcp' | 'udp';

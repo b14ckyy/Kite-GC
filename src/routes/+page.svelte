@@ -3583,7 +3583,7 @@
     errorMsg = "";
     connection.update((c) => ({ ...c, status: "connecting" }));
     settings.patch({ lastPort: selectedPort, lastBaud: selectedBaud, lastProtocol: selectedProtocol, lastTransport: selectedTransport, lastHost: tcpHost, lastTcpPort: tcpPort, lastPortIsAuto: portIsAuto, lastBleDevice: selectedBleDevice, flightLoggingEnabled, flightRecordingEnabled, flightLogDbPath, flightLogRawPath, flightLogRawEnabled, flightLogRawAlways });
-    // Taken now: the host and port fields stay editable while the link comes up.
+    // Taken now: protocol, host and port stay editable while the link comes up.
     const netLink = { protocol: selectedProtocol, transport: selectedTransport, host: tcpHost, port: tcpPort };
 
     try {
