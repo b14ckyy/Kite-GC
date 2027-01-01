@@ -9,10 +9,11 @@ import {
   mission, missionFlags, loadedMissionId, editMode, tempEditWp, launchPoint, missionWipe, missionLoadLibrary,
   loadWithLaunch, getTotalWpCount, activeMissionIndex, combinedMissionWaypoints,
   missionSetSize, markMissionSynced, markAllMissionsSynced, hashWaypoints, missionModified, anyMissionModified,
-  missionDownload, missionLoadFile, type Waypoint,
+  missionDownload, missionLoadFile, forgetMissionLibraryLinks, type Waypoint,
 } from './mission';
 import {
   arduMission, arduMissionFlags, arduLoadedMissionId, arduEditorSystem, arduEditMode, arduTempEditWp, arduWipe, arduAdopt, arduReplaceWps,
+  arduForgetLibraryLinks,
   knownVehicleClass, markArduMissionSynced, arduLibraryHome, arduVehicleClass, arduContentText, arduMissionModified,
   downloadArduMissionFromFc, type ArduWaypoint, type ArduMissionFile,
 } from './missionArdupilot';
@@ -73,6 +74,8 @@ export interface MissionEditor {
   endEditing(): void;
   /** The clean wipe of a system switch "Clear". */
   wipe(): Promise<void>;
+  /** The database was replaced: no library id and no DB ref stay. */
+  forgetLibrary(): void;
   /** A library row onto the map; the caller has switched to the row's system. Framing comes last. */
   loadLibrary(row: LibraryMission, opts?: LibraryLoadOptions): Promise<void>;
   /** 'all' on INAV: every filled tab as one set. */
@@ -248,6 +251,7 @@ const inavEditor: InavMissionEditor = {
     tempEditWp.set(null);
   },
   wipe: missionWipe,
+  forgetLibrary: forgetMissionLibraryLinks,
   async loadLibrary(row, opts) {
     const rowHome = row.home_lat != null && row.home_lon != null ? { lat: row.home_lat, lng: row.home_lon } : null;
     // In a replay the flight start stands in for a missing start point: no fresh seed.
@@ -294,6 +298,7 @@ const mavEditor: MavMissionEditor = {
     arduWipe();
     return Promise.resolve();
   },
+  forgetLibrary: arduForgetLibraryLinks,
   loadLibrary(row, opts) {
     arduAdopt(JSON.parse(row.waypoints_json) as ArduWaypoint[], {
       source: 'db',

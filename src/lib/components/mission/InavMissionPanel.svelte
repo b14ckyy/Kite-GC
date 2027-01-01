@@ -16,7 +16,7 @@
     canUndo, canRedo, undo, redo,
     MAX_MISSIONS, MAX_WAYPOINTS_TOTAL,
     type Waypoint, type Mission, WpAction, WP_ACTION_KEYS,
-    hasLocation, isModifier, missionFlags, missionModified, toDeg,
+    hasLocation, isModifier, missionSyncStates, toDeg,
     filledMissionCount,
     tempEditWp, wpListPick,
   } from '$lib/stores/mission';
@@ -426,7 +426,7 @@
   onopenfile={handleOpenFile} onsavefile={handleSaveFile}
   saveFileDisabled={$aglTerrainGapsActive.size > 0} saveFileTitle={$aglTerrainGapsActive.size > 0 ? terrainLockText : ''}
   {stats}
-  summary={currentMission.waypoints.length > 0 ? { label: summaryLabel, modified: $missionModified, flags: $missionFlags } : null}
+  summary={currentMission.waypoints.length > 0 ? { label: summaryLabel, states: $missionSyncStates } : null}
   {notices} {tabs} {rows} {eepromRow} {lockNotes} />
 
 <style>

@@ -14,7 +14,7 @@
     arduMission, arduSelectedWpIndex, arduSelectedWpIndices, arduEditMode,
     arduMissionClear, arduSelectWpSingle, arduToggleWpSelection, arduSelectWpRange,
     arduClearWpSelection, arduRemoveSelectedWps, arduSelectAllWps, groupArduMission, markArduMissionSynced,
-    arduMissionFlags, arduMissionModified, uploadArduMissionToFc, clearArduFcMission,
+    arduMissionSyncStates, uploadArduMissionToFc, clearArduFcMission,
     arduUndo, arduRedo, arduCanUndo, arduCanRedo,
     arduVehicleClass, setArduVehicleClass,
     serializeWaypointFile, arduFileHome, parseArduMissionFile,
@@ -375,7 +375,7 @@
   onopenfile={handleOpenFile} onsavefile={handleSaveFile}
   saveFileDisabled={terrainLocked} saveFileTitle={terrainLockText}
   {stats}
-  summary={currentMission.length > 0 ? { label: $t('mission.summaryCount', { values: { count: currentMission.length } }), modified: $arduMissionModified, flags: $arduMissionFlags } : null}
+  summary={currentMission.length > 0 ? { label: $t('mission.summaryCount', { values: { count: currentMission.length } }), states: $arduMissionSyncStates } : null}
   {toolbarEnd} {notices} {rows} {lockNotes} />
 
 <style>

@@ -1917,8 +1917,8 @@
     selectedFlightId = null;
     selectedFlightTrack = [];
     selectedFlightTrackCount = 0;
-    editorFor('inav').loadedId.set(null);
-    editorFor('ardupilot').loadedId.set(null);
+    editorFor('inav').forgetLibrary();
+    editorFor('ardupilot').forgetLibrary();
     void hiresCleanup(flightLogDbPath).catch(() => {});
   }
 

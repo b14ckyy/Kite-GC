@@ -8,7 +8,13 @@ import { writable, type Readable } from 'svelte/store';
 
 export type SyncFlag = 'fc' | 'file' | 'db';
 export interface SyncFlags { fc: boolean; file: boolean; db: boolean }
+/** Per source for the badge row: `changed` = a ref the content no longer matches. */
+export type SyncState = 'same' | 'changed' | 'none';
+export type SyncStates = Record<SyncFlag, SyncState>;
 export type SyncRefs = Partial<Record<SyncFlag, string>>;
+
+/** Where the mission came from; a load or a clear drops them. `fc` names what the FC holds and stays. */
+export const ORIGIN_FLAGS: readonly SyncFlag[] = ['file', 'db'];
 
 /** True when there was an FC ref to drop. */
 export function dropFc(refs: SyncRefs): boolean {
@@ -20,6 +26,11 @@ export function dropFc(refs: SyncRefs): boolean {
 /** Content that matches none of its refs: unsaved against FC, file and library. */
 export function isModified(count: number, f: SyncFlags): boolean {
   return count > 0 && !f.fc && !f.file && !f.db;
+}
+
+/** The plain "Modified" badge: no ref at all. */
+export function hasNoSource(s: SyncStates): boolean {
+  return s.fc === 'none' && s.file === 'none' && s.db === 'none';
 }
 
 /** Only `bump` publishes: the caller bumps once its change is complete. */
@@ -34,8 +45,12 @@ export interface Provenance<K, W> {
   /** No flag on an empty mission. */
   flags(key: K, wps: W[]): SyncFlags;
   flagsOf(refs: SyncRefs | undefined, wps: W[]): SyncFlags;
+  /** No state on an empty mission. */
+  states(key: K, wps: W[]): SyncStates;
   snapshot(key: K): SyncRefs;
   restore(key: K, refs: SyncRefs): void;
+  /** `flags` of `key` as `from` holds them, set or dropped; the other flags stay. */
+  assign(key: K, from: SyncRefs, flags: readonly SyncFlag[]): void;
   snapshotAll(): Map<K, SyncRefs>;
   restoreAll(snapshot: ReadonlyMap<K, SyncRefs>, without?: SyncFlag): void;
   /** `to` takes the refs of `from`, or loses its own when `from` has none. */
@@ -72,9 +87,23 @@ export function createProvenance<K, W>(identity: (wps: W[]) => string): Provenan
     },
     flags: (key, wps) => flagsOf(refs.get(key), wps),
     flagsOf,
+    states(key, wps) {
+      const r = refs.get(key);
+      const h = r && wps.length > 0 ? identity(wps) : null;
+      const state = (f: SyncFlag): SyncState => (h == null || r?.[f] === undefined ? 'none' : r[f] === h ? 'same' : 'changed');
+      return { fc: state('fc'), file: state('file'), db: state('db') };
+    },
     snapshot: (key) => ({ ...refs.get(key) }),
     restore(key, r) {
       refs.set(key, { ...r });
+    },
+    assign(key, from, flags) {
+      const r = refs.get(key) ?? {};
+      for (const f of flags) {
+        if (from[f] === undefined) delete r[f];
+        else r[f] = from[f];
+      }
+      refs.set(key, r);
     },
     snapshotAll: () => new Map([...refs].map(([k, r]) => [k, { ...r }])),
     restoreAll(snapshot, without) {

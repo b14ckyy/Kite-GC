@@ -6,7 +6,7 @@
 <script lang="ts" module>
   import { createContext, type Snippet } from 'svelte';
   import type { TransferButton } from './MissionTransferSlot.svelte';
-  import type { SyncFlags } from '$lib/helpers/missionProvenance';
+  import type { SyncStates } from '$lib/helpers/missionProvenance';
   import type { MissionStats } from '$lib/helpers/missionLibrary';
   import type { SaveUi } from '$lib/controllers/missionLibrarySave';
   import type { WpDetail } from './WpDetailCard.svelte';
@@ -63,7 +63,7 @@
     saveFileDisabled?: boolean;
     saveFileTitle?: string;
     stats: MissionStats | null;
-    summary: { label: string; modified: boolean; flags: SyncFlags } | null;
+    summary: { label: string; states: SyncStates } | null;
     toolbarEnd?: Snippet;
     notices?: Snippet;
     /** Above the list, below the notices. */
@@ -310,7 +310,7 @@
       </div>
       {@render c.lockNotes?.()}
     </MissionTransferSlot>
-    {#if c.summary}<MissionSyncSummary label={c.summary.label} modified={c.summary.modified} flags={c.summary.flags} />{/if}
+    {#if c.summary}<MissionSyncSummary label={c.summary.label} states={c.summary.states} />{/if}
   </div>
 {/snippet}
 
