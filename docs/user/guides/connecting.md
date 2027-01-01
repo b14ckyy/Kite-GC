@@ -129,6 +129,13 @@ other program's MAVLink forward) at a port Kite can own.
 With TCP or UDP selected, the port fields become a **host** and a **port**.
 ///
 
+### Recent connections
+
+With TCP or UDP selected, a button with a clock symbol sits next to the transport dropdown. It opens a list of the
+last five hosts and ports that connected successfully, newest first. Pick one to fill in host and port, then press
+**Connect**. TCP and UDP each keep their own list; the protocol makes no difference, so an address that served
+MAVLink yesterday is offered for MSP as well.
+
 ## BLE (Bluetooth Low Energy)
 
 For BLE-to-serial adapters, the same kind INAV Configurator supports.

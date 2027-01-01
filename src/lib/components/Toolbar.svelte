@@ -172,8 +172,7 @@
   // natively; twice would toggle back). `isLinux` from $lib/platform: Android's user-agent says "Linux" too.
   function onTitlebarDblClick(e: MouseEvent) {
     if (!isLinux) return;
-    // Ignore double-clicks that land on interactive controls (buttons, selects, the window buttons).
-    if ((e.target as HTMLElement).closest('button, select, input, a, .map-search')) return;
+    if ((e.target as HTMLElement).closest('button, select, input, a, .map-search, .ch-pop')) return;
     void getCurrentWindow().toggleMaximize();
   }
 
