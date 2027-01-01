@@ -474,9 +474,11 @@ in with these limits:
 
 - **Filled**: the plan is identical to that source.
 - **Dashed outline**: the plan came from there and was edited since. A dashed **FC** badge means an upload
-  is due; saving with a dashed **DB** badge asks whether to overwrite the entry or create a new one.
+  is due; saving with a dashed **DB** badge offers to overwrite that entry (a single tab of an INAV mission
+  set is saved as a new entry).
 
-Undoing back to the synced plan fills the badge again. Loading another plan or downloading from the flight
+Undoing back to the synced plan fills the badge again; on INAV, undoing an added or removed tab drops the
+**FC** badge. Loading another plan or downloading from the flight
 controller replaces the plan, so the badges of the old one go instead of turning dashed. **Modified** marks
 a plan that has no source at all: drawn fresh and not yet saved or uploaded.
 
