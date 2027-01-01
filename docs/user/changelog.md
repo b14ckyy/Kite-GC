@@ -53,7 +53,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     **Improved**
 
     - **Mission badges show an edited plan** — FC, FILE and DB stay as a dashed outline when the plan came from there and
-      was changed since, so it is clear what an upload or a save will replace. See [Files & the mission library](guides/missions.md#files-the-mission-library). [#PRNUM]
+      was changed since, so it is clear what an upload or a save will replace. See [Files & the mission library](guides/missions.md#files-the-mission-library). [#546]
     - **3D map: airspaces, obstacles and airfields stay through a turn** — with a free camera their range window sits
       under the camera instead of at the point it looks at, so turning in place no longer rebuilds them a moment later. [#509]
     - **3D Detail instead of High-Resolution 3D** — Low, Medium or High; High draws the same map tiles as the 2D map, at more
@@ -97,7 +97,7 @@ inside the box of the feature release they belong to, so the notes for one relea
     **Fixed**
 
     - **INAV missions: saving a changed tab offered to overwrite the wrong library entry** — with several mission tabs
-      loaded from different entries, Kite remembered only the last one. [#PRNUM]
+      loaded from different entries, Kite remembered only the last one. [#546]
     - **ESRI Hybrid in 3D: street and place labels stay sharp up close** — they were drawn enlarged from a coarser level. [#525]
     - **Telemetry relay: the flight mode behind a relay was wrong or missing** — the MAVLink output always reported a
       generic vehicle in its first mode, and LTM / CRSF / SmartPort sent wrong modes for an ArduPilot or PX4 vehicle. [#512]
@@ -1623,3 +1623,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#542]: https://github.com/b14ckyy/Kite-GC/pull/542
 [#544]: https://github.com/b14ckyy/Kite-GC/pull/544
 [#545]: https://github.com/b14ckyy/Kite-GC/pull/545
+[#546]: https://github.com/b14ckyy/Kite-GC/pull/546
