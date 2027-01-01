@@ -98,7 +98,7 @@
   import { rallyWorking } from "$lib/stores/rally";
   import RadarAlertBanner from "$lib/components/RadarAlertBanner.svelte";
   import StatusTextToasts from "$lib/components/StatusTextToasts.svelte";
-  import { startStatusText } from "$lib/stores/statusText";
+  import { startStatusText, clearStatusHistory, restoreStatusHistory } from "$lib/stores/statusText";
   import { panelDockRight, panelAlertLevel } from "$lib/stores/panelDock";
   import { onMapAccessRequested, PANEL_YIELD_MAP_FRACTION } from "$lib/stores/panelYield";
   import SettingsPanel from "$lib/components/SettingsPanel.svelte";
@@ -3584,6 +3584,8 @@
     isConnecting = true;
     errorMsg = "";
     connection.update((c) => ({ ...c, status: "connecting" }));
+    // Not while other links are still up: their session keeps its messages.
+    const droppedMessages = $vehicles.size === 0 ? clearStatusHistory() : null;
     settings.patch({ lastPort: selectedPort, lastBaud: selectedBaud, lastProtocol: selectedProtocol, lastTransport: selectedTransport, lastHost: tcpHost, lastTcpPort: tcpPort, lastPortIsAuto: portIsAuto, lastBleDevice: selectedBleDevice, flightLoggingEnabled, flightRecordingEnabled, flightLogDbPath, flightLogRawPath, flightLogRawEnabled, flightLogRawAlways });
     // Taken now: protocol, host and port stay editable while the link comes up.
     const netLink = { protocol: selectedProtocol, transport: selectedTransport, host: tcpHost, port: tcpPort };
@@ -3618,6 +3620,7 @@
       // Multi-vehicle: a failed attempt must not paint the UI "disconnected" while other links are up.
       const stillUp = await recoverBackendLinks().catch(() => false);
       if (!stillUp) {
+        if (droppedMessages) restoreStatusHistory(droppedMessages);
         connection.set({ status: "error", protocolType: selectedProtocol, transportType: selectedTransport, port: "", baudRate: selectedBaud, errorMessage: String(e), fcInfo: null, mspTunnel: false });
       }
     } finally {
@@ -4640,14 +4643,13 @@
   <!-- Toasts & alerts pinned to the MAIN APP FRAME (not the map): the map can shrink into the
        floating window or a widget tile, and map-bound banners would then cover that tiny tile. This
        container sits above everything in the content area so alerts stay readable. -->
-  <!-- --toast-dock-inset = the open left-docked panel's right edge (0 when none); the system-message
-       toasts centre beside the panel with it. The radar banner ignores it and stays frame-centred; both lie
-       UNDER the panels, so a banner with no room beside a panel never covers its controls. -->
+  <!-- --toast-dock-inset = the open left-docked panel's right edge (0 when none). Both banners lie UNDER the
+       panels, so one with no room beside a panel never covers its controls. -->
   <div class="app-toasts" inert={dbCompacting} style:--toast-dock-inset="{panelHidden ? 0 : $panelDockRight}px">
     <!-- Conflict-alert banner (renders nothing when idle). -->
     <RadarAlertBanner {interfaceSettings} />
-    <!-- FC system messages (MAVLink STATUSTEXT) as top-edge toasts (renders nothing when idle). -->
-    <StatusTextToasts />
+    <!-- FC system messages (MAVLink STATUSTEXT), their session history and the pinned GCS notices. -->
+    <StatusTextToasts replay={showPlayer} />
   </div>
   <!-- Multi-vehicle group commands, bottom-centre (renders nothing with fewer than 2 MAVLink vehicles;
        behind the fleet feature gate). A control bar, so it stays over the panels. -->
@@ -5855,8 +5857,7 @@
     left: calc(62px + var(--safe-left, 0px));
     right: calc(var(--phone-panel-w, 0px) - var(--phone-shift, 0px) + 58px);
     transition: right 0.3s ease;
-    /* The system-message banner takes this off --toast-dock-inset (a viewport x) to centre in
-       the free band beside an open panel, as it does on the desktop. */
+    /* The system-message dock takes this off its --dock-shift (a viewport x) to centre in the band. */
     --toast-band-left: calc(62px + var(--safe-left, 0px));
   }
   /* The resume banner goes one row up (the chip row may hold the error toast at the same time — a

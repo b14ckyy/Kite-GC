@@ -3116,5 +3116,9 @@
       "lazyStart": "Die Liste stammt aus den Beschreibungen. Werte liest Kite vom FC, sobald du das Laden startest; danach laden die sichtbaren Zeilen beim Scrollen.",
       "nonDefaultPartial": "Gefiltert werden nur geladene Werte. Mit „Alle laden“ werden alle Parameter einbezogen."
     }
+  },
+  "systemMessages": {
+    "showHistory": "Frühere Meldungen anzeigen",
+    "hideHistory": "Frühere Meldungen ausblenden"
   }
 }

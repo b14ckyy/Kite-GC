@@ -75,30 +75,35 @@ connection dot, firmware, version and port.
 
 ## System messages
 
-Text messages from the flight controller appear in a banner at the top of the map, below the top bar
-and beside an open panel rather than over it. They arrive over a **MAVLink** link: from ArduPilot and PX4, and
+Text messages from the flight controller appear in a frame that hangs from the top bar over the map,
+beside an open panel where there is room for it, else behind the panel. They arrive over a **MAVLink** link: from ArduPilot and PX4, and
 from INAV when it is connected over MAVLink (MSP/MAV included). INAV sends the system message of its
 OSD this way, on boards with an OSD; from INAV 10.0 also why arming is blocked and flight-mode
-changes. An INAV connected over MSP sends none. Kite's own notices use the same banner, for example a geozone or geofence breach it
+changes. An INAV connected over MSP sends none. Kite's own notices use the same frame, for example a geozone or geofence breach it
 detects while the aircraft is armed.
 
 | Icon | Severity | Tone |
 |---|---|---|
 | **⚠** | error | on every repeat |
 | **▲** | warning | on every repeat |
-| **ⓘ** | info | the first time only |
+| **ⓘ** | info | not while the line is still shown |
 | **⋯** | debug | none |
 
-- The banner shows about five lines and scrolls to the newest. A line disappears after **20 seconds**.
-- A text that arrives again while it is still shown is not repeated: a **×N** counter counts the
-  repeats, and its 20 seconds start over.
+- The frame shows the three newest lines. A line disappears after **20 seconds**, and the frame shrinks
+  with it down to a narrow strip with an arrow.
+- **Click the strip or a message** to open the history: the last 50 messages since you connected, each with
+  the time it last arrived, ten at a time. A click anywhere else or **Esc** closes it. The history stays after
+  a disconnect and starts empty with the next connection; the strip appears with the first message. While a
+  flight is replayed the strip is hidden, so it does not cover the player.
+- A text that arrives again is not repeated: a **×N** counter counts the arrivals, it moves to the end of
+  the history, and its 20 seconds start over.
 - **System Messages** in **[Settings → Interface → Alerts](../reference/settings.md#alerts)** sets which
   severities are shown (default *Warnings*, *Off* shows none). The tones follow the lines shown;
   **System Message Sound** below it switches them off.
 
-**A red line pinned at the top**, **Telemetry lost — no data for …** with a running timer, is Kite's
+**A red line below the frame**, **Telemetry lost — no data for …** with a running timer, is Kite's
 notice that a connected link has gone silent. It ignores both System Messages settings and sounds an
-alarm every minute until data returns or you disconnect; see
+alarm every minute until data returns or you disconnect. It is not part of the history; see
 **[Reconnecting](connecting.md#reconnecting)**.
 
 ![The system-message banner](../assets/guides/telemetry/system_messages.webp)
