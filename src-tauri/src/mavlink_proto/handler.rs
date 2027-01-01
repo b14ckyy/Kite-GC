@@ -1256,7 +1256,7 @@ pub(crate) struct FusedPos {
     raw_seen: bool,
 }
 
-fn unified_fix(raw: ::mavlink::ardupilotmega::GpsFixType) -> u8 {
+pub(crate) fn unified_fix(raw: ::mavlink::ardupilotmega::GpsFixType) -> u8 {
     use ::mavlink::ardupilotmega::GpsFixType::*;
     match raw {
         GPS_FIX_TYPE_NO_GPS | GPS_FIX_TYPE_NO_FIX => 0,
