@@ -134,8 +134,9 @@ With TCP or UDP selected, the port fields become a **host** and a **port**.
 With TCP or UDP selected, a button with a clock symbol sits next to the transport dropdown. It opens a list of the
 last five hosts and ports that connected successfully, newest first. Pick one to fill in host and port, then press
 **Connect**. TCP and UDP each keep their own list; the protocol makes no difference, so an address that served
-MAVLink yesterday is offered for MSP as well. The short tag in front of an entry (INAV, ARDU, PX4, TLM) is a
-reminder of what answered there at the last connection; picking the entry does not change the protocol.
+MAVLink yesterday is offered for MSP as well. The short tag in front of an entry is a reminder of what answered
+there at the last connection: INAV, ARDU, PX4, MAV for another MAVLink autopilot, or TLM for passive
+telemetry. Picking the entry does not change the protocol.
 
 ## BLE (Bluetooth Low Energy)
 
