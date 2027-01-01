@@ -712,8 +712,11 @@ arduProvVersion.subscribe(() => publishArduMissions());
 
 /** Record a plan for `vehicleId` (a group upload, or a download that ended after a vehicle switch): the live
  *  planner when it is the active vehicle, else its parked slot. `fcSynced` lights the FC badge for that vehicle.
- *  `fresh`: another mission than the slot held (a download): no library link, no file or library ref. */
+ *  Another mission than the slot held (`fresh`, or different content) carries no library link and no file or
+ *  library ref. */
 export function arduSetVehicleMission(vehicleId: string, wps: ArduWaypoint[], fcSynced: boolean, fresh = false): void {
+  const held = vehicleId === arduSlotOwner ? get(arduMission) : arduSlots.get(vehicleId)?.wps;
+  fresh ||= held != null && arduContentText(held) !== arduContentText(wps);
   if (vehicleId === arduSlotOwner) {
     arduHistory.suspend();
     if (fresh) {

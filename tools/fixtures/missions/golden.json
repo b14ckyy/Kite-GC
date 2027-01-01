@@ -26928,6 +26928,10 @@
             ]
           ],
           [
+            "arduLoadedMissionId",
+            null
+          ],
+          [
             "arduCanUndo",
             false
           ],
@@ -27081,7 +27085,7 @@
             "lat": -35.31,
             "lon": 149.11
           },
-          "arduLoadedMissionId": 11,
+          "arduLoadedMissionId": null,
           "arduMissionFlags": {
             "db": false,
             "fc": true,
@@ -27140,6 +27144,10 @@
               "16/3 0,0,0,0 -353619000,1491641000,50",
               "16/3 0,0,0,0 -353618000,1491642000,50"
             ]
+          ],
+          [
+            "arduLoadedMissionId",
+            11
           ],
           [
             "arduCanUndo",
@@ -27468,6 +27476,10 @@
             ]
           ],
           [
+            "arduLoadedMissionId",
+            null
+          ],
+          [
             "arduCanUndo",
             false
           ],
@@ -27621,7 +27633,7 @@
             "lat": -35.2,
             "lon": 149.2
           },
-          "arduLoadedMissionId": 11,
+          "arduLoadedMissionId": null,
           "arduMissionFlags": {
             "db": false,
             "fc": false,

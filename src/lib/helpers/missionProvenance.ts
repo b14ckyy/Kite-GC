@@ -13,7 +13,8 @@ export type SyncState = 'same' | 'changed' | 'none';
 export type SyncStates = Record<SyncFlag, SyncState>;
 export type SyncRefs = Partial<Record<SyncFlag, string>>;
 
-/** Where the mission came from; a load or a clear drops them. `fc` names what the FC holds and stays. */
+/** Where the mission came from; a load or a clear drops them. `fc` is what the FC holds: a clear keeps it,
+ *  a load only when the FC holds exactly the loaded content. */
 export const ORIGIN_FLAGS: readonly SyncFlag[] = ['file', 'db'];
 
 /** True when there was an FC ref to drop. */

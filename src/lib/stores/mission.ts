@@ -135,14 +135,16 @@ function putLibraryId(slot: number, id: number | null): void {
   });
 }
 
-/** The entry every filled tab carries, null when one has none or they differ. */
+/** The entry the filled tabs came from, null when they name different ones. A tab without an entry (added
+ *  to a loaded set) does not count: the save target checks that the entry is a set. */
 export function commonLibraryId(): number | null {
   const ids = get(libraryIds);
   let common: number | null = null;
   for (let i = 1; i <= get(missionCount); i++) {
     if (slotWaypoints(i).length === 0) continue;
     const id = ids.get(i);
-    if (id == null || (common != null && id !== common)) return null;
+    if (id == null) continue;
+    if (common != null && id !== common) return null;
     common = id;
   }
   return common;
