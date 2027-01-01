@@ -163,6 +163,10 @@ All packages are on the [**Releases**](https://github.com/b14ckyy/Kite-GC/releas
 - **Kite 2.0, pre-release** — the newest entry marked *Pre-release*, with the Android `.apk`; iPhone and
   iPad through [TestFlight](https://testflight.apple.com/join/nHHaavXa). See
   [Installation](https://b14ckyy.github.io/Kite-GC/2.0/getting-started/installation/) in the 2.0 documentation.
+- **Test builds** — automatic portable builds for Windows and Linux in
+  [Kite-GC-nightly](https://github.com/b14ckyy/Kite-GC-nightly/releases): the *pre-release build* is the
+  2.0 line with every fix merged since the last release candidate, the *nightly* is the development
+  branch with what comes after 2.0. Not smoke-tested: for trying a fix, not for flying.
 
 > **Before you try 2.0:** it upgrades the flight database to a new schema. Kite writes a backup next to
 > it first (`flights.pre-migration-backup.db`), but Kite 1.0 cannot open the upgraded database any more.
