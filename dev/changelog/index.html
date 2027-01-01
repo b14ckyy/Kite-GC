@@ -1824,6 +1824,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 </ul>
 <p><strong>Improved</strong></p>
 <ul>
+<li><strong>Mission badges show an edited plan</strong> — FC, FILE and DB stay as a dashed outline when the plan came from there and
+  was changed since, so it is clear what an upload or a save will replace. See <a href="../guides/missions/#files-the-mission-library">Files &amp; the mission library</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/546">#546</a></li>
 <li><strong>3D map: airspaces, obstacles and airfields stay through a turn</strong> — with a free camera their range window sits
   under the camera instead of at the point it looks at, so turning in place no longer rebuilds them a moment later. <a href="https://github.com/b14ckyy/Kite-GC/pull/509">#509</a></li>
 <li><strong>3D Detail instead of High-Resolution 3D</strong> — Low, Medium or High; High draws the same map tiles as the 2D map, at more
@@ -1866,6 +1868,8 @@ inside the box of the feature release they belong to, so the notes for one relea
 </ul>
 <p><strong>Fixed</strong></p>
 <ul>
+<li><strong>INAV missions: saving a changed tab offered to overwrite the wrong library entry</strong> — with several mission tabs
+  loaded from different entries, Kite remembered only the last one. <a href="https://github.com/b14ckyy/Kite-GC/pull/546">#546</a></li>
 <li><strong>ESRI Hybrid in 3D: street and place labels stay sharp up close</strong> — they were drawn enlarged from a coarser level. <a href="https://github.com/b14ckyy/Kite-GC/pull/525">#525</a></li>
 <li><strong>Telemetry relay: the flight mode behind a relay was wrong or missing</strong> — the MAVLink output always reported a
   generic vehicle in its first mode, and LTM / CRSF / SmartPort sent wrong modes for an ArduPilot or PX4 vehicle. <a href="https://github.com/b14ckyy/Kite-GC/pull/512">#512</a></li>

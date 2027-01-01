@@ -2895,7 +2895,7 @@ vehicle type.</p>
 <h2 id="files-the-mission-library">Files &amp; the mission library<a class="headerlink" href="#files-the-mission-library" title="Permanent link">¶</a></h2>
 <p><strong>Open</strong> and <strong>Save</strong> in the mission panel read and write files; you can also drag a file onto the map.</p>
 <p>Before a file, a library entry, a download from the flight controller or the linked mission of a logbook
-flight replaces a mission that is saved nowhere (it has no <strong>FILE</strong>, <strong>DB</strong> or <strong>FC</strong> badge), Kite asks
+flight replaces a mission that is saved nowhere (it has no filled <strong>FILE</strong>, <strong>DB</strong> or <strong>FC</strong> badge), Kite asks
 first: <strong>Discard</strong>, <strong>Save to library</strong> or <strong>Cancel</strong>.</p>
 <table>
 <thead>
@@ -2943,11 +2943,21 @@ in with these limits:</p>
   controller from QGroundControl, then use <strong>FC Download</strong> in Kite.</li>
 <li>Embedded geofence and rally sections are ignored.</li>
 </ul>
-<p><strong>Provenance badges</strong> show where the loaded plan came from: <strong>FC</strong> (downloaded), <strong>FILE</strong> (opened from
-disk) or <strong>DB</strong> (from the library), plus <strong>Modified</strong> once you've edited it. The <strong>FC</strong> badge is also
-the confirmation of a transfer: it appears after a download or an upload that went through, goes out
-when an upload fails or the connection ends, and stays lit only while the plan is unchanged since then. It
-compares with the last transfer, not live with the flight controller. A download from a flight
+<p><strong>Provenance badges</strong> show where the plan on screen is held: <strong>FC</strong> (downloaded or uploaded), <strong>FILE</strong>
+(opened from or saved to disk) and <strong>DB</strong> (the library). Each badge has two looks:</p>
+<ul>
+<li><strong>Filled</strong>: the plan is identical to that source.</li>
+<li><strong>Dashed outline</strong>: the plan came from there and was edited since. A dashed <strong>FC</strong> badge means an upload
+  is due; saving with a dashed <strong>DB</strong> badge offers to overwrite that entry (a single tab of an INAV mission
+  set is saved as a new entry).</li>
+</ul>
+<p>Undoing back to the synced plan fills the badge again; on INAV, undoing an added or removed tab drops the
+<strong>FC</strong> badge. Loading another plan or downloading from the flight
+controller replaces the plan, so the badges of the old one go instead of turning dashed. <strong>Modified</strong> marks
+a plan that has no source at all: drawn fresh and not yet saved or uploaded.</p>
+<p>The <strong>FC</strong> badge is also the confirmation of a transfer: it appears after a download or an upload that went
+through and goes out when an upload fails or the connection ends. It compares with the last transfer, not
+live with the flight controller. A download from a flight
 controller without a mission leaves the planner empty and says so in a line below the buttons.</p>
 <h3 id="the-mission-library-mission-manager">The mission library (Mission Manager)<a class="headerlink" href="#the-mission-library-mission-manager" title="Permanent link">¶</a></h3>
 <p><strong>Save to library</strong> keeps a plan in Kite for later; saving de-duplicates by content, so re-saving an
