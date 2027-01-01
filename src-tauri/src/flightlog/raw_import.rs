@@ -11,7 +11,7 @@ use chrono::{Local, NaiveDateTime, TimeZone, Utc};
 use rusqlite::Connection;
 use serde::Serialize;
 
-use ::mavlink::ardupilotmega::{GpsFixType, MavAutopilot, MavMessage, MavModeFlag, MavType};
+use ::mavlink::ardupilotmega::{MavAutopilot, MavMessage, MavModeFlag, MavType};
 
 use super::db;
 use super::timezone;
@@ -380,6 +380,11 @@ fn decode_tlog(bytes: &[u8]) -> (Vec<Sample>, Identity) {
     (samples, Identity { fc_variant, platform_type: platform, ..Default::default() })
 }
 
+/// `battery_remaining` in percent; 0 is stored as "no value", as the live recorder does.
+fn battery_pct(remaining: i8) -> Option<u8> {
+    u8::try_from(remaining).ok().filter(|p| *p > 0)
+}
+
 /// Update the snapshot from a MAVLink message; returns true if this is a high-rate message that should
 /// emit a sample (ATTITUDE / GLOBAL_POSITION_INT). `variant`, and for a non-ArduPilot autopilot each
 /// HEARTBEAT's MAV_TYPE, selects the mode table.
@@ -423,16 +428,7 @@ fn update_from_mav(msg: &MavMessage, s: &mut Snap, armed: &mut bool, variant: &s
             true
         }
         MavMessage::GPS_RAW_INT(gps) => {
-            let fix = match gps.fix_type {
-                GpsFixType::GPS_FIX_TYPE_NO_GPS | GpsFixType::GPS_FIX_TYPE_NO_FIX => 0,
-                GpsFixType::GPS_FIX_TYPE_2D_FIX => 1,
-                GpsFixType::GPS_FIX_TYPE_3D_FIX => 2,
-                GpsFixType::GPS_FIX_TYPE_DGPS
-                | GpsFixType::GPS_FIX_TYPE_RTK_FLOAT
-                | GpsFixType::GPS_FIX_TYPE_RTK_FIXED => 3,
-                _ => 0,
-            };
-            s.fix_type = Some(fix);
+            s.fix_type = Some(crate::mavlink_proto::handler::unified_fix(gps.fix_type));
             s.num_sat = Some(gps.satellites_visible);
             if gps.eph != u16::MAX {
                 s.hdop = Some(gps.eph as f64 / 100.0);
@@ -467,11 +463,18 @@ fn update_from_mav(msg: &MavMessage, s: &mut Snap, armed: &mut bool, variant: &s
             if sys.current_battery >= 0 {
                 s.current = Some(sys.current_battery as f64 / 100.0);
             }
+            if sys.battery_remaining >= 0 {
+                s.batt_pct = battery_pct(sys.battery_remaining);
+            }
             false
         }
-        MavMessage::BATTERY_STATUS(bat) => {
+        // Monitor 0 is the flight battery, as in the live handler; a second monitor has its own counter.
+        MavMessage::BATTERY_STATUS(bat) if bat.id == 0 => {
             if bat.current_consumed >= 0 {
                 s.mah = Some(bat.current_consumed as u32);
+            }
+            if bat.battery_remaining >= 0 {
+                s.batt_pct = battery_pct(bat.battery_remaining);
             }
             false
         }
@@ -1043,5 +1046,48 @@ mod tests {
             }
             assert_eq!(sample_times(&log), ms(&expected), "signature present: {with_signature}");
         }
+    }
+
+    /// A second battery monitor must not overwrite the flight battery's consumption or percentage.
+    #[test]
+    fn only_battery_monitor_zero_feeds_consumption_and_percentage() {
+        use ::mavlink::ardupilotmega::BATTERY_STATUS_DATA;
+        let bat = |id: u8, current_consumed: i32, battery_remaining: i8| {
+            MavMessage::BATTERY_STATUS(BATTERY_STATUS_DATA { id, current_consumed, battery_remaining, ..Default::default() })
+        };
+        let att = || MavMessage::ATTITUDE(ATTITUDE_DATA::default());
+        let log = tlog(vec![
+            (1, 1, heartbeat(MavType::MAV_TYPE_FIXED_WING, MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA, 15)),
+            (1, 1, bat(0, 400, 80)),
+            (1, 1, bat(1, 9000, 10)),
+            (1, 1, att()),
+            (1, 1, bat(0, 450, -1)),
+            (1, 1, att()),
+            (1, 1, bat(0, 500, 0)),
+            (1, 1, att()),
+        ]);
+        let (samples, _) = decode_tlog(&log);
+        let got: Vec<_> = samples.iter().map(|s| (s.rec.mah_drawn, s.rec.battery_percentage)).collect();
+        assert_eq!(got, [(Some(400), Some(80)), (Some(450), Some(80)), (Some(500), None)]);
+    }
+
+    /// SYS_STATUS carries the percentage too; STATIC and PPP are position fixes like DGPS.
+    #[test]
+    fn sys_status_percentage_and_static_ppp_fix_are_recorded() {
+        use ::mavlink::ardupilotmega::{GpsFixType, GPS_RAW_INT_DATA, SYS_STATUS_DATA};
+        let gps = |fix_type| MavMessage::GPS_RAW_INT(GPS_RAW_INT_DATA { fix_type, ..Default::default() });
+        let att = || MavMessage::ATTITUDE(ATTITUDE_DATA::default());
+        let log = tlog(vec![
+            (1, 1, heartbeat(MavType::MAV_TYPE_FIXED_WING, MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA, 15)),
+            (1, 1, MavMessage::SYS_STATUS(SYS_STATUS_DATA { battery_remaining: 64, ..Default::default() })),
+            (1, 1, gps(GpsFixType::GPS_FIX_TYPE_PPP)),
+            (1, 1, att()),
+            (1, 1, MavMessage::SYS_STATUS(SYS_STATUS_DATA { battery_remaining: -1, ..Default::default() })),
+            (1, 1, gps(GpsFixType::GPS_FIX_TYPE_STATIC)),
+            (1, 1, att()),
+        ]);
+        let (samples, _) = decode_tlog(&log);
+        let got: Vec<_> = samples.iter().map(|s| (s.rec.battery_percentage, s.rec.fix_type)).collect();
+        assert_eq!(got, [(Some(64), Some(3)), (Some(64), Some(3))]);
     }
 }
