@@ -51,6 +51,8 @@ export interface Provenance<K, W> {
   restore(key: K, refs: SyncRefs): void;
   /** `flags` of `key` as `from` holds them, set or dropped; the other flags stay. */
   assign(key: K, from: SyncRefs, flags: readonly SyncFlag[]): void;
+  /** A load of other content: the FC ref goes unless the FC holds exactly what was loaded. */
+  dropFcUnlessSame(key: K, wps: W[]): void;
   snapshotAll(): Map<K, SyncRefs>;
   restoreAll(snapshot: ReadonlyMap<K, SyncRefs>, without?: SyncFlag): void;
   /** `to` takes the refs of `from`, or loses its own when `from` has none. */
@@ -104,6 +106,10 @@ export function createProvenance<K, W>(identity: (wps: W[]) => string): Provenan
         else r[f] = from[f];
       }
       refs.set(key, r);
+    },
+    dropFcUnlessSame(key, wps) {
+      const r = refs.get(key);
+      if (r?.fc !== undefined && (wps.length === 0 || r.fc !== identity(wps))) delete r.fc;
     },
     snapshotAll: () => new Map([...refs].map(([k, r]) => [k, { ...r }])),
     restoreAll(snapshot, without) {

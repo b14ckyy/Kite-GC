@@ -214,9 +214,11 @@ export const missionSyncStates = derived(
   ([$m, $idx]): SyncStates => prov.states($idx, $m.waypoints),
 );
 
-/** A load into the slot or a clear of it: the file and library refs of what was there go. */
-function dropOrigin(slot: number): void {
+/** A load into the slot or a clear of it: the file and library refs of what was there go. A load passes
+ *  what it loaded; a clear keeps the FC ref, its undo brings the FC's mission back. */
+function dropOrigin(slot: number, loaded?: Waypoint[]): void {
   prov.assign(slot, {}, ORIGIN_FLAGS);
+  if (loaded) prov.dropFcUnlessSame(slot, loaded);
 }
 
 /** A filled slot without a mark, the active one or another. */
@@ -791,12 +793,12 @@ export function splitMultiMission(wps: Waypoint[]): Waypoint[][] {
   return segments.slice(0, MAX_MISSIONS);
 }
 
-/** Replaces every slot; `active` is 1-based and clamped to the segment count. Only the FC refs stay. */
+/** Replaces every slot; `active` is 1-based and clamped to the segment count. */
 async function loadSegments(segments: Waypoint[][], active: number): Promise<Mission> {
   missionSlots.clear();
   const count = Math.max(1, segments.length);
   prov.deleteWhere((slot) => slot > count);
-  for (let i = 1; i <= count; i++) dropOrigin(i);
+  for (let i = 1; i <= count; i++) dropOrigin(i, segments[i - 1] ?? []);
   libraryIds.set(new Map());
   segments.forEach((seg, i) => missionSlots.set(i + 1, seg));
   missionCount.set(count);
@@ -815,7 +817,7 @@ export async function missionLoadLibrary(wps: Waypoint[], id: number): Promise<M
     const m = await missionSetWaypoints(wps);
     clearWpSelection();
     clearUndoHistory();
-    dropOrigin(get(activeMissionIndex));
+    dropOrigin(get(activeMissionIndex), m.waypoints);
     linkMissionToLibrary(id);
     return m;
   }
@@ -983,7 +985,7 @@ async function adoptMissionFile(m: Mission): Promise<Waypoint[]> {
   clearUndoHistory();
   if (isSet) markAllMissionsSynced('file');
   else {
-    dropOrigin(get(activeMissionIndex));
+    dropOrigin(get(activeMissionIndex), m.waypoints);
     putLibraryId(get(activeMissionIndex), null);
     markMissionSynced('file');
   }

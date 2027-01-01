@@ -645,11 +645,12 @@ export interface ArduAdoptOptions {
 
 /** Waypoints go in before the start point: the other way round, a first take-off's stored coordinates would
  *  overwrite the home the source carried. `wps` is not cloned: the library lookup compares by identity.
- *  Only the FC ref of the replaced mission stays. */
+ *  The FC ref stays only when the FC holds exactly this content. */
 export function arduAdopt(wps: ArduWaypoint[], opts: ArduAdoptOptions): void {
   if (opts.vehicleClass) setArduVehicleClass(opts.vehicleClass);
   seedHeld = opts.seedStart === false;
   arduProv.assign(LIVE, {}, ORIGIN_FLAGS);
+  arduProv.dropFcUnlessSame(LIVE, wps);
   arduWps.set(wps);
   arduResetLaunch(opts.home ?? null);
   arduClearWpSelection();
