@@ -994,6 +994,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Replay of imported ArduPilot logs showed the wrong GPS fix type** — a plain 3D fix
       read as "3D DGPS". Logs imported from now on are right; re-import an older one to correct
       it. [#322]
+    - **Logbook: a flight imported from a `.tlog` had no battery percentage**, and with a second battery
+      monitor its used capacity was wrong or missing. Logs imported from now on are right. [#542]
     - **Full-width buttons were too flat** where they stood alone in a column (Set Home Here and
       Download Mission in Vehicle Control, Add Source and Add Local Source in the radar settings). [#301]
     - **Dialogs taller than the window were cut off** at the top and the bottom, with their buttons
@@ -1142,6 +1144,8 @@ inside the box of the feature release they belong to, so the notes for one relea
     - **Telemetry protocol: an LTM downlink could stay without data.** At full RSSI, with the aircraft
       parked at certain attitudes or positions, Kite did not recognise the stream for minutes or not
       at all. LTM and CRSF are recognised from their first frames now. [#428]
+    - **Logbook: a flight imported from a `.tlog` replayed with the pitch reversed**, nose down in a climb.
+      Flights imported before this keep it: delete them and import the file again. [#540]
     - **Portable copy: RC control profiles went into the user profile.** A portable copy kept its
       controller profiles in `Documents/KiteGC/HID-Profiles` instead of its own `data/` folder. They
       now live in `data/HID-Profiles` beside the executable. Profiles you already have are not
@@ -1609,3 +1613,5 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#534]: https://github.com/b14ckyy/Kite-GC/pull/534
 [#535]: https://github.com/b14ckyy/Kite-GC/pull/535
 [#538]: https://github.com/b14ckyy/Kite-GC/pull/538
+[#540]: https://github.com/b14ckyy/Kite-GC/pull/540
+[#542]: https://github.com/b14ckyy/Kite-GC/pull/542
