@@ -66,6 +66,8 @@
     "connectedOn": "{variant} {version} on {port}",
     "hostPlaceholder": "localhost",
     "portPlaceholder": "Port",
+    "recentConnections": "Recent connections",
+    "noRecentConnections": "No recent connections",
     "noBleDeviceSelected": "No BLE device selected",
     "noBleDevices": "No BLE devices found",
     "bleScanning": "Scanning...",

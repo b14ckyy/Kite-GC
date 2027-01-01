@@ -17,6 +17,7 @@
   import { telemetry, altReference, groundAnchor, groundAnchorPending, resolveTrueMsl, gpsInject } from "$lib/stores/telemetry";
   import { startRadarListeners, configureRadar, setRadarCenter, setRadarNode } from "$lib/stores/radarTracking";
   import { effectiveLink } from "$lib/helpers/radarPorts";
+  import { withNetEntry } from "$lib/helpers/netHistory";
   import { startRadarAlerts, radarAlerts } from "$lib/controllers/radarAlerts";
   import { startBreachMonitor } from "$lib/controllers/breachMonitor";
   import { startTelemetryLostNotice } from "$lib/controllers/telemetryLostNotice";
@@ -3566,7 +3567,6 @@
       return;
     }
 
-    // Validate required fields per transport type
     if (selectedTransport === 'serial' && !selectedPort) {
       errorMsg = $t('connection.noPortSelected');
       return;
@@ -3583,6 +3583,8 @@
     errorMsg = "";
     connection.update((c) => ({ ...c, status: "connecting" }));
     settings.patch({ lastPort: selectedPort, lastBaud: selectedBaud, lastProtocol: selectedProtocol, lastTransport: selectedTransport, lastHost: tcpHost, lastTcpPort: tcpPort, lastPortIsAuto: portIsAuto, lastBleDevice: selectedBleDevice, flightLoggingEnabled, flightRecordingEnabled, flightLogDbPath, flightLogRawPath, flightLogRawEnabled, flightLogRawAlways });
+    // Taken now: the host and port fields stay editable while the link comes up.
+    const netLink = { transport: selectedTransport, host: tcpHost, port: tcpPort };
 
     try {
       await connectFC({
@@ -3606,6 +3608,8 @@
         flightLogRaw: flightRecordingEnabled && (!flightLoggingEnabled || flightLogRawEnabled),
         flightLogRawAlways: flightRecordingEnabled && flightLogRawAlways,
       });
+      // Serial and BLE leave the history unchanged (withNetEntry).
+      settings.update((s) => ({ ...s, netHistory: withNetEntry(s.netHistory, netLink) }));
     } catch (e) {
       errorMsg = String(e);
       // Multi-vehicle: a failed attempt must not paint the UI "disconnected" while other links are up.

@@ -11,6 +11,7 @@ import type { LogbookSortMode } from '$lib/stores/flightlogTypes';
 import type { WidgetSize } from '$lib/config/widgetRegistry';
 import { normalizeTileSize, type UserMapSpec } from '$lib/config/mapProviders';
 import { validateTileTemplate } from '$lib/helpers/tileTemplate';
+import { normalizeNetHistory, type NetHistory } from '$lib/helpers/netHistory';
 import { DEFAULT_PHONE_WIDGETS, type PhoneWidgetsConfig } from '$lib/controllers/phoneWidgetController';
 
 export interface MapState {
@@ -417,6 +418,8 @@ export interface AppSettings {
    *  and startup infers it from the stored port instead of assuming. */
   lastPortIsAuto?: boolean;
   lastBleDevice: string;
+  /** Recent TCP / UDP links per transport, newest first (helpers/netHistory.ts). */
+  netHistory: NetHistory;
   /** User-assigned names for Bluetooth SPP COM ports, keyed by COM path (e.g. "COM7" → "Goggles").
    *  Only outgoing BT SPP ports are renameable; physical ports keep their device descriptors. */
   btPortNames: Record<string, string>;
@@ -556,6 +559,7 @@ const defaults: AppSettings = {
   lastHost: '',
   lastTcpPort: 5761,
   lastBleDevice: '',
+  netHistory: {},
   btPortNames: {},
   map: {
     center: [51.505, -0.09],
@@ -647,6 +651,7 @@ function load(): AppSettings {
         ...defaults,
         ...parsed,
         mavlinkTelemetryLevel: normalizeTelemetryLevel(parsed.mavlinkTelemetryLevel, legacyFull),
+        netHistory: normalizeNetHistory(parsed.netHistory),
         // A map provider that no longer exists is replaced by its successor.
         mapProvider: currentProviderId(parsed.mapProvider ?? defaults.mapProvider),
         // Every map view resolves these on mount — drop anything a hand-edited profile broke: a wrong

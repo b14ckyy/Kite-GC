@@ -12,6 +12,8 @@
   import SegmentedToggle from '$lib/components/panel/SegmentedToggle.svelte';
   import ConnectionStatusBox from '$lib/components/ConnectionStatusBox.svelte';
   import ConnectProgress from '$lib/components/ConnectProgress.svelte';
+  import ConnectionHistory from '$lib/components/ConnectionHistory.svelte';
+  import type { NetHistoryEntry } from '$lib/helpers/netHistory';
   import { hasSerialPorts } from '$lib/platform';
   import { settings } from '$lib/stores/settings';
   import { defaultNetPort } from '$lib/stores/connection';
@@ -125,9 +127,19 @@
     const next = defaultNetPort(selectedProtocol, selectedTransport);
     if (next) tcpPort = next;
   }
+
+  let hostEl = $state<HTMLInputElement>();
+  let portEl = $state<HTMLInputElement>();
+
+  /** A recent link fills the fields as if typed: the port goes through `notePortEdit` like a keyed-in one. */
+  function pickRecent(e: NetHistoryEntry) {
+    tcpHost = e.host;
+    tcpPort = e.port;
+    notePortEdit(e.port);
+  }
 </script>
 
-<!-- Protocol selector + transport type (row 1 when stacked). -->
+<!-- Protocol selector + transport type + recent network links (row 1 when stacked). -->
 {#snippet protocolAndTransport()}
   <!-- The passive "Telemetry" mode is listen-only (auto-detect). -->
   <SegmentedToggle
@@ -149,6 +161,16 @@
     <option value="udp">UDP</option>
     <option value="ble">BLE</option>
   </select>
+  {#if selectedTransport === 'tcp' || selectedTransport === 'udp'}
+    <ConnectionHistory
+      transport={selectedTransport}
+      {hostEl}
+      {portEl}
+      {stacked}
+      disabled={isConnecting}
+      onPick={pickRecent}
+    />
+  {/if}
 {/snippet}
 
 <!-- The transport-specific selection (row 2 when stacked). -->
@@ -191,6 +213,7 @@
     <!-- Blank = this machine (the connect paths send 127.0.0.1): a hint, not pre-filled text, which
          would have to be deleted first on a touch screen. -->
     <input
+      bind:this={hostEl}
       class="tb-input host-input"
       type="text"
       bind:value={tcpHost}
@@ -199,6 +222,7 @@
     <!-- Typing here makes the port the pilot's and the selectors stop moving it, unless what was
          typed is the standard port for the current selection, which hands it back to Kite. -->
     <input
+      bind:this={portEl}
       class="tb-input port-input"
       type="number"
       bind:value={tcpPort}
@@ -268,7 +292,9 @@
     display: contents;
   }
 
+  /* Positioned: the recent-links list hangs below the whole stacked form. */
   .cc-stacked {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 8px;
