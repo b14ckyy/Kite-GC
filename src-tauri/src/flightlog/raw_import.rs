@@ -403,7 +403,8 @@ fn update_from_mav(msg: &MavMessage, s: &mut Snap, armed: &mut bool, variant: &s
         }
         MavMessage::ATTITUDE(a) => {
             s.roll = Some(a.roll.to_degrees() as f64);
-            s.pitch = Some(a.pitch.to_degrees() as f64);
+            // MAVLink pitch is nose-up positive, the stored pitch nose-down positive.
+            s.pitch = Some(-(a.pitch.to_degrees() as f64));
             s.yaw = Some((a.yaw.to_degrees() as f64).rem_euclid(360.0));
             true
         }
@@ -806,6 +807,20 @@ mod tests {
         let expected: Vec<f64> = [0.1f32, 0.2].iter().map(|r| (r.to_degrees() as f64 * 100.0).round() / 100.0).collect();
         assert_eq!(rolls, expected);
         assert_eq!(samples.iter().map(|s| s.t_ms).collect::<Vec<_>>(), [3000, 5000]);
+    }
+
+    /// ATTITUDE pitch is nose-up positive on the wire; the record stores it nose-down positive,
+    /// as the live handler does.
+    #[test]
+    fn attitude_pitch_is_stored_nose_down_positive() {
+        let log = tlog(vec![
+            (1, 1, heartbeat(MavType::MAV_TYPE_FIXED_WING, MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA, 15)),
+            (1, 1, MavMessage::ATTITUDE(ATTITUDE_DATA { roll: 0.1, pitch: 0.35, ..Default::default() })),
+        ]);
+        let (samples, _) = decode_tlog(&log);
+        let rec = &samples.last().expect("ATTITUDE should emit a sample").rec;
+        assert!((rec.pitch.unwrap() + 0.35f32.to_degrees() as f64).abs() < 1e-6);
+        assert!((rec.roll.unwrap() - 0.1f32.to_degrees() as f64).abs() < 1e-6);
     }
 
     /// A tunnel link records Kite's MSP-over-MAVLink TUNNEL frames (INAV 10.0+) into the tlog. The typed
