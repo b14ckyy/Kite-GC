@@ -93,6 +93,26 @@ Delete the `.portable` file to turn a portable copy into a normal install (your 
 `data/`); add one next to the executable to do the opposite. On macOS the app always runs as a normal
 install.
 
+## Test builds
+
+Between releases, automatic builds are published in a repository of their own:
+[Kite-GC-nightly](https://github.com/b14ckyy/Kite-GC-nightly/releases). They are for trying a fix or
+a new feature early, not for flying: nobody has tested them before they appear.
+
+- **Pre-release build** (marked *Latest*): while a version is in its release-candidate phase, the
+  release candidate plus every fix merged since. Take this one to check a fix you reported.
+- **Nightly** (marked *Pre-release*): the development branch with the features of the version after
+  that. Features can be unfinished or broken.
+
+Both exist only as [portable](#installed-vs-portable-mode) ZIPs for Windows (x64) and Linux (x64,
+arm64), built in the night after a change. Unpacked into a folder of its own, a test build leaves an
+installed Kite and its data alone.
+
+- **Do not copy a flight database from a test build back into a released version.** A newer build can
+  change the database so that the release no longer opens it.
+- **When you report a bug, name the build**: the date and the commit from its title. A pre-release
+  build shows the same version number in the program as the release candidate before it.
+
 ## Where your data is stored
 
 In a normal install Kite follows each OS's conventions; in portable mode everything lives under
