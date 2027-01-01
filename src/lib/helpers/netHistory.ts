@@ -6,9 +6,24 @@
 
 import { netHostOrLocal } from '$lib/stores/connection';
 
+export const NET_TAGS = ['INAV', 'ARDU', 'PX4', 'TLM', 'MSP', 'MAV'] as const;
+export type NetTag = (typeof NET_TAGS)[number];
+
 export interface NetHistoryEntry {
   host: string;
   port: number;
+  /** What answered at the last successful connect; absent on entries stored before the tag existed. */
+  tag?: NetTag;
+}
+
+/** MSP and MAV are the fallbacks for a firmware the variant string does not name. */
+export function netTagOf(protocol: string, fcVariant: string): NetTag {
+  if (protocol === 'telemetry') return 'TLM';
+  const v = fcVariant.toLowerCase();
+  if (v === 'inav') return 'INAV';
+  if (v === 'px4') return 'PX4';
+  if (v.startsWith('ardu')) return 'ARDU';
+  return protocol === 'msp' ? 'MSP' : 'MAV';
 }
 
 export type NetTransport = 'tcp' | 'udp';
@@ -28,11 +43,12 @@ const sameLink = (a: NetHistoryEntry, b: NetHistoryEntry) =>
 /** `history` with the link in front of its list, once, capped. Unchanged for serial / BLE or an invalid port. */
 export function withNetEntry(
   history: NetHistory,
-  link: { transport: string; host: string; port: number },
+  link: { transport: string; host: string; port: number; tag?: NetTag },
 ): NetHistory {
   if (!isNetTransport(link.transport) || !validPort(link.port)) return history;
   const key = link.transport;
-  const entry = { host: netHostOrLocal(link.host), port: link.port };
+  const entry: NetHistoryEntry = { host: netHostOrLocal(link.host), port: link.port };
+  if (link.tag) entry.tag = link.tag;
   const rest = (history[key] ?? []).filter((e) => !sameLink(e, entry));
   return { ...history, [key]: [entry, ...rest].slice(0, NET_HISTORY_MAX) };
 }
@@ -47,7 +63,8 @@ export function normalizeNetHistory(raw: unknown): NetHistory {
     for (const e of list as unknown[]) {
       const c = e as Partial<NetHistoryEntry> | null;
       if (!c || typeof c.host !== 'string' || !c.host.trim() || !validPort(c.port)) continue;
-      const entry = { host: netHostOrLocal(c.host), port: c.port };
+      const entry: NetHistoryEntry = { host: netHostOrLocal(c.host), port: c.port };
+      if (NET_TAGS.includes(c.tag as NetTag)) entry.tag = c.tag;
       if (!kept.some((k) => sameLink(k, entry))) kept.push(entry);
     }
     if (kept.length) out[key] = kept.slice(0, NET_HISTORY_MAX);

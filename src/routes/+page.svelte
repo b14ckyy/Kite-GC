@@ -17,7 +17,7 @@
   import { telemetry, altReference, groundAnchor, groundAnchorPending, resolveTrueMsl, gpsInject } from "$lib/stores/telemetry";
   import { startRadarListeners, configureRadar, setRadarCenter, setRadarNode } from "$lib/stores/radarTracking";
   import { effectiveLink } from "$lib/helpers/radarPorts";
-  import { withNetEntry } from "$lib/helpers/netHistory";
+  import { withNetEntry, netTagOf } from "$lib/helpers/netHistory";
   import { startRadarAlerts, radarAlerts } from "$lib/controllers/radarAlerts";
   import { startBreachMonitor } from "$lib/controllers/breachMonitor";
   import { startTelemetryLostNotice } from "$lib/controllers/telemetryLostNotice";
@@ -3584,10 +3584,10 @@
     connection.update((c) => ({ ...c, status: "connecting" }));
     settings.patch({ lastPort: selectedPort, lastBaud: selectedBaud, lastProtocol: selectedProtocol, lastTransport: selectedTransport, lastHost: tcpHost, lastTcpPort: tcpPort, lastPortIsAuto: portIsAuto, lastBleDevice: selectedBleDevice, flightLoggingEnabled, flightRecordingEnabled, flightLogDbPath, flightLogRawPath, flightLogRawEnabled, flightLogRawAlways });
     // Taken now: the host and port fields stay editable while the link comes up.
-    const netLink = { transport: selectedTransport, host: tcpHost, port: tcpPort };
+    const netLink = { protocol: selectedProtocol, transport: selectedTransport, host: tcpHost, port: tcpPort };
 
     try {
-      await connectFC({
+      const fcInfo = await connectFC({
         protocolType: selectedProtocol,
         transportType: selectedTransport,
         port: selectedTransport === 'serial' ? selectedPort : undefined,
@@ -3609,7 +3609,8 @@
         flightLogRawAlways: flightRecordingEnabled && flightLogRawAlways,
       });
       // Serial and BLE leave the history unchanged (withNetEntry).
-      settings.update((s) => ({ ...s, netHistory: withNetEntry(s.netHistory, netLink) }));
+      const tag = netTagOf(netLink.protocol, fcInfo.fc_variant);
+      settings.update((s) => ({ ...s, netHistory: withNetEntry(s.netHistory, { ...netLink, tag }) }));
     } catch (e) {
       errorMsg = String(e);
       // Multi-vehicle: a failed attempt must not paint the UI "disconnected" while other links are up.

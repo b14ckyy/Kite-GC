@@ -136,8 +136,7 @@
       {:else}
         {#each entries as e (`${e.host}:${e.port}`)}
           <button class="ch-row" onclick={() => pick(e)} title="{e.host}:{e.port}">
-            <!-- Reserved for a detected-protocol tag. -->
-            <span class="ch-tag"></span>
+            <span class="ch-tag">{e.tag ?? ''}</span>
             <span class="ch-host">{e.host}</span>
             <span class="ch-port">{e.port}</span>
           </button>
@@ -245,6 +244,13 @@
   .ch-row:focus-visible {
     background: rgba(55, 168, 219, 0.18);
     outline: none;
+  }
+  .ch-tag {
+    padding-left: 6px;
+    color: #949494;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
   }
   /* 9 px = the fields' border + padding, so the text lines up with what they show. */
   .ch-host,
