@@ -850,7 +850,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       read as "3D DGPS". Logs imported from now on are right; re-import an older one to correct
       it. [#322]
     - **Logbook: a flight imported from a `.tlog` had no battery percentage**, and with a second battery
-      monitor its used capacity was wrong or missing. Logs imported from now on are right. [#PRNUM]
+      monitor its used capacity was wrong or missing. Logs imported from now on are right. [#542]
     - **Full-width buttons were too flat** where they stood alone in a column (Set Home Here and
       Download Mission in Vehicle Control, Add Source and Add Local Source in the radar settings). [#301]
     - **Dialogs taller than the window were cut off** at the top and the bottom, with their buttons
@@ -1449,6 +1449,7 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#523]: https://github.com/b14ckyy/Kite-GC/pull/523
 [#526]: https://github.com/b14ckyy/Kite-GC/pull/526
 [#527]: https://github.com/b14ckyy/Kite-GC/pull/527
+[#542]: https://github.com/b14ckyy/Kite-GC/pull/542
 [#530]: https://github.com/b14ckyy/Kite-GC/pull/530
 [#534]: https://github.com/b14ckyy/Kite-GC/pull/534
 [#535]: https://github.com/b14ckyy/Kite-GC/pull/535
