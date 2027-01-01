@@ -1817,6 +1817,8 @@ inside the box of the feature release they belong to, so the notes for one relea
   terrain frame ("TRN") as a fourth choice. See <a href="../guides/missions/#altitudes">Altitudes</a>. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
 <li><strong>Clear FC mission</strong> — a small red button next to <strong>FC Upload</strong> removes the mission the flight controller
   holds and leaves the one in the planner alone. INAV has no such command and gets a single RTH waypoint instead. <a href="https://github.com/b14ckyy/Kite-GC/pull/500">#500</a></li>
+<li><strong>MAVLink telemetry levels</strong> — Full, Standard or Low Bandwidth for very slow links; at Standard, Kite switches to
+  Low Bandwidth by itself while the link cannot keep up, and back once it can. <a href="https://github.com/b14ckyy/Kite-GC/pull/538">#538</a></li>
 </ul>
 <p><strong>Improved</strong></p>
 <ul>

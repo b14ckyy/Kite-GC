@@ -2687,9 +2687,9 @@ how smooth the instruments feel; the rest is automatic.</p>
 <td>On</td>
 </tr>
 <tr>
-<td><strong>Full MAVLink Telemetry</strong></td>
-<td>MAVLink only — hand rate control to the flight controller (streams everything at its own rates, ignoring the two rates above). For fast links / full <code>.tlog</code> capture. See <strong><a href="../../guides/telemetry-and-display/">Telemetry &amp; display</a></strong>.</td>
-<td>Off</td>
+<td><strong>MAVLink Telemetry</strong></td>
+<td>MAVLink only — how much the flight controller sends: <strong>Standard</strong> (Kite's reduced set at the two rates above), <strong>Low Bandwidth</strong> (attitude and position at the two rates, everything else slower, for very slow links) or <strong>Full</strong> (the flight controller's own rates, for fast links / full <code>.tlog</code> capture). At Standard, Kite switches to Low Bandwidth by itself while the link cannot keep up. See <strong><a href="../../guides/telemetry-and-display/#telemetry-rates">Telemetry &amp; display</a></strong>.</td>
+<td>Standard</td>
 </tr>
 <tr>
 <td><strong>Telemetry API</strong></td>

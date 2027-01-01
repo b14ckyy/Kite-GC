@@ -2453,16 +2453,44 @@ volts, the FC's own RSSI scale), updating live. Use it to check a figure without
 Position</strong> rate (map, speed, altitude) in
 <strong><a href="../../reference/settings/#telemetry">Settings → Data → Telemetry</a></strong>. Higher rates look smoother but
 use more link bandwidth; the defaults are safe on a slow radio link.</p>
-<p>On <strong>MAVLink</strong>, Kite requests only the messages it needs at those rates and switches off the other
-streams the flight controller sends, so a narrow telemetry radio is not flooded. <strong>Full MAVLink
-Telemetry</strong> hands rate control back to the <strong>flight controller</strong>, which then streams what it is
-configured for. Use it on a fast link (USB, Wi-Fi, a high-bandwidth radio) or for a complete <code>.tlog</code>
-recording.</p>
+<p>On <strong>MAVLink</strong>, the <strong>MAVLink Telemetry</strong> level in the same group decides how much the flight
+controller sends:</p>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>What you get</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Standard</strong></td>
+<td>Attitude and position at the two rates, the status messages about once a second. Kite switches off the streams it does not use.</td>
+<td>RC telemetry links (the default)</td>
+</tr>
+<tr>
+<td><strong>Low Bandwidth</strong></td>
+<td>Attitude and position at the two rates, everything else slower: battery, GPS status, system status and mission every 2 to 4 seconds, home and wind every 30 seconds. A second GPS receiver is not shown.</td>
+<td>Very slow links, such as MAVLink over a low-rate ELRS link</td>
+</tr>
+<tr>
+<td><strong>Full</strong></td>
+<td>The flight controller streams what it is configured for; the two rates and the wind switch have no effect.</td>
+<td>Fast links (USB, Wi-Fi, a high-bandwidth radio) and a complete <code>.tlog</code> recording</td>
+</tr>
+</tbody>
+</table>
+<p>A change of the level reaches a connected vehicle at once. The two rates apply at the next connect.</p>
+<p>At <strong>Standard</strong>, Kite watches the attitude rate. When the link delivers less than half of the selected
+rate for 30 seconds, Kite switches to Low Bandwidth by itself and shows a message; the setting then
+reads <strong>Low Bandwidth (automatic)</strong>. When the link recovers, Kite tries Standard again every five
+minutes and stays there if the rate holds. Your stored setting is not changed.</p>
 <ul>
-<li>The rate requests stay on the flight controller until it reboots. If it reboots while Kite is
-  connected, reconnect so Kite sets the rates again.</li>
+<li>The rate requests stay on the flight controller until it reboots. After a reboot during a
+  connection, Kite sends them again.</li>
 <li>Kite is built to be the primary ground station. A second ground station on the <strong>same</strong> telemetry
-  port gets the reduced streams too; turn <strong>Full MAVLink Telemetry</strong> on if it needs the full set.</li>
+  port gets the reduced streams too; select <strong>Full</strong> if it needs the full set.</li>
 </ul>
 <h2 id="uav-info-panel">UAV Info panel<a class="headerlink" href="#uav-info-panel" title="Permanent link">¶</a></h2>
 <p>The <strong>UAV Info</strong> tool on the navigation rail shows <em>what you are connected to</em>:</p>
