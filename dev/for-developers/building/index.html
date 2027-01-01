@@ -2619,7 +2619,10 @@ checks: the <strong>Release build</strong> workflow builds the packages on deman
 <p><strong>Nightly builds.</strong> The <code>development</code> branch is built once per night when it has new commits, through
 the same workflow, and published as portable downloads for Windows and Linux in a repository of its
 own: <a href="https://github.com/b14ckyy/Kite-GC-nightly/releases">b14ckyy/Kite-GC-nightly</a>. They are
-untested builds for trying what is coming, not for flying.</p>
+untested builds for trying what is coming, not for flying. While a version is in its
+release-candidate phase, a second workflow there builds that release line the same way (<em>pre-release
+build</em>, marked <em>Latest</em>; the nightlies are marked <em>Pre-release</em>), so a fix can be tried before the
+next candidate.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">¶</a></h2>
 <details class="question">
 <summary><code>just</code> is not recognized</summary>
