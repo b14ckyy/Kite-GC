@@ -3,9 +3,7 @@
 
 // ArduPilot terrain pre-sync: what each FC (by hardware id) got in this session, and the Debug Monitor's view.
 
-import { get, writable } from 'svelte/store';
-import { connection } from './connection';
-import { vehicles } from './vehicles';
+import { writable } from 'svelte/store';
 
 /** Signature of the terrain track of the last completed pre-sync, per FC hardware id; this session only. */
 const synced = new Map<string, string>();
@@ -21,13 +19,6 @@ export function rememberTerrainSync(uid: string, signature: string): void {
 /** A mission downloaded from the FC counts as new: its next upload asks again. */
 export function forgetTerrainSync(uid: string | null): void {
   if (uid) synced.delete(uid);
-}
-
-/** The FC hardware id of `vehicleId` (the primary's entry carries the handshake's); with no vehicle, the connected
- *  FC's. null when none is reported. */
-export function fcUidFor(vehicleId: string | null): string | null {
-  if (vehicleId) return get(vehicles).get(vehicleId)?.fcUid ?? null;
-  return get(connection).fcInfo?.fc_uid ?? null;
 }
 
 /** The plan (by identity) whose terrain legs are on the FC's card after a pre-sync; an edit replaces the plan. */

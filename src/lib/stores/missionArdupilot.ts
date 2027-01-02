@@ -7,7 +7,7 @@ import { t } from 'svelte-i18n';
 import { connection, linkHasMsp } from './connection';
 import { settings } from './settings';
 import { missionDbGet } from './flightlog';
-import { activeVehicleId, vehicles } from './vehicles';
+import { activeVehicleId, fcUidFor, vehicles } from './vehicles';
 import { notSentMessage, runMissionTransfer } from './missionTransfer';
 import { CMD, cmdHasLocation, wireCommandId, type VehicleClass } from '$lib/helpers/arduCommandCatalog';
 import { translateWaypoints } from '$lib/helpers/missionGeo';
@@ -28,7 +28,7 @@ import {
 } from '$lib/helpers/missionProvenance';
 import { arduVehicleClass, setArduVehicleClass } from './arduVehicleClass';
 import { autopilotSystem } from './autopilotSystem';
-import { fcUidFor, forgetTerrainSync } from './terrainSync';
+import { forgetTerrainSync } from './terrainSync';
 
 export * from '$lib/helpers/arduMissionTypes';
 export * from '$lib/helpers/missionFileArdu';

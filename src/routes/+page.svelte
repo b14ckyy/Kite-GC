@@ -143,6 +143,8 @@
   import type { TileCacheStats } from "$lib/cache/tileCache";
   import WidgetPanel from "$lib/components/WidgetPanel.svelte";
   import VideoBackdropMap from "$lib/components/video/VideoBackdropMap.svelte";
+  import VideoAugment from "$lib/components/video/VideoAugment.svelte";
+  import { videoAugment } from "$lib/stores/videoAugment";
   import { LARGE_BASE_VMIN } from "$lib/config/widgetRegistry";
   import FloatingVideoWindow from "$lib/components/video/FloatingVideoWindow.svelte";
   import { startDetachedVideo, stopDetachedVideo } from "$lib/controllers/detachedVideo";
@@ -4902,6 +4904,7 @@
           use:doubleTap={() => setMapLocation('main')}
         ></video>
       {/if}
+      {#if $videoAugment.enabled && !$videoState.replay}<VideoAugment aspect={$videoState.aspect || 16 / 9} />{/if}
       </div>
     </div>
   {/if}

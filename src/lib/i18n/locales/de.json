@@ -932,6 +932,19 @@
   "video": {
     "replayGap": "Für diesen Teil des Flugs ist kein Video aufgezeichnet",
     "replayFailed": "Die Aufnahme des Flugs konnte nicht geöffnet werden: {reason}",
+    "augment": {
+      "title": "Augmented HUD",
+      "hint": "Legt Home, die Mission und ein FPV-HUD aus Sicht der Flugzeugkamera über das Video in voller Größe. Braucht einen GPS-Fix; damit Gelände verdeckt, was dahinter liegt, braucht es das Cesium-Ion-Token.",
+      "fov": "Sichtfeld (horizontal)",
+      "pitch": "Pitch-Versatz",
+      "yaw": "Yaw-Versatz",
+      "roll": "Roll-Versatz",
+      "profileHint": "Wird pro Flight Controller gespeichert (nach seiner Hardware-ID).",
+      "align": "Ausrichtmodus",
+      "alignHint": "Zeigt am linken und rechten Rand Kartenbilder, damit sich das Overlay am Bild ausrichten lässt.",
+      "fpvHud": "FPV-HUD",
+      "waypoints": "Wegpunkte"
+    },
     "record": "Videostream aufzeichnen",
     "recordHint": "Schreibt den RTSP-Stream unverändert, ohne Neukodierung, vom Armen bis zum Disarmen in eine Matroska-Datei (.mkv). Die Datei wird im Logbuch dem Flug zugeordnet. Benötigt den nativen RTSP-Client und eine H.264- oder HEVC-Quelle.",
     "recordFolder": "Aufnahmeordner",
