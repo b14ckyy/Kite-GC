@@ -1036,6 +1036,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#augmented-hud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Augmented HUD
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2047,6 +2058,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#augmented-hud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Augmented HUD
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2347,6 +2369,27 @@ again to swap back.</p>
 <p>By default the swapped-in video fills the whole area, and widgets, docks and the navigation rail lie
 on top of it. With <strong>Unobstructed fullscreen</strong> (Video panel) the complete picture is shown in a box
 that keeps clear of them, with a blurred map around it. Not available on a phone.</p>
+<h3 id="augmented-hud">Augmented HUD<a class="headerlink" href="#augmented-hud" title="Permanent link">¶</a></h3>
+<p>With <strong>Augmented HUD</strong> (Video panel) the live video gets an overlay that is placed in the picture as the
+camera sees it, in the widget, the floating window and the swapped-in full-screen video (not in the
+detached window): the home point, the waypoints and legs of the loaded mission, and an FPV HUD with
+horizon, heading, speed and altitude. Waypoints grow as you approach them and fade when they are close;
+what lies behind a hill is hidden.</p>
+<p>The overlay needs a GPS fix and is not shown while a recording is replayed. Hiding things behind terrain needs the
+<a href="../map-3d/">Cesium Ion token</a> of the 3D map; without it everything is drawn as if the land were flat.</p>
+<p><strong>Lining it up with your camera.</strong> The overlay only fits when Kite knows how the camera looks out of the
+aircraft. Set this once per aircraft:</p>
+<ol>
+<li>Switch on <strong>Align mode</strong>. Map imagery appears at the left and right edge of the picture, the middle
+   stays clear.</li>
+<li>Change <strong>FOV (horizontal)</strong> until the terrain at the edges is as wide as in the video.</li>
+<li>Use <strong>Pitch offset</strong>, <strong>Yaw offset</strong> and <strong>Roll offset</strong> until the edges run into the video without a
+   step. Positive values turn the camera up, to the right, and right side down.</li>
+<li>Switch <strong>Align mode</strong> off.</li>
+</ol>
+<p>The values are saved per flight controller and come back when that aircraft connects again.</p>
+<p><strong>FPV HUD</strong> and <strong>Waypoints</strong> switch the two parts of the overlay on and off.</p>
+<p>A camera with strong lens distortion never fits over the whole picture; line it up for the middle.</p>
 <h2 id="platform-notes-what-to-expect-per-operating-system">Platform notes: what to expect per operating system<a class="headerlink" href="#platform-notes-what-to-expect-per-operating-system" title="Permanent link">¶</a></h2>
 <p>Video depends on parts of the operating system that Kite does not ship, so it differs per platform.
 With the <strong>Native RTSP client</strong> (the default) network video works the same way everywhere:</p>
