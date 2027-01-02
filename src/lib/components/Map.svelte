@@ -13,6 +13,7 @@
   import MapModeIcon from '$lib/components/MapModeIcon.svelte';
   import { onMount, onDestroy, mount, unmount, untrack, tick } from "svelte";
   import L from "leaflet";
+  import { outlinedRun, trackCasing, trackChunk, TRACK_OPACITY, TRAIL_CHUNK } from "$lib/helpers/trackOutline";
   import "leaflet/dist/leaflet.css";
   import { settings } from "$lib/stores/settings";
   import { telemetry, allTelemetry, type TelemetryData } from "$lib/stores/telemetry";
@@ -287,20 +288,27 @@
   let unsubUserGeo: (() => void) | undefined;  // recompute when OS geolocation resolves
   let unsubGeoCenter: (() => void) | undefined; // mobile-only one-shot: center map on first OS fix
 
-  // Flight trail (colored segments by flight mode)
+  // Flight trail: finished lines (casing + colour per chunk, in drawing order) and the growing chunk.
   let trailSegments: L.Polyline[] = [];
   let trailCurrentColor = '';
   let trailCurrentPositions: L.LatLng[] = [];
   let activeTrailLine: L.Polyline | undefined;
+  let activeTrailCasing: L.Polyline | undefined;
+  function closeActiveTrail() {
+    if (!activeTrailLine) return;
+    if (activeTrailCasing) trailSegments.push(activeTrailCasing);
+    trailSegments.push(activeTrailLine);
+    activeTrailLine = undefined;
+    activeTrailCasing = undefined;
+  }
   // Pre-arm trail: a thin plain black line of GPS movement while DISARMED
   // (monitoring only). Cleared on arm; the colored flight trail takes over.
   let preArmTrailLine: L.Polyline | undefined;
   let preArmPositions: L.LatLng[] = [];
 
-  // ── Per-vehicle trail ownership ── the live trail variables belong to ONE vehicle (`trailOwner`). On a switch
-  // the segment is finalised and its layers parked in `trailStash` (history, never fed by another vehicle); the
-  // new owner's parked layers come back (so the arm-edge clear still removes them) and the smoother resets,
-  // unless the last link went while armed.
+  // ── Per-vehicle trail ownership ── the live trail variables belong to ONE vehicle (`trailOwner`). On a switch its
+  // lines are parked in `trailStash` (never fed by another vehicle); the new owner's come back, so the arm-edge clear
+  // still removes them, and the smoother resets unless the last link went while armed.
   interface TrailState { segments: L.Polyline[]; preArms: L.Polyline[]; wasArmed: boolean }
   const trailStash = new Map<string, TrailState>();
   let trailOwner: string | null = null;
@@ -308,7 +316,7 @@
     if (next === trailOwner) return;
     const leftArmed = wasArmed;
     if (trailOwner) {
-      if (activeTrailLine) { trailSegments.push(activeTrailLine); activeTrailLine = undefined; }
+      closeActiveTrail();
       const prev = trailStash.get(trailOwner);
       trailStash.set(trailOwner, {
         segments: [...(prev?.segments ?? []), ...trailSegments],
@@ -321,6 +329,7 @@
     trailSegments = st ? [...st.segments] : [];
     if (next && st) trailStash.set(next, { ...st, segments: [] }); // segments now live in the variables again
     activeTrailLine = undefined;
+    activeTrailCasing = undefined;
     trailCurrentPositions = [];
     trailCurrentColor = '';
     preArmTrailLine = undefined; // the old pre-arm line stays parked; a new one starts here
@@ -2252,7 +2261,7 @@
     }
   }
 
-  // While set, the active polyline is not redrawn per point (a redraw walks the whole run).
+  // While set, the active chunk is not redrawn per point: it is synced when it closes and after the batch.
   let trailBatch = false;
 
   function updateTrail(lat: number, lon: number, modePrimary: string) {
@@ -2266,12 +2275,11 @@
 
     const color = modeColor(modePrimary);
 
-    if (color !== trailCurrentColor && trailCurrentPositions.length >= 2) {
-      if (activeTrailLine) {
-        if (trailBatch) activeTrailLine.setLatLngs(trailCurrentPositions);
-        trailSegments.push(activeTrailLine);
-        activeTrailLine = undefined;
-      }
+    // The next chunk starts on the old one's last point, so the line stays continuous.
+    const full = trailCurrentPositions.length > TRAIL_CHUNK;
+    if ((full || color !== trailCurrentColor) && trailCurrentPositions.length >= 2) {
+      if (trailBatch) syncActiveTrail();
+      closeActiveTrail();
       trailCurrentPositions = [trailCurrentPositions[trailCurrentPositions.length - 1]];
     }
 
@@ -2281,13 +2289,19 @@
     if (trailCurrentPositions.length >= 2) {
       if (activeTrailLine) {
         if (!trailBatch) {
-          activeTrailLine.setLatLngs(trailCurrentPositions);
+          syncActiveTrail();
           activeTrailLine.setStyle({ color });
         }
       } else {
-        activeTrailLine = L.polyline(trailCurrentPositions, { color, weight: 3, opacity: 0.7 }).addTo(map);
+        activeTrailCasing = trackCasing(trailCurrentPositions).addTo(map);
+        activeTrailLine = L.polyline(trailCurrentPositions, { color, weight: 3, opacity: TRACK_OPACITY }).addTo(map);
       }
     }
+  }
+
+  function syncActiveTrail() {
+    activeTrailCasing?.setLatLngs(trailCurrentPositions);
+    activeTrailLine?.setLatLngs(trailCurrentPositions);
   }
 
   /** Trail points the backend buffered while the page was hidden — through the live path, so the
@@ -2296,13 +2310,14 @@
     trailBatch = true;
     for (const p of points) updateTrail(p.lat, p.lon, p.mode);
     trailBatch = false;
-    activeTrailLine?.setLatLngs(trailCurrentPositions);
+    syncActiveTrail();
   }
 
   function clearTrail() {
     for (const seg of trailSegments) { map?.removeLayer(seg); }
     trailSegments = [];
     if (activeTrailLine) { map?.removeLayer(activeTrailLine); activeTrailLine = undefined; }
+    if (activeTrailCasing) { map?.removeLayer(activeTrailCasing); activeTrailCasing = undefined; }
     trailCurrentPositions = [];
     trailCurrentColor = '';
   }
@@ -2353,14 +2368,18 @@
       return;
     }
 
-    playbackLayerGroup = L.layerGroup().addTo(map);
+    const group = L.layerGroup().addTo(map);
+    playbackLayerGroup = group;
+    const chunk = trackChunk(validTrack.length);
+    const addRun = (seg: { points: L.LatLngExpression[]; color: string }) => {
+      const pts = seg.points.map((p) => L.latLng(p)); // shared by casing and colour line
+      for (const line of outlinedRun(pts, { color: seg.color, weight: 3, opacity: TRACK_OPACITY }, chunk)) group.addLayer(line);
+    };
 
     if (colorMode === 'flightmode') {
       const segments = segmentTrackByFlightMode(validTrack);
       for (const seg of segments) {
-        if (seg.points.length >= 2) {
-          L.polyline(seg.points, { color: seg.color, weight: 3, opacity: 0.9 }).addTo(playbackLayerGroup);
-        }
+        if (seg.points.length >= 2) addRun(seg);
       }
     } else if (colorMode === 'altitude' || colorMode === 'speed' || colorMode === 'signal') {
       const warnAlt = get(settings).warnAltitudeM ?? 120;
@@ -2369,20 +2388,17 @@
         colorMode === 'speed'    ? segmentTrackBySpeed(validTrack) :
                                    segmentTrackBySignal(validTrack);
       for (const seg of result.segments) {
-        if (seg.points.length >= 2) {
-          L.polyline(seg.points, { color: seg.color, weight: 3, opacity: 0.9 }).addTo(playbackLayerGroup);
-        }
+        if (seg.points.length >= 2) addRun(seg);
       }
     } else if (colorMode === 'agl' && agl) {
       for (const seg of segmentTrackByAgl(validTrack, agl).segments) {
-        if (seg.points.length >= 2) {
-          L.polyline(seg.points, { color: seg.color, weight: 3, opacity: 0.9 }).addTo(playbackLayerGroup);
-        }
+        if (seg.points.length >= 2) addRun(seg);
       }
     } else {
       // 'none', or AGL without terrain (yet): single orange line
       const positions = validTrack.map((p) => L.latLng(p.lat!, p.lon!));
-      L.polyline(positions, { color: "#f5a623", weight: 3, opacity: 0.9, dashArray: "6 5" }).addTo(playbackLayerGroup);
+      trackCasing(positions).addTo(group);
+      L.polyline(positions, { color: "#f5a623", weight: 3, opacity: 0.9, dashArray: "6 5" }).addTo(group);
     }
 
     const positions = validTrack.map((p) => L.latLng(p.lat!, p.lon!));
@@ -3337,6 +3353,7 @@
       if (uavMarker) map.removeLayer(uavMarker);
       for (const seg of trailSegments) map.removeLayer(seg);
       if (activeTrailLine) map.removeLayer(activeTrailLine);
+      if (activeTrailCasing) map.removeLayer(activeTrailCasing);
       if (preArmTrailLine) map.removeLayer(preArmTrailLine);
       if (playbackLayerGroup) map.removeLayer(playbackLayerGroup);
       if (playbackMarker) map.removeLayer(playbackMarker);
