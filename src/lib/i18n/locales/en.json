@@ -934,7 +934,7 @@
     "replayFailed": "The flight's recording could not be opened: {reason}",
     "augment": {
       "title": "Augmented HUD",
-      "hint": "Lays home, the mission and an FPV HUD over the full-size video, seen through the aircraft's camera. Needs a GPS fix; hiding what lies behind terrain needs the Cesium Ion token.",
+      "hint": "Lays home, the mission and an FPV HUD over the live video, seen through the aircraft's camera. Needs a GPS fix; hiding what lies behind terrain needs the Cesium Ion token.",
       "fov": "FOV (horizontal)",
       "pitch": "Pitch offset",
       "yaw": "Yaw offset",

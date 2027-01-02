@@ -13,7 +13,7 @@ export interface PerspectiveWaypoint {
 }
 
 export interface PerspectiveMission {
-  /** Replaces the drawn mission; an empty list clears it. */
+  /** Replaces the drawn mission; an empty list clears it. The same numbers in the same order only move. */
   set(points: PerspectiveWaypoint[]): void;
   /** Sizes and fades for the current camera; call after every camera move. */
   update(camera: Cesium.Camera): void;
@@ -129,6 +129,7 @@ function ribbonGeometry(pts: Cesium.Cartesian3[]): Cesium.Geometry | null {
 
 interface Marker {
   position: Cesium.Cartesian3;
+  num: number;
   teardrop: Cesium.Billboard;
   dot: Cesium.PointPrimitive;
   label: Cesium.Label;
@@ -155,8 +156,23 @@ export function createPerspectiveMission(viewer: Cesium.Viewer): PerspectiveMiss
     if (tries > 0) settleTimer = setTimeout(() => settle(tries - 1), 150);
   }
 
+  // A re-added teardrop is missing for the frames its image takes to load: the same list only moves.
   function set(points: PerspectiveWaypoint[]) {
-    legs.removeAll();
+    if (points.length === markers.length && points.every((p, i) => p.num === markers[i].num)) {
+      let moved = false;
+      points.forEach((p, i) => {
+        const m = markers[i];
+        if (Cesium.Cartesian3.equals(m.position, p.position)) return;
+        moved = true;
+        m.position = p.position;
+        m.teardrop.position = p.position;
+        m.dot.position = p.position;
+        m.label.position = p.position;
+      });
+      if (moved) buildLegs(points.map((p) => p.position));
+      update(viewer.camera);
+      return;
+    }
     billboards.removeAll();
     dots.removeAll();
     labels.removeAll();
@@ -164,6 +180,7 @@ export function createPerspectiveMission(viewer: Cesium.Viewer): PerspectiveMiss
     for (const p of points) {
       markers.push({
         position: p.position,
+        num: p.num,
         teardrop: billboards.add({
           position: p.position,
           image: teardropImage(p.num),
@@ -194,7 +211,13 @@ export function createPerspectiveMission(viewer: Cesium.Viewer): PerspectiveMiss
         }),
       });
     }
-    const carts = points.map((p) => p.position);
+    buildLegs(points.map((p) => p.position));
+    update(viewer.camera);
+    settle(6);
+  }
+
+  function buildLegs(carts: Cesium.Cartesian3[]) {
+    legs.removeAll();
     if (carts.length >= 2) {
       const ribbon = ribbonGeometry(carts);
       if (ribbon) {
@@ -225,8 +248,6 @@ export function createPerspectiveMission(viewer: Cesium.Viewer): PerspectiveMiss
         asynchronous: false,
       }));
     }
-    update(viewer.camera);
-    settle(6);
   }
 
   // Size on screen by the eye depth (what a billboard in metres is scaled by), not the straight distance.

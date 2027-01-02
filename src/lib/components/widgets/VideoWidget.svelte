@@ -19,6 +19,7 @@
   import { videoStream, videoState, bindVideoEl, setMapLocation, setWidgetRect, reportMjpegError, reportImgSize, fpsProbe } from '$lib/stores/video';
   import { canvasSink, mjpegSink } from '$lib/controllers/mjpegSink';
   import { nativeSurface, activeNativeSurfaces, MAX_SURFACES } from '$lib/controllers/nativeVideo';
+  import { augmentHost } from '$lib/controllers/augmentHost';
   import { doubleTap, mouseDoubleClick } from '$lib/helpers/doubleTap';
   import { isPhone } from '$lib/platform';
   import VideoReconnectOverlay from '$lib/components/video/VideoReconnectOverlay.svelte';
@@ -116,38 +117,43 @@
     <!-- The map is overlaid here by +page (top-level). Keep an empty sized tile underneath.
          The drag ghost shows the same blank tile — it must not host a surface. -->
     <div class="placeholder map-here"></div>
-  {:else if $videoState.status === 'live' && $videoState.nativeSink}
-    <!-- Native decode sink (hole punch): the video is a hardware layer BELOW the WebView; this
-         div is the transparent hole it shows through (the surface router clips the card + map
-         behind it). Only one surface at a time can hold the hole — see controllers/nativeVideo. -->
-    <div
-      class="native-hole"
-      class:armed={$activeNativeSurfaces.has('widget')}
-      use:nativeSurface={'widget'}
-      data-nv-cover
-      data-nv-aspect={$videoState.aspect || 16 / 9}
-    >
-      {#if !$activeNativeSurfaces.has('widget')}<span>{$t('video.sinkElsewhere')}</span>{/if}
-    </div>
-  {:else if $videoState.status === 'live' && $videoState.mjpegUrl}
-    <!-- Native / MJPEG feed (no MediaStream): drawn by the off-thread reader where the WebView
-         allows it, otherwise the plain <img> multipart stream. -->
-    {#if $canvasSink}
-      <canvas use:mjpegSink class:mirror={$videoState.mirror} class:rot180={$videoState.rotate180}></canvas>
-    {:else}
-      <!-- svelte-ignore a11y_missing_attribute -->
-      <img src={$videoState.mjpegUrl} class:mirror={$videoState.mirror} class:rot180={$videoState.rotate180} onload={reportImgSize} onerror={reportMjpegError} />
-    {/if}
   {:else if $videoState.status === 'live'}
-    <!-- svelte-ignore a11y_media_has_caption -->
-    <video
-      bind:this={videoEl}
-      use:fpsProbe
-      autoplay
-      muted
-      playsinline
-      class:mirror={$videoState.mirror} class:rot180={$videoState.rotate180}
-    ></video>
+    <!-- The picture's box: the augmented HUD is drawn into it (controllers/augmentHost). -->
+    <div class="picture" use:augmentHost={{ id: 'widget', fit: 'cover' }}>
+      {#if $videoState.nativeSink}
+        <!-- Native decode sink (hole punch): the video is a hardware layer BELOW the WebView; this
+             div is the transparent hole it shows through (the surface router clips the card + map
+             behind it). Only one surface at a time can hold the hole — see controllers/nativeVideo. -->
+        <div
+          class="native-hole"
+          class:armed={$activeNativeSurfaces.has('widget')}
+          use:nativeSurface={'widget'}
+          data-nv-cover
+          data-nv-aspect={$videoState.aspect || 16 / 9}
+        >
+          {#if !$activeNativeSurfaces.has('widget')}<span>{$t('video.sinkElsewhere')}</span>{/if}
+        </div>
+      {:else if $videoState.mjpegUrl}
+        <!-- Native / MJPEG feed (no MediaStream): drawn by the off-thread reader where the WebView
+             allows it, otherwise the plain <img> multipart stream. -->
+        {#if $canvasSink}
+          <canvas use:mjpegSink class:mirror={$videoState.mirror} class:rot180={$videoState.rotate180}></canvas>
+        {:else}
+          <!-- svelte-ignore a11y_missing_attribute -->
+          <img src={$videoState.mjpegUrl} class:mirror={$videoState.mirror} class:rot180={$videoState.rotate180} onload={reportImgSize} onerror={reportMjpegError} />
+        {/if}
+      {:else}
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video
+          bind:this={videoEl}
+          use:fpsProbe
+          autoplay
+          muted
+          playsinline
+          class:mirror={$videoState.mirror} class:rot180={$videoState.rotate180}
+        ></video>
+      {/if}
+    </div>
   {:else}
     <div class="placeholder">
       {$videoState.status === 'starting' ? $t('video.starting') : $t('video.off')}
@@ -167,6 +173,11 @@
     border-radius: 8px;
     padding: 3px;
     overflow: hidden;
+  }
+  .picture {
+    position: relative;
+    width: 100%;
+    height: 100%;
   }
   video,
   img,

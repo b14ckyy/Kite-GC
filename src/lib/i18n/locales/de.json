@@ -934,7 +934,7 @@
     "replayFailed": "Die Aufnahme des Flugs konnte nicht geöffnet werden: {reason}",
     "augment": {
       "title": "Augmented HUD",
-      "hint": "Legt Home, die Mission und ein FPV-HUD aus Sicht der Flugzeugkamera über das Video in voller Größe. Braucht einen GPS-Fix; damit Gelände verdeckt, was dahinter liegt, braucht es das Cesium-Ion-Token.",
+      "hint": "Legt Home, die Mission und ein FPV-HUD aus Sicht der Flugzeugkamera über das Live-Video. Braucht einen GPS-Fix; damit Gelände verdeckt, was dahinter liegt, braucht es das Cesium-Ion-Token.",
       "fov": "Sichtfeld (horizontal)",
       "pitch": "Pitch-Versatz",
       "yaw": "Yaw-Versatz",

@@ -11,6 +11,7 @@
   import { videoStream, videoState, bindVideoEl, setMapLocation, toggleFloating, setFloatingTransient, togglePhoneDockCompact, reportMjpegError, reportImgSize, fpsProbe } from '$lib/stores/video';
   import { canvasSink, mjpegSink } from '$lib/controllers/mjpegSink';
   import { nativeSurface, activeNativeSurfaces } from '$lib/controllers/nativeVideo';
+  import { augmentHost } from '$lib/controllers/augmentHost';
   import { doubleTap, mouseDoubleClick } from '$lib/helpers/doubleTap';
   import { phoneEdit } from '$lib/stores/phoneEdit.svelte';
   import { untrack } from 'svelte';
@@ -176,6 +177,7 @@
         class:nv-active={live && $videoState.nativeSink}
         ondblclick={mouseDoubleClick(swapMapIn)}
         use:doubleTap={swapMapIn}
+        use:augmentHost={{ id: 'floating', fit: nativeSink ? 'contain' : 'cover' }}
       >
         {#if live && $videoState.nativeSink}
           <!-- Nothing of its own: until the layer is armed the frame's opaque ground covers the map. A

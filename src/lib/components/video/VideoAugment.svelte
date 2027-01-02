@@ -2,8 +2,9 @@
   SPDX-License-Identifier: GPL-3.0-or-later
   Copyright (C) 2027 Marc Hoffmann (b14ckyy)
 -->
-<!-- Augmented HUD: a transparent Cesium view through the aircraft camera over the full-size video; its invisible
-     terrain still hides what lies behind a hill (Dev-Docs active/VIDEO_AUGMENTED.md). -->
+<!-- Augmented HUD: a transparent Cesium view through the aircraft camera over the video; its invisible terrain
+     still hides what lies behind a hill (Dev-Docs active/VIDEO_AUGMENTED.md). One instance: it moves its root into
+     the active host (controllers/augmentHost), and the canvas keeps its WebGL context on the move. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
@@ -28,11 +29,13 @@
   import { fillTileTemplate } from '$lib/helpers/tileTemplate';
   import { createPoseSmoother } from '$lib/helpers/poseSmoother';
   import { createPerspectiveMission, type PerspectiveMission, type PerspectiveWaypoint } from '$lib/helpers/perspectiveMission3d';
+  import { requestFrame, cancelFrame } from '$lib/helpers/frameLimiter';
+  import { activeAugmentHost, type AugmentFit, type AugmentHost } from '$lib/controllers/augmentHost';
   import { loadTileBytes } from '$lib/cache/tileLoader';
   import { flightPathVector } from '$lib/utils/flightPath';
   import { convertSpeed, convertAltitude, speedDigits } from '$lib/utils/units';
 
-  /** Stream aspect (w/h): the layer is fitted into the box like the picture (object-fit: contain). */
+  /** Stream aspect (w/h): the layer is fitted into the host box like the picture, with the host's fit. */
   let { aspect = 16 / 9 }: { aspect?: number } = $props();
 
   const profile = $derived($augmentProfile);
@@ -44,12 +47,17 @@
 
   let boxW = $state(0);
   let boxH = $state(0);
+  let fit = $state<AugmentFit>('contain');
   let container = $state<HTMLDivElement | null>(null);
+  let root = $state<HTMLDivElement | null>(null);
+  /** Where the root waits while no host shows the picture: display:none, so Cesium stops drawing. */
+  let park = $state<HTMLDivElement | null>(null);
+  let layerShown = $state(false);
 
   const layer = $derived.by(() => {
     if (boxW <= 0 || boxH <= 0) return null;
     const a = aspect > 0 ? aspect : 16 / 9;
-    const w = Math.min(boxW, boxH * a);
+    const w = fit === 'cover' ? Math.max(boxW, boxH * a) : Math.min(boxW, boxH * a);
     const h = w / a;
     return { left: (boxW - w) / 2, top: (boxH - h) / 2, w, h };
   });
@@ -62,6 +70,8 @@
   let imagery: Cesium.ImageryLayer | null = null;
   let provider: MapProvider | null = null;
   let missionLayer: PerspectiveMission | null = null;
+  let homeEntity: Cesium.Entity | null = null;
+  let rebuildFrame = 0;
   let lastTelem: TelemetryData | null = null;
   let terrainReady = false;
   let geoidN = 0;
@@ -201,18 +211,21 @@
     smoother.push(t.lat, t.lon, h, uavOrientation(pos, t.yaw, t.pitch, t.roll));
   }
 
+  // Drawn at once: the render loop would first show the old buffer stretched over a moved or resized layer.
   function applyCamera() {
     const v = viewer;
     if (!v || v.isDestroyed()) return;
+    v.resize();
     applyFov(v);
     pushSample();
     smoother.refresh();
     v.scene.requestRender();
+    v.render();
   }
 
-  function marker(v: Cesium.Viewer, lon: number, lat: number, ell: number, text: string, color: Cesium.Color) {
-    v.entities.add({
-      position: Cesium.Cartesian3.fromDegrees(lon, lat, ell),
+  function marker(v: Cesium.Viewer, position: Cesium.Cartesian3, text: string, color: Cesium.Color): Cesium.Entity {
+    return v.entities.add({
+      position,
       point: { pixelSize: 9, color, outlineColor: Cesium.Color.BLACK, outlineWidth: 2 },
       label: {
         text,
@@ -273,7 +286,7 @@
     Cesium.sampleTerrainMostDetailed(v.terrainProvider, todo.map((p) => Cesium.Cartographic.fromDegrees(p.lon, p.lat)))
       .then((res) => {
         res.forEach((c, i) => groundAt.set(keys[i], Number.isFinite(c.height) ? c.height : null));
-        if (v === viewer && !v.isDestroyed()) rebuildContent();
+        if (v === viewer && !v.isDestroyed()) scheduleRebuild();
       })
       .catch((e) => {
         console.warn('[VideoAugment] waypoint ground sample failed', e);
@@ -281,14 +294,23 @@
       .finally(() => keys.forEach((k) => groundAsked.delete(k)));
   }
 
+  // Store subscriptions, terrain and geoid all ask at mount: one rebuild per frame.
+  function scheduleRebuild() {
+    if (!rebuildFrame) rebuildFrame = requestFrame(() => { rebuildFrame = 0; rebuildContent(); });
+  }
+
   function rebuildContent() {
     const v = viewer;
     if (!v || v.isDestroyed()) return;
-    v.entities.removeAll();
     shiftDrawn = liveGroundShift();
     const home: HomePosition = get(homePosition);
     const homeMsl = home.set ? home.alt + shiftDrawn : null;
-    if (home.set) marker(v, home.lon, home.lat, homeMsl! + geoidN, 'H', Cesium.Color.LIME);
+    if (homeMsl != null) {
+      const pos = Cesium.Cartesian3.fromDegrees(home.lon, home.lat, homeMsl + geoidN);
+      if (homeEntity) homeEntity.position = new Cesium.ConstantPositionProperty(pos);
+      else homeEntity = marker(v, pos, 'H', Cesium.Color.LIME);
+    }
+    if (homeEntity) homeEntity.show = homeMsl != null;
     if (!showWaypoints) {
       missionLayer?.set([]);
       v.scene.requestRender();
@@ -322,7 +344,7 @@
       if (s?.height == null || cop == null) { console.info('[VideoAugment] geoid: no sample, N = 0'); geoidFailed(); return; }
       geoidN = s.height - cop;
       console.info(`[VideoAugment] geoid N = ${geoidN.toFixed(1)} m`);
-      rebuildContent();
+      scheduleRebuild();
       applyCamera();
     } catch (e) {
       console.warn('[VideoAugment] geoid sample failed', e);
@@ -330,8 +352,22 @@
     }
   }
 
+  // Runs inside the host surface's action effect: nothing read here may become its dependency.
+  function attach(h: AugmentHost | null) {
+    untrack(() => {
+      const el = root;
+      const parent = h?.el ?? park;
+      if (!el || !parent) return;
+      if (el.parentElement !== parent) parent.appendChild(el);
+      if (h) fit = h.fit;
+    });
+  }
+
   onMount(() => {
-    if (!container) return;
+    const el = root;
+    if (!container || !el) return;
+    // Before the viewer: it is built at the host's size.
+    const unsubHost = activeAugmentHost.subscribe(attach);
     const token = get(settings).cesiumIonToken || '';
     let terrain: Cesium.Terrain | undefined;
     if (token) {
@@ -366,7 +402,7 @@
       });
     } catch (e) {
       console.warn('[VideoAugment] viewer construction failed', e);
-      return;
+      return () => { unsubHost(); el.remove(); };
     }
     viewer = v;
     const scene = v.scene;
@@ -377,21 +413,32 @@
     scene.globe.show = true;
     scene.globe.showGroundAtmosphere = false;
     scene.globe.baseColor = new Cesium.Color(0, 0, 0, 0);
+    // Default black: with the camera below the loaded terrain (geoid or tiles not in yet) the globe's far back
+    // faces paint opaque black over the picture.
+    scene.globe.undergroundColor = Cesium.Color.TRANSPARENT;
     scene.globe.translucency.enabled = false;
     scene.globe.depthTestAgainstTerrain = true;
     scene.screenSpaceCameraController.enableInputs = false;
     missionLayer = createPerspectiveMission(v);
     // A stopped canvas keeps its last frame over the video.
+    let renderFailed = false;
     scene.renderError.addEventListener((_s: unknown, e: unknown) => {
       console.warn('[VideoAugment] render error', e);
-      if (container) container.style.visibility = 'hidden';
+      renderFailed = true;
+      layerShown = false;
+    });
+    // Hidden until a frame with the transparent setup has been drawn; Cesium raises postRender after a failed
+    // frame too.
+    const unreveal = scene.postRender.addEventListener(() => {
+      unreveal();
+      if (v === viewer && !renderFailed) layerShown = true;
     });
 
     terrain?.readyEvent.addEventListener(() => {
       if (v !== viewer) return;
       terrainReady = true;
       if (lastTelem && lastTelem.fixType >= 2 && isValidGpsCoordinate(lastTelem.lat, lastTelem.lon)) void ensureGeoid(lastTelem.lat, lastTelem.lon);
-      rebuildContent();
+      scheduleRebuild();
     });
     terrain?.errorEvent.addEventListener(() => {
       if (v !== viewer || v.isDestroyed()) return;
@@ -404,19 +451,24 @@
     const unsubTelem = telemetry.subscribe((t) => {
       lastTelem = t;
       if (t.fixType >= 2 && isValidGpsCoordinate(t.lat, t.lon)) void ensureGeoid(t.lat, t.lon);
-      if (Math.abs(liveGroundShift() - shiftDrawn) > 0.75) rebuildContent();
+      if (Math.abs(liveGroundShift() - shiftDrawn) > 0.75) scheduleRebuild();
       pushSample();
     });
-    const unsubHome = homePosition.subscribe(() => rebuildContent());
-    const unsubMission = mission.subscribe(() => rebuildContent());
-    const unsubArdu = arduMission.subscribe(() => rebuildContent());
-    const unsubSystem = autopilotSystem.subscribe(() => rebuildContent());
+    const unsubHome = homePosition.subscribe(() => scheduleRebuild());
+    const unsubMission = mission.subscribe(() => scheduleRebuild());
+    const unsubArdu = arduMission.subscribe(() => scheduleRebuild());
+    const unsubSystem = autopilotSystem.subscribe(() => scheduleRebuild());
 
     return () => {
-      unsubProvider(); unsubTelem(); unsubHome(); unsubMission(); unsubArdu(); unsubSystem();
+      unsubHost(); unsubProvider(); unsubTelem(); unsubHome(); unsubMission(); unsubArdu(); unsubSystem();
+      // Svelte removes the park, not the root that moved out of it.
+      el.remove();
+      if (rebuildFrame) cancelFrame(rebuildFrame);
+      rebuildFrame = 0;
       smoother.reset();
       missionLayer?.destroy();
       missionLayer = null;
+      homeEntity = null;
       viewer = null;
       imagery = null;
       const canvas = v.canvas;
@@ -438,46 +490,61 @@
 
   $effect(() => {
     void showWaypoints;
-    untrack(() => rebuildContent());
+    untrack(() => scheduleRebuild());
   });
 </script>
 
-<div class="ar-root" bind:clientWidth={boxW} bind:clientHeight={boxH}>
-  <div class="ar-layer" class:align={alignMode} bind:this={container} style={layerStyle}></div>
-  {#if showHud}
-    {@const sp = convertSpeed(hud.speedMs, speedUnit)}
-    {@const al = convertAltitude(hud.altM, altUnit)}
-    <div class="ar-hud" style={layerStyle}>
-      <FpvHud
-        heading={hud.heading}
-        pitch={hud.pitch}
-        roll={hud.roll}
-        speed={sp.value}
-        speedUnit={sp.unit}
-        speedDigits={speedDigits(speedUnit)}
-        speedLabel={hud.speedIsAir ? 'ASPD' : 'SPD'}
-        altitude={al.value}
-        altitudeUnit={al.unit}
-        fov={profile.fov}
-        fpmGamma={hud.fpmGamma}
-        fpmCrab={hud.fpmCrab}
-        fpmShown={hud.fpmShown}
-      />
-    </div>
-  {/if}
+<div class="ar-park" bind:this={park}>
+  <div class="ar-root" bind:this={root} bind:clientWidth={boxW} bind:clientHeight={boxH}>
+    <div class="ar-layer" class:shown={layerShown} class:align={alignMode} bind:this={container} style={layerStyle}></div>
+    {#if showHud}
+      {@const sp = convertSpeed(hud.speedMs, speedUnit)}
+      {@const al = convertAltitude(hud.altM, altUnit)}
+      <div class="ar-hud" style={layerStyle}>
+        <FpvHud
+          heading={hud.heading}
+          pitch={hud.pitch}
+          roll={hud.roll}
+          speed={sp.value}
+          speedUnit={sp.unit}
+          speedDigits={speedDigits(speedUnit)}
+          speedLabel={hud.speedIsAir ? 'ASPD' : 'SPD'}
+          altitude={al.value}
+          altitudeUnit={al.unit}
+          fov={profile.fov}
+          fpmGamma={hud.fpmGamma}
+          fpmCrab={hud.fpmCrab}
+          fpmShown={hud.fpmShown}
+        />
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
+  .ar-park {
+    display: none;
+  }
+  /* Its own stacking context above the picture, below the host's controls (z 2 and up). A cover-fitted layer is
+     larger than the host box. */
   .ar-root {
     position: absolute;
     inset: 0;
-    z-index: 2;
+    z-index: 1;
+    overflow: hidden;
     pointer-events: none;
   }
   .ar-layer,
   .ar-hud {
     position: absolute;
     overflow: hidden;
+  }
+  /* A class, not an inline style: the style attribute is rewritten with every layout change. */
+  .ar-layer {
+    visibility: hidden;
+  }
+  .ar-layer.shown {
+    visibility: visible;
   }
   .ar-layer,
   .ar-layer :global(*) {

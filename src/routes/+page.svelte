@@ -158,6 +158,7 @@
   import { initVideo, videoState, videoDetached, videoStream, bindVideoEl, setMapLocation, reportMjpegError, setVideoWidgetActive, floatFrameRect, togglePhoneDockCompact, PHONE_DOCK_COMPACT, FLOAT_BEZEL_PX, FLOAT_MARGIN_PX, FLOAT_BTN_PX, FLOAT_BTN_GAP_PX } from "$lib/stores/video";
   import { canvasSink, mjpegSink } from "$lib/controllers/mjpegSink";
   import { nativeSurface, activeNativeSurfaces } from "$lib/controllers/nativeVideo";
+  import { augmentHost } from "$lib/controllers/augmentHost";
   import { lowPowerActive } from "$lib/stores/lowPower";
   import { cameraMotionAllowed } from "$lib/helpers/cameraMotion";
   import { vehicleOnMap } from "$lib/stores/vehicleOnMap";
@@ -4851,6 +4852,7 @@
       <div
         class="map-video-box"
         style={ufBox ? `left:${ufBox.left}px;top:${ufBox.top}px;width:${ufBox.w}px;height:${ufBox.h}px;` : ''}
+        use:augmentHost={{ id: 'main', fit: 'contain' }}
       >
       {#if $videoState.nativeSink}
         <!-- Native decode sink (hole punch): the video is a hardware layer BELOW the WebView; this
@@ -4904,10 +4906,11 @@
           use:doubleTap={() => setMapLocation('main')}
         ></video>
       {/if}
-      {#if $videoAugment.enabled && !$videoState.replay}<VideoAugment aspect={$videoState.aspect || 16 / 9} />{/if}
       </div>
     </div>
   {/if}
+  <!-- One overlay for every video surface: it moves itself into the active augmentHost. -->
+  {#if $videoAugment.enabled && $videoState.status === 'live' && !$videoState.replay}<VideoAugment aspect={$videoState.aspect || 16 / 9} />{/if}
 
   <!-- Map lives in the unzoomed `.layer-map` above (see docs/archive/UI_SCALING.md). -->
 
