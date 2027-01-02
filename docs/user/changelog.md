@@ -49,6 +49,9 @@ inside the box of the feature release they belong to, so the notes for one relea
       Low Bandwidth by itself while the link cannot keep up, and back once it can. [#538]
     - **Recent network connections** — a button next to the transport dropdown lists the last five hosts and ports that
       connected, per TCP and UDP, tagged with what answered there. See [TCP and UDP](guides/connecting.md#recent-connections). [#544] [#545]
+    - **Augmented HUD over the video** — the swapped-in video shows home, the mission and an FPV HUD placed in the
+      picture as the camera sees them, hidden behind terrain where a hill is in the way. Lined up once per aircraft.
+      See [Augmented HUD](guides/video.md#augmented-hud). [#PRNUM]
 
     **Improved**
 

@@ -194,6 +194,32 @@ By default the swapped-in video fills the whole area, and widgets, docks and the
 on top of it. With **Unobstructed fullscreen** (Video panel) the complete picture is shown in a box
 that keeps clear of them, with a blurred map around it. Not available on a phone.
 
+### Augmented HUD
+
+With **Augmented HUD** (Video panel) the swapped-in video gets an overlay that is placed in the picture
+as the camera sees it: the home point, the waypoints and legs of the loaded mission, and an FPV HUD with
+horizon, heading, speed and altitude. Waypoints grow as you approach them and fade when they are close;
+what lies behind a hill is hidden.
+
+The overlay needs a GPS fix and is not shown while a recording is replayed. Hiding things behind terrain needs the
+[Cesium Ion token](map-3d.md) of the 3D map; without it everything is drawn as if the land were flat.
+
+**Lining it up with your camera.** The overlay only fits when Kite knows how the camera looks out of the
+aircraft. Set this once per aircraft:
+
+1. Switch on **Align mode**. Map imagery appears at the left and right edge of the picture, the middle
+   stays clear.
+2. Change **FOV (horizontal)** until the terrain at the edges is as wide as in the video.
+3. Use **Pitch offset**, **Yaw offset** and **Roll offset** until the edges run into the video without a
+   step. Positive values turn the camera up, to the right, and right side down.
+4. Switch **Align mode** off.
+
+The values are saved per flight controller and come back when that aircraft connects again.
+
+**FPV HUD** and **Waypoints** switch the two parts of the overlay on and off.
+
+A camera with strong lens distortion never fits over the whole picture; line it up for the middle.
+
 ## Platform notes: what to expect per operating system
 
 Video depends on parts of the operating system that Kite does not ship, so it differs per platform.
