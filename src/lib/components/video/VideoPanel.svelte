@@ -64,12 +64,28 @@
   import { videoRecording, videoRecordDefaultDir } from '$lib/controllers/videoRecording';
   import { cleanupOrphanVideos } from '$lib/controllers/flightVideoTransfer';
   import type { DbTransferUi } from '$lib/controllers/dbTransfer';
+  import {
+    videoAugment,
+    augmentAlign,
+    augmentProfile,
+    setAugmentEnabled,
+    setAugmentProfile,
+    AUGMENT_FOV_MIN,
+    AUGMENT_FOV_MAX,
+    AUGMENT_OFFSET_MAX,
+  } from '$lib/stores/videoAugment';
 
   // `transferUi` = the page's dialogs; without it the recording clean-up is not offered.
   let { dbPath = '', transferUi = null }: { dbPath?: string; transferUi?: DbTransferUi | null } = $props();
 
   // Which saved RTSP connection is being edited inline (null = none).
   let editingRtspId = $state<string | null>(null);
+
+  // Stepper mirror of the active FC's alignment profile; reseeded when the profile (or the FC) changes.
+  let augDraft = $state({ fov: 90, pitch: 0, yaw: 0, roll: 0 });
+  $effect(() => {
+    augDraft = { ...$augmentProfile };
+  });
   const inputVal = (e: Event) => (e.currentTarget as HTMLInputElement).value;
   const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
   const formatBytes = (n: number) => (n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(2)} GB` : `${(n / (1 << 20)).toFixed(0)} MB`);
@@ -293,6 +309,51 @@
   >
     {$videoState.enabled ? $t('video.stop') : $t('video.start')}
   </Button>
+{/snippet}
+
+{#snippet augmentSection()}
+  <div class="field-row" title={$t('video.augment.hint')}>
+    <Toggle checked={$videoAugment.enabled} onchange={setAugmentEnabled} id="vp-augment" />
+    <span class="label">{$t('video.augment.title')}</span>
+  </div>
+  {#if $videoAugment.enabled}
+    <div class="augment-box">
+      <div class="augment-grid">
+        <NumberStepper
+          label={$t('video.augment.fov')} unit="°" min={AUGMENT_FOV_MIN} max={AUGMENT_FOV_MAX} step={0.5} decimals={1}
+          bind:value={augDraft.fov} onchange={() => setAugmentProfile({ fov: augDraft.fov })}
+        />
+        <NumberStepper
+          label={$t('video.augment.pitch')} unit="°" min={-AUGMENT_OFFSET_MAX} max={AUGMENT_OFFSET_MAX} step={0.1} decimals={1}
+          bind:value={augDraft.pitch} onchange={() => setAugmentProfile({ pitch: augDraft.pitch })}
+        />
+        <NumberStepper
+          label={$t('video.augment.yaw')} unit="°" min={-AUGMENT_OFFSET_MAX} max={AUGMENT_OFFSET_MAX} step={0.1} decimals={1}
+          bind:value={augDraft.yaw} onchange={() => setAugmentProfile({ yaw: augDraft.yaw })}
+        />
+        <NumberStepper
+          label={$t('video.augment.roll')} unit="°" min={-AUGMENT_OFFSET_MAX} max={AUGMENT_OFFSET_MAX} step={0.1} decimals={1}
+          bind:value={augDraft.roll} onchange={() => setAugmentProfile({ roll: augDraft.roll })}
+        />
+      </div>
+      <p class="hint">{$t('video.augment.profileHint')}</p>
+      <div class="field-row">
+        <Toggle checked={$augmentAlign} onchange={(c) => augmentAlign.set(c)} id="vp-augment-align" />
+        <span class="label">{$t('video.augment.align')}</span>
+      </div>
+      <p class="hint">{$t('video.augment.alignHint')}</p>
+      <div class="augment-grid">
+        <div class="field-row">
+          <Toggle checked={$videoAugment.fpvHud} onchange={(c) => videoAugment.patch({ fpvHud: c })} id="vp-augment-hud" />
+          <span class="label">{$t('video.augment.fpvHud')}</span>
+        </div>
+        <div class="field-row">
+          <Toggle checked={$videoAugment.waypoints} onchange={(c) => videoAugment.patch({ waypoints: c })} id="vp-augment-wp" />
+          <span class="label">{$t('video.augment.waypoints')}</span>
+        </div>
+      </div>
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet body()}
@@ -572,6 +633,8 @@
         </div>
       {/if}
 
+      {@render augmentSection()}
+
       <!-- Recording: the stream as it arrives, armed → disarmed. Native client only (the engine path never
            hands the stream out). -->
       {#if hasVideoRecording}
@@ -669,6 +732,9 @@
         {/if}
       {/if}
     {/if}
+
+    <!-- The RTSP branch places it above the recording row. -->
+    {#if $videoState.kind !== 'rtsp'}{@render augmentSection()}{/if}
 
     <!-- Mirror is unavailable on Android's HARDWARE decode path (no MediaCodec key, and both
          view and buffer transforms were tried and measurably don't reach the surface — see
@@ -914,5 +980,20 @@
   }
   .dl-fill { height: 100%; background: #37a8db; transition: width 0.2s ease; }
   .dl-pct { font-size: 11px; color: #9ad0e8; font-variant-numeric: tabular-nums; min-width: 30px; text-align: right; }
+
+  .augment-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+  }
+  .augment-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
 
 </style>

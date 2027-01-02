@@ -143,6 +143,8 @@
   import type { TileCacheStats } from "$lib/cache/tileCache";
   import WidgetPanel from "$lib/components/WidgetPanel.svelte";
   import VideoBackdropMap from "$lib/components/video/VideoBackdropMap.svelte";
+  import VideoAugment from "$lib/components/video/VideoAugment.svelte";
+  import { videoAugment } from "$lib/stores/videoAugment";
   import { LARGE_BASE_VMIN } from "$lib/config/widgetRegistry";
   import FloatingVideoWindow from "$lib/components/video/FloatingVideoWindow.svelte";
   import { startDetachedVideo, stopDetachedVideo } from "$lib/controllers/detachedVideo";
@@ -156,6 +158,7 @@
   import { initVideo, videoState, videoDetached, videoStream, bindVideoEl, setMapLocation, reportMjpegError, setVideoWidgetActive, floatFrameRect, togglePhoneDockCompact, PHONE_DOCK_COMPACT, FLOAT_BEZEL_PX, FLOAT_MARGIN_PX, FLOAT_BTN_PX, FLOAT_BTN_GAP_PX } from "$lib/stores/video";
   import { canvasSink, mjpegSink } from "$lib/controllers/mjpegSink";
   import { nativeSurface, activeNativeSurfaces } from "$lib/controllers/nativeVideo";
+  import { augmentHost } from "$lib/controllers/augmentHost";
   import { lowPowerActive } from "$lib/stores/lowPower";
   import { cameraMotionAllowed } from "$lib/helpers/cameraMotion";
   import { vehicleOnMap } from "$lib/stores/vehicleOnMap";
@@ -4849,6 +4852,7 @@
       <div
         class="map-video-box"
         style={ufBox ? `left:${ufBox.left}px;top:${ufBox.top}px;width:${ufBox.w}px;height:${ufBox.h}px;` : ''}
+        use:augmentHost={{ id: 'main', fit: 'contain' }}
       >
       {#if $videoState.nativeSink}
         <!-- Native decode sink (hole punch): the video is a hardware layer BELOW the WebView; this
@@ -4905,6 +4909,8 @@
       </div>
     </div>
   {/if}
+  <!-- One overlay for every video surface: it moves itself into the active augmentHost. -->
+  {#if $videoAugment.enabled && $videoState.status === 'live' && !$videoState.replay}<VideoAugment aspect={$videoState.aspect || 16 / 9} />{/if}
 
   <!-- Map lives in the unzoomed `.layer-map` above (see docs/archive/UI_SCALING.md). -->
 

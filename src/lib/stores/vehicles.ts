@@ -8,7 +8,7 @@
 import { writable, derived, get } from 'svelte/store';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
-import type { FcInfo } from '$lib/stores/connection';
+import { connection, type FcInfo } from '$lib/stores/connection';
 
 export interface VehicleSummary {
   vehicleId: string;
@@ -59,6 +59,22 @@ export const activeVehicleId = writable<string | null>(null);
 
 export const activeVehicle = derived([vehicles, activeVehicleId], ([$vehicles, $id]) =>
   $id ? $vehicles.get($id) ?? null : null
+);
+
+function fcUidOf(vehicleId: string | null, map: Map<string, VehicleSummary>, fcInfo: FcInfo | null): string | null {
+  if (vehicleId) return map.get(vehicleId)?.fcUid ?? null;
+  return fcInfo?.fc_uid ?? null;
+}
+
+/** The FC hardware id of `vehicleId` (the primary's entry carries the handshake's); with no vehicle, the connected
+ *  FC's. null when none is reported. */
+export function fcUidFor(vehicleId: string | null): string | null {
+  return fcUidOf(vehicleId, get(vehicles), get(connection).fcInfo);
+}
+
+/** The active vehicle's FC hardware id, by the rule of `fcUidFor`. */
+export const activeFcUid = derived([vehicles, activeVehicleId, connection], ([$vehicles, $id, $conn]) =>
+  fcUidOf($id, $vehicles, $conn.fcInfo)
 );
 
 /** Module-level mirror so the hot telemetry listeners don't pay for `get()` on every event. */

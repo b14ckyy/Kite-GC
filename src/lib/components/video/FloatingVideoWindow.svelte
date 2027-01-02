@@ -28,6 +28,7 @@
   import { detachVideo, canDetachFeed } from '$lib/controllers/detachedVideo';
   import { isMobile } from '$lib/platform';
   import { nativeSurface, activeNativeSurfaces, openNativeSurfaces, MAX_SURFACES } from '$lib/controllers/nativeVideo';
+  import { augmentHost } from '$lib/controllers/augmentHost';
   import { doubleTap, mouseDoubleClick } from '$lib/helpers/doubleTap';
   import { startFloatMove, startFloatResize } from '$lib/helpers/floatWindowGestures';
   import VideoReconnectOverlay from '$lib/components/video/VideoReconnectOverlay.svelte';
@@ -187,6 +188,7 @@
         data-nv-clip={armed ? 'floating' : undefined}
         ondblclick={mouseDoubleClick(() => setMapLocation('floating'))}
         use:doubleTap={() => setMapLocation('floating')}
+        use:augmentHost={{ id: 'floating', fit: nativeSink ? 'contain' : 'cover' }}
       >
         {#if live && $videoState.nativeSink}
           <!-- Native decode sink (hole punch): the video is a hardware layer BELOW the WebView;

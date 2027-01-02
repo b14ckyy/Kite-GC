@@ -44,7 +44,7 @@ import { isAndroid, isPhone } from '$lib/platform';
 export type NativeSurfaceId = 'main' | 'floating' | 'widget';
 
 /** Highest first: the fullscreen map-swap view beats the floating window beats the widget tile. */
-const PRIORITY: NativeSurfaceId[] = ['main', 'floating', 'widget'];
+export const PRIORITY: readonly NativeSurfaceId[] = ['main', 'floating', 'widget'];
 
 /** Surfaces the sink serves at once: two, but one on Android (its sink has a single output) and on a phone (its
  *  interface shows one). A surface beyond the cap must stay out of the active set: an armed hole with no layer
