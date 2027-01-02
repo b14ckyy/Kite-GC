@@ -51,7 +51,7 @@ inside the box of the feature release they belong to, so the notes for one relea
       connected, per TCP and UDP, tagged with what answered there. See [TCP and UDP](guides/connecting.md#recent-connections). [#544] [#545]
     - **Augmented HUD over the video** — the swapped-in video shows home, the mission and an FPV HUD placed in the
       picture as the camera sees them, hidden behind terrain where a hill is in the way. Lined up once per aircraft.
-      See [Augmented HUD](guides/video.md#augmented-hud). [#PRNUM]
+      See [Augmented HUD](guides/video.md#augmented-hud). [#549]
 
     **Improved**
 
@@ -1633,3 +1633,4 @@ inside the box of the feature release they belong to, so the notes for one relea
 [#546]: https://github.com/b14ckyy/Kite-GC/pull/546
 [#547]: https://github.com/b14ckyy/Kite-GC/pull/547
 [#548]: https://github.com/b14ckyy/Kite-GC/pull/548
+[#549]: https://github.com/b14ckyy/Kite-GC/pull/549
