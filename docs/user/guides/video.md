@@ -196,8 +196,9 @@ that keeps clear of them, with a blurred map around it. Not available on a phone
 
 ### Augmented HUD
 
-With **Augmented HUD** (Video panel) the swapped-in video gets an overlay that is placed in the picture
-as the camera sees it: the home point, the waypoints and legs of the loaded mission, and an FPV HUD with
+With **Augmented HUD** (Video panel) the live video gets an overlay that is placed in the picture as the
+camera sees it, in the widget, the floating window and the swapped-in full-screen video (not in the
+detached window): the home point, the waypoints and legs of the loaded mission, and an FPV HUD with
 horizon, heading, speed and altitude. Waypoints grow as you approach them and fade when they are close;
 what lies behind a hill is hidden.
 
