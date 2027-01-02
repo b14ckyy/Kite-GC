@@ -156,7 +156,7 @@ export function createPerspectiveMission(viewer: Cesium.Viewer): PerspectiveMiss
     if (tries > 0) settleTimer = setTimeout(() => settle(tries - 1), 150);
   }
 
-  // A re-added teardrop is missing for the frames its image takes to load: the same list only moves.
+  // A re-added teardrop is missing for the frames its image takes to load.
   function set(points: PerspectiveWaypoint[]) {
     if (points.length === markers.length && points.every((p, i) => p.num === markers[i].num)) {
       let moved = false;

@@ -121,9 +121,8 @@
     <!-- The picture's box: the augmented HUD is drawn into it (controllers/augmentHost). -->
     <div class="picture" use:augmentHost={{ id: 'widget', fit: 'cover' }}>
       {#if $videoState.nativeSink}
-        <!-- Native decode sink (hole punch): the video is a hardware layer BELOW the WebView; this
-             div is the transparent hole it shows through (the surface router clips the card + map
-             behind it). Only one surface at a time can hold the hole — see controllers/nativeVideo. -->
+        <!-- Native decode sink (hole punch): the video is a hardware layer below the WebView, seen
+             through this transparent div (controllers/nativeVideo). -->
         <div
           class="native-hole"
           class:armed={$activeNativeSurfaces.has('widget')}
@@ -255,8 +254,8 @@
        border box, so the hole itself stays transparent. Replaces the card's glass. */
     box-shadow: 0 0 0 3px rgba(30, 30, 30, 0.9);
   }
-  /* While this tile holds the native video: no glass — the background would paint behind the
-     transparent hole, and clipping it (the old approach) flickered (see markup comment). */
+  /* While this tile holds the native video: no glass, it would paint behind the transparent hole
+     (see markup comment). */
   .widget-card.nv-armed {
     background: transparent;
     backdrop-filter: none;

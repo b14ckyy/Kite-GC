@@ -179,7 +179,8 @@
   // Camera, HUD and the mission's sizes all follow the displayed (smoothed) pose.
   function showPose(pos: Cesium.Cartesian3, body: Cesium.Quaternion, fix: boolean) {
     const v = viewer, t = lastTelem;
-    if (!v || v.isDestroyed() || !t) return;
+    // Parked (no surface shows the picture): nothing is drawn, so nothing is computed either.
+    if (!v || v.isDestroyed() || !t || !hosted) return;
     const rot = cameraRotation(body);
     if (showHud) updateHud(t, pos, rot);
     // Without a fix there is no camera position: nothing placed in the world may stay in the picture.
@@ -344,7 +345,8 @@
       if (s?.height == null || cop == null) { console.info('[VideoAugment] geoid: no sample, N = 0'); geoidFailed(); return; }
       geoidN = s.height - cop;
       console.info(`[VideoAugment] geoid N = ${geoidN.toFixed(1)} m`);
-      scheduleRebuild();
+      // In the same frame as the camera: N lifts both, and the camera draws at once.
+      rebuildContent();
       applyCamera();
     } catch (e) {
       console.warn('[VideoAugment] geoid sample failed', e);
@@ -353,8 +355,10 @@
   }
 
   // Runs inside the host surface's action effect: nothing read here may become its dependency.
+  let hosted = false;
   function attach(h: AugmentHost | null) {
     untrack(() => {
+      hosted = !!h;
       const el = root;
       const parent = h?.el ?? park;
       if (!el || !parent) return;
@@ -366,7 +370,7 @@
   onMount(() => {
     const el = root;
     if (!container || !el) return;
-    // Before the viewer: it is built at the host's size.
+    // Before the viewer: it is built at the host's size when a host is registered already.
     const unsubHost = activeAugmentHost.subscribe(attach);
     const token = get(settings).cesiumIonToken || '';
     let terrain: Cesium.Terrain | undefined;
@@ -540,11 +544,8 @@
     overflow: hidden;
   }
   /* A class, not an inline style: the style attribute is rewritten with every layout change. */
-  .ar-layer {
+  .ar-layer:not(.shown) {
     visibility: hidden;
-  }
-  .ar-layer.shown {
-    visibility: visible;
   }
   .ar-layer,
   .ar-layer :global(*) {
